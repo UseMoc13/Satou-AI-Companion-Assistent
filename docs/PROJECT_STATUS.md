@@ -1,3 +1,11 @@
+## C16-G19.4.1 — Preview pump Python syntax hotfix (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Current continuation branch:** `feature/c16-g19-4-1-preview-pump-syntax-hotfix` (one-character fix atop G19.4, commit `034a89bb087660bf73743542caf9ded75012495b`). [Owner evidence and retest commands](C16_G194_SESSION_DURATION_AND_CURSOR_PACING_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Owner G19.4 actual Windows test:** both G19.3c/G19.4 Python unittest modules fail at import due to `satou/control/gesture_runtime_g14.py:454` `SyntaxError: unmatched ')'`; curated G9 likewise stops at G14 after earlier modules PASS. Thus Python `14/14`, `19/19` and `789/789` are **NOT YET VERIFIED**. .NET build SUCCESS (old `CS0649`), desktop smoke **765 checks / 0 failures PASS** on original G19.4. G19.4.1 adds one missing opening `(` to multiline preview-pump `if`; no gesture timing, preview, cursor, mapping, privacy or F12 safety logic changed. **All Windows test reruns and real camera FPS/smoothness testing still PENDING on G19.4.1**. Preserve prior local changes and untracked files; no hard reset/clean.
+
+---
+
 ## C16-G19.4 — Session timer or manual Stop + preview-independent cursor pacing (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Latest branch:** `feature/c16-g19-4-session-duration-cursor-pacing` from G19.3c. [G19.4 QA](C16_G194_SESSION_DURATION_AND_CURSOR_PACING_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
