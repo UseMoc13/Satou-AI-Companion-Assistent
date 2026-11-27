@@ -243,6 +243,7 @@ class VisualVoiceFeed:
         self._worker = threading.Thread(target=self._write_loop, daemon=True)
         self._on_chat = None
         self._on_voice_control = None
+        self._on_gesture_session = None
         self._on_voice_confirmation = None
         self._on_character = None
         self._on_studio = None
@@ -309,6 +310,10 @@ class VisualVoiceFeed:
     def bind_voice_control_callback(self, callback) -> None:
         """Queue an authorized GUI mic toggle; never touch sounddevice here."""
         self._on_voice_control = callback
+
+    def bind_gesture_session_callback(self, callback) -> None:
+        """Bounded local lifecycle only. Never authorize a mic here."""
+        self._on_gesture_session = callback
 
     def bind_voice_confirmation_callback(self, callback) -> None:
         """Reader only queues; the owner VoiceEngine validates every action."""
@@ -527,6 +532,18 @@ class VisualVoiceFeed:
                     incoming = validate_gui_chat(line)
                 except UnicodeError:
                     continue
+                gesture_callback = getattr(self, "_on_gesture_session", None)
+                if gesture_callback is not None:
+                    from satou.desktop_bridge.gesture_session_g233i import (
+                        validate_managed_gesture_lifecycle,
+                    )
+                    event = validate_managed_gesture_lifecycle(line)
+                    if event is not None:
+                        try:
+                            gesture_callback(event)
+                        except Exception:
+                            pass
+                        continue
                 voice_callback = getattr(self, "_on_voice_control", None)
                 if voice_callback is not None:
                     request = validate_gui_voice_control(line)
