@@ -2,7 +2,13 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g21-1-mouse-dispatch-dropdown-focus-stability` (G21.1 allowlisted Mouse/Scroll dispatcher + dropdown z-order/native close fix, Windows QA pending)
+**Branch implementasi aktif:** `feature/c16-g21-1-1-qa-discovery-smoke-contract-fix` (G21.1.1 focused offline discovery & shared dropdown smoke compile hotfix; Windows QA pending)
+
+> **Actual owner G21.1 Windows results (2026-11-27, log 093911):** py_compile PASS, G211 focused **26/26 PASS** but **13 unintended G193 tests** also auto-discovered; G193 dedicated **27/27 PASS**. G9 curated **FAILED count contract**, G211 expected 13 vs observed 26, failures/errors=0; curated **837 NOT passed**. .NET main desktop build SUCCESS (historical CS0649), desktop smoke **CS0246 SettingsForm** compilation error (smoke project does not link SettingsForm). **789/0 NOT passed**. No native dropdown/gesture evidence yet.
+
+> **G21.1.1 committed (Windows QA PENDING):** G211 imports G193 fixture as module alias to avoid unittest rediscovering imported TestCase. C# dropdown focus state extracted to pure `CapriSettingsDropdownFocusGate` inside already-linked SettingsVisualTheme; SettingsForm uses the SAME gate in real ComboBox and mapping popup events; smoke tests shared gate instead of unavailable `typeof(SettingsForm)`. **Targets unchanged:** G211 13/13, G193 27/27, G9 837/837, C# smoke 789/0, desktop build SUCCESS. No input/approval/F12/Stop/gesture UI behavior changes. [G21.1.1 QA](C16_G2111_QA_DISCOVERY_SMOKE_HOTFIX_20261127.md). Native UI and real F12/STOP acceptance before G21.2.
+
+
 
 > **Owner G20.2 actual Windows acceptance (2026-11-27):** focused G20 **10/10 PASS**, G9 curated offline **824/824 PASS** (camera OFF/cursor moves 0/cloud OFF), .NET desktop build SUCCESS (old CS0649), smoke **786/0 PASS**, Capri Full Voice F9 ready; owner confirms popup simplified works. New issue: a Settings dropdown immediately disappears when clicked; which selector is not specified. No native physical F12/STOP/release tests in terminal log.
 
