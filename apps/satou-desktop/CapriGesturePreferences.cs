@@ -38,7 +38,9 @@ internal sealed record CapriGesturePreferences(
     internal static readonly int[] DragRateWindowChoices = { 10, 20, 30 };
     internal static readonly int[] ScrollRateWindowChoices = { 15, 30, 60 };
     internal static readonly string[] HoldToTalkPoseChoices = {
-        "pinky_only", "ring_only", "middle_only", "thumb_only"
+        "pinky_only", "ring_only", "middle_only", "thumb_only",
+        "shaka", "index_only", "fist", "thumb_index", "peace",
+        "ok", "horns", "ily", "thumb_index_middle", "index_middle_ring"
     };
     internal static readonly string[] NeutralRearmPoseChoices = {
         "cursor_move", "open_palm", "index_only", "thumb_only",
@@ -62,8 +64,7 @@ internal sealed record CapriGesturePreferences(
         ScrollActionLimit is (50 or 100 or 150) &&
         DragRateWindowSeconds is (10 or 20 or 30) &&
         ScrollRateWindowSeconds is (15 or 30 or 60) &&
-        HoldToTalkPose is ("pinky_only" or "ring_only" or
-                           "middle_only" or "thumb_only") &&
+        Array.IndexOf(HoldToTalkPoseChoices, HoldToTalkPose) >= 0 &&
         NeutralRearmPose is ("cursor_move" or "open_palm" or
             "index_only" or "thumb_only" or "middle_only" or
             "ring_only" or "pinky_only");
