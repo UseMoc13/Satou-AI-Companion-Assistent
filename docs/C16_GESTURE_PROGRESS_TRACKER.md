@@ -2,19 +2,19 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g17-4-startup-import-matrix` (G17.4; parent G17.3, G16 baseline dilindungi)  
+**Branch implementasi aktif:** `feature/c16-g17-5-landmarker-preflight` (G17.5; parent G17.4, G16 baseline dilindungi)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
 
-> Ini mencatat bukti aktual vs implementasi. **G17.3 owner Windows offline PASS**: 8/8 G17.2 targeted, 10/10 G17.3 targeted, 646/646 curated offline, 671 desktop smoke, .NET build (warning lama CS0649). Gesture-venv Python 3.12.4 isolated `cv2=ready` dan `mediapipe=ready`; pemilik menyatakan **gesture masih tidak bisa start** setelah Capri Voice ready, tetapi log kali ini tidak menunjukkan fase STARTING atau stop_at. **G17.4 import-matrix implemented / Windows tests PENDING**; native G17 remains BLOCKED. G18–G25 remain roadmap.
+> Bukti aktual terbarukan: **G17.4 OWNER WINDOWS OFFLINE PASS** 9/9 focused, 655/655 curated (camera OFF/cursor_moves=0/cloud OFF). Gesture venv menjalankan `isolated_pair`, `normal_pair` dan `runtime_pair` semuanya `ready; last_stage=mediapipe_ready`. Ini hanya membuktikan **impor**, bukan model HandLandmarker/camera. **G17.5 preflight model lokal sudah ditulis; Windows QA PENDING.** Native G17 tetap BLOCKED; belum ada bukti Start Gesture berhasil. G18–G25 masih roadmap.
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
 | Milestone | Perencanaan | Implementasi | Offline / build | Uji nyata / penerimaan owner | Lanjut dari |
 | --- | --- | --- | --- | --- | --- |
 | **G16 — Capri Full Voice/Chat/Gesture Settings** | Selesai | Selesai | **5/5** kontrak, **617/617** gesture offline, **653/653** desktop smoke, .NET build sukses (warning lama CS0649) | Mic F9 → Whisper → AI → Supertonic **1 sesi berhasil**; gesture camera/cursor bersamaan voice **belum teruji** | `feature/c16-g16-capri-unified-voice-chat-gesture` |
-| **G17 — Cursor/scroll reliability, startup & import investigation** | Selesai | G17.1 input diagnostics; G17.2 phases/Stop; G17.3 separate import + probe; **G17.4 combined-import matrix** code committed | **G17.3 owner actual:** 8/8 focused G17.2, 10/10 focused G17.3, 646/646 curated, 671/671 desktop smoke, .NET build PASS (CS0649 old). **G17.4 target** 9 tests, 655 curated, 671 smoke **PENDING** | **BLOCKED:** user still cannot start gesture. G17.2 status stalled at 189s combined dependency; G17.3 later last stage **NOT SUPPLIED**. Separate `cv2` and `mediapipe` isolated imports both ready | `feature/c16-g17-4-startup-import-matrix` / `C16_G174_GESTURE_IMPORT_MATRIX_QA_20261127.md` |
+| **G17 — Cursor/scroll, startup, model-init investigation** | Selesai | G17.1 input; G17.2 phases/Stop; G17.3 import probe; G17.4 import matrix; **G17.5 bounded HandLandmarker preflight implemented** | **G17.4 ACTUAL:** 9/9 targeted, 655/655 offline PASS; 3 matrix modes ready. **G17.5 TARGET** 9 focused, 664 curated, 671 smoke — WINDOWS PENDING | Native camera/gesture still **BLOCKED**. Model initialization and camera open have not been confirmed; prior G17.2 status stalled at combined import stage 189s | `feature/c16-g17-5-landmarker-preflight` / `C16_G175_LANDMARKER_PREFLIGHT_QA_20261127.md` |
 | **G18 — Extended pose recognizer** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah gate G17 |
 | **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G18; preview ON/OFF, posisi, ukuran, tema |
 | **G20 — Slash / + Night City popup consent** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G19; frasa ketik **Mulai Gesture** diverifikasi ganda |
@@ -154,17 +154,34 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 - **Next command:** after checkout/test gate, `& ".\\workspace\\.venv-gesture\\Scripts\\python.exe" -m satou.control.gesture_startup_matrix_g174 --offline-matrix`. If all ready while Capri voice OFF, rerun same offline matrix with voice ready **without activating gesture**. See [G17.4 QA](C16_G174_GESTURE_IMPORT_MATRIX_QA_20261127.md).
 - **Privacy/rollback:** no source replaces venv packages, no camera or cursor commands, no force-kill gesture sessions, no destructive Git operations. Native G17 still blocked; future pose/mapping changes deferred.
 
+### 2026-11-27 — G17.4 actual Windows import-matrix PASS (owner evidence)
+
+- **Branch:** `feature/c16-g17-4-startup-import-matrix` fetched/tracked; old G17.3 untracked owner files remain unmodified.
+- **Focused tests:** **9/9 PASS** G17.4.
+- **Curated offline:** **655/655 PASS** (camera OFF/cursor moves 0/cloud OFF).
+- **Gesture Python `workspace/.venv-gesture/Scripts/python.exe`:** `isolated_pair=ready`, `normal_pair=ready`, `runtime_pair=ready`, each `last_stage=mediapipe_ready`, so imports succeed even after Satou gesture runtime preloading in the offline probe.
+- **Not tested in this log:** G17.4 native camera/ACTIVE, HandLandmarker.create_from_options, actual cursor/scroll. Desktop smoke 671 previously observed in G17.3; not rerun with this latest G17.4 log.
+- **Acceptance:** G17.4 *offline import* PASS, native **BLOCKED**. Do not claim 189s G17.2 status is current G17.4 phase.
+
+### 2026-11-27 — G17.5 actual model initialization preflight (source implemented; owner QA pending)
+
+- **Branch:** `feature/c16-g17-5-landmarker-preflight`, based on G17.4. No change to Capri runtime, voice/Chat, gesture permission, camera or UI.
+- **Implemented:** `gesture_landmarker_preflight_g175 --offline-landmarker` uses the gesture Python in one bounded 60s child to load the same fixed local hand_landmarker.task model and instantiate/close MediaPipe Tasks HandLandmarker with VIDEO/2 hands. Fixed stage/result tokens, no webcam, synthetic input, microphone or cloud. Timeout kills *only* this diagnostic subprocess, never a live gesture child.
+- **Test targets only:** 9 new fake-only checks, **664 curated offline**, desktop smoke remains 671. **G17.5 Windows tests PENDING**.
+- **If preflight fails:** no real Start Gesture; use last_stage to separate model invalidity, graph initialization and import. If succeeds with voice off, rerun once while Capri Voice ready but gesture still OFF; then report new exact Settings STARTING phase if native gesture remains blocked.
+- **Next read:** [G17.5 QA](C16_G175_LANDMARKER_PREFLIGHT_QA_20261127.md). **No checkpoint**, G17 native still BLOCKED.
+
 ## 5. Safe read-only operator commands
 
 ```powershell
 git status --short --branch
 git fetch origin
-git switch --track origin/feature/c16-g17-4-startup-import-matrix
+git switch --track origin/feature/c16-g17-5-landmarker-preflight
 # If a local tracking branch exists:
-# git switch feature/c16-g17-4-startup-import-matrix
+# git switch feature/c16-g17-5-landmarker-preflight
 
 # No camera/desktop input:
-python -m unittest discover -s tests -p "test_c16_g174_startup_import_matrix.py" -v
+python -m unittest discover -s tests -p "test_c16_g175_landmarker_preflight.py" -v
 python -m satou.control.gesture_qa_bundle_g9 --offline
 dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
