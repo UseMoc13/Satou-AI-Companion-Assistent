@@ -247,8 +247,14 @@ def run_g14(*, control, lease, approved: bool = False,
                     # for an explicitly approved Capri desktop session.
                     # Normal SetCursorPos stays the first and only call
                     # on windows where it works.
-                    if cross_app_enabled and isinstance(
-                            cursor, GestureWindowsCursor):
+                    # The module constructor is patched in older synthetic
+                    # camera tests. isinstance(..., patched_constructor)
+                    # raised TypeError and aborted the simulated camera.
+                    # Check a fixed capability on the ACTUAL cursor type.
+                    if (cross_app_enabled and
+                            getattr(type(cursor),
+                                    "native_move_fallback_capable",
+                                    False) is True):
                         cursor.allow_restricted_move_fallback = True
                     external_mouse_handoff = False
                     current_foreground = (cursor.foreground_identity()
