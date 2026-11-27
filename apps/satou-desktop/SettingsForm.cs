@@ -3981,7 +3981,7 @@ internal sealed class SettingsForm : Form
         };
         DarkNative(thumbZone);
         panel.Controls.Add(SettingRow("Deadzone jempol · horizontal (%)",
-            "60–140%; 100 = standar. Lebar zona deteksi jempol " +
+            "10–200%; 100 = standar. Lebar zona deteksi jempol " +
             "terlipat, bukan deadzone pergerakan cursor.", thumbZone, 86));
         var thumbHeightZone = new NumericUpDown {
             Minimum = CapriGestureDeadzoneGeometry.MinimumPercent,
@@ -3991,7 +3991,7 @@ internal sealed class SettingsForm : Form
         };
         DarkNative(thumbHeightZone);
         panel.Controls.Add(SettingRow("Deadzone jempol · vertikal (%)",
-            "60–140%; 100 = standar. Tinggi zona independen dari lebar.",
+            "10–200%; 100 = standar. Tinggi zona independen dari lebar.",
             thumbHeightZone, 82));
         panel.Controls.Add(TextLine(
             "HAND VISUALIZER // AREA DEADZONE (KAMERA OFF)", 34, true));
