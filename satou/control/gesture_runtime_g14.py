@@ -672,10 +672,17 @@ def main(argv=None) -> int:
     try:
         if tuning is not None:
             # With redirected stdout, Python input(prompt) prints no line
-            # ending; it would concatenate the next phase token onto the
-            # prompt and make a strict WinForms ReadLine parser miss it.
-            # Keep the per-session manual consent; only separate stdout.
-            print(f"Ketik {required} untuk SATU sesi: ", flush=True)
+            # ending; always print a separate line before reading the
+            # local, bounded per-session approval from Capri's stdin.
+            if args[0] == "--capri-gesture-g20":
+                # G20.2: user clicked Mulai on the trusted local GUI.
+                # This is an INTERNAL C#->Python protocol token, not a
+                # second human text field. Python validates it BEFORE any
+                # native camera imports, locks or desktop input.
+                print("[C16-G202] Menunggu konfirmasi tombol Mulai "
+                      "dari Capri; camera=OFF; input=OFF.", flush=True)
+            else:
+                print(f"Ketik {required} untuk SATU sesi: ", flush=True)
             answer = input()
         else:
             answer = input(f"Ketik {required} untuk SATU sesi: ")
