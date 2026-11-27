@@ -5523,9 +5523,9 @@ try
     // G23.3m migration: an owner-created old Mic mapping file must not
     // automatically activate Mic or preserve the obsolete action. Keep
     // the original bytes until the person explicitly saves the mapping.
-    string legacyMicRaw = System.Text.Json.JsonSerializer.Serialize(mappedMicG233l);
+    string legacyMicMappingRaw = System.Text.Json.JsonSerializer.Serialize(mappedMicG233l);
     File.WriteAllText(CapriGestureMappingPreferences.PathFor(mappingRoot),
-                      legacyMicRaw);
+                      legacyMicMappingRaw);
     Verify(CapriGestureMappingPreferences.TryLoad(
                mappingRoot, out var migratedMicG233m) &&
            migratedMicG233m.Valid && migratedMicG233m.RuntimeSupported &&
