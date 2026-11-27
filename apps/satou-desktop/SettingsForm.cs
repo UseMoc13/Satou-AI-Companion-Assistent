@@ -3980,23 +3980,35 @@ internal sealed class SettingsForm : Form
             Width = 110
         };
         DarkNative(thumbZone);
-        panel.Controls.Add(SettingRow("Deadzone jempol (%)",
-            "60–140%; 100 = standar. Area telapak yang menganggap " +
-            "jempol terlipat, BUKAN deadzone pergerakan cursor.",
-            thumbZone, 86));
+        panel.Controls.Add(SettingRow("Deadzone jempol · horizontal (%)",
+            "60–140%; 100 = standar. Lebar zona deteksi jempol " +
+            "terlipat, bukan deadzone pergerakan cursor.", thumbZone, 86));
+        var thumbHeightZone = new NumericUpDown {
+            Minimum = CapriGestureDeadzoneGeometry.MinimumPercent,
+            Maximum = CapriGestureDeadzoneGeometry.MaximumPercent,
+            Increment = 5, Value = current.ThumbDeadzoneHeightPercent,
+            Width = 110
+        };
+        DarkNative(thumbHeightZone);
+        panel.Controls.Add(SettingRow("Deadzone jempol · vertikal (%)",
+            "60–140%; 100 = standar. Tinggi zona independen dari lebar.",
+            thumbHeightZone, 82));
         panel.Controls.Add(TextLine(
             "HAND VISUALIZER // AREA DEADZONE (KAMERA OFF)", 34, true));
         var thumbPreview = new CapriGestureDeadzonePreview {
             DeadzonePercent = (int)thumbZone.Value,
+            DeadzoneHeightPercent = (int)thumbHeightZone.Value,
             Width = 610, Height = 236,
             Margin = new Padding(0, 0, 0, 6)
         };
         thumbZone.ValueChanged += (_, _) =>
             thumbPreview.DeadzonePercent = (int)thumbZone.Value;
+        thumbHeightZone.ValueChanged += (_, _) =>
+            thumbPreview.DeadzoneHeightPercent = (int)thumbHeightZone.Value;
         panel.Controls.Add(thumbPreview);
         panel.Controls.Add(TextLine(
             "Ilustrasi tangan statis (bukan kamera asli). Warna sian " +
-            "menunjukkan zona deteksi jempol terlipat. " +
+            "menunjukkan lebar dan tinggi zona deteksi jempol terlipat. " +
             "Nilai baru dipakai setelah Simpan dan Start sesi baru.", 74));
 
         CheckBox Toggle(string title, string description, bool enabled)
@@ -4029,6 +4041,7 @@ internal sealed class SettingsForm : Form
                 0 => 120, 2 => 360, _ => 240
             },
             ThumbDeadzonePercent: (int)thumbZone.Value,
+            ThumbDeadzoneHeightPercent: (int)thumbHeightZone.Value,
             LeftHoldEnabled: left.Checked,
             RightHoldEnabled: right.Checked,
             ScrollEnabled: scroll.Checked);
