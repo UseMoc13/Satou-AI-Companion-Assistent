@@ -27,7 +27,7 @@ internal sealed class CapriGestureProcess
     // G23.3i: parent-minted, ephemeral per-process identity. Never read
     // from child stdout and never reused on restart.
     private string? activeSessionId;
-    internal event Action<string>? TrustedSessionStarted;
+    internal event Action<string, bool, string>? TrustedSessionStarted;
     internal event Action<string>? TrustedSessionExited;
     private string status = "OFF · Kamera mati";
     private bool stopSent;
@@ -221,12 +221,14 @@ internal sealed class CapriGestureProcess
     }
 
     internal string Start(string? root, CapriGesturePreferences preferences,
-                          string confirmedSessionToken)
+                          string confirmedSessionToken, bool micConsent = false)
     {
         if (confirmedSessionToken != Consent)
             return "Izin sesi G20 tidak valid (token konfirmasi).";
         if (preferences == null || !preferences.Valid)
             return "Pengaturan gesture tidak valid.";
+        if (preferences.HoldToTalkEnabled && !micConsent)
+            return "Izin microphone Hold-to-Talk belum diberikan.";
         if (!TrustedPython(root))
             return "Python gesture lokal atau repo tidak ditemukan. Periksa workspace/.venv-gesture.";
 
@@ -304,6 +306,11 @@ internal sealed class CapriGestureProcess
                     psi.ArgumentList.Add("--mapping-g193");
                     psi.ArgumentList.Add(mappedSnapshot);
                 }
+                // Child sees only a fixed allowlisted pose, never a mic
+                // owner token or private voice permission handle.
+                if (preferences.HoldToTalkEnabled && micConsent)
+                    psi.Environment["SATOU_GESTURE_MIC_POSE"] =
+                        preferences.HoldToTalkPose;
                 process = new Process { StartInfo = psi };
                 if (!process.Start())
                 {
@@ -314,7 +321,10 @@ internal sealed class CapriGestureProcess
                 activeSessionId = Guid.NewGuid().ToString("N");
                 // Owner GUI is the only producer. Event contains no pose,
                 // transcript, camera frame, audio or machine data.
-                try { TrustedSessionStarted?.Invoke(activeSessionId); }
+                try { TrustedSessionStarted?.Invoke(
+                    activeSessionId, preferences.HoldToTalkEnabled && micConsent,
+                    preferences.HoldToTalkEnabled && micConsent
+                        ? preferences.HoldToTalkPose : ""); }
                 catch (Exception) { /* session notification is best effort */ }
                 mappingSession = mappedSnapshot != null;
                 performanceStatus = "";
