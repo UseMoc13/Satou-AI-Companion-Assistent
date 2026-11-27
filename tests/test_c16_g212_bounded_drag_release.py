@@ -135,6 +135,9 @@ class G212DragTests(unittest.TestCase):
         self.assertEqual(result.state, "dragging")
         self.assertEqual(result.reason, "mapped_drag_moving")
         self.assertNotEqual(self.cursor.position(), before)
+        after = self.cursor.position()
+        self.assertLessEqual(abs(after[0] - before[0]), self.gate.max_step)
+        self.assertLessEqual(abs(after[1] - before[1]), self.gate.max_step)
         self.assertEqual(self.cursor.downs, 1)
         self.assertTrue(self.cursor.held)
 
