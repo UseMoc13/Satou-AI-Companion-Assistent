@@ -65,8 +65,13 @@ class MappedGestureGate(ThreeGestureGate):
         self._hold_lockout = False
         self._last_confirmed_pose_ts = None
         self._blip_used = False
+        # G22.2: selected bounded window applies to click and navigation
+        # only. Legacy G14/G15 30s remains the default for direct callers.
+        # Drag 4/30s and scroll 100/60s remain independent safety limits.
+        button_window = (tuning.action_rate_window_seconds * 1000
+                         if tuning is not None else BUTTON_WINDOW_MS)
         self._button_budget = SlidingActionBudget(
-            limit=MAX_ACTIONS, window_ms=BUTTON_WINDOW_MS)
+            limit=MAX_ACTIONS, window_ms=button_window)
         # G21.2: bound drag starts separately (4 per rolling 30s);
         # no permanent session lockout, requires neutral rearm to retry.
         self._drag_budget = SlidingActionBudget(
@@ -95,24 +100,31 @@ class MappedGestureGate(ThreeGestureGate):
         drag_wait = self._drag_budget.retry_after_ms(now_ms)
         button_wait = self._button_budget.retry_after_ms(now_ms)
         scroll_wait = self._scroll_budget.retry_after_ms(now_ms)
+        window_s = self._button_budget.window_ms // 1000
+        # A successful Trigger-only pose does not request more input on
+        # subsequent frames. Do NOT call it rate-limited for holding still.
+        if (pose == self.pose and active is not None and active.enabled
+                and active.trigger and not active.hold
+                and self._trigger_fired):
+            return ("NAV DONE · OPEN PALM" if kind in _NAV_ACTIONS
+                    else "CLICK DONE · OPEN PALM"
+                    if kind in _BUTTON_ACTIONS else "ACTION DONE")
         if kind in _SCROLL_ACTIONS:
             return (f"SCROLL RATE 100/60s wait {(scroll_wait + 999)//1000}s"
-                    if scroll_wait else "SCROLL RATE OK")
+                    if scroll_wait else "SCROLL READY")
         if kind in _NAV_ACTIONS:
-            return (f"NAV RATE 12/30s wait {(button_wait + 999)//1000}s"
-                    if button_wait else "NAV RATE OK")
+            return (f"NAV RATE 12/{window_s}s wait {(button_wait + 999)//1000}s"
+                    if button_wait else
+                    f"NAV READY {self._button_budget.in_window}/12 ({window_s}s)")
         if kind in _BUTTON_ACTIONS:
             if kind == "drag" and drag_wait:
                 return f"DRAG RATE 4/30s wait {(drag_wait + 999)//1000}s"
-            return (f"CLICK RATE 12/30s wait {(button_wait + 999)//1000}s"
-                    if button_wait else "CLICK RATE OK")
-        if drag_wait:
-            return f"DRAG RATE 4/30s wait {(drag_wait + 999)//1000}s"
-        if button_wait:
-            return f"CLICK RATE 12/30s wait {(button_wait + 999)//1000}s"
-        if scroll_wait:
-            return f"SCROLL RATE 100/60s wait {(scroll_wait + 999)//1000}s"
-        return "CLICK/SCROLL RATE OK"
+            return (f"CLICK RATE 12/{window_s}s wait {(button_wait + 999)//1000}s"
+                    if button_wait else
+                    f"CLICK READY {self._button_budget.in_window}/12 ({window_s}s)")
+        # No active button/scroll action: do not show a quota that belongs
+        # to a different pose as though it blocks this neutral pose.
+        return "GESTURE READY · OPEN PALM TO ARM"
 
     def action_hint(self, reason: str, now_ms: int) -> str:
         """Accurate fixed-vocabulary GUI hint, never a permission bypass."""
@@ -423,25 +435,27 @@ class MappedGestureGate(ThreeGestureGate):
             # G22.1: Trigger-only XBUTTON navigation is NOT a held mouse
             # button. It needs a known foreground browser/Explorer window
             # under the cursor; unsupported contexts never inject input.
-            # Reuse exactly the same 12 actions/30s, 20ms+ profile cooldown,
-            # fixed 150ms Open Palm rearm, F12 and active lease checks.
+            # Reuse the selected 12 actions per 10/15/30s, 20ms+ per-pose
+            # cooldown, 150ms Open Palm rearm, F12 and active lease checks.
             if rule.action in _NAV_ACTIONS:
                 method = navigation_route(
                     rule.action, trigger=rule.trigger, hold=rule.hold,
                     move_cursor=rule.move_cursor)
                 if method is None or self.hold_button is not None:
                     return self._halt("invalid_mapping_action")
-                if not self._button_budget.available(timestamp_ms):
-                    self.pose_authorized = False
-                    return self._result("paused", "mapped_action_rate_limit")
-                if (self.last_action_ts is not None
-                        and timestamp_ms - self.last_action_ts
-                        < rule.cooldown_ms):
-                    return self._result("waiting", "mapped_cooldown")
+                # Already-fired one-shot NEVER tests the quota again.
+                # Only check quota when a fresh authorized input is due.
                 if self._trigger_fired:
                     return self._result("waiting", "mapped_navigation_rearm")
                 if age < rule.trigger_ms:
                     return self._result("waiting", "mapped_action_dwell")
+                if (self.last_action_ts is not None
+                        and timestamp_ms - self.last_action_ts
+                        < rule.cooldown_ms):
+                    return self._result("waiting", "mapped_cooldown")
+                if not self._button_budget.available(timestamp_ms):
+                    self.pose_authorized = False
+                    return self._result("paused", "mapped_action_rate_limit")
                 context_check = getattr(
                     self.cursor, "navigation_target_allowed", None)
                 if (not callable(context_check) or
@@ -470,17 +484,19 @@ class MappedGestureGate(ThreeGestureGate):
             if route is None:
                 return self._halt("invalid_mapping_action")
             side = route.side
-            if not self._button_budget.available(timestamp_ms):
-                # Must re-arm even after the rolling window refills.
-                # This prevents a delayed CLICK while the same pose is held.
-                self.pose_authorized = False
-                return self._result("paused", "mapped_action_rate_limit")
-            cool = rule.cooldown_ms  # Explicit 20ms+ mapped cooldown; action and drag budgets remain
-            if (self.last_action_ts is not None and
-                    timestamp_ms - self.last_action_ts < cool):
-                return self._result("waiting", "mapped_cooldown")
+            # G22.2: Do not mark an already completed Trigger-only gesture
+            # RATE LIMITED just because the last click filled the quota.
+            if rule.trigger and self._trigger_fired and not rule.hold:
+                return self._result("waiting", "mapped_requires_new_neutral")
 
             if rule.trigger and not self._trigger_fired and age >= rule.trigger_ms:
+                # Check only at actual injection time; not while posing.
+                if not self._button_budget.available(timestamp_ms):
+                    self.pose_authorized = False
+                    return self._result("paused", "mapped_action_rate_limit")
+                if (self.last_action_ts is not None and
+                        timestamp_ms - self.last_action_ts < rule.cooldown_ms):
+                    return self._result("waiting", "mapped_cooldown")
                 result = guarded_dispatch(
                     self.cursor, route.click_method, self._input_safe)
                 if result:
@@ -507,6 +523,14 @@ class MappedGestureGate(ThreeGestureGate):
                 # bounded cooldown before DOWN so there is no reentrant press.
                 if rule.trigger and not self._trigger_fired:
                     return self._result("waiting", "mapped_trigger_first")
+                # A bounded Hold also consumes an action quota, but only
+                # when a genuine fresh DOWN is about to be sent.
+                if not self._button_budget.available(timestamp_ms):
+                    self.pose_authorized = False
+                    return self._result("paused", "mapped_action_rate_limit")
+                if (self.last_action_ts is not None and
+                        timestamp_ms - self.last_action_ts < rule.cooldown_ms):
+                    return self._result("waiting", "mapped_cooldown")
                 result = guarded_dispatch(
                     self.cursor, route.press_method, self._input_safe)
                 if result:
