@@ -21,9 +21,9 @@ class ButtonRoute:
 
 BUTTON_ROUTES = {
     "left_click": ButtonRoute(
-        "left_click", "left", "click_left", None, None),
+        "left_click", "left", "click_left", "press_left", "release_left"),
     "right_click": ButtonRoute(
-        "right_click", "right", "click_right", None, None),
+        "right_click", "right", "click_right", "press_right", "release_right"),
     "middle_click": ButtonRoute(
         "middle_click", "middle", "click_middle", None, None),
     "left_hold": ButtonRoute(
@@ -40,7 +40,7 @@ def button_route(action: str, *, trigger: bool, hold: bool) -> ButtonRoute | Non
 
     Trigger+Hold on left/right hold actions remains valid for compatibility
     with G19.2.5 per-pose flags. A middle click is always trigger-only.
-    Click-only actions never gain an OS-held button even for a forged rule.
+    Trigger+Hold is also preserved for left_click/right_click profiles.
     """
     if type(action) is not str or type(trigger) is not bool or type(hold) is not bool:
         return None
