@@ -501,7 +501,9 @@ class ThreeGestureGate:
                         self.neutral_since = timestamp_ms
                     if timestamp_ms - self.neutral_since >= NEUTRAL_DWELL_MS:
                         self.ready = True
-                problem = self._move(pt, timestamp_ms)
+                # Preserve G14.4 fine-motion deadzone even with the
+                # newly selected fixed landmark anchor.
+                problem = self._move(pt, timestamp_ms, palm_mode=True)
                 if problem:
                     return self._halt(problem)
                 return self._result("moving", "cursor_only_no_action")
