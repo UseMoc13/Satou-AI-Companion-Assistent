@@ -29,6 +29,7 @@ SCROLL_WINDOW_MS = 60_000
 
 _BUTTON_ACTIONS = frozenset((
     "left_click", "right_click", "left_hold", "right_hold",
+    "middle_click",
 ))
 _SCROLL_ACTIONS = frozenset((
     "scroll_universal", "scroll_up", "scroll_down",
@@ -295,7 +296,13 @@ class MappedGestureGate(ThreeGestureGate):
             if (rule.move_cursor and self.last_motion_ts is not None and
                     timestamp_ms - self.last_motion_ts < HOVER_SETTLE_MS):
                 return self._result("waiting", "mapped_hover_settle")
-            side = "left" if rule.action.startswith("left_") else "right"
+            side = ("middle" if rule.action == "middle_click" else
+                    "left" if rule.action.startswith("left_") else "right")
+            # Middle click is a bounded wheel-button TAP only; reject any
+            # non-trigger/hold runtime state even if a fake snapshot bypasses
+            # the strict pre-consent parser.
+            if side == "middle" and (not rule.trigger or rule.hold):
+                return self._halt("invalid_mapping_action")
             if not self._button_budget.available(timestamp_ms):
                 # Must re-arm even after the rolling window refills.
                 # This prevents a delayed CLICK while the same pose is held.
@@ -316,7 +323,7 @@ class MappedGestureGate(ThreeGestureGate):
                     return self._halt("button_budget_desync")
                 if side == "left":
                     self.left_clicks += 1
-                else:
+                elif side == "right":
                     self.right_clicks += 1
                 return self._result("triggered", "mapped_" + side + "_click")
 
