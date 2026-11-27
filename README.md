@@ -5,6 +5,27 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.3a — Runtime Gesture Mapping mouse/scroll opt-in (WINDOWS QA PENDING)
+
+**Branch terbaru:** `feature/c16-g19-3a-mapping-runtime-optin-mouse`. Pada G19.2.5 owner telah membuktikan **743/0 desktop smoke**, **729/729 Python**, .NET build SUCCESS, Capri Voice F9-ready, tetapi pengaturan mapping baru belum berpengaruh pada gesture karena masih draft-only. G19.3a mulai menghubungkan ke G14 runtime dengan **opt-in default OFF**.
+
+**Cara menerapkan:** Capri Settings → CAPRI AVATAR → **Gesture Mapping**: pilih pose, aksi mouse/scroll yang didukung, Trigger/Hold, timing dan centang **Aktifkan G19.3 pada sesi berikutnya** lalu **SIMPAN**. STOP sesi gesture lama jika masih hidup. Di **Gesture Control**, ketik izin manual **`IZINKAN KONTROL GESTUR DESKTOP G15`** untuk setiap sesi dan Start. Snapshot mapping kini dikirim sekali melalui argumen proses, divalidasi sebelum izin/camera, dan diterapkan pada sesi itu saja. Menyimpan tanpa Start tidak menjalankan OS input. UI status membedakan `MAPPING G19.3` vs `Gesture G15`. Jika checkbox OFF, runtime G15 lama dan seluruh preferensi lama tidak berubah. **Restart aplikasi tidak diperlukan; mulai ulang sesi gesture dengan izin diperlukan.**
+
+**Batas G19.3a:** cursor/release, klik kiri/kanan, tahan kiri/kanan, scroll 4 arah/atas/bawah memakai metode terbatasi G14. Aksi **middle click, drag ID, Mic, keyboard slots, forward/backward** tetap draft dan tidak bisa dipilih sebagai aksi yang aktif pada runtime. Boleh disimpan hanya jika baris pose terkait tidak `Enabled`. Batas 12 aksi tombol/sesi, hold maksimum 15 detik, batas scroll 100 command, no-hand/open palm release, F12/STOP, manual takeover dan permission tetap berlaku. Snapshot per sesi tidak bisa diubah diam-diam saat sedang Hold. Pose tambahan perlu kalibrasi kamera nyata; belum dianggap lulus.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-3a-mapping-runtime-optin-mouse
+python -m unittest discover -s tests -p "test_c16_g193_mapping_runtime_optin.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+.\Start-Capri-Full.cmd
+```
+
+**Target, bukan hasil terverifikasi Windows:** G19.3a focused **27/27**, curated **756/756**, .NET smoke **753/0**, desktop build PASS. Native F12/trigger/hold/scroll acceptance tetap penting. [G19.3a QA terperinci](docs/C16_G193A_RUNTIME_MAPPING_MOUSE_OPTIN_QA_20261127.md).
+
 ## Capri G19.2.5 — Checkbox Trigger / Hold per pose (WINDOWS QA PENDING)
 
 **Branch terbaru:** `feature/c16-g19-2-5-trigger-hold-mode-checkboxes`. Parent G19.2.4.2 sudah diuji owner: **734/0 desktop smoke**, **729/729 Python offline**, desktop .NET build SUCCESS (CS0649 lama), Voice F9-ready. Pengguna melaporkan dropdown sudah tampak aman.
