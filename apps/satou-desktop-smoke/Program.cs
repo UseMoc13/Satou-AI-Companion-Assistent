@@ -4437,6 +4437,37 @@ try
                "[C16-G176] phase=lock_denied") == "lock_denied",
         "G17.7 ignores freeform child stdout and only keeps exact stages");
 
+    // G17.8: native imports now happen only AFTER typed G15 consent,
+    // but BEFORE a STOP thread or Windows desktop input lease exists.
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=preloading_opencv") ==
+           "STARTING · Memuat OpenCV sebelum input lock",
+        "G17.8 native OpenCV preload stage visible before G15 input lock");
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=opencv_preloaded") ==
+           "STARTING · OpenCV sudah dimuat" &&
+           CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=preloading_mediapipe") ==
+           "STARTING · Memuat MediaPipe sebelum input lock",
+        "G17.8 transition from completed CV2 preload to MediaPipe");
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=mediapipe_preloaded") ==
+           "STARTING · MediaPipe sudah dimuat" &&
+           CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=dependencies_preloaded") ==
+           "STARTING · Dependensi lokal siap; memasang pengaman G15",
+        "G17.8 fully loaded libraries precede G15 listener + lock");
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=stop_listener_ready") ==
+           "STARTING · Pengaman STOP aktif",
+        "G17.8 user-visible STOP listener is activated after preload");
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=preload_failed") ==
+           "STARTING · Gagal memuat dependensi lokal" &&
+           CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=preloading_opencv; PRIVATE") == null,
+        "G17.8 preloader failure and private stdout are sanitized");
+
     Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
