@@ -1229,6 +1229,13 @@ def main():
                             ("gui_voice_control", (ident, action, feed))
                         )
                     )
+                    # Process identity is created by managed Capri desktop,
+                    # not inferred from camera stdout or a gesture pose.
+                    feed.bind_gesture_session_callback(
+                        lambda event: engine.events.put(
+                            ("gui_gesture_session", (event, feed))
+                        )
+                    )
                     feed.bind_voice_confirmation_callback(
                         lambda ident, action, text: engine.events.put(
                             ("gui_voice_confirmation", (ident, action, text, feed))
