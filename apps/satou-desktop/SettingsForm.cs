@@ -467,6 +467,11 @@ internal sealed class SettingsForm : Form
         Action<string>? expandNavigationGroup = null;
         void SelectPage(int index)
         {
+            // G21.1.2: the custom ToolStrip popup is a separate native
+            // window, unaffected by hiding its parent Settings page.
+            // Explicitly cancel it BEFORE switching pages so it cannot
+            // remain over Teleport FX, Voice or any other page.
+            mappingPopupSession.CloseAll();
             for (int i = 0; i < pages.Count; i++)
             {
                 var item = pages[i];
@@ -640,6 +645,10 @@ internal sealed class SettingsForm : Form
         SelectPage(0);
         Activated += (_, _) => refreshChatEditor?.Invoke();
         InitializeDropdownFocusGuard();
+        VisibleChanged += (_, _) => {
+            if (!Visible) mappingPopupSession.CloseAll();
+        };
+        FormClosing += (_, _) => mappingPopupSession.CloseAll();
     }
 
     internal void ShowGestureControlPage()
@@ -1966,6 +1975,9 @@ internal sealed class SettingsForm : Form
     // G21.1.1: shared pure policy is linked by desktop and smoke. Avoid
     // constructing a 4,000-line SettingsForm just to test the z-order guard.
     private readonly CapriSettingsDropdownFocusGate dropdownFocus = new();
+    // Exactly one custom native ToolStripDropDown may be active per Settings.
+    // The shared session gate also cancels pending opens on navigation.
+    private readonly CapriMappingPopupSessionGate mappingPopupSession = new();
 
     // G21.1: do not let Capri's independent topmost HWND reassert over
     // an open native ComboBox list or custom Gesture Mapping popup.
@@ -1976,6 +1988,9 @@ internal sealed class SettingsForm : Form
         if (root is ComboBox box) {
             bool open = false;
             box.DropDown += (_, _) => {
+                // A native ComboBox list must never coexist with an older
+                // mapping popup from another page or picker.
+                mappingPopupSession.CloseAll();
                 if (!open) {
                     open = true;
                     dropdownFocus.NativeOpened(box);
@@ -2065,6 +2080,7 @@ internal sealed class SettingsForm : Form
         private Action<ToolStripDropDownCloseReason>? requestActiveClose;
         private readonly System.Threading.SynchronizationContext? popupUiContext;
         private readonly Action<bool> popupVisibility;
+        private readonly CapriMappingPopupSessionGate popupSession;
         private int selectedIndex;
 
         internal event EventHandler? SelectedIndexChanged;
@@ -2088,7 +2104,8 @@ internal sealed class SettingsForm : Form
 
         internal CapriMappingPopupChoice(
             string[] items, int initial, SettingsVisualTheme theme,
-            Action<bool> popupVisibility)
+            Action<bool> popupVisibility,
+            CapriMappingPopupSessionGate popupSession)
         {
             if (items is null || items.Length == 0 ||
                 initial < 0 || initial >= items.Length)
@@ -2096,6 +2113,8 @@ internal sealed class SettingsForm : Form
             popupVisibility = popupVisibility ??
                 throw new ArgumentNullException(nameof(popupVisibility));
             this.popupVisibility = popupVisibility;
+            this.popupSession = popupSession ??
+                throw new ArgumentNullException(nameof(popupSession));
             options = (string[])items.Clone();
             // Capture the WinForms UI context before any popup may outlive
             // its Settings picker during a close/Dispose operation.
@@ -2314,6 +2333,10 @@ internal sealed class SettingsForm : Form
                     activePopup = null;
                     requestActiveClose = null;
                 }
+                // The old window is *actually* closed now; only then may
+                // a waiting picker schedule its new list. A page switch
+                // cleared pendingOpen before reaching this Closed event.
+                popupSession.Closed(this);
                 // NEVER Dispose synchronously in Closed: WinForms still
                 // refers to its HWND inside ModalMenuFilter.SetVisibleCore.
                 // This exact re-entrant disposal caused ObjectDisposedException.
@@ -2321,10 +2344,27 @@ internal sealed class SettingsForm : Form
                     if (!popup.IsDisposed) popup.Dispose();
                 });
             };
+            // Do not Show a second native popup before the previous one's
+            // Closed event. Dispose never-shown candidates immediately;
+            // historical WinForms reentrancy applies only to shown menus.
+            if (!popupSession.TryBegin(
+                    this,
+                    () => requestActiveClose?.Invoke(
+                        ToolStripDropDownCloseReason.CloseCalled),
+                    () => PostPopupWork(() => {
+                        if (!IsDisposed && Visible && Enabled &&
+                            FindForm() is { Visible: true })
+                            OpenMappingPopup();
+                    }))) {
+                activePopup = null;
+                requestActiveClose = null;
+                popup.Dispose();
+                return;
+            }
             // Show as owner-related TOP-LEVEL popup at clamped screen
             // coordinates. It can open above when the screen is short.
-            popup.Show(this, PointToClient(popupBounds.Location));
             popupVisibility(true);
+            popup.Show(this, PointToClient(popupBounds.Location));
             Application.AddMessageFilter(outsideFilter);
             if (settingsOwner != null) {
                 settingsOwner.VisibleChanged += OwnerHidden;
@@ -2358,7 +2398,8 @@ internal sealed class SettingsForm : Form
     private CapriMappingPopupChoice MakeMappingChoice(
         string[] labels, int selected) =>
         new(labels, selected, theme,
-            visible => dropdownFocus.SetMappingVisible(visible));
+            visible => dropdownFocus.SetMappingVisible(visible),
+            mappingPopupSession);
 
     private Control SettingRow(string label, string detail, Control editor, int height = 64)
     {
