@@ -67,7 +67,7 @@ class OwnerLoopWiringTests(unittest.TestCase):
             stops.append(discard)
             voice._stream = None
             voice.phase = VoicePhase.IDLE if discard else VoicePhase.PROCESSING
-        with patch.object(voice, "_start_recording", side_effect=start), \\
+        with patch.object(voice, "_start_recording", side_effect=start), \
              patch.object(voice, "_stop_recording", side_effect=stop):
             # Adapter callbacks capture a bound method at construction.
             voice._gesture_mic_adapter._start = voice._start_recording
@@ -87,7 +87,7 @@ class OwnerLoopWiringTests(unittest.TestCase):
         voice._gesture_mic_adapter.enable(True, True)
         voice.phase = VoicePhase.RECORDING
         voice._stream = SimpleNamespace(active=True)
-        with patch.object(voice, "_start_recording") as start, \\
+        with patch.object(voice, "_start_recording") as start, \
              patch.object(voice, "_stop_recording") as stop:
             voice._handle("gesture_mic_owner_internal",
                           (voice._gesture_mic_owner_key, "begin", begin_args()))
