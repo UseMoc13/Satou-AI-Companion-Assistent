@@ -4350,6 +4350,22 @@ try
            == null,
         "G19.5 malformed or impossible camera metrics never enter UI");
     Verify(CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=26 infer_ms=16 preview_ms=0 mode=minimized read_ms=19 read_peak_ms=65 drops=48")
+           is string freshPerf && freshPerf.Contains("Frame drop 48") &&
+           freshPerf.Contains("Kamera 19ms") &&
+           freshPerf.Contains("(minimized)"),
+        "G19.6 Capri UI parses bounded freshest-frame overwrite counts");
+    Verify(CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=26 infer_ms=16 preview_ms=0 mode=shown read_ms=15 read_peak_ms=65 drops=9999999")
+           == null &&
+           CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=26 infer_ms=16 preview_ms=0 mode=shown drops=10")
+           == null &&
+           CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=26 infer_ms=16 preview_ms=0 mode=shown read_ms=15 read_peak_ms=65 drops=-2")
+           == null,
+        "G19.6 camera status rejects unbounded, incomplete and negative drop counters");
+    Verify(CapriGestureProcess.ParsePerformanceStatus(
                "[C16-G194] perf fps=999 infer_ms=0 preview_ms=0 mode=shown")
            == null &&
            CapriGestureProcess.ParsePerformanceStatus(
