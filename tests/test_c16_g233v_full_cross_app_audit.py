@@ -64,12 +64,13 @@ class CrossApplicationLifecycleTests(unittest.TestCase):
     def test_invalid_cursor_readback_remains_fatal(self):
         cur, gate = self.build()
         self.prepare_move(gate)
-        cur.xy = (99999, 200)
-        with patch.object(cur, "move", return_value=True):
-            # The _move entry check fails immediately for physical
-            # takeover; the helper never permits invalid positions.
-            result = gate._cursor_output_failure(
-                "cursor_postcheck_failed")
+        def invalid_readback(_x, _y):
+            cur.xy = (99999, 200)
+            return True
+        with patch.object(cur, "move", side_effect=invalid_readback):
+            problem = gate._move((0.8, 0.5), 200)
+        self.assertEqual(problem, "cursor_postcheck_failed")
+        result = gate._cursor_output_failure(problem)
         self.assertEqual(result.state, "stopped")
         self.assertTrue(gate.finished)
 
