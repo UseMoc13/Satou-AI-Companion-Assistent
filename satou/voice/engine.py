@@ -67,6 +67,8 @@ class VoiceEngine:
         from satou.voice.gesture_mic_engine_adapter_g233b import RecorderBoundMicAdapter
         from satou.desktop_bridge.gesture_session_g233i import ManagedGestureSessionGuard
         self._managed_gesture_session = ManagedGestureSessionGuard()
+        self._gesture_mic_seen_signals: set[str] = set()
+        self._gesture_mic_started_ms: int | None = None
         self._gesture_mic_owner_key = object()
         self._gesture_mic_adapter = RecorderBoundMicAdapter(
             phase=lambda: self.phase.value,
@@ -1616,6 +1618,10 @@ class VoiceEngine:
                     # A failed close remains blocked and owned in the
                     # recorder adapter; the GUI session is no longer live.
                     self._managed_gesture_session.session_id = None
+                    self._managed_gesture_session.mic_allowed = False
+                    self._managed_gesture_session.hold_pose = ""
+                    self._gesture_mic_adapter.disable()
+                    self._gesture_mic_started_ms = None
             return True
         if action == "gui_gesture_session":
             if (type(payload) is tuple and len(payload) == 2 and
@@ -1629,9 +1635,65 @@ class VoiceEngine:
                     # Only the trusted managed desktop parent may announce
                     # its process lifetime. This never enables recording.
                     status = self._managed_gesture_session.handle(event)
-                    if status == "exit":
+                    if status == "start":
+                        self._gesture_mic_seen_signals.clear()
+                        if (event.mic_allowed and self._voice_ready and
+                                getattr(self.settings, "character_id", "") == "capri"):
+                            # Independent camera and mic opt-ins were both
+                            # explicitly granted in the local Capri GUI.
+                            self._gesture_mic_adapter.enable(True, True)
+                    elif status == "exit":
                         self._gesture_mic_adapter.cancel_owned(
                             session_id=event.session_id)
+                        self._gesture_mic_adapter.disable()
+                        self._gesture_mic_started_ms = None
+            return True
+        if action == "gui_gesture_mic_signal":
+            if (type(payload) is not tuple or len(payload) != 2 or
+                    payload[1] is not self._visual_feed or
+                    self._visual_feed is None):
+                return True
+            from satou.desktop_bridge.gesture_session_g233i import (
+                ManagedGestureMicSignal,
+            )
+            signal = payload[0]
+            managed = self._managed_gesture_session
+            if (not isinstance(signal, ManagedGestureMicSignal) or
+                    not managed.mic_allowed or managed.session_id is None or
+                    signal.session_id != managed.session_id or
+                    not self._voice_ready or
+                    getattr(self.settings, "character_id", "") != "capri" or
+                    signal.request_id in self._gesture_mic_seen_signals or
+                    len(self._gesture_mic_seen_signals) >= 128):
+                return True
+            self._gesture_mic_seen_signals.add(signal.request_id)
+            now_ms = int(time.monotonic() * 1000)
+            adapter = self._gesture_mic_adapter
+            if signal.action == "hold":
+                if (self._terminal_editing or
+                        self._pending_transcript is not None or
+                        self._pending_correction is not None or
+                        (self._worker is not None and self._worker.is_alive())):
+                    return True
+                ack = adapter.begin(
+                    session_id=signal.session_id,
+                    request_id=signal.request_id, now_ms=now_ms,
+                    pose_stable_ms=300, exact_hold_only=True,
+                    managed_capri=True, voice_ready=self._voice_ready,
+                    bridge_connected=True)
+                if ack is not None:
+                    self._gesture_mic_started_ms = now_ms
+            elif signal.action == "release":
+                result = adapter.finish(
+                    session_id=signal.session_id,
+                    request_id=signal.request_id, now_ms=now_ms,
+                    pose_released=True, emergency_stop=False,
+                    bridge_connected=True)
+                if result is not None:
+                    self._gesture_mic_started_ms = None
+            elif signal.action == "cancel":
+                adapter.cancel_owned(session_id=signal.session_id)
+                self._gesture_mic_started_ms = None
             return True
         if action == "gesture_runtime_exit_internal":
             # Only the trusted local parent, on this owner loop, may supply
@@ -2261,6 +2323,13 @@ class VoiceEngine:
                     if not self._handle(action, payload):
                         break
                 except queue.Empty:
+                    # Hard 20s cap for a gesture-owned recorder, even if
+                    # the pose or camera process stops reporting edges.
+                    started = self._gesture_mic_started_ms
+                    if (started is not None and
+                            int(time.monotonic()*1000) - started >= 20000):
+                        self._cancel_gesture_owned()
+                        self._gesture_mic_started_ms = None
                     # Guarantee expiry even if a stalled audio driver stops
                     # calling PortAudio: never keep GUI Mic open indefinitely.
                     policy = self._mic_silence_policy
