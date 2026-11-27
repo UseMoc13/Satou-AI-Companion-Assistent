@@ -5,6 +5,27 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.1 — Hand Visualizer Night City + deadzone jempol 60–140% (WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g19-1-deadzone-hand-visual` dari G17.8.1. **Owner Windows G17.8.1:** focused Python **10/10 PASS**, gesture offline **692/692 PASS** (camera OFF/cursor moves 0/cloud OFF); startup gesture nyata telah dilaporkan berjalan. Smoke **691/0** dan .NET build pada G17.8 juga PASS (warning CS0649 lama). Owner meminta pengujian detail scroll/klik/drag **setelah pose/action mapping kustom tersedia**; uji F12/Stop/release tetap wajib sebelum release.
+
+**Fitur baru:** Settings → CAPRI AVATAR → Gesture Control sekarang menyediakan deadzone **jempol terlipat di telapak** yang dapat diubah **60–140%** (default **100%**) serta **visualisasi tangan statis Night City** dan area sian yang berubah langsung ketika persen dipilih. Rumus poligon visual menggunakan rasio area dari Python classifier dan overlay preview lokal, tetapi gambar di Settings **BUKAN live webcam** dan dapat dilihat dengan kamera OFF. Simpan preferensi **tidak** meminta izin atau mengaktifkan kamera; nilai baru dipakai saat sesi G15 berikutnya dengan persetujuan manual. Ini berbeda dengan deadzone jitter/pergerakan cursor yang belum diubah. Pose/action mapping, ON/OFF/posisi/ukuran kamera preview, slash popup dan `Mulai Gesture` masih tahap selanjutnya.
+
+**Pengujian khusus G19.1 (target, belum diverifikasi di Windows):**
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-1-deadzone-hand-visual
+
+python -m unittest discover -s tests -p "test_c16_g191_deadzone_visual_contract.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+```
+
+**Expected:** **10/10** focused, **702/702** offline, **697/697** smoke, build succeeds. Jika PASS, jalankan `.\\Start-Capri-Full.cmd` dan buka Settings saja (Gesture tetap OFF); ubah deadzone 60 → 100 → 140, periksa gambar tangan dan area sian mengecil/membesar, klik Simpan dan buka ulang. Tidak perlu membuka kamera atau mengetes scroll pada tahap ini. Detail QA [G19.1](docs/C16_G191_DEADZONE_HAND_VISUAL_QA_20261127.md) · [Progress Tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md).
+
 ## Capri G17.8.1 — Owner gesture startup WORKING; perbaikan empat error tes Python
 
 **Branch terbaru:** `feature/c16-g17-8-1-qa-stability-checkpoint` dari `feature/c16-g17-8-prelock-native-import`. Pada **27 November 2026**, owner menyatakan **`saya test sudah bisa berjalan gesturnya`** setelah mencoba G17.8. **Pertahankan perubahan startup G17.8** (impor cv2 dan MediaPipe sesudah izin G15, sebelum thread STOP/input lock); belum ada alasan untuk kembali ke G17.7. Screenshot terbaru masih menampilkan hasil **diagnosis G17.7 lama** yang timeout; log terminal tidak memuat hasil terperinci sesi gesture nyata. Karena itu: **Start berhasil menurut owner**, sementara penerimaan cursor/scroll/F12/release belum didokumentasikan.
