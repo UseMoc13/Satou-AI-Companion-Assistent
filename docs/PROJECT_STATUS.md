@@ -1,3 +1,13 @@
+## C16-G17.4 — Combined-import startup isolation (2026-11-27 WIB; CODE COMMITTED, WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g17-4-startup-import-matrix`, base `feature/c16-g17-3-import-hang-diagnostics`. [G17.4 QA](C16_G174_GESTURE_IMPORT_MATRIX_QA_20261127.md), [durable progress tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Owner Windows G17.3 outcomes (now verified):** `test_c16_g172_startup_stop_lifecycle.py` **8/8 PASS**, G17.3 focused **10/10 PASS**, gesture offline **646/646 PASS** with camera OFF/cursor moves zero/cloud OFF; desktop smoke **671 checks/0 failures PASS**; .NET build PASS with known CS0649 warning. Gesture-specific Python 3.12.4 isolated import probe: **cv2=ready, mediapipe=ready**. Full Capri voice launcher reaches F9 ready; owner reports gesture **still cannot start**. No current G17.3 Native Settings startup phase or `stop_at` was provided in this latest log. The earlier combined loading stage at **189 seconds** belongs to the G17.2 attempt. Native G17 remains **BLOCKED**, not accepted, no checkpoint. Legacy Capri `model=gemma3:4b` remains a separate provider-routing issue.
+
+**Code-only G17.4:** add three controlled, timeout-bounded **offline-only** import checks using the actual gesture venv: Python `-I` imports cv2 + mediapipe sequentially, normal Python imports the same pair sequentially, then normal Python loads `satou.control.gesture_runtime_g14` before those imports. Parent reports fixed `ready/timeout/import_failed/launch_failed` and last fixed stage only, no private stdout/frames, no camera, desktop input, Mic or cloud. This isolates whether G17.3 single-isolated imports hid a same-process conflict, `-I` environment difference, or runtime import interaction. **No startup performance cure claimed yet**. New G17.4 tests: **9 mock-only**, curated offline target **655**, desktop smoke remains 671. **G17.4 Windows validation PENDING.** Next run `& ".\\workspace\\.venv-gesture\\Scripts\\python.exe" -m satou.control.gesture_startup_matrix_g174 --offline-matrix` after the offline gates; optionally repeat while managed Capri Voice is ready but **before** any gesture start. Use results to pick the smallest validated repair. No G18–G25 changes yet.
+
+---
+
 ## C16-G17.3 — Isolate import hang, fix G17.2 offline discovery (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Current implementation branch:** `feature/c16-g17-3-import-hang-diagnostics` based on `feature/c16-g17-2-startup-stop-lifecycle`, G16/G17.1 preserved. [G17.3 exact test plan](C16_G173_DEPENDENCY_IMPORT_HANG_QA_20261127.md), [durable progress tracker](C16_GESTURE_PROGRESS_TRACKER.md).
