@@ -41,6 +41,9 @@ internal sealed record CapriGesturePoseMapping(
         // An enabled draft must have at least one mode selected. When
         // disabled, both can be unchecked while the user is editing.
         (!Enabled || TriggerEnabled || HoldEnabled) &&
+        // G22.1: navigation is a single XBUTTON tap, never hold/drag.
+        (!Enabled || ActionId is not ("forward" or "backward") ||
+         (TriggerEnabled && !HoldEnabled && !MoveCursor)) &&
         // Scroll must never implicitly move a cursor, even in a future
         // action dispatcher: reject contradictory drafts today.
         (ActionId is not ("scroll_universal" or "scroll_up" or "scroll_down")
@@ -69,7 +72,8 @@ internal sealed record CapriGestureMappingPreferences(
     internal static readonly string[] RuntimeActionIds = {
         "none", "cursor_move", "pause_release", "left_click",
         "right_click", "left_hold", "right_hold", "drag", "middle_click",
-        "scroll_universal", "scroll_up", "scroll_down"
+        "scroll_universal", "scroll_up", "scroll_down",
+        "forward", "backward"
     };
 
     public bool RuntimeEnabled { get; init; } = false;
@@ -79,6 +83,8 @@ internal sealed record CapriGestureMappingPreferences(
             (RuntimeActionIds.Contains(row.ActionId, StringComparer.Ordinal) &&
              (row.ActionId != "middle_click" ||
               (row.TriggerEnabled && !row.HoldEnabled)) &&
+             (row.ActionId is not ("forward" or "backward") ||
+              (row.TriggerEnabled && !row.HoldEnabled && !row.MoveCursor)) &&
              // Keep v1 saved *drafts* loadable for editing; only allow
              // ACTIVE drag on the trusted G20.2 session when explicitly
              // Hold-only with pointer movement. Python verifies again.
