@@ -40,6 +40,10 @@ from satou.control.gesture_three_modes_g14 import (
 from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
 from satou.control.gesture_finger_move_gate_g6_3b import _require_gesture
 from satou.control.gesture_windows_input_g14 import GestureWindowsCursor
+from satou.control.gesture_mapping_profile_g193 import (
+    MappingSnapshot, parse_mapping_snapshot,
+)
+from satou.control.gesture_mapping_gate_g193 import MappedGestureGate
 from satou.control.gesture_tuning_g15 import (
     GestureTuning, parse_capri_args, CONSENT as CAPRI_APPROVAL,
 )
@@ -104,7 +108,8 @@ def run_g14(*, control, lease, approved: bool = False,
             speed: str = "fast", model_path: Path | None = None,
             cv2_module=None, mp_module=None, cursor_factory=None,
             clock=time.monotonic, tuning: GestureTuning | None = None,
-            stop_requested=None) -> G14Result:
+            stop_requested=None,
+            mapping: MappingSnapshot | None = None) -> G14Result:
     _require_gesture(control, lease)
     if approved is not True:
         return G14Result("blocked", "explicit_approval_required")
@@ -113,6 +118,9 @@ def run_g14(*, control, lease, approved: bool = False,
     if tuning is not None and (
             not isinstance(tuning, GestureTuning) or tuning.speed != speed):
         return G14Result("blocked", "invalid_gesture_tuning")
+    if mapping is not None and (
+            not isinstance(mapping, MappingSnapshot) or tuning is None):
+        return G14Result("blocked", "invalid_mapping_snapshot")
     if stop_requested is not None and stop_requested.is_set():
         return G14Result("stopped", "operator_stop")
     _capri_phase(tuning, "validating_model")
@@ -271,8 +279,11 @@ def run_g14(*, control, lease, approved: bool = False,
                                 if cursor.position() != center:
                                     reason = "cursor_center_unconfirmed"
                                     break
-                                gate = ThreeGestureGate(
-                                    bounds, cursor, speed=speed, tuning=tuning)
+                                gate = (MappedGestureGate(
+                                    bounds, cursor, speed=speed,
+                                    tuning=tuning, mapping=mapping)
+                                    if mapping is not None else ThreeGestureGate(
+                                        bounds, cursor, speed=speed, tuning=tuning))
                                 if tuning is not None:
                                     print("[C16-G15] input_armed", flush=True)
                                 state = "centered_neutral_to_arm"
@@ -309,15 +320,21 @@ def run_g14(*, control, lease, approved: bool = False,
                                     if tuning else 100)
 
                         cv2.putText(
-                            flipped, "G14.4 DESKTOP - F12 STOP",
+                            flipped, ("G19.3 MAPPING - F12 STOP"
+                                     if mapping is not None else
+                                     "G14.4 DESKTOP - F12 STOP"),
                             (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .55,
                             (0, 255, 255), 2)
                         cv2.putText(
-                            flipped, "FIST 4-WAY SCROLL | THUMB+INDEX LEFT | PEACE RIGHT",
+                            flipped, ("MAPPED MOUSE/SCROLL | F12 STOP"
+                                     if mapping is not None else
+                                     "FIST 4-WAY SCROLL | THUMB+INDEX LEFT | PEACE RIGHT"),
                             (12, 55), cv2.FONT_HERSHEY_SIMPLEX, .50,
                             (0, 255, 0), 1)
                         cv2.putText(
-                            flipped, "OPEN PALM PAUSE | OTHER POSES CURSOR ONLY",
+                            flipped, ("OPEN PALM RELEASE | RESET BEFORE ACTION"
+                                     if mapping is not None else
+                                     "OPEN PALM PAUSE | OTHER POSES CURSOR ONLY"),
                             (12, 80), cv2.FONT_HERSHEY_SIMPLEX, .48,
                             (255, 255, 255), 1)
                         cv2.putText(
@@ -424,8 +441,20 @@ def main(argv=None) -> int:
         ("--three-gesture-fast",): "fast",
         ("--three-gesture-balanced",): "balanced",
     }
-    tuning = (parse_capri_args(args) if args and
-              args[0] == "--capri-gesture-g15" else None)
+    # Explicit opt-in suffix is only accepted after Capri's exact G15
+    # positional tuning. No user-supplied path and no mid-session reload.
+    raw_args = args
+    mapping = None
+    if (args and args[0] == "--capri-gesture-g15"
+            and len(args) in (12, 13)
+            and args[-2] == "--mapping-g193"):
+        raw_args = args[:-2]
+        mapping = parse_mapping_snapshot(args[-1])
+        if mapping is None:
+            print("[C16-G193] invalid mapping snapshot; camera=OFF; input=OFF.")
+            return 2
+    tuning = (parse_capri_args(raw_args) if raw_args and
+              raw_args[0] == "--capri-gesture-g15" else None)
     if args and args[0] == "--capri-gesture-g15" and tuning is None:
         print("[C16-G15] invalid UI settings; camera=OFF; mouse=OFF.")
         return 2
@@ -436,6 +465,11 @@ def main(argv=None) -> int:
         print("[C16-G14] Camera=OFF; desktop input=OFF.")
         return 2
     print("[C16-G14] PERINGATAN: aksi NYATA terhadap Windows.")
+    if mapping is not None:
+        print("[C16-G193] Opt-in mapping mouse/scroll: profile snapshot "
+              "locked to this session; F12/STOP releases mouse; "
+              "keyboard/mic/forward/backward=BLOCKED; cloud=OFF.",
+              flush=True)
     print("[C16-G14.4] FIST=SCROLL atas/bawah/kiri/kanan, cursor tetap diam.")
     print("[C16-G14.4] Scroll lebih mudah dipicu, 2 wheel notch/tick; "
           "horizontal tergantung aplikasi.")
@@ -525,7 +559,8 @@ def main(argv=None) -> int:
             return run_g14(
                 control=owner, lease=lease, approved=True, speed=speed,
                 tuning=tuning, stop_requested=stop_event,
-                cv2_module=preloaded[0], mp_module=preloaded[1])
+                cv2_module=preloaded[0], mp_module=preloaded[1],
+                mapping=mapping)
         finally:
             if owner.fail_closed() is NextStep.STOP_OLD:
                 owner.acknowledge_stopped(ControlMode.GESTURE)
