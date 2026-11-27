@@ -4406,6 +4406,37 @@ try
            g176Info.ArgumentList[3] == "--offline-launch-parity",
         "G17.6 uses the same local gesture venv/redirected pipe without real input");
 
+    // G17.7: The G176 doctor passed in real Capri, but G15 still stalls.
+    // The next probe must include the STOP listener and cooperative input
+    // lock WITHOUT any camera, microphone or synthetic desktop input.
+    Verify(CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=stop_listener_ready") ==
+           "DIAG · Thread STOP siap" &&
+           CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=input_lock_acquired") ==
+           "DIAG · Lock input Windows diperoleh",
+        "G17.7 fixed G15 stop-listener and input-lock stages");
+    Verify(CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=lock_denied") ==
+           "DIAG · Lock input tidak tersedia" &&
+           CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=operator_stop") ==
+           "DIAG · Pembatalan terdeteksi",
+        "G17.7 denied input lock and STOP fail closed");
+    var g177Info = CapriGestureStartupDoctor.BuildStartInfo(
+        @"C:\FakeCapriRepo", g15Parity: true);
+    Verify(g177Info.ArgumentList.Count == 4 &&
+           g177Info.ArgumentList[3] == "--offline-g15-lock-parity" &&
+           g177Info.RedirectStandardInput &&
+           g177Info.RedirectStandardOutput &&
+           g177Info.UseShellExecute == false,
+        "G17.7 no-camera G15 parity uses same redirected child protocol");
+    Verify(CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=input_lock_acquired SECRET") == null &&
+           CapriGestureStartupDoctor.StageName(
+               "[C16-G176] phase=lock_denied") == "lock_denied",
+        "G17.7 ignores freeform child stdout and only keeps exact stages");
+
     Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
