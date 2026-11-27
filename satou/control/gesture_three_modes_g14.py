@@ -217,6 +217,37 @@ class ThreeGestureGate:
             return "manual_pointer_takeover"
         return None
 
+    def resume_after_external_pointer(self, timestamp_ms: int) -> bool:
+        """Re-arm after a physical mouse handoff without ending a Capri session.
+
+        A trusted runtime invokes this ONLY after ALL physical buttons are
+        released. Never suppress F12, invalid cursor readings, lease expiry,
+        failed synthetic UP, or an actual camera fault.
+        """
+        if (self.finished or type(timestamp_ms) is not int or
+                timestamp_ms < 0 or self.cursor.f12_pressed() or
+                self.cursor.buttons_pressed()):
+            return False
+        if not self._release():
+            return False
+        position = self.cursor.position()
+        if (type(position) is not tuple or len(position) != 2 or
+                any(type(v) is not int for v in position) or
+                not self._inside(self.bounds, position)):
+            return False
+        self.expected = position
+        self.last_ts = timestamp_ms - 1
+        self.ready = False
+        self.neutral_since = None
+        self.pose_authorized = False
+        self.pose_since = None
+        self.hold_since = None
+        self.hold_button = None
+        self.action_done = False
+        self._reset_motion()
+        self._reset_scroll()
+        return True
+
     def _checked_action(self, method: str):
         reason = self._input_safe()
         if reason is not None:
