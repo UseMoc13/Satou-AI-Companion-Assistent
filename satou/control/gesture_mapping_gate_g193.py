@@ -80,10 +80,14 @@ class MappedGestureGate(ThreeGestureGate):
         # no permanent session lockout, requires neutral rearm to retry.
         self._drag_budget = SlidingActionBudget(
             limit=(tuning.drag_action_limit if tuning is not None
-                   else MAX_DRAGS), window_ms=BUTTON_WINDOW_MS)
+                   else MAX_DRAGS),
+            window_ms=(tuning.drag_rate_window_seconds * 1000
+                       if tuning is not None else BUTTON_WINDOW_MS))
         self._scroll_budget = SlidingActionBudget(
             limit=(tuning.scroll_action_limit if tuning is not None
-                   else SCROLL_MAX_PER_SESSION), window_ms=SCROLL_WINDOW_MS)
+                   else SCROLL_MAX_PER_SESSION),
+            window_ms=(tuning.scroll_rate_window_seconds * 1000
+                       if tuning is not None else SCROLL_WINDOW_MS))
         self.navs = 0  # G22.1: successful XBUTTON navigation count only
 
     def _scroll_capacity_available(self, timestamp_ms: int) -> bool:
@@ -135,6 +139,8 @@ class MappedGestureGate(ThreeGestureGate):
         button_wait = self._button_budget.retry_after_ms(now_ms)
         scroll_wait = self._scroll_budget.retry_after_ms(now_ms)
         window_s = self._button_budget.window_ms // 1000
+        drag_s = self._drag_budget.window_ms // 1000
+        scroll_s = self._scroll_budget.window_ms // 1000
         # A successful Trigger-only pose does not request more input on
         # subsequent frames. Do NOT call it rate-limited for holding still.
         if (pose == self.pose and active is not None and active.enabled
@@ -151,7 +157,7 @@ class MappedGestureGate(ThreeGestureGate):
             return ("REARM READY | " + (self._extra_rearm_label() or "CURSOR")
                     if self.ready else "CURSOR MOVE | REARM HOLD 150ms")
         if kind in _SCROLL_ACTIONS:
-            return (f"SCROLL RATE {self._scroll_budget.limit}/60s wait {(scroll_wait + 999)//1000}s"
+            return (f"SCROLL RATE {self._scroll_budget.limit}/{scroll_s}s wait {(scroll_wait + 999)//1000}s"
                     if scroll_wait else "SCROLL READY")
         if kind in _NAV_ACTIONS:
             return (f"NAV RATE {self._button_budget.limit}/{window_s}s wait {(button_wait + 999)//1000}s"
@@ -159,7 +165,7 @@ class MappedGestureGate(ThreeGestureGate):
                     f"NAV READY {self._button_budget.in_window}/{self._button_budget.limit} ({window_s}s)")
         if kind in _BUTTON_ACTIONS:
             if kind == "drag" and drag_wait:
-                return f"DRAG RATE {self._drag_budget.limit}/30s wait {(drag_wait + 999)//1000}s"
+                return f"DRAG RATE {self._drag_budget.limit}/{drag_s}s wait {(drag_wait + 999)//1000}s"
             return (f"CLICK RATE {self._button_budget.limit}/{window_s}s wait {(button_wait + 999)//1000}s"
                     if button_wait else
                     f"CLICK READY {self._button_budget.in_window}/{self._button_budget.limit} ({window_s}s)")
@@ -168,12 +174,12 @@ class MappedGestureGate(ThreeGestureGate):
         # pose-specific preview for disabled/neutral gestures.
         if pose is None:
             if drag_wait:
-                return f"DRAG RATE {self._drag_budget.limit}/30s wait {(drag_wait + 999)//1000}s"
+                return f"DRAG RATE {self._drag_budget.limit}/{drag_s}s wait {(drag_wait + 999)//1000}s"
             if button_wait:
                 return (f"CLICK RATE {self._button_budget.limit}/{window_s}s wait "
                         f"{(button_wait + 999)//1000}s")
             if scroll_wait:
-                return f"SCROLL RATE {self._scroll_budget.limit}/60s wait {(scroll_wait + 999)//1000}s"
+                return f"SCROLL RATE {self._scroll_budget.limit}/{scroll_s}s wait {(scroll_wait + 999)//1000}s"
             return "CLICK/SCROLL READY"
         return "GESTURE READY | OPEN PALM TO ARM"
 
@@ -267,17 +273,18 @@ class MappedGestureGate(ThreeGestureGate):
                 min(rule.max_hold_ms, SCROLL_MAX_CONTINUOUS_MS)):
             self._hold_lockout = True
             return "scroll_hold_cap"
-        if not self._scroll_capacity_available(ts):
-            # Limit reached: NEVER auto-resume wheel injection just because
-            # time passes while the same pose is still held in front of camera.
-            # Require a fresh open-palm/cursor-only neutral rearm.
-            self.pose_authorized = False
-            return "mapped_scroll_rate_limit"
         if (self.scroll_last_ms is not None and
                 ts - self.scroll_last_ms < max(85, rule.repeat_ms)):
             return None
         if rule.action == "scroll_universal":
+            # Hand offset/axis determine whether scroll is due.
+            # An idle hand does not produce a limit error merely because
+            # the budget is full.
             return self._scroll(palm, ts)
+        if not self._scroll_capacity_available(ts):
+            # Fixed-direction scroll: quota only checked when due.
+            self.pose_authorized = False
+            return "mapped_scroll_rate_limit"
         reason = self._input_safe()
         if reason:
             return reason
