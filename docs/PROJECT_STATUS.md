@@ -1,3 +1,11 @@
+## C16-G19.5.1 — Cursor micro-jitter stability hotfix (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Active continuation branch:** `feature/c16-g19-5-1-cursor-microjitter-stability` from G19.5. [G19.5.1 QA](C16_G1951_CURSOR_MICROJITTER_STABILITY_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Owner G19.5 actual Windows evidence:** G14.1 focused **19/19 PASS**, G19.5 focused **8/8 PASS**, .NET build SUCCESS with old CS0649, desktop smoke **769/0 PASS**, Capri Voice F9-ready. Curated G9 **FAILED at G14.2 `test_jitter_below_deadzone_does_not_move` (28 tests observed, 1 failure)**, hence **797/797 NOT verified**. Initial cursor landmark offset of -0.001 followed by +/-0.001 at sparse 100ms frames still exceeded 0.0012 motion deadzone with prior G19.5 EMA alpha cap 0.45. G19.5.1 reduces only micro-noise alpha cap to 0.28 while retaining purposeful slow movement and larger-motion frame-time adaptation; 4 new fake-only tests increase curated **target to 801/801**, C# smoke remains 769/0. **Windows regression and native smoothness remain PENDING**; no live FPS/capture-read timeline has been provided to prove camera buffering, caching, or GPU contention. G19.5 native middle-click mapping remains untouched. Protect untracked backups; do not reset or clean.
+
+---
+
 ## C16-G19.5 — Pointer micro-jitter + wheel-button click + camera-read metrics (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Current continuation branch:** `feature/c16-g19-5-jitter-middleclick-camera-diagnostics` from G19.4.1. [QA and detailed retest](C16_G195_CURSOR_JITTER_MIDDLE_MOUSE_READ_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md).
