@@ -104,7 +104,7 @@ class G195MiddleClickTests(unittest.TestCase):
         self.assertEqual(cursor.right_clicks, 0)
         for ts in (1500, 1650, 1800):
             step("open_palm", ts)
-        for ts in (1950, 2150, 2350, 2500):
+        for ts in (1950, 2150, 2350, 2500, 2700):
             step("shaka", ts)
         self.assertEqual(cursor.middle_clicks, 2)
         self.assertEqual(gate._button_budget.in_window, 2)
