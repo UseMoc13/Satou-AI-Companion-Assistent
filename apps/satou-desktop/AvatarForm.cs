@@ -128,7 +128,6 @@ public sealed class AvatarForm : Form
     // visible during capture. Defer any configured recording-time Chat
     // auto-open until recording ends; keyboard F9 keeps its old semantics.
     private bool guiMicCaptureActive;
-    private bool gestureMicAwaitingAck;
     private bool gestureMicListening;
     private long gestureMicBubbleSecond = -1;
     private bool guiMicBubblePending;
@@ -4313,7 +4312,6 @@ public sealed class AvatarForm : Form
         if (action == "hold" && IsHandleCreated && !IsDisposed)
             BeginInvoke((Action)(() => {
                 if (closing || IsDisposed) return;
-                gestureMicAwaitingAck = true;
                 guiMicCaptureActive = true;
                 guiMicBubblePending = true;
                 guiMicQuestionAccepted = false;
@@ -4326,7 +4324,6 @@ public sealed class AvatarForm : Form
         });
         if (!WriteGuiPacket(packet, 512) && IsHandleCreated && !IsDisposed)
             BeginInvoke((Action)(() => {
-                gestureMicAwaitingAck = false;
                 gestureMicListening = false;
                 guiMicCaptureActive = false;
                 guiMicBubblePending = false;
@@ -5000,7 +4997,6 @@ public sealed class AvatarForm : Form
                     if (!closing && !IsDisposed && IsHandleCreated)
                         BeginInvoke((Action)(() => {
                             if (closing || IsDisposed) return;
-                            gestureMicAwaitingAck = false;
                             if (micState == "started" && voicePhase == "recording")
                             {
                                 gestureMicListening = true;
