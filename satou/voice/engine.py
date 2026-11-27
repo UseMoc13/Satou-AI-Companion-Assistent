@@ -1569,9 +1569,13 @@ class VoiceEngine:
         action, args = payload[1:]
         if (action not in ("begin", "finish") or type(args) is not dict):
             return False
-        if action == "begin":
-            return self._gesture_mic_adapter.begin(**args) is not None
-        return self._gesture_mic_adapter.finish(**args) is not None
+        try:
+            if action == "begin":
+                return self._gesture_mic_adapter.begin(**args) is not None
+            return self._gesture_mic_adapter.finish(**args) is not None
+        except (TypeError, ValueError):
+            # Even malformed internal synthetic requests must not crash voice.
+            return False
 
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "gesture_mic_owner_internal":
