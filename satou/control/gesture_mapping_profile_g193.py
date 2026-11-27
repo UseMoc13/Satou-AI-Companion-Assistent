@@ -32,7 +32,7 @@ ALL_ACTION_IDS = frozenset((
 # the START request rather than silently run with another action.
 SUPPORTED_RUNTIME_ACTIONS = frozenset((
     "none", "cursor_move", "pause_release", "left_click", "right_click",
-    "left_hold", "right_hold", "scroll_universal", "scroll_up", "scroll_down",
+    "left_hold", "right_hold", "drag", "scroll_universal", "scroll_up", "scroll_down",
     "middle_click",
 ))
 ROW_KEYS = frozenset((
@@ -110,6 +110,11 @@ def _parse_row(obj) -> PoseRule | None:
             # and NOT scroll_wheel. Unsupported hold must fail before START.
             or (enabled and action == "middle_click"
                 and (not trigger or hold))
+            # G21.2 Drag is a LEFT-DOWN + bounded pointer motion +
+            # LEFT-UP. It is NEVER a Trigger click and must move cursor.
+            # Disabled legacy drafts remain editable without auto-grants.
+            or (enabled and action == "drag"
+                and (trigger or not hold or not move))
             or (action in ("scroll_universal", "scroll_up", "scroll_down")
                 and move)
             or (pose in ("open_palm", "neutral_none")
