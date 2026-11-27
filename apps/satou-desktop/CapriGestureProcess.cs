@@ -111,7 +111,8 @@ internal sealed class CapriGestureProcess
     // snapshot, then G20.2's exact internal token sent ONLY after the
     // person clicks Mulai on the local consent popup.
     internal static bool TryBuildMappingSnapshot(
-        string? root, out string? encoded, out string error)
+        string? root, out string? encoded, out string error,
+        string? permittedMicPose = null)
     {
         encoded = null;
         error = "";
@@ -126,7 +127,7 @@ internal sealed class CapriGestureProcess
                     "Buka Gesture Mapping dan simpan konfigurasi yang benar.";
             return false;
         }
-        if (!profile.RuntimeSupported) {
+        if (!profile.RuntimeSupportedForMic(permittedMicPose)) {
             error = "Mapping tidak dapat dijalankan: ada pose aktif " +
                     "dengan aksi belum didukung. Edit lalu Simpan Mapping.";
             return false;
@@ -238,20 +239,42 @@ internal sealed class CapriGestureProcess
         // There is no independent draft/opt-in toggle. An existing profile
         // always selects mapped runtime on the NEXT manually consented Start.
         // No profile installed -> preserve the legacy G15 fallback.
-        if (!TryBuildMappingSnapshot(root, out var mappedSnapshot,
-                                     out var mappingError))
-            return mappingError;
-        if (preferences.HoldToTalkEnabled && mappedSnapshot != null)
+        // G23.3l: an enabled Capri Mic mapping is the selected gesture.
+        // It does not grant consent: the separate camera + mic approvals
+        // remain mandatory, and a rejected approval never launches camera.
+        string effectiveMicPose = preferences.HoldToTalkPose;
+        bool micEnabled = preferences.HoldToTalkEnabled && micConsent;
+        var mappingPath = string.IsNullOrWhiteSpace(root) ? null
+            : CapriGestureMappingPreferences.PathFor(root!);
+        if (mappingPath != null && File.Exists(mappingPath))
         {
-            // A mic pose must not also click, drag, scroll or navigate.
             if (!CapriGestureMappingPreferences.TryLoad(root, out var profile))
-                return "Mapping tidak valid untuk gesture mic.";
-            foreach (var row in profile.Poses)
-                if (row.Enabled && row.PoseId == preferences.HoldToTalkPose &&
-                    row.ActionId is not ("none" or "pause_release"))
-                    return "Pose mic sedang dipakai aksi Mapping lain. " +
-                           "Pilih pose yang tidak terpakai.";
+                return "Mapping gesture tidak valid.";
+            var mappedMics = profile.Poses.Where(row => row.Enabled &&
+                row.ActionId == "capri_mic_hold").ToArray();
+            if (mappedMics.Length > 1)
+                return "Hanya satu mapping Tahan mic Capri boleh aktif.";
+            if (mappedMics.Length == 1)
+            {
+                if (!micEnabled)
+                    return "Mapping Tahan mic Capri perlu izin microphone " +
+                           "di Gesture Control dan popup Start.";
+                effectiveMicPose = mappedMics[0].PoseId;
+            }
+            else if (micEnabled)
+            {
+                // The independent fallback setting cannot hijack a pose
+                // already assigned to another enabled desktop action.
+                foreach (var row in profile.Poses)
+                    if (row.Enabled && row.PoseId == effectiveMicPose &&
+                        row.ActionId is not ("none" or "pause_release"))
+                        return "Pose mic sedang dipakai aksi Mapping lain.";
+            }
         }
+        if (!TryBuildMappingSnapshot(root, out var mappedSnapshot,
+                                     out var mappingError,
+                                     micEnabled ? effectiveMicPose : null))
+            return mappingError;
         lock (sync)
         {
             if (current != null || diagnosisRunning)
@@ -321,9 +344,9 @@ internal sealed class CapriGestureProcess
                 }
                 // Child sees only a fixed allowlisted pose, never a mic
                 // owner token or private voice permission handle.
-                if (preferences.HoldToTalkEnabled && micConsent)
+                if (micEnabled)
                     psi.Environment["SATOU_GESTURE_MIC_POSE"] =
-                        preferences.HoldToTalkPose;
+                        effectiveMicPose;
                 process = new Process { StartInfo = psi };
                 if (!process.Start())
                 {
@@ -336,9 +359,8 @@ internal sealed class CapriGestureProcess
                 // Owner GUI is the only producer. Event contains no pose,
                 // transcript, camera frame, audio or machine data.
                 try { TrustedSessionStarted?.Invoke(
-                    activeSessionId, preferences.HoldToTalkEnabled && micConsent,
-                    preferences.HoldToTalkEnabled && micConsent
-                        ? preferences.HoldToTalkPose : ""); }
+                    activeSessionId, micEnabled,
+                    micEnabled ? effectiveMicPose : ""); }
                 catch (Exception) { /* session notification is best effort */ }
                 mappingSession = mappedSnapshot != null;
                 performanceStatus = "";
