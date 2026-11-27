@@ -2,19 +2,19 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g17-6-managed-startup-audit` (G17.6; parent G17.5, G16 baseline dilindungi)  
+**Branch implementasi aktif:** `feature/c16-g17-7-g15-lock-thread-isolation` (G17.7; parent G17.6, G16 baseline dilindungi)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
 
-> Bukti Windows terbaru: **G17.5 OFFLINE OWNER PASS** 9/9 focused, 664/664 curated, 671 smoke, actual standalone model `result=ready; last_stage=landmarker_closed`. Namun screenshot nyata Capri masih `STARTING · Mengimpor OpenCV (cv2) · 89s` (angka 89s dihitung sejak proses mulai, **bukan** durasi CV2). Native camera/gesture masih **BLOCKED**. **G17.6 managed WinForms launch doctor + Night City button** telah diimplementasikan di branch baru, target 10/674/682, **Windows QA PENDING**. G18–G25 masih roadmap.
+> **G17.6 Windows benar-benar PASS:** 10/10 targeted, 674/674 gesture offline, 682/682 desktop smoke, .NET build (warning lama CS0649). Managed Night City button **DIAGNOSA STARTUP · TANPA KAMERA** returned `OFF · DIAG ready | last_stage=landmarker_closed | env_flags=00000000 | camera=OFF`. **G17.6 diagnosis berhasil, tetapi native G15 tetap BLOCKED** (terakhir G17.5 `Mengimpor OpenCV (cv2) · 89s`, itu umur proses, bukan waktu import). G17.7 lock/STOP parity doctor dan penghitung waktu tahap diimplementasikan, **Windows G17.7 PENDING**. G18–G25 belum dimulai.
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
 | Milestone | Perencanaan | Implementasi | Offline / build | Uji nyata / penerimaan owner | Lanjut dari |
 | --- | --- | --- | --- | --- | --- |
 | **G16 — Capri Full Voice/Chat/Gesture Settings** | Selesai | Selesai | **5/5** kontrak, **617/617** gesture offline, **653/653** desktop smoke, .NET build sukses (warning lama CS0649) | Mic F9 → Whisper → AI → Supertonic **1 sesi berhasil**; gesture camera/cursor bersamaan voice **belum teruji** | `feature/c16-g16-capri-unified-voice-chat-gesture` |
-| **G17 — Cursor/scroll, startup, managed-child audit** | Selesai | G17.1 cursor/scroll; G17.2 Stop stages; G17.3–G17.5 offline probes; **G17.6 no-camera doctor launched by real Capri WinForms with stdin/stdout parity, fixed stages and environment presence mask** | **G17.5 owner actual:** 9/9, 664/664, 671/671 smoke PASS; offline HandLandmarker `ready; landmarker_closed`. **G17.6 target:** 10 focused, 674 curated, 682 smoke, .NET build; **PENDING Windows** | **BLOCKED:** G17.5 screenshot stays `Mengimpor OpenCV (cv2) · 89s` under full Capri; no camera/ACTIVE/cursor/scroll acceptance | `feature/c16-g17-6-managed-startup-audit` / `C16_G176_FULL_GESTURE_STARTUP_AUDIT_20261127.md` |
+| **G17 — Cursor/scroll, startup, G15 lock/thread isolation** | Selesai | G17.1–G17.6 built; **G17.7 G15 parity no-camera doctor + corrected per-phase startup clock** implemented | **G17.6 actual Windows:** 10/10, 674/674, 682/682 smoke, .NET build PASS; managed doctor `ready; landmarker_closed; env_flags=00000000`. **G17.7 targets:** 8 focused, 682 curated, 686 smoke, .NET build **PENDING** | **NATIVE BLOCKED:** no CAMERA ON/ACTIVE/cursor/scroll safe acceptance. G17.6 doctor is NOT actual gesture. G17.7 compares G15 stdin thread+input lock | `feature/c16-g17-7-g15-lock-thread-isolation` / `C16_G177_G15_LOCK_STOP_PARITY_QA_20261127.md` |
 | **G18 — Extended pose recognizer** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah gate G17 |
 | **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G18; preview ON/OFF, posisi, ukuran, tema |
 | **G20 — Slash / + Night City popup consent** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G19; frasa ketik **Mulai Gesture** diverifikasi ganda |
@@ -189,17 +189,34 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 - **Next:** [G17.6 full audit](C16_G176_FULL_GESTURE_STARTUP_AUDIT_20261127.md): run tests; launch full Capri Voice, leave Gesture OFF, press **DIAGNOSA STARTUP · TANPA KAMERA** once, report `OFF · DIAG <result> | last_stage=<phase> | env_flags=<8-bit-or-unknown> | camera=OFF`. If doctor times out, investigate parent env/stdio/voice interaction. If doctor is ready but Start fails, focus on G15 stop listener, lock/timing and true camera stage. **Do not claim native acceptance yet.**
 - **Checkpoint:** NONE; G18–G25 remain planned.
 
+### 2026-11-27 — G17.6 actual Windows PASS + managed no-camera doctor ready
+
+- **Owner branch:** `feature/c16-g17-6-managed-startup-audit`, untracked local files/backups remained intact.
+- **Verified tests/build:** G17.6 focused **10/10 PASS**, curated **674/674 PASS** (camera OFF/cursor moves 0/cloud OFF), desktop smoke **682 checks/0 failures PASS**, .NET build PASS with old CS0649 warning.
+- **Actual managed Capri:** `.\\Start-Capri-Full.cmd` reached F9 Voice ready; Settings → Gesture Control → **DIAGNOSA STARTUP · TANPA KAMERA** returned **`OFF · DIAG ready | last_stage=landmarker_closed | env_flags=00000000 | camera=OFF`** (screenshot). Child launched from live WinForms while voice active; local venv, stdout/stdin, OpenCV, MediaPipe and model Tasks completed without camera. The eight flags are presence-only, not secrets.
+- **Native acceptance:** NO camera start/gesture input from G17.6; last prior G17.5 actual G15 stuck at `Mengimpor OpenCV (cv2) · 89s`. Source showed elapsed time was since process launch, not per import.
+- **Checkpoint:** G17.6 *diagnostic* PASS only; **G17 native BLOCKED**.
+
+### 2026-11-27 — G17.7 compare G15 lock/thread with same no-camera process (implemented, Windows QA PENDING)
+
+- **Branch:** `feature/c16-g17-7-g15-lock-thread-isolation` from G17.6; preserve G16 Night City Chat/Voice/F9 and G15 consent/F12/safety.
+- **Added:** `--offline-g15-lock-parity` doctor mode requiring internal `AUDIT STARTUP G176` (not G15 permission) and replicating **stdin STOP daemon thread**, **cooperative Windows input lock**, and unsuppressed G15 stdout during library imports while remaining strictly camera/mouse/mic/cloud OFF.
+- **Night City UI:** separate **DIAGNOSA G15 · LOCK/STOP · TANPA KAMERA** button; status `OFF · DIAG G15 <result> | last_stage=<phase> | env_flags=<8bits> | camera=OFF`; 60s diagnostic-only limit, no overlapping real gesture session, Stop can cancel.
+- **Status accuracy:** original G15 `STARTING` clock previously showed total process age; it now resets on each exact Python phase marker. Value on `Mengimpor OpenCV` therefore denotes **time in that stage**, not total startup time.
+- **New tests:** **8** synthetic fake-only, curated target **682** (G17.6 actual was 674), desktop smoke **686** (G17.6 actual 682); all **G17.7 Windows PENDING**. No native G17 checkpoint.
+- **Next:** [G17.7 QA](C16_G177_G15_LOCK_STOP_PARITY_QA_20261127.md) and run the new doctor **without starting a real camera session**, then use its fixed phase result to choose narrow repair.
+
 ## 5. Safe read-only operator commands
 
 ```powershell
 git status --short --branch
 git fetch origin
-git switch --track origin/feature/c16-g17-6-managed-startup-audit
+git switch --track origin/feature/c16-g17-7-g15-lock-thread-isolation
 # If a local tracking branch exists:
-# git switch feature/c16-g17-6-managed-startup-audit
+# git switch feature/c16-g17-7-g15-lock-thread-isolation
 
 # No camera/desktop input:
-python -m unittest discover -s tests -p "test_c16_g176_launch_parity.py" -v
+python -m unittest discover -s tests -p "test_c16_g177_g15_lock_thread_parity.py" -v
 python -m satou.control.gesture_qa_bundle_g9 --offline
 dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
