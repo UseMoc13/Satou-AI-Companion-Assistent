@@ -47,6 +47,9 @@ from satou.control.gesture_mapping_gate_g193 import MappedGestureGate
 from satou.control.gesture_preview_pacing_g194 import (
     PreviewPacer, FramePerformance, preview_is_minimized,
 )
+from satou.control.gesture_latest_frame_g196 import (
+    LatestFrameCapture, FRAME_STALE_SECONDS, FRAME_STALL_SECONDS,
+)
 from satou.control.gesture_tuning_g15 import (
     GestureTuning, parse_capri_args, CONSENT as CAPRI_APPROVAL,
 )
@@ -169,6 +172,7 @@ def run_g14(*, control, lease, approved: bool = False,
     last_perf_report_ms = 0
     frames = 0
     cap = None
+    capture_worker = None
     gate = None
     window_created = False
     reason = "frame_limit"
@@ -208,8 +212,18 @@ def run_g14(*, control, lease, approved: bool = False,
                     _capri_phase(tuning, "prearm")
                     prearm = CursorPrearmStability(bounds)
                     start = clock()
+                    last_camera_frame_at = start
                     last_ts = -1
                     failed = 0
+                    # Only native, separately consented G15 Capri sessions
+                    # use the single-slot reader. Mock sessions keep their
+                    # exact historical synchronous camera contract.
+                    # The reader owns ONLY camera.read, never mouse/MP/UI.
+                    if (tuning is not None and sys.platform == "win32"
+                            and cursor_factory is None
+                            and clock is time.monotonic):
+                        capture_worker = LatestFrameCapture(cap)
+                        capture_worker.start()
                     while max_frames is None or frames < max_frames:
                         _require_gesture(control, lease)
                         if stop_requested is not None and stop_requested.is_set():
@@ -229,10 +243,46 @@ def run_g14(*, control, lease, approved: bool = False,
                                 (now - start) * 1000 >= session_limit_ms):
                             reason = "session_limit"
                             break
-                        read_start = time.perf_counter()
-                        ok, frame = cap.read()
-                        read_ms = max(
-                            0.0, (time.perf_counter() - read_start) * 1000)
+                        if capture_worker is None:
+                            # Legacy and mocked session behavior unchanged.
+                            read_start = time.perf_counter()
+                            ok, frame = cap.read()
+                            read_ms = max(
+                                0.0, (time.perf_counter() - read_start) * 1000)
+                        else:
+                            # Wait at most 20ms: F12/Stop/takeover and
+                            # camera stall are still checked on the OWNER
+                            # thread, not inside the capture worker.
+                            sample = capture_worker.take(0.02)
+                            now = clock()
+                            if sample is None:
+                                if capture_worker.failed:
+                                    reason = "camera_read_failed"
+                                    break
+                                if (now - last_camera_frame_at >=
+                                        FRAME_STALL_SECONDS):
+                                    reason = "camera_frame_stalled"
+                                    break
+                                continue
+                            # Never perform desktop actions from an old
+                            # frame after UI or inference was delayed.
+                            # Newer samples can overwrite this one.
+                            if (now - sample.captured_at >
+                                    FRAME_STALE_SECONDS):
+                                if (now - last_camera_frame_at >=
+                                        FRAME_STALL_SECONDS):
+                                    reason = "camera_frame_stalled"
+                                    break
+                                continue
+                            if (session_limit_ms is not None and
+                                    (now - start) * 1000 >= session_limit_ms):
+                                reason = "session_limit"
+                                break
+                            if cursor.f12_pressed():
+                                reason = "emergency_f12"
+                                break
+                            ok, frame = True, sample.image
+                            read_ms = sample.read_ms
                         if not ok or frame is None:
                             failed += 1
                             if failed >= MAX_FAILED_READS:
@@ -240,6 +290,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                 break
                             continue
                         failed = 0
+                        last_camera_frame_at = now
                         ts = int((now - start) * 1000)
                         if ts <= last_ts:
                             ts = last_ts + 1
@@ -461,7 +512,10 @@ def run_g14(*, control, lease, approved: bool = False,
                                 break
                         ui_ms = max(
                             0.0, (time.perf_counter() - ui_start) * 1000)
-                        loop_metrics.record(ts, infer_ms, ui_ms, read_ms)
+                        loop_metrics.record(
+                            ts, infer_ms, ui_ms, read_ms,
+                            dropped_frames=(capture_worker.dropped
+                                            if capture_worker else None))
                         if tuning is not None and (
                                 ts - last_perf_report_ms >= 10_000):
                             last_perf_report_ms = ts
@@ -493,11 +547,18 @@ def run_g14(*, control, lease, approved: bool = False,
             if not released:
                 reason = "drag_release_failed"
         skeleton.reset()
-        if cap is not None:
+        camera_joined = (capture_worker.stop()
+                         if capture_worker is not None else True)
+        if cap is not None and camera_joined:
             try:
                 cap.release()
             except Exception:
                 reason = "camera_release_failed"
+        elif not camera_joined:
+            # Avoid calling cap.release() concurrently with a stuck
+            # native read(). A daemon reader cannot keep the separately
+            # consented gesture subprocess alive after main exits.
+            reason = "camera_worker_join_timeout"
         if window_created:
             try:
                 cv2.destroyWindow(WINDOW_TITLE)
