@@ -76,6 +76,33 @@ internal static class Program
         return 0;
     }
 
+    // Bounded, local, content-free diagnostics. These codes contain NO
+    // user prompt, voice transcript, file path, screen, or JSON packet.
+    internal static void LogDesktopLifecycle(string code)
+    {
+        if (string.IsNullOrEmpty(code) || code.Length > 72) return;
+        foreach (char c in code)
+            if (!(char.IsAsciiLetterOrDigit(c) || c is '_' or '-'))
+                return;
+        try
+        {
+            string folder = Path.Combine(
+                Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData), "Satou");
+            Directory.CreateDirectory(folder);
+            string path = Path.Combine(folder, "desktop-errors.log");
+            if (File.Exists(path) && new FileInfo(path).Length > 256_000)
+                File.Move(path, path + ".previous", overwrite: true);
+            File.AppendAllText(path,
+                DateTimeOffset.Now.ToString("O") + " lifecycle " +
+                code + Environment.NewLine);
+        }
+        catch (Exception)
+        {
+            // Diagnostics must never kill the desktop or voice process.
+        }
+    }
+
     private static void LogDesktopException(string source, Exception error)
     {
         try
