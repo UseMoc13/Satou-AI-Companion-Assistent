@@ -271,7 +271,12 @@ def run_g14(*, control, lease, approved: bool = False,
                             if (foreground is not None and
                                     current_foreground is not None and
                                     foreground != current_foreground):
-                                external_mouse_handoff = True
+                                # Focus changes can be CAUSED by an
+                                # authorized gesture click, Alt+Tab or
+                                # normal window UI. They must NOT reset
+                                # a healthy armed cursor. Only actual
+                                # physical takeover / pointer displacement
+                                # requires an explicit neutral rearm.
                                 print("[C16-G23O] app_focus_changed",
                                       flush=True)
                             if foreground is not None:
