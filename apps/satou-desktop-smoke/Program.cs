@@ -4301,6 +4301,54 @@ try
         "G19.1.3 extreme horizontal width does not change vertical scaling");
     CapriGesturePreferences.Save(gestureRoot, gestureSaved);
 
+    // G19.4: session timer and hidden camera preview are never permissions.
+    // Old local preferences keep safe 10-minute, preview-ON defaults.
+    Verify(gestureDefaults.SessionMinutes == 10 &&
+           gestureDefaults.PreviewEnabled,
+        "G19.4 default duration 10min and camera preview ON");
+    Verify(new[] { 0, 5, 10, 15, 30, 60 }.All(minutes =>
+               (gestureDefaults with { SessionMinutes = minutes }).Valid),
+        "G19.4 manual and five bounded durations validate");
+    Verify(!(gestureDefaults with { SessionMinutes = -1 }).Valid &&
+           !(gestureDefaults with { SessionMinutes = 1 }).Valid &&
+           !(gestureDefaults with { SessionMinutes = 90 }).Valid,
+        "G19.4 unknown duration cannot be used to start camera");
+    var manualProfile = gestureDefaults with {
+        SessionMinutes = 0, PreviewEnabled = false,
+        CursorSensitivity = 125
+    };
+    Verify(CapriGesturePreferences.Save(gestureRoot, manualProfile) &&
+           CapriGesturePreferences.Load(gestureRoot) == manualProfile,
+        "G19.4 manual + preview OFF persists alongside existing tuning");
+    var originalJson = System.Text.Json.Nodes.JsonNode.Parse(
+        System.Text.Json.JsonSerializer.Serialize(
+            gestureSaved with { CursorSensitivity = 130 }))!.AsObject();
+    originalJson.Remove(nameof(CapriGesturePreferences.SessionMinutes));
+    originalJson.Remove(nameof(CapriGesturePreferences.PreviewEnabled));
+    File.WriteAllText(CapriGesturePreferences.PathFor(gestureRoot),
+                      originalJson.ToJsonString());
+    var backCompat = CapriGesturePreferences.Load(gestureRoot);
+    Verify(backCompat.Valid && backCompat.CursorSensitivity == 130 &&
+           backCompat.SessionMinutes == 10 && backCompat.PreviewEnabled,
+        "G19.4 old JSON retains tuning and defaults timer/preview safely");
+    Verify(CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=27 infer_ms=17 preview_ms=5 mode=minimized")
+           is string perfLabel &&
+           perfLabel.Contains("FPS 27") &&
+           perfLabel.Contains("(minimized)"),
+        "G19.4 Capri status parses numeric-only preview performance");
+    Verify(CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=999 infer_ms=0 preview_ms=0 mode=shown")
+           == null &&
+           CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=25 infer_ms=2 preview_ms=3 mode=../../private")
+           == null &&
+           CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=25 infer_ms=2 preview_ms=3 mode=hidden;extra") 
+           == null,
+        "G19.4 never displays arbitrary child stdout as performance telemetry");
+    CapriGesturePreferences.Save(gestureRoot, gestureSaved);
+
     // G19.2.4: UI display feed must survive one malformed JSON line.
     // All checks use synthetic strings, never user chats or microphone.
     bool packetAccepted = VisualVoicePacketGuard.TryParse(
