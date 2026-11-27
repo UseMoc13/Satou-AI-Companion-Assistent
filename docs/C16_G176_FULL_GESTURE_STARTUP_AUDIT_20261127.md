@@ -5,6 +5,16 @@
 **Parent:** `feature/c16-g17-5-landmarker-preflight` (preserve G16 Night City/mic/avatar and G17.1–G17.5).  
 **State:** CODE AND TESTS COMMITTED; **G17.6 Windows build/smoke and native diagnostic result NOT YET REPORTED**. G17 native gesture **BLOCKED**, no checkpoint.
 
+## G17.6 owner Windows acceptance update — 2026-11-27 (no-camera PASS)
+
+The owner checked out G17.6 and directly verified focused **10/10 Python PASS**, **674/674 curated offline PASS**, **682 desktop smoke checks/0 failures PASS**, and successful .NET build (only old CS0649). The actual Night City Settings screenshot after pressing **DIAGNOSA STARTUP · TANPA KAMERA** while Capri Voice was ready reads:
+
+`OFF · DIAG ready | last_stage=landmarker_closed | env_flags=00000000 | camera=OFF`
+
+Thus the managed Voice→WinForms→gesture venv process chain, redirected STDIN/STDOUT, cv2/mediapipe imports, local model initialization and cleanup were **verified in that no-camera diagnostic**. All eight audited env *presence bits* were 0, without reading their values. **No real G15 START GESTURE, CAMERA ON or ACTIVE was established in this G17.6 log.** The last real failed START screenshot came from G17.5: `Mengimpor OpenCV (cv2) · 89s` since subprocess launch; not proof cv2 itself ran for precisely 89 seconds. G17 real startup remains BLOCKED and no native checkpoint was accepted.
+
+**Next:** [G17.7 G15 STOP-listener / input-lock differential QA](C16_G177_G15_STOP_THREAD_LOCK_ISOLATION_QA_20261127.md). This specifically tests the G15-only Python daemon STOP thread and cooperative desktop-input lock individually and together using real Capri-managed **no-camera subprocesses**, because G176 did not reproduce those two behaviors. No blind reinstall or removal of F12/consent/input lock.
+
 ## 1. Latest actual Windows evidence — factual acceptance
 
 The owner fetched and checked out `feature/c16-g17-5-landmarker-preflight`. They ran:
