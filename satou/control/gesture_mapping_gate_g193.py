@@ -20,6 +20,10 @@ from satou.control.gesture_mapping_profile_g193 import (
     MappingSnapshot, SUPPORTED_RUNTIME_ACTIONS,
 )
 from satou.control.gesture_rate_budget_g193 import SlidingActionBudget
+from satou.control.gesture_keyboard_slots_g242 import (
+    KEYBOARD_ACTIONS, MIN_ACTION_COOLDOWN_MS,
+    keyboard_slot_index, keyboard_rule_allowed,
+)
 from satou.control.gesture_mouse_dispatch_g211 import (
     button_route, scroll_route, guarded_dispatch, SCROLL_ROUTES,
     NAVIGATION_ROUTES, navigation_route,
@@ -38,7 +42,7 @@ PRE_ACTION_BLIP_MS = 100
 _BUTTON_ACTIONS = frozenset((
     "left_click", "right_click", "left_hold", "right_hold",
     "middle_click", "drag", "forward", "backward",
-))
+)) | KEYBOARD_ACTIONS
 _SCROLL_ACTIONS = SCROLL_ROUTES
 _NAV_ACTIONS = frozenset(NAVIGATION_ROUTES)
 
@@ -89,6 +93,7 @@ class MappedGestureGate(ThreeGestureGate):
             window_ms=(tuning.scroll_rate_window_seconds * 1000
                        if tuning is not None else SCROLL_WINDOW_MS))
         self.navs = 0  # G22.1: successful XBUTTON navigation count only
+        self.keyboards = 0  # G24.2: successful SendInput submissions only
 
     def resume_after_external_pointer(self, timestamp_ms: int) -> bool:
         if not super().resume_after_external_pointer(timestamp_ms):
@@ -595,6 +600,53 @@ class MappedGestureGate(ThreeGestureGate):
             if (rule.move_cursor and self.last_motion_ts is not None and
                     timestamp_ms - self.last_motion_ts < HOVER_SETTLE_MS):
                 return self._result("waiting", "mapped_hover_settle")
+            # G24.2: five configured, one-shot keyboard presets. These
+            # never borrow the mouse route, a held-button state, or a
+            # disabled/empty slot. All consent, owner lease, Open Palm,
+            # F12, focus, per-pose cooldown and button rate guards apply.
+            if rule.action in KEYBOARD_ACTIONS:
+                slots = self.mapping.keyboard_slots
+                if (not keyboard_rule_allowed(rule, slots) or
+                        self.hold_button is not None):
+                    return self._halt("invalid_keyboard_mapping")
+                if self._trigger_fired:
+                    return self._result("waiting", "mapped_requires_new_neutral")
+                if age < max(300, rule.trigger_ms):
+                    return self._result("waiting", "mapped_keyboard_dwell")
+                if (self.last_action_ts is not None and
+                        timestamp_ms - self.last_action_ts <
+                        max(MIN_ACTION_COOLDOWN_MS, rule.cooldown_ms)):
+                    return self._result("waiting", "mapped_cooldown")
+                if not self._button_budget.available(timestamp_ms):
+                    self.pose_authorized = False
+                    return self._result("paused", "mapped_action_rate_limit")
+                slot = keyboard_slot_index(rule.action)
+                preset = slots[slot]
+                # Recheck lease/physical takeover immediately before
+                # keyboard I/O, even though the tick already checked.
+                _require_gesture(control, lease)
+                problem = self._input_safe()
+                if problem is not None:
+                    return self._cursor_output_failure(problem)
+                sender = getattr(self.cursor, "send_keyboard_shortcut", None)
+                if not callable(sender):
+                    return self._halt("keyboard_backend_unavailable")
+                try:
+                    submitted = sender(preset) is True
+                except (OSError, AttributeError, TypeError, ValueError):
+                    submitted = False
+                if not submitted:
+                    # Backend performs best-effort KEYUP-only on partial
+                    # injection. Never auto-retry a keyboard DOWN.
+                    return self._halt("keyboard_injection_failed")
+                self._trigger_fired = True
+                self.last_action_ts = timestamp_ms
+                if not self._button_budget.record(timestamp_ms):
+                    return self._halt("keyboard_budget_desync")
+                self.keyboards += 1
+                return self._result(
+                    "triggered", "mapped_keyboard_slot_" + str(slot + 1))
+
             # G22.1: Trigger-only XBUTTON navigation is NOT a held mouse
             # button. It needs a known foreground browser/Explorer window
             # under the cursor; unsupported contexts never inject input.
