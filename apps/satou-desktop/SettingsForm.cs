@@ -79,6 +79,8 @@ internal sealed class SettingsForm : Form
     private Action<string, JsonElement>? receiveMemory;
     private readonly Func<Dictionary<string, object>, string?>? requestLibrary;
     private Action<string, JsonElement>? receiveLibrary;
+    private readonly Func<Dictionary<string, object>, string?>? requestCorrection;
+    private Action<string, JsonElement>? receiveCorrection;
     private readonly Func<Dictionary<string, object>, string?>? requestSuggestions;
     private Action<string, JsonElement>? receiveSuggestions;
     private readonly Func<Dictionary<string, object>, string?>? requestPerception;
@@ -90,6 +92,7 @@ internal sealed class SettingsForm : Form
 
     public void ApplyFactsResult(string id, JsonElement payload) => receiveFacts?.Invoke(id, payload);
     public void ApplyLibraryResult(string id, JsonElement payload) => receiveLibrary?.Invoke(id, payload);
+    public void ApplyCorrectionResult(string id, JsonElement payload) => receiveCorrection?.Invoke(id, payload);
     public void ApplySuggestionsResult(string id, JsonElement payload) => receiveSuggestions?.Invoke(id, payload);
     public void ApplyPerceptionResult(string id, JsonElement payload) => receivePerception?.Invoke(id, payload);
     public void ApplyMemoryResult(string id, JsonElement payload) => receiveMemory?.Invoke(id, payload);
@@ -346,6 +349,7 @@ internal sealed class SettingsForm : Form
                         Func<Dictionary<string, object>, string?>? onFacts = null,
                         Func<Dictionary<string, object>, string?>? onSuggestions = null,
                         Func<Dictionary<string, object>, string?>? onPerception = null,
+                        Func<Dictionary<string, object>, string?>? onCorrection = null,
                         Func<CapriGesturePreferences>? onReadGesture = null,
                         Func<CapriGesturePreferences, bool>? onSaveGesture = null,
                         Func<CapriGesturePreferences, string, string>? onStartGesture = null,
@@ -392,6 +396,7 @@ internal sealed class SettingsForm : Form
         requestFacts = onFacts;
         requestSuggestions = onSuggestions;
         requestPerception = onPerception;
+        requestCorrection = onCorrection;
         readGesture = onReadGesture;
         saveGesture = onSaveGesture;
         startGesture = onStartGesture;
@@ -546,6 +551,7 @@ internal sealed class SettingsForm : Form
             AddPage(BuildMemoryLibrary());
             selectMemoryLibrary = () => SelectPage(libraryIndex);
         }
+        if (requestCorrection != null) AddPage(BuildMemoryCorrection());
         if (SettingsPackId == "capri-desktop")
         {
             AddPage(BuildCapri());
