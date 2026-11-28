@@ -45,3 +45,20 @@ dotnet run --no-restore --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.c
 ```
 
 No build/test is reported as run here because the connected repository cannot execute the owner's native Windows environment. Never reset/clean owner untracked backups or overwrite secrets.
+
+## Owner Windows QA follow-up — 2026-11-28
+
+Owner switched to the NE1D branch and reran `python -m unittest discover -s tests -p "test_h39*.py" -v`. **632 tests, 6 failures, 1 skipped**. The `Jangan asal setuju` test now **PASSES**. The six remaining failures were caused by our previous prompt compaction dropping textual/semantic clauses used by older opt-in social contracts, rather than the previous overlength issue. Failure breakdown: `test_personality_route_is_opt_in_and_legacy_is_unchanged` (missing `Jangan mengarang minat`); `test_prompt_has_separate_boundaries_for_experience_user_and_games` for Capri and Satou (same missing clause, subsequent assertions not yet reached); `test_default_personality_not_forced_to_cyberpunk` for Capri and Satou (missing `Basa-basi singkat`); `test_experiment_prompt_preserves_s13_identity_contract` (missing `Jangan mengarang fakta game`).
+
+Repair commit `59057e59342bd1e9214b58bac76e3688195895fb` restores the behavioral clauses, not just a test bypass: short optional small talk, one game preference clarification instead of mandatory interrogation, explicit no-invented user interests/game facts, no cross-game lore mixing and no unverified computer-process claims. The existing 3,200-character prompt ceiling is still enforced by the original tests; these changes added about 108 source characters and are expected to remain below the limit. **New owner Windows test confirmation remains pending**.
+
+Run after `git pull --ff-only`:
+
+```powershell
+python -m unittest discover -s tests -p "test_h39b37*.py" -v
+python -m unittest discover -s tests -p "test_h39b39*.py" -v
+python -m unittest discover -s tests -p "test_h39b3_personality_runtime.py" -v
+python -m unittest discover -s tests -p "test_h39*.py" -v
+```
+
+This follow-up does **not** yet change startup model preload, restore Groq preference, retrieve memory, or modify Supertonic audio. Preserve the user environment and prior QA checkpoint.
