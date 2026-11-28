@@ -485,7 +485,8 @@ class MappedGestureGate(ThreeGestureGate):
                         current_rule.action in ("left_hold", "right_hold")
                         and current_rule.hold and not current_rule.trigger)
                     elapsed = timestamp_ms - self._last_confirmed_pose_ts
-                    if (hold_only and 0 < elapsed <= HOLD_PREPRESS_BLIP_MS
+                    if (hold_only and not self._hold_lockout
+                            and 0 < elapsed <= HOLD_PREPRESS_BLIP_MS
                             and self._hold_prepress_blips
                             < HOLD_PREPRESS_MAX_BLIPS):
                         self._hold_prepress_blips += 1
