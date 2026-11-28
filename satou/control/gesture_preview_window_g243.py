@@ -495,7 +495,15 @@ class PreviewWindow:
             return self._chrome.draw(
                 cv2, frame, pointer_over=self.guard.cursor_over())
         except Exception:
-            # Optional overlay is never permitted to stop camera/input.
+            # If drawing ever fails after native caption removal,
+            # restore the ordinary Windows controls rather than leaving
+            # an unclosable preview. F12 remains active throughout.
+            try:
+                self.guard.restore_native_caption()
+            except Exception:
+                pass
+            self._chrome_enabled = False
+            self._chrome = None
             return frame
 
     def apply_hover_action(self) -> bool:
