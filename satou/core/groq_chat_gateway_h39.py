@@ -174,6 +174,19 @@ def stop(ai) -> str:
             if current.local_only else "Groq nonaktif; jalur lama tetap aktif.")
 
 
+def select_desktop_local(ai) -> str:
+    """Owner-clicked Settings Local always selects Qwen, never legacy Gemma.
+
+    Separate from terminal `stop`, whose existing off-without-on semantics
+    intentionally preserve the historical legacy route.
+    """
+    stop(ai)
+    with _GROQ_SESSION_LOCK:
+        current = state(ai)
+        current.local_only = True
+    return "Desktop Capri menggunakan Qwen lokal (Ollama)."
+
+
 def reset(ai) -> str:
     """Explicitly restore legacy routing; no cloud data survives."""
     current = state(ai)
