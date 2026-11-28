@@ -1,5 +1,10 @@
 # Satou AI Assistant & Companion
 
+## H39-NE1A Windows QA follow-up — regression contract repair (2026-11-28)
+
+**Repair branch:** `feature/h39-ne1a-windows-regression-contract-repair`. Owner's Windows NE1A run: 20/20 focused PASS, H35 81/81 PASS, Gesture G9 1587/1587 PASS, .NET build PASS (existing CS0649), avatar smoke 989/989 PASS; UI-R 73 with 2 outdated source assertion failures, H21 full 4,998 with 3 failures/6 skipped (the same 2 UI + 1 G16 source assertion). Three test-only assertions now match Capri Quick Input/Satou Chat and human-clicked gesture+Mic START consent; source checks match expected code, **new branch Windows retest PENDING**. Groq desktop remains disabled/terminal-only. [Repair & rerun instructions](docs/H39_NE1A_WINDOWS_REGRESSION_REPAIR_20261128.md).
+
+
 ## H39-NE1A — Groq desktop foundation and Capri reply expressions (2026-11-28)
 
 **Working branch:** `feature/h39-ne1a-groq-expression-foundation`. Completed a non-authorizing, default-safe Groq desktop opt-in preflight (**15 isolated offline Python tests PASS**), two subtle Capri chat-completion/error visual reactions that do not repeat on streaming partials, and repaired three identifiable stale H35/UI-R test expectations. **No desktop Groq activation or cloud chat routing was enabled.** Owner Windows build, H21/H35/UI-R/G9 regression and smoke retests are PENDING for this branch. Earlier H39-D1 Windows acceptance (18/18, G9 1587/1587, .NET build, smoke 989/0) is separate evidence, not retesting of NE1-A. See [NE1-A documentation](docs/H39_NE1A_GROQ_EXPRESSION_FOUNDATION_20261128.md). Next: NE1-B trusted GUI consent and Groq bridge, then natural dialogue QA.
