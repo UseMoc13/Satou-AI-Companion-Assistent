@@ -28,13 +28,36 @@ class CapriMemoryNativeModalSourceTests(unittest.TestCase):
         self.assertIn("dialog.BringToFront()", self.content)
         self.assertIn("dialog.Activate()", self.content)
 
-    def test_approval_requires_actual_native_dialog_and_exact_challenge(self):
+    def test_approval_requires_explicit_visible_button_click(self):
         self.assertIn("bool actuallyShown = false;", self.content)
         self.assertIn("actuallyShown = true;", self.content)
-        self.assertIn("return actuallyShown && result == DialogResult.OK", self.content)
-        self.assertIn("string.Equals(typed.Text, challenge, StringComparison.Ordinal)", self.content)
+        self.assertIn("bool explicitlyConfirmedByButton = false;", self.content)
+        self.assertIn(
+            "approved.Click += (_, _) => explicitlyConfirmedByButton = true;",
+            self.content,
+        )
+        self.assertIn(
+            "return actuallyShown && explicitlyConfirmedByButton &&",
+            self.content,
+        )
+        self.assertIn("result == DialogResult.OK;", self.content)
         self.assertIn("if (explicitlyConfirmed)", self.content)
         self.assertIn('Send("cancel"', self.content)
+
+    def test_user_no_longer_types_random_challenge(self):
+        self.assertIn("AskCapriMemoryConfirmation(details);", self.content)
+        self.assertIn('Text = "Konfirmasi"', self.content)
+        self.assertIn('Text = "Batal"', self.content)
+        self.assertIn("dialog.CancelButton = cancel;", self.content)
+        self.assertNotIn("dialog.AcceptButton =", self.content)
+        self.assertNotIn("typed.Text", self.content)
+        self.assertNotIn("Ketik persis tantangan lokal", self.content)
+        self.assertNotIn('Text = "Ketik', self.content)
+
+    def test_server_nonce_still_used_only_after_user_click(self):
+        self.assertIn('["token"] = token, ["challenge"] = challenge', self.content)
+        self.assertIn("if (explicitlyConfirmed)", self.content)
+        self.assertIn('"caprimem_review_modal_confirmed"', self.content)
 
     def test_no_extracted_or_cloud_memory_direct_approval(self):
         self.assertNotIn("groq_chat(", self.content)
