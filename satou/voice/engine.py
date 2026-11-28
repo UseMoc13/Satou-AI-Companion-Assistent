@@ -1670,6 +1670,7 @@ class VoiceEngine:
             return
         from satou.core.groq_chat_gateway_h39 import (
             state as groq_state, start as start_groq, stop as stop_groq,
+            select_desktop_local,
         )
         session = groq_state(self.assistant)
         # OFF must remain available even during a pending network response.
@@ -1677,7 +1678,7 @@ class VoiceEngine:
         # response and prevents old remote history from being resurrected.
         if command == "off":
             previous = session.active
-            stop_groq(self.assistant)
+            select_desktop_local(self.assistant)
             if (previous and self._desktop_groq_turn is not None
                     and self._worker is not None and self._worker.is_alive()):
                 self._cancel.set()
