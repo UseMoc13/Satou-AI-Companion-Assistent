@@ -61,8 +61,14 @@ class RadialCategoryContractTests(unittest.TestCase):
         self.assertIn("IsChecked()", self.menu)
 
     def test_short_right_click_and_radial_release_unchanged(self):
-        self.assertIn("if (shortClick) OpenChatPanel();", self.avatar)
-        self.assertIn("if (rightHeld) radialMenu?.Complete(Control.MousePosition);", self.avatar)
+        # G25/Capri Quick Input replaces the old universal ChatPanel click.
+        # Check the actual mouse-up branch, not an obsolete exact string.
+        mouse_up = self.avatar.split("protected override void OnMouseUp(", 1)[1].split(
+            "protected override void OnMouseCaptureChanged(", 1)[0]
+        self.assertIn("if (shortClick)", mouse_up)
+        self.assertIn('if (packId == "capri-desktop") OpenCapriQuickInput();', mouse_up)
+        self.assertIn("else OpenChatPanel();", mouse_up)
+        self.assertIn("if (rightHeld) radialMenu?.Complete(Control.MousePosition);", mouse_up)
         self.assertIn("selectCategory(category.Value, pointer);", self.radial)
 
 
