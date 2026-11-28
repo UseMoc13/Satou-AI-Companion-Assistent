@@ -1347,6 +1347,70 @@ class VoiceEngine:
                 if data["action"] == "list" else
                 "Persepsi terpilih telah ditolak.", profile)
 
+    def _handle_capri_manual_memory(self, payload):
+        """One managed, idle GUI action; not accessible via model/tool/chat."""
+        if not isinstance(payload, tuple) or len(payload) != 3:
+            return
+        ident, data, feed = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        import json
+        import sqlite3
+        from satou.memory.capri_manual_consent_h39ne1e7k import (
+            CapriMemoryConsent, validate_capri_memory_request,
+        )
+        try:
+            valid = validate_capri_memory_request(json.dumps({
+                "version": 1, "type": "caprimem.request",
+                "request_id": ident, "payload": data,
+            }, ensure_ascii=False))
+        except (TypeError, ValueError, UnicodeError):
+            return
+        if valid is None or getattr(self.settings, "character_id", "") != "capri":
+            return
+
+        def respond(ok, message, profile=None):
+            try:
+                feed.publish_capri_memory_result(ident, ok, message, profile)
+            except Exception:
+                pass
+
+        if data["action"] == "cancel":
+            controller = getattr(self, "_capri_manual_memory_ui", None)
+            if controller is not None:
+                controller.clear()
+            respond(True, "Ulasan dibatalkan.", {"stage": "cancelled"})
+            return
+
+        if (self.phase != VoicePhase.IDLE or self._terminal_editing
+                or self._pending_transcript is not None
+                or self._pending_correction is not None
+                or (self._worker is not None and self._worker.is_alive())
+                or (self._confirmation_worker is not None and
+                    self._confirmation_worker.is_alive())):
+            controller = getattr(self, "_capri_manual_memory_ui", None)
+            if controller is not None:
+                controller.clear()
+            respond(False, "Capri sedang sibuk; tunggu sesi selesai.")
+            return
+
+        try:
+            controller = getattr(self, "_capri_manual_memory_ui", None)
+            if controller is None:
+                controller = CapriMemoryConsent(
+                    self.settings.data_dir / "capri_manual_context.db"
+                )
+                self._capri_manual_memory_ui = controller
+            profile = controller.handle(data, character="capri")
+        except (ValueError, PermissionError, TypeError, KeyError,
+                sqlite3.Error, OSError):
+            controller = getattr(self, "_capri_manual_memory_ui", None)
+            if controller is not None:
+                controller.clear()
+            respond(False, "Permintaan memori ditolak. Muat ulang.")
+            return
+        respond(True, "Keputusan lokal Capri diperbarui.", profile)
+
     def _handle_desktop_correction(self, payload):
         """Owner-only, idle, one-shot Memory Library correction review.
 
@@ -1826,6 +1890,9 @@ class VoiceEngine:
             review = getattr(self, "_desktop_correction_ui", None)
             if review is not None:
                 review.clear()
+            memory_review = getattr(self, "_capri_manual_memory_ui", None)
+            if memory_review is not None:
+                memory_review.clear()
         if action == "gui_groq_control":
             self._handle_gui_groq_control(payload)
             return True
@@ -2136,6 +2203,9 @@ class VoiceEngine:
             return True
         if action == "perception_request":
             self._handle_perception(payload)
+            return True
+        if action == "capri_memory_request":
+            self._handle_capri_manual_memory(payload)
             return True
         if action == "correction_request":
             self._handle_desktop_correction(payload)
