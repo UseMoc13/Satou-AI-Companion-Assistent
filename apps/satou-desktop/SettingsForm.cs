@@ -4348,7 +4348,8 @@ internal sealed class SettingsForm : Form
             "untuk Start SESI BARU. Bila belum ada mapping, mode G15 lama: " +
             "kepalan scroll, jempol+telunjuk tahan kiri, Peace tahan kanan. " +
             "Telapak terbuka/F12 selalu melepaskan tombol. " +
-            "Atur pose dan aksi di halaman Gesture Mapping.", 110));
+            "Atur pose dan aksi di halaman Gesture Mapping. " +
+            "G24.1: Ping Capri adalah aksi lokal tanpa mouse.", 127));
 
         // G16: Single Capri control surface for Chat, history and Mic while
         // Gesture remains a separately consented process. No direct voice
@@ -4641,7 +4642,7 @@ internal sealed class SettingsForm : Form
         // G23.3x: keep the input gate visible independently of the long
         // FPS/camera metrics and the session status. No actions here.
         var inputGateLabel = TextLine(
-            "INPUT · Menunggu data pose dan gate", 96, true);
+            "INPUT · Menunggu data pose dan gate", 118, true);
         inputGateLabel.ForeColor = Foreground;
         statusLabel.ForeColor = Accent;
         panel.Controls.Add(TextLine(
@@ -4769,8 +4770,9 @@ internal sealed class SettingsForm : Form
             "lama dipertahankan hanya sebagai fallback jika profil mapping " +
             "belum ada. Drag kiri tersedia (Hold-only). " +
             "Forward/Backward = navigasi browser/Explorer (Trigger saja, " +
-            "cursor di jendela aktif). Mic Capri memerlukan Hold-only, " +
-            "cursor OFF, dan persetujuan microphone terpisah; keyboard belum didukung.", 117));
+            "cursor di jendela aktif). Ping Capri adalah aksi lokal " +
+            "(Trigger saja, tanpa cursor), bukan perintah sistem. " +
+            "Mic Capri memakai izin microphone terpisah; keyboard belum didukung.", 139));
         var storedProfile = CapriGestureMappingPreferences.Load(projectRoot);
         var rows = storedProfile.Poses.ToDictionary(row => row.PoseId,
             StringComparer.Ordinal);
@@ -4913,6 +4915,19 @@ internal sealed class SettingsForm : Form
             bool middleTap = actionName == "middle_click";
             bool dragAction = actionName == "drag";
             bool navigation = actionName is ("forward" or "backward");
+            bool localPing = actionName == "capri_status_ping";
+            if (localPing && (holdMode.Checked || !triggerMode.Checked ||
+                              cursor.Checked)) {
+                // G24.1: local UI status is always one-shot with zero
+                // mouse/keyboard/voice permission, even when editing.
+                loading = true;
+                try {
+                    triggerMode.Checked = true;
+                    holdMode.Checked = false;
+                    cursor.Checked = false;
+                }
+                finally { loading = false; }
+            }
             if (dragAction && enabled.Checked &&
                 (triggerMode.Checked || !holdMode.Checked || !cursor.Checked)) {
                 // G21.2: a UI selection can only enable an explicit
@@ -4947,14 +4962,15 @@ internal sealed class SettingsForm : Form
                 finally { loading = false; }
             }
             triggerMode.Enabled = !protectedRelease && !dragAction &&
-                !navigation;
+                !navigation && !localPing;
             holdMode.Enabled = !protectedRelease && !middleTap && !dragAction
-                && !navigation;
+                && !navigation && !localPing;
             // Re-enable cursor checkbox when an inactive drag draft
             // is deselected/disabled; do not strand other pose editors.
             cursor.Enabled = !protectedRelease &&
                 actionName is not ("scroll_universal" or "scroll_up" or "scroll_down") &&
-                !navigation && !(dragAction && enabled.Checked);
+                !navigation && !localPing &&
+                !(dragAction && enabled.Checked);
             trigger.Enabled = !protectedRelease && triggerMode.Checked;
             holdStart.Enabled = !protectedRelease && holdMode.Checked;
             maxHold.Enabled = !protectedRelease && holdMode.Checked;
@@ -4969,6 +4985,8 @@ internal sealed class SettingsForm : Form
                 ? "DILINDUNGI · release selalu aktif, mode tidak bisa diubah"
                 : invalid
                     ? "MAPPING TIDAK VALID · centang Trigger atau Hold"
+                    : localPing
+                        ? "CAPRI PING · Trigger sekali · Open Palm 150ms + pose 300ms · TANPA mouse"
                     : middleTap
                         ? "KLIK TENGAH · Trigger menekan roda mouse (bukan scroll)"
                     : navigation && enabled.Checked
@@ -4998,7 +5016,14 @@ internal sealed class SettingsForm : Form
                 ("scroll_universal" or "scroll_up" or "scroll_down");
             bool dragAction = chosen == "drag";
             bool navigation = chosen is ("forward" or "backward");
-            if (scrollAction || navigation) cursor.Checked = false;
+            bool localPing = chosen == "capri_status_ping";
+            if (scrollAction || navigation || localPing)
+                cursor.Checked = false;
+            if (localPing) {
+                triggerMode.Checked = true;
+                holdMode.Checked = false;
+                cursor.Checked = false;
+            }
             if (navigation && enabled.Checked) {
                 triggerMode.Checked = true;
                 holdMode.Checked = false;
@@ -5010,7 +5035,7 @@ internal sealed class SettingsForm : Form
                 holdMode.Checked = true;
                 cursor.Checked = true;
             }
-            cursor.Enabled = !scrollAction && !navigation &&
+            cursor.Enabled = !scrollAction && !navigation && !localPing &&
                 !(dragAction && enabled.Checked) &&
                 selectedId is not ("neutral_none" or "open_palm");
             RefreshModeControls();
