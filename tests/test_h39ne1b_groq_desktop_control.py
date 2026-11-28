@@ -373,7 +373,8 @@ class ChatRoutingNoNetworkTests(unittest.TestCase):
 class DesktopWiringSourceTests(unittest.TestCase):
     def test_api_key_removed_before_managed_child_launch(self):
         src = (Path(__file__).resolve().parents[1] / "satou/desktop_bridge/voice_feed.py").read_text()
-        self.assertIn('env.pop("GROQ_API_KEY", None)', src)
+        self.assertIn('env.pop(key, None)', src)
+        self.assertIn('("GROQ_API_KEY", "TAVILY_API_KEY", "SERPAPI_KEY"', src)
         self.assertIn('env["SATOU_VISUAL_EVENTS_STDIN"] = "1"', src)
 
     def test_voice_and_tools_are_not_automatically_routed_to_groq(self):
