@@ -53,6 +53,13 @@ class VoiceEngine:
         self.max_seconds = max_seconds
         self._phase_listener = phase_listener
         self._visual_feed = visual_feed
+        # Managed Capri desktop defaults to the real Qwen local route.
+        # The model selector must not claim Qwen while using legacy Gemma.
+        # This never starts cloud and does not change terminal-only sessions.
+        if (visual_feed is not None and
+                getattr(self.settings, "character_id", "") == "capri"):
+            from satou.core.groq_chat_gateway_h39 import select_desktop_local
+            select_desktop_local(self.assistant)
         self._phase = VoicePhase.IDLE
         self._voice_ready = False
         self._last_gui_mic_request_id: str | None = None
@@ -1081,6 +1088,9 @@ class VoiceEngine:
         from satou.core.groq_chat_gateway_h39 import reset as reset_groq
         reset_groq(self.assistant)
         self.settings = self.assistant.activate_character(prepared)
+        if target == "capri" and self._visual_feed is not None:
+            from satou.core.groq_chat_gateway_h39 import select_desktop_local
+            select_desktop_local(self.assistant)
         self._cancel = threading.Event()
         self._pending_transcript = None
         self._pending_correction = None
