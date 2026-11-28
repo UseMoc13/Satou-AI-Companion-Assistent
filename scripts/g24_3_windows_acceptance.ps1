@@ -37,7 +37,7 @@ foreach ($testFile in @(
     RunChecked $testFile "python" @("-m", "unittest", "discover",
         "-s", "tests", "-p", $testFile, "-v")
 }
-RunChecked "Offline gesture regression (expected 1363/1363)" "python" @(
+RunChecked "Offline gesture regression (expected 1365/1365)" "python" @(
     "-m", "satou.control.gesture_qa_bundle_g9", "--offline")
 RunChecked "Desktop compile" "dotnet" @("build",
     "apps/satou-desktop/Satou.Desktop.csproj")
@@ -48,6 +48,6 @@ Write-Host "[G24.3] Automated checks completed; physical camera+mic acceptance s
 Write-Host "Open docs/C16-G24-3-camera-preview-layout-visibility.md for the manual checklist."
 
 Write-Host "The G24.3 camera preview startup is opt-in; no camera opens during this script."
-Write-Host "G24.3 synthetic preview suite target: 41/41; G24.2 keyboard remains 36/36."
-Write-Host "G9 baseline stays 1363/1363; avatar stays 930/930."
+Write-Host "G24.3 synthetic preview suite target: 43/43; G24.2 keyboard remains 36/36."
+Write-Host "G9 baseline stays 1365/1365; avatar stays 930/930."
 Write-Host "No camera, keyboard input, mouse movement, HWND mutation or TopMost change runs automatically."
