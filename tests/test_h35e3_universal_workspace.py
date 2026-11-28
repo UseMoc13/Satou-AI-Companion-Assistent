@@ -83,8 +83,11 @@ class BrowserToolWorkspaceContracts(unittest.TestCase):
         with patch("builtins.print") as output:
             feed._read_gui_loop()
         output.assert_called_once()
-        self.assertIn("Avatar GUI berhenti", output.call_args.args[0])
-        self.assertIn("Voice masih berjalan", output.call_args.args[0])
+        diagnostic = output.call_args.args[0]
+        self.assertIn("Proses Avatar GUI berakhir", diagnostic)
+        self.assertIn("exit code 3", diagnostic)
+        self.assertIn("Voice terminal tetap berjalan", diagnostic)
+        self.assertIn("desktop-errors.log", diagnostic)
 
     def test_unhandled_ui_exception_logged_locally(self):
         self.assertIn("Application.ThreadException", self.program)
