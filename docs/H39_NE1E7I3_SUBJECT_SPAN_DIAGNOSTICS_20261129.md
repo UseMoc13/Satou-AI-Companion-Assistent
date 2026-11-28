@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: `feature/h39-ne1e7i3-subject-span-diagnostics`
 Base: `feature/h39-ne1e7i2-groq-env-key-bootstrap`
-Status: CODE + TESTS COMMITTED; OWNER WINDOWS QA AND FRESH LIVE DIAGNOSTICS PENDING
+Status: OWNER WINDOWS FOCUSED QA ACCEPTED (29/29 + 11/11); ONE LIVE SYNTHETIC N01 SPAN CHECK CONFIRMED OVEREXTENDED
 
 ## Owner's 7I.2 REAL Groq results
 
@@ -61,6 +61,22 @@ python -m scripts.evaluate_groq_memory_shadow_h39ne1e7i --live-groq --consent-fi
 ```
 
 **Interpretation of live results:** A single `overextended` is a diagnostically distinct boundary issue, NOT permission to remove words and auto-save. A source span alone is no guarantee of semantic truth, user intent, privacy consent, or temporal validity. No tool or memory database access is granted to Groq.
+
+## Owner Windows checkpoint — 7I.3
+
+The owner provided a PowerShell transcript (Pasted text(20261128-193933).txt):
+
+- Switched successfully to `feature/h39-ne1e7i3-subject-span-diagnostics`.
+- Existing Groq memory test suite: **29/29 PASS**.
+- New subject-span taxonomy suite: **11/11 PASS**.
+- The `argparse` usage/error lines in the existing test are expected negative CLI assertions; the overall suite is green.
+- One explicitly consented, **real Groq fixed-synthetic n01** call completed with `GROQ_KEY_SOURCE=local_env_loaded`.
+- `n01` output: `reason=untrusted_proposal`, `kind=project`, `subject_relation=overextended`. Metrics: `strict_correct=0`, `wrong_positive=1`, `wrong_category=0`, `category_correct_subject_wrong=1`, `subject_overextended=1`, `unscored=0`.
+- The actual model-subject text was not logged and is not known from this transcript; overextended means it contains the expected subject with extra words.
+- This is **one repeated n01 call**, not a diagnosis for all 11 previous novel-positive mismatches. Repeated model outputs can vary.
+- No personal data, memory retrieval/writes, tools, or PC data were sent to cloud; test uses fixed synthetic corpus.
+
+This checkpoint confirms diagnostic code works and that n01 is one boundary mismatch, **not** readiness for memory auto-save or a claim about whole-corpus Groq accuracy. Next milestone should design a confirmation-first, local-only review contract without exposing any real user data to cloud.
 
 ## Next gate
 
