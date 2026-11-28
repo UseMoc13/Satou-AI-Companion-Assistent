@@ -4380,8 +4380,9 @@ internal sealed class SettingsForm : Form
         applyRoute.Enabled = requestCloudRoute != null;
         panel.Controls.Add(applyRoute);
         panel.Controls.Add(TextLine(
-            "Preferensi model disimpan, bukan izin cloud. Saat restart, " +
-            "Groq tetap OFF sampai konfirmasi baru di Settings. Jangan mengirim teks pribadi ke cloud. " +
+            "Preferensi model dan izin INGAT terpisah. Saat restart, " +
+            "Groq otomatis aktif hanya setelah kamu memilih YES=Ingat pada popup. " +
+            "Tanpa itu, Groq tetap OFF sampai konfirmasi baru di Settings. " +
             "Tombol switch tidak lagi ada di Chat.", 80));
 
         panel.Controls.Add(TextLine("API KEYS // TERSENSOR", 38, true));
