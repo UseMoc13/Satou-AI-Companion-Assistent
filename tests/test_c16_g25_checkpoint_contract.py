@@ -59,10 +59,10 @@ class G25CheckpointContractTests(unittest.TestCase):
 
     def test_plan_has_no_shell_or_injection_commands(self):
         stages = qa.checkpoints()
-        self.assertEqual(len(stages), 15)  # syntax + 10 focused + G9/build/smoke
-        self.assertEqual(len(set(stage for stage, _, _ in stages)), 14)
-        # G25 can extend this with one contract self-test; the invariant
-        # is that no command starts the real desktop, camera or tools.
+        self.assertEqual(len(stages), 15)  # syntax+contract+10 focused+3
+        self.assertEqual(len(set(stage for stage, _, _ in stages)), 15)
+        # The G25 contract runs first; no stage may start the real
+        # desktop, camera, microphone or local AI tools.
         for name, command, _ in stages:
             self.assertIsInstance(name, str)
             self.assertTrue(command and isinstance(command, list))
