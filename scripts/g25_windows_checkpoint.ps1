@@ -15,6 +15,8 @@ try {
     $code = $LASTEXITCODE
     if ($code -ne 0) {
         Write-Host ("[G25] Checkpoint BLOCKED/FAILED (exit " + $code + ").")
+    } elseif ($DryRun) {
+        Write-Host "[G25] DRY RUN completed. No tests ran; no QA evidence was collected."
     } else {
         Write-Host "[G25] Automated evidence collected. Manual acceptance still required."
     }
