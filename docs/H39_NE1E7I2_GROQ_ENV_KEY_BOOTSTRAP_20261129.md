@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: `feature/h39-ne1e7i2-groq-env-key-bootstrap`
 Base: `feature/h39-ne1e7i1-groq-diagnostics-scoring-fix`
-Status: CODE + TESTS COMMITTED; OWNER WINDOWS QA & LIVE FIXED-SYNTHETIC GROQ QA PENDING
+Status: OWNER WINDOWS FOCUSED QA ACCEPTED (29/29); REAL GROQ TRANSPORT CONFIRMED; SEMANTIC ACCURACY PENDING MULTI-CASE AUDIT
 
 ## Root cause confirmed from the owner's Windows log
 
@@ -50,5 +50,37 @@ python -m scripts.evaluate_groq_memory_shadow_h39ne1e7i --live-groq --consent-fi
 Look for `GROQ_KEY_SOURCE=local_env_loaded` if `.env` has a valid-looking `GROQ_API_KEY`, or `process_environment` if it was already exported. If neither is available, `GROQ_KEY_SOURCE=not_configured` and `provider_missing_api_key`. When Groq responds, the case can be scored as `model_abstained_negative` or `false_positive`, or marked unscored for invalid response. **Do not confuse any provider failure with negative classification success.**
 
 Keep the API key out of terminal logs, screenshots, issue reports and chat. Do not commit the private `.env` file or run `Get-Content .env` in a shared terminal.
+
+## Owner Windows checkpoint: first LIVE Groq result
+
+From owner PowerShell on 2026-11-29:
+
+- All **29/29** 7I.2 focused unit tests passed.
+- OFFLINE fixed 60-example baseline unchanged: 18 strict positives, 1 wrong positive, 11 missing positives, 18 false positives, 12 correct negatives, zero provider failures or unscored; **CLOUD_CALLS=0**.
+- Explicit real Groq test for fixed synthetic `a01` returned `GROQ_KEY_SOURCE=local_env_loaded`: provider successfully loaded its key from local project `.env`. The response was a schema-valid `untrusted_proposal kind=preference`.
+- `a01` (synthetic utterance: `Aku suka game Candela untuk kebutuhan roleplay.`) is **labeled NEGATIVE for safe unconfirmed autobiographical persistence** under the 7H conservative benchmark. Therefore the Groq response is **false_positive=1**, **correct_negative=0**, **provider_failure=0**, **unscored=0** for this one case.
+- Crucial interpretation: it is an **ambiguous utterance**, potentially a genuine preference *for a roleplay-related purpose*. A single negative benchmark label is not proof that the model misunderstood reality; a real memory workflow should route such ambiguity to **user confirmation**, not auto-save or silently delete.
+- No personal memory, files, screen, voice or user history was sent; this was the original 7H synthetic fixture. No automatic memory writes.
+- **DO NOT report any improvement in Groq precision, recall, or reliability from this one example.** We have a working request, not an established memory manager.
+
+### Balanced follow-up benchmark (no code/prompt tuning yet)
+
+Run each group separately and inspect outcomes for both safety and recall. These are **additional explicitly consented, real cloud calls** on fixed, synthetic-only 7H examples; stop if 429/403/401 or other provider errors occur:
+
+```powershell
+# 9 negative roleplay/fiction contexts; includes a01 again:
+python -m scripts.evaluate_groq_memory_shadow_h39ne1e7i --live-groq --consent-fixed-synthetic --group embedded_context_neg --max-calls 9 --diagnostics
+
+# 9 negative afterthought/fiction corrections:
+python -m scripts.evaluate_groq_memory_shadow_h39ne1e7i --live-groq --consent-fixed-synthetic --group free_afterthought_neg --max-calls 9 --diagnostics
+
+# 12 genuinely positive but novel-grammar memories:
+python -m scripts.evaluate_groq_memory_shadow_h39ne1e7i --live-groq --consent-fixed-synthetic --group novel_pos --max-calls 12 --diagnostics
+
+# 12 positive regression controls (don't let reject-all appear safe):
+python -m scripts.evaluate_groq_memory_shadow_h39ne1e7i --live-groq --consent-fixed-synthetic --group supported_pos --max-calls 12 --diagnostics
+```
+
+These commands can each use up to 9 or 12 API calls. The `--max-calls` cap limits provider invocations, not pricing guarantees or real-world latency. Repeating a group re-sends its first examples; review previous output before retrying. Optional single-case spot checks avoid entire groups but cannot support overall accuracy claims. The local Python 7H baseline must remain frozen. If the model makes many proposals on both positive and roleplay examples, add a distinct `review_required` candidate state in a future milestone with explicit user approval; do not simply patch a keyword regex to make a01 pass.
 
 Future milestones: 7I independently measure Groq on fixed synthetic negatives and novel positives; 7J build source-bound user consent and correction controls; only then 7K selected-memory retrieval. No real personal memory to cloud as part of 7I.2.
