@@ -18,7 +18,7 @@ namespace Satou.Desktop;
 /// authoritative Python voice loop to change Capri chat route. Tool/screen
 /// permissions cannot be granted from this UI.
 /// </summary>
-internal sealed class SettingsForm : Form
+internal sealed partial class SettingsForm : Form
 {
     private readonly SettingsVisualTheme theme;
     private Color Background => theme.Background;
@@ -81,6 +81,8 @@ internal sealed class SettingsForm : Form
     private Action<string, JsonElement>? receiveLibrary;
     private readonly Func<Dictionary<string, object>, string?>? requestCorrection;
     private Action<string, JsonElement>? receiveCorrection;
+    private readonly Func<Dictionary<string, object>, string?>? requestCapriMemory;
+    private Action<string, JsonElement>? receiveCapriMemory;
     private readonly Func<Dictionary<string, object>, string?>? requestSuggestions;
     private Action<string, JsonElement>? receiveSuggestions;
     private readonly Func<Dictionary<string, object>, string?>? requestPerception;
@@ -93,6 +95,7 @@ internal sealed class SettingsForm : Form
     public void ApplyFactsResult(string id, JsonElement payload) => receiveFacts?.Invoke(id, payload);
     public void ApplyLibraryResult(string id, JsonElement payload) => receiveLibrary?.Invoke(id, payload);
     public void ApplyCorrectionResult(string id, JsonElement payload) => receiveCorrection?.Invoke(id, payload);
+    public void ApplyCapriMemoryResult(string id, JsonElement payload) => receiveCapriMemory?.Invoke(id, payload);
     public void ApplySuggestionsResult(string id, JsonElement payload) => receiveSuggestions?.Invoke(id, payload);
     public void ApplyPerceptionResult(string id, JsonElement payload) => receivePerception?.Invoke(id, payload);
     public void ApplyMemoryResult(string id, JsonElement payload) => receiveMemory?.Invoke(id, payload);
@@ -364,7 +367,8 @@ internal sealed class SettingsForm : Form
                         Func<string>? onGestureInputDiagnostic = null,
                         Func<string, bool>? onCloudRoute = null,
                         Func<bool>? onCloudActive = null,
-                        Func<Dictionary<string, object>, string?>? onCorrection = null)
+                        Func<Dictionary<string, object>, string?>? onCorrection = null,
+        Func<Dictionary<string, object>, string?>? onCapriMemory = null)
     {
         projectRoot = root;
         requestCloudRoute = onCloudRoute;
@@ -394,6 +398,7 @@ internal sealed class SettingsForm : Form
         requestMemory = onMemory;
         requestLibrary = onLibrary;
         requestCorrection = onCorrection;
+        requestCapriMemory = onCapriMemory;
         requestFacts = onFacts;
         requestSuggestions = onSuggestions;
         requestPerception = onPerception;
@@ -543,6 +548,8 @@ internal sealed class SettingsForm : Form
         if (requestPersonality != null) AddPage(BuildPersonality());
         if (requestMemory != null) AddPage(BuildMemory());
         if (requestSuggestions != null) AddPage(BuildMemorySuggestions());
+        if (SettingsPackId == "capri-desktop" && requestCapriMemory != null)
+            AddPage(BuildCapriMemoryConsent());
         if (requestSuggestions != null) AddPage(BuildTopicAwareness());
         if (requestPerception != null) AddPage(BuildPerceptionReview());
         if (requestLibrary != null)
