@@ -913,6 +913,10 @@ class VoiceEngine:
             # Cloud is exclusively for explicit GUI-typed Capri text after
             # an owner-confirmed toggle. Voice, tools and research stay local.
             session = groq_state(self.assistant)
+            if getattr(self.settings, "character_id", "") == "capri":
+                print("[H39-NE1D.1] typed Capri route: " +
+                      ("groq_active" if session.active else
+                       "qwen_local_only" if session.local_only else "legacy_ollama"))
             if (getattr(self.settings, "character_id", "") == "capri"
                     and not request_id.startswith("chat-ws-")
                     and (session.active or session.local_only)):
@@ -927,6 +931,7 @@ class VoiceEngine:
                 if not answer.strip():
                     feed.publish_result(request_id, "Respons kosong.", error=True)
                     return
+                print("[H39-NE1D.1] typed Capri reply backend=" + backend)
                 feed.publish_chat_backend(request_id, backend)
                 feed.publish_result(request_id, answer)
                 try:
@@ -1737,6 +1742,7 @@ class VoiceEngine:
             print("[Satou] Desktop Groq enable error: " + type(exc).__name__)
             feed.publish_groq_control_result(ident, active=False, reason="error")
             return
+        print("[H39-NE1D.1] Groq desktop control: enabled, ACK pending")
         if not feed.publish_groq_control_result(ident, active=True, reason="enabled"):
             # Never use cloud if its activation cannot be acknowledged to GUI.
             stop_groq(self.assistant)
