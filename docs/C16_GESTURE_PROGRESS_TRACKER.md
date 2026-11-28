@@ -1,3 +1,15 @@
+## C16-G24.4a — Mapping runtime synthetic fixture / Windows failure follow-up (2026-11-28)
+
+**Branch:** `feature/c16-g24-4a-mapping-runtime-fixture-fix`, based on `feature/c16-g24-4-preview-night-city-modern-black`. [QA failure diagnosis and retest commands](C16-G24-4a-g193-mapping-runtime-regression-fix.md).
+
+**Owner evidence:** The 20261128-053222 log shows themes **46/46 OK**, G24.3 **43/43 OK**, keyboard **36/36 OK**, voice bridge **9/9 OK**; G9 stops at G19.3 `test_approved_fake_g14_runtime_actually_selects_mapping_gate`: observed **27**, failure **1**, errors **0**. Thus full curated **1411/1411 not proven**; `dotnet build` and **940 smoke** not reached.
+
+**Repair:** Targeted G19.3 synthetic test-only renderer stub, preserving mapped gate construction, shown preview loop, camera release and renderer-call assertions. New HUD rendering is verified by G24.4's own 46 tests, not this legacy fake. No production runtime/permissions/keyboard/mic/preview source modified. **Post-fix Windows acceptance pending; no stable checkpoint; do not auto-merge.**
+
+**Next owner command:** `python -m unittest discover -s tests -p "test_c16_g193_mapping_runtime_optin.py" -v` then `powershell -ExecutionPolicy Bypass -File .\scripts\g24_4_windows_acceptance.ps1`. If all automated green, complete G24.4 native ON/HIDE/OFF Night City/Modern Black/Capri/gesture tests, then G25 Final QA & Stable Checkpoint only.
+
+---
+
 ## C16-G24.4 — FINAL FEATURE MILESTONE: Night City and Modern Black Preview (2026-11-28)
 
 **Branch:** `feature/c16-g24-4-preview-night-city-modern-black` from G24.3. [G24.4 source/QA/Windows checklist](C16-G24-4-preview-night-city-modern-black.md). User reports G24.3 preview/gesture satisfactory; new G24.4 themes are implemented but OWNER WINDOWS ACCEPTANCE **PENDING**. Added actual color-distinct camera HUDs, 2-theme settings selector, allowlisted G20 child args, legacy preference migration, best-effort owned-window DWM dark chrome, preserved camera/gesture inference for HIDE/OFF, and retained G24.2 keyboard/G23 Mic.
