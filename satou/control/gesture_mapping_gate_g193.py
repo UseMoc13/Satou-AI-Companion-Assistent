@@ -479,6 +479,22 @@ class MappedGestureGate(ThreeGestureGate):
                 self._reset_scroll()
                 return self._result("paused", "mapping_pose_disabled")
 
+            # G24.1: a local Capri action has no Win32 mouse route.
+            # Its independent, consented parent edge handles dispatch.
+            # When tested directly this gate must only release/freeze.
+            if rule.action == "capri_status_ping":
+                if (not rule.trigger or rule.hold or rule.move_cursor or
+                        not self._release()):
+                    return self._halt("invalid_mapping_action")
+                self.pose = pose
+                self.pose_authorized = False
+                self.ready = False
+                self.neutral_since = None
+                self._trigger_fired = False
+                self._reset_motion()
+                self._reset_scroll()
+                return self._result("paused", "mapped_capri_action_reserved")
+
             if rule.action == "cursor_move":
                 if not self._release():
                     return self._halt("drag_release_failed")
