@@ -1,3 +1,13 @@
+## C16-G24.5a1 — Hover hitbox initialization repair (2026-11-28 WIB)
+
+**Newest branch:** `feature/c16-g24-5a1-hover-hitbox-init-fix`. [Exact owner failure and safe fix](C16-G24-5a1-hover-hitbox-failure-repair.md). Owner's G24.5a Windows log: theme 49/49, preview 43/43, keyboard 36/36 PASS, but new hover suite **26/29 PASS, 3 FAIL** (`test_minimize_dispatch_only_after_mouseup`, `test_maximize_dispatch_only_owned`, `test_close_only_requests_normal_owner_loop_stop`). Script stopped immediately: new G9 1443, .NET build and 953 smoke not run.
+
+**Source-based root cause confirmed:** `PreviewHoverChrome.draw` short-circuited `pointer_over is not True or not self.update_dimensions(frame)`, leaving `width=height=0` on first nonhover frame. Subsequent real mouse callback could not hit-test Minimize/Maximize/Close. Corrected by updating image dimensions BEFORE hover-only early return. Test `test_no_hover_does_not_paint` now asserts geometry is primed and later close hits while zero pixels drawn before hover. No action assertions skipped, original failing tests remain. No changes to gate, input injection, Mic, camera consent, F12 or parent HWND safety.
+
+**Fix committed, post-fix Windows QA pending.** Run `python -m unittest discover -s tests -p "test_c16_g245a_preview_hover_controls.py" -v` then `powershell -ExecutionPolicy Bypass -File .\scripts\g24_5a_windows_acceptance.ps1` on G24.5a1. Targets **29/29**, G9 **1443/1443**, build SUCCESS, smoke **953/953**; physical hover control and rate-text testing afterward. Preserve untracked/backup files; G25 blocked until owner acceptance.
+
+---
+
 ## C16-G24.5a — Native preview hover controls + cursor hint visual test (2026-11-28 WIB)
 
 **Working branch:** `feature/c16-g24-5a-rate-hint-hover-preview-controls`, from Windows-verified G24.5. [Full design, diagnosis and retest checklist](C16-G24-5a-rate-hint-hover-preview.md).
