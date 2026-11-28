@@ -36,7 +36,7 @@ foreach ($testFile in @(
     RunChecked $testFile "python" @("-m", "unittest", "discover",
         "-s", "tests", "-p", $testFile, "-v")
 }
-RunChecked "Offline gesture regression (expected 1321/1321)" "python" @(
+RunChecked "Offline gesture regression (expected 1322/1322)" "python" @(
     "-m", "satou.control.gesture_qa_bundle_g9", "--offline")
 RunChecked "Desktop compile" "dotnet" @("build",
     "apps/satou-desktop/Satou.Desktop.csproj")
@@ -47,6 +47,6 @@ Write-Host "[G24.2] Automated checks completed; physical camera+mic acceptance s
 Write-Host "Open docs/C16-G24-2-configurable-keyboard-slots.md for the manual checklist."
 
 Write-Host "The G24.2 final keyboard slot dispatch is opt-in and NEVER run by this script."
-Write-Host "G24.2 synthetic suite target: 35/35; G23.4b remains 26/26."
-Write-Host "G9 baseline stays 1321/1321; avatar stays 919/919."
+Write-Host "G24.2 synthetic suite target: 36/36; G23.4b remains 26/26."
+Write-Host "G9 baseline stays 1322/1322; avatar stays 919/919."
 Write-Host "No camera, keyboard input or mouse movements run automatically."
