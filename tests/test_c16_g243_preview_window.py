@@ -5,6 +5,7 @@ process names, screen pixels or cloud calls are made in this suite.
 """
 from __future__ import annotations
 
+import ctypes
 import unittest
 
 from satou.control.gesture_preview_window_g243 import (
@@ -71,7 +72,8 @@ class FakeNativePreviewAPI:
         return 1
 
     def SetWindowPos(self, hwnd, insert_after, x, y, width, height, flags):
-        self.events.append((hwnd, insert_after.value, x, y, flags))
+        self.events.append((
+            hwnd, ctypes.c_ssize_t(insert_after.value).value, x, y, flags))
         if self.fail_next:
             self.fail_next = False
             return 0
