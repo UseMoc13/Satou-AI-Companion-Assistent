@@ -34,7 +34,11 @@ def git_fakes(root: Path, *, branch=None, dirty=False, ancestor=True):
                 return response(argv, stdout=(branch or qa.BRANCH) + "\n")
             case ("rev-parse", "--show-toplevel"):
                 return response(argv, stdout=str(root) + "\n")
-            case ("merge-base", "--is-ancestor", _):
+            # Production calls: git merge-base --is-ancestor <SHA> HEAD.
+            # Keep the SHA and fourth argument explicit so the fake
+            # exercises the actual Git argv rather than a shorter shape.
+            case ("merge-base", "--is-ancestor", sha, "HEAD") if (
+                    sha == qa.BASE_COMMIT):
                 return response(argv, 0 if ancestor else 1)
             case ("status", "--porcelain", "--untracked-files=no"):
                 return response(argv, stdout=" M source.py\n" if dirty else "")
