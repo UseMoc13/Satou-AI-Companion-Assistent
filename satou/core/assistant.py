@@ -79,6 +79,9 @@ class Assistant:
         # A clarification is bound to one active character and one live turn.
         # A switch cancels it; no stale consent crosses the character boundary.
         self._game_conversation = None
+        # Never retain a previous character's direct-memory audit snapshot.
+        # The optional report contains counters only, not memory payloads.
+        self.__dict__.pop("_direct_memory_shadow_last", None)
         return settings
 
     def manage_character_context(self, character, action):
