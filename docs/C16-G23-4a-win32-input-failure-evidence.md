@@ -92,7 +92,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\g23_4a_windows_acceptance.ps1
 ```
 
 Targets, not verified results:
-- New G23.4a simulation suite: **19/19**.
+- New G23.4a simulation suite: **21/21**.
 - G23.4 baseline new suite: 12/12.
 - G9 existing offline suite: **1286/1286** (unchanged).
 - .NET desktop build PASS (existing CS0649 warning acceptable).
