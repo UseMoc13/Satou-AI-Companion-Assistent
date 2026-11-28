@@ -1,0 +1,237 @@
+"""H39-NE1B synthetic-only privacy/consent IPC and revoke race tests.
+
+No live cloud requests, webcam, mic, user memory, or Windows input.
+"""
+from __future__ import annotations
+
+import json
+import threading
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+import unittest
+
+from satou.desktop_bridge.voice_feed import validate_gui_groq_control
+from satou.core.groq_chat_gateway_h39 import (
+    GroqChatState, process_typed_turn, state, stop,
+)
+from satou.voice.engine import VoiceEngine, VoicePhase
+
+
+IDENT = "groq-" + "a" * 32
+
+
+def packet(action="on", confirmed=True, *, request_id=IDENT, extra=None):
+    fields = {"action": action, "character": "capri", "confirmed": confirmed}
+    if extra:
+        fields.update(extra)
+    return json.dumps({
+        "version": 1, "type": "groq.control",
+        "request_id": request_id, "payload": fields,
+    })
+
+
+class FakeFeed:
+    def __init__(self, accepted=True):
+        self.events = []
+        self.accepted = accepted
+
+    def publish_groq_control_result(self, ident, *, active, reason):
+        self.events.append((ident, active, reason))
+        return self.accepted
+
+
+def engine_fixture():
+    settings = SimpleNamespace(
+        character_id="capri", companion_enabled=True, groq_chat_enabled=True,
+    )
+    ai = SimpleNamespace(settings=settings)
+    feed = FakeFeed()
+    engine = VoiceEngine.__new__(VoiceEngine)
+    engine.settings = settings
+    engine.assistant = ai
+    engine._visual_feed = feed
+    engine._voice_ready = True
+    engine._phase = VoicePhase.IDLE
+    engine._pending_transcript = None
+    engine._pending_correction = None
+    engine._worker = None
+    engine._confirmation_worker = None
+    engine._terminal_editing = False
+    engine._avatar_tool = None
+    engine._managed_gesture_session = SimpleNamespace(session_id=None)
+    engine._gesture_mic_adapter = SimpleNamespace(owner=None)
+    engine._cancel = threading.Event()
+    engine._desktop_groq_turn = None
+    return engine, ai, feed
+
+
+class GroqDesktopIpcTests(unittest.TestCase):
+    def test_exact_packet_is_valid(self):
+        self.assertEqual(validate_gui_groq_control(packet()), (IDENT, "on", True))
+
+    def test_off_does_not_require_confirmation(self):
+        self.assertEqual(validate_gui_groq_control(packet("off", False)),
+                         (IDENT, "off", False))
+
+    def test_rejects_model_slash_and_missing_fresh_consent(self):
+        for value in ("/groq-mode on", "on", packet("on", False),
+                      packet(action="execute"), packet(extra={"tool": "run"}),
+                      packet(request_id="groq-unsafe"), packet(request_id="chat-123")):
+            self.assertIsNone(validate_gui_groq_control(value))
+
+    def test_rejects_wrong_character_and_type_confusion(self):
+        for payload in (
+            {"action": "on", "character": "satou", "confirmed": True},
+            {"action": "on", "character": "capri", "confirmed": "true"},
+            {"action": "on", "character": "capri", "confirmed": 1},
+            {"action": "on", "character": "capri", "confirmed": True, "prompt": "hello"},
+        ):
+            raw = json.dumps({"version": 1, "type": "groq.control",
+                              "request_id": IDENT, "payload": payload})
+            self.assertIsNone(validate_gui_groq_control(raw))
+
+    def test_disallows_extra_envelope_fields(self):
+        data = json.loads(packet())
+        data["tools"] = []
+        self.assertIsNone(validate_gui_groq_control(json.dumps(data)))
+
+    def test_wrong_or_unbound_feed_cannot_enable(self):
+        eng, ai, feed = engine_fixture()
+        with patch("satou.core.groq_chat_gateway_h39.start") as start:
+            eng._handle_gui_groq_control((IDENT, "on", True, FakeFeed()))
+            eng._handle_gui_groq_control((IDENT, "on", False, feed))
+            start.assert_not_called()
+        self.assertFalse(state(ai).active)
+
+    def test_managed_capri_and_fresh_confirmation_can_start(self):
+        eng, ai, feed = engine_fixture()
+        with patch("satou.core.groq_chat_gateway_h39.start",
+                   side_effect=lambda owner: setattr(state(owner), "active", True)) as start:
+            eng._handle_gui_groq_control((IDENT, "on", True, feed))
+            start.assert_called_once_with(ai)
+        self.assertEqual(feed.events, [(IDENT, True, "enabled")])
+
+    def test_ack_failure_revokes_cloud_immediately(self):
+        eng, ai, feed = engine_fixture()
+        feed.accepted = False
+        with patch("satou.core.groq_chat_gateway_h39.start",
+                   side_effect=lambda owner: setattr(state(owner), "active", True)):
+            eng._handle_gui_groq_control((IDENT, "on", True, feed))
+        self.assertFalse(state(ai).active)
+
+    def test_feature_flag_or_wrong_character_denied(self):
+        for key, bad in (("groq_chat_enabled", False),
+                         ("character_id", "satou"),
+                         ("companion_enabled", False)):
+            eng, ai, feed = engine_fixture()
+            setattr(eng.settings, key, bad)
+            with patch("satou.core.groq_chat_gateway_h39.start") as start:
+                eng._handle_gui_groq_control((IDENT, "on", True, feed))
+                start.assert_not_called()
+            self.assertFalse(feed.events[-1][1])
+
+    def test_pending_gesture_and_voice_block_on(self):
+        for change in (
+            lambda e: setattr(e._managed_gesture_session, "session_id", "live"),
+            lambda e: setattr(e, "_phase", VoicePhase.RECORDING),
+            lambda e: setattr(e, "_avatar_tool", object()),
+            lambda e: setattr(e, "_pending_transcript", "pending"),
+        ):
+            eng, ai, feed = engine_fixture()
+            change(eng)
+            with patch("satou.core.groq_chat_gateway_h39.start") as start:
+                eng._handle_gui_groq_control((IDENT, "on", True, feed))
+                start.assert_not_called()
+            self.assertEqual(feed.events[-1][2], "busy")
+
+    def test_missing_key_returns_safe_reason_only(self):
+        eng, ai, feed = engine_fixture()
+        with patch("satou.core.groq_chat_gateway_h39.start",
+                   side_effect=ValueError("GROQ_API_KEY secret")):
+            eng._handle_gui_groq_control((IDENT, "on", True, feed))
+        self.assertEqual(feed.events[-1], (IDENT, False, "not_configured"))
+
+    def test_status_and_off_never_invoke_cloud_or_tools(self):
+        eng, ai, feed = engine_fixture()
+        session = state(ai)
+        session.active = True
+        session.history = [{"role": "user", "content": "synthetic"}]
+        with patch("satou.core.groq_chat_gateway_h39.start") as start:
+            eng._handle_gui_groq_control((IDENT, "status", False, feed))
+            eng._handle_gui_groq_control((IDENT, "off", False, feed))
+            start.assert_not_called()
+        self.assertEqual(feed.events[0], (IDENT, True, "status"))
+        self.assertEqual(feed.events[-1], (IDENT, False, "disabled"))
+        self.assertFalse(session.active)
+        self.assertEqual(session.history, [])
+
+    def test_off_while_in_flight_cancels_groq_turn_only(self):
+        eng, ai, feed = engine_fixture()
+        state(ai).active = True
+        eng._desktop_groq_turn = "chat-synthetic"
+        eng._worker = SimpleNamespace(is_alive=lambda: True)
+        eng._handle_gui_groq_control((IDENT, "off", False, feed))
+        self.assertTrue(eng._cancel.is_set())
+        self.assertFalse(state(ai).active)
+
+    def test_off_does_not_cancel_unrelated_voice(self):
+        eng, ai, feed = engine_fixture()
+        state(ai).active = True
+        eng._desktop_groq_turn = None
+        eng._worker = SimpleNamespace(is_alive=lambda: True)
+        eng._handle_gui_groq_control((IDENT, "off", False, feed))
+        self.assertFalse(eng._cancel.is_set())
+
+    def test_revoke_mid_http_discards_response_and_history(self):
+        ai = SimpleNamespace(settings=SimpleNamespace(character_id="capri"))
+        session = state(ai)
+        session.active = True
+        session.session_epoch = 10
+        def fake_cloud(_messages):
+            stop(ai)  # simulates UI OFF while HTTP is already in flight
+            return {"answer": "synthetic answer", "total_tokens": 17}
+        with patch("satou.core.groq_dialogue_grounding_h39.locally_grounded_model_reply",
+                   return_value=None):
+            answer, route = process_typed_turn(ai, "Halo!", cloud=fake_cloud)
+        self.assertEqual((answer, route), ("", "cancelled"))
+        self.assertEqual(session.history, [])
+        self.assertFalse(session.active)
+
+    def test_cancel_mid_http_discards_response_and_history(self):
+        ai = SimpleNamespace(settings=SimpleNamespace(character_id="capri"))
+        session = state(ai)
+        session.active = True
+        cancellation = threading.Event()
+        def fake_cloud(_messages):
+            cancellation.set()
+            return {"answer": "not delivered", "total_tokens": 17}
+        with patch("satou.core.groq_dialogue_grounding_h39.locally_grounded_model_reply",
+                   return_value=None):
+            answer, route = process_typed_turn(
+                ai, "Halo!", cloud=fake_cloud, cancel=cancellation)
+        self.assertEqual((answer, route), ("", "cancelled"))
+        self.assertEqual(session.history, [])
+
+
+class DesktopWiringSourceTests(unittest.TestCase):
+    def test_api_key_removed_before_managed_child_launch(self):
+        src = (Path(__file__).resolve().parents[1] / "satou/desktop_bridge/voice_feed.py").read_text()
+        self.assertIn('env.pop("GROQ_API_KEY", None)', src)
+        self.assertIn('env["SATOU_VISUAL_EVENTS_STDIN"] = "1"', src)
+
+    def test_voice_and_tools_are_not_automatically_routed_to_groq(self):
+        src = (Path(__file__).resolve().parents[1] / "satou/voice/engine.py").read_text()
+        self.assertIn('if (self.settings.character_id == "capri"', src)
+        self.assertIn('and groq_state(self.assistant).active)', src)
+        self.assertIn('self.assistant.reply_stream(text, cancel=cancel)', src)
+        self.assertIn('voice, tools and research stay local', src.lower())
+
+    def test_cli_binds_to_owner_queue_not_direct_cloud(self):
+        src = (Path(__file__).resolve().parents[1] / "satou/cli.py").read_text()
+        self.assertIn('feed.bind_groq_control_callback(', src)
+        self.assertIn('("gui_groq_control", (ident, command, confirmed, feed))', src)
+
+
+if __name__ == "__main__":
+    unittest.main()
