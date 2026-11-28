@@ -275,6 +275,20 @@ class G245cHoldStabilityTests(unittest.TestCase):
         self.assertEqual(self.cursor.right_ups, 1)
         self.assertFalse(self.cursor.right_held)
 
+    def test_maxhold_lockout_never_reuses_prepress_grace(self):
+        self.configure(max_hold=500)
+        self.arm()
+        self.step("horns", 200)
+        self.step("horns", 450)
+        self.assertEqual(self.step("horns", 950).reason,
+                         "hold_safety_limit")
+        self.assertFalse(self.cursor.right_held)
+        self.assertEqual(self.step("ily", 960).reason,
+                         "mapping_pose_disabled")
+        self.assertEqual(self.step("horns", 1000).reason,
+                         "mapped_requires_neutral")
+        self.assertEqual(self.cursor.right_downs, 1)
+
     def test_single_hold_down_never_auto_repeats(self):
         self.arm()
         self.step("horns", 200)
