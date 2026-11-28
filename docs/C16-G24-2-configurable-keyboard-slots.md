@@ -122,9 +122,10 @@ If the checkout is already on the new branch, use
    **Keyboard Slot 2** to `Ctrl+S`, then choose **Shaka** and set
    action to **Keyboard slot 1**, Enabled ON, Trigger ON, Hold OFF,
    Move cursor OFF. Leave the other slots OFF at first.
-4. Click **Simpan Mapping**. Open Gesture Control and choose Start;
-   approve the new session in the actual local popup.
-5. Focus **Notepad or Firefox**, not a sensitive form. Hold Open Palm
+4. Click **Simpan Mapping**. In Gesture Control choose **Preview OFF**
+   for this first test (so OpenCV's preview cannot take keyboard focus),
+   then click Start and approve the new session in the local popup.
+5. Focus **Notepad or Firefox** after Start, not a sensitive form. Hold Open Palm
    ~200–400ms, then Shaka for ~400–700ms.
 6. Check for a Find box in the target application (Ctrl+F) and
    `KEYBOARD | Slot 1 submitted` in Capri Input Live. On Windows
