@@ -79,3 +79,49 @@ If dialog does not appear:
 Do not paste an API key, private fact, or production database content into a diagnostic message. An error/timeout after a confirmation action leaves the outcome uncertain: **reload the list before attempting another action**, never retry a nonce blindly.
 
 Owner's prior runtime `[Satou] Startup dibatalkan. Menutup voice mode...` records session cancellation only, not proof that Startup-Capri-Full.cmd and direct Python differ.
+
+## Follow-up: owner recording confirms repeated UI-initiated cancellations (2026-11-29)
+
+The owner pulled a5619651 and started through Start-Capri-Full.cmd. The provided
+42.77-second window capture and PowerShell output repeatedly show:
+
+    action=list stage=list result=accepted ack=queued
+    action=prepare_add stage=review result=accepted ack=queued
+    action=cancel stage=cancelled result=accepted ack=queued
+
+The backend accepted the review, queued the response, and later received a
+separate cancellation from the UI. This is not the previously suspected
+missing ACK. There is no confirmation, database write, or memory-sharing
+evidence. The Settings page remains open in the recording and the native
+challenge popup does not appear to the owner.
+
+### Native dialog correction
+
+- Use selected Settings page visibility (!page.Visible) instead of the
+  nested scroll-panel visibility (!panel.Visible) as the cancellation gate.
+- Make the explicit native approval popup TopMost while active, bring it
+  to the front on Shown, and focus challenge text entry, not Cancel.
+- Fail closed: confirmation only when dialog actually Shown, result OK, and
+  the user typed the exact challenge. Automatic review approval is forbidden.
+- Record redacted constant event markers caprimem_review_hidden,
+  caprimem_review_modal_open, caprimem_review_modal_shown,
+  caprimem_review_modal_confirmed, caprimem_review_modal_cancelled.
+- Add tests/test_h39ne1e7k_native_modal_source_regression.py to enforce
+  these source-level expectations; not a substitute for native UI QA.
+
+The recording alone cannot establish whether the earlier cancellation
+came from the scroll-visibility gate or the dialog visibility/focus.
+Both potential UI causes are addressed, with markers for diagnosis.
+
+### Owner final UI retest
+
+Close Capri, git pull --ff-only, then run .\Start-Capri-Full.cmd.
+Open Settings -> Capri Memory and keep global Groq memory context OFF.
+Review only a harmless synthetic project named Rainfall.
+Expected: foreground native challenge popup titled Capri - Konfirmasi
+Memori Lokal. A successful popup does not constitute storage consent until
+the user manually enters the matching challenge and clicks Konfirmasi.
+If the popup remains missing, inspect redacted desktop lifecycle markers
+and H39-CAPRI-MEM console lines without sharing challenge text or API keys.
+
+Current status: code and tests committed; native Windows click retest pending.
