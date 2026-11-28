@@ -258,6 +258,79 @@ class GroqDesktopIpcTests(unittest.TestCase):
         self.assertEqual(session.history, [])
 
 
+class ChatRoutingNoNetworkTests(unittest.TestCase):
+    """Synthetic worker checks; do not start any real cloud client."""
+
+    @staticmethod
+    def worker():
+        import queue
+        settings = SimpleNamespace(
+            character_id="capri", tts_backend="none",
+            llm_streaming=False, supertonic_live_stream=False,
+        )
+        responses = []
+        class ChatFeed:
+            def publish_result(self, request_id, answer, *, error=False):
+                responses.append(("result", request_id, answer, error))
+            def publish_chat_backend(self, request_id, backend):
+                responses.append(("backend", request_id, backend))
+        ai = SimpleNamespace(
+            settings=settings,
+            reply_stream=lambda _text, *, cancel: iter(["lokal"]),
+        )
+        engine = VoiceEngine.__new__(VoiceEngine)
+        engine.settings = settings
+        engine.assistant = ai
+        engine.events = queue.Queue()
+        engine._await_confirmation_audio_idle = lambda: False
+        return engine, ai, ChatFeed(), responses
+
+    def test_chat_panel_cloud_only_when_active(self):
+        engine, ai, feed, responses = self.worker()
+        state(ai).active = True
+        with patch("satou.core.groq_chat_gateway_h39.process_typed_turn",
+                   return_value=("Balasan sintetis", "groq")) as cloud:
+            engine._process_gui_chat(
+                "chat-abcdef", "Halo!", threading.Event(), feed)
+        cloud.assert_called_once()
+        self.assertEqual(responses[0],
+                         ("backend", "chat-abcdef", "groq"))
+        self.assertEqual(responses[1],
+                         ("result", "chat-abcdef", "Balasan sintetis", False))
+
+    def test_workspace_terminal_is_local_even_when_groq_enabled(self):
+        engine, ai, feed, responses = self.worker()
+        state(ai).active = True
+        with patch("satou.core.groq_chat_gateway_h39.process_typed_turn") as cloud:
+            engine._process_gui_chat(
+                "chat-ws-123", "Workspace dummy", threading.Event(), feed)
+        cloud.assert_not_called()
+        self.assertEqual(responses[0],
+                         ("result", "chat-ws-123", "lokal", False))
+
+    def test_after_off_chat_panel_routes_qwen_only(self):
+        engine, ai, feed, responses = self.worker()
+        state(ai).active = False
+        state(ai).local_only = True
+        with patch("satou.core.groq_chat_gateway_h39.process_local_only_turn",
+                   return_value=("Qwen lokal", "qwen-local-manual")) as local:
+            engine._process_gui_chat(
+                "chat-abcdef", "Halo!", threading.Event(), feed)
+        local.assert_called_once_with(ai, "Halo!")
+        self.assertEqual(responses[0],
+                         ("backend", "chat-abcdef", "qwen-local-manual"))
+
+    def test_cancelled_cloud_response_is_never_displayed(self):
+        engine, ai, feed, responses = self.worker()
+        state(ai).active = True
+        with patch("satou.core.groq_chat_gateway_h39.process_typed_turn",
+                   return_value=("", "cancelled")):
+            engine._process_gui_chat(
+                "chat-abcdef", "Halo!", threading.Event(), feed)
+        self.assertEqual(responses,
+                         [("result", "chat-abcdef", "Balasan dibatalkan.", True)])
+
+
 class DesktopWiringSourceTests(unittest.TestCase):
     def test_api_key_removed_before_managed_child_launch(self):
         src = (Path(__file__).resolve().parents[1] / "satou/desktop_bridge/voice_feed.py").read_text()
