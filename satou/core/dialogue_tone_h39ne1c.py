@@ -6,11 +6,11 @@ cloud persona prompts via this module.
 """
 from __future__ import annotations
 
-TONES = ("formal", "normal", "santai", "playful", "sarkastis")
+TONES = ("formal", "normal", "santai", "tegas", "playful", "sarkastis")
 TONE_HINTS = {
     "formal": "Sopan, terstruktur, profesional tetapi tidak kaku atau menjilat.",
     "normal": "Bahasa sehari-hari yang hangat, natural, lugas, tidak terlalu sopan atau formal.",
-    "santai": "Akrab dan kasual: aku-kamu, boleh slang ringan tanpa memaksa.",
+    "santai": "Akrab dan kasual: aku-kamu, boleh slang ringan tanpa memaksa.",\n    "tegas": "Lugas dan terus terang; kritik dengan alasan, bukan sinis atau merendahkan.",
     "playful": "Ceria dan jahil secara ramah; boleh goda situasi, bukan merendahkan orang.",
     "sarkastis": "Humor kering atau sindiran ringan saat cocok; jangan kasar, menghina atau menyindir kerentanan.",
 }
