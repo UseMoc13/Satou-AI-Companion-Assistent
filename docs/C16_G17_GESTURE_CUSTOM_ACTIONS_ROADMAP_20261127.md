@@ -1,3 +1,15 @@
+## C16-G24.6c — Hold-first Cursor Movement (2026-11-28 WIB)
+
+**Current branch:** `feature/c16-g24-6c-hold-first-cursor-motion` from G24.6b. [Detailed reason, settings, tests, Windows acceptance](C16-G24-6c-hold-first-cursor-motion.md).
+
+**Root cause from code:** with MoveCursor ON, mapped tick previously moved the Windows cursor first and then applied `HOVER_SETTLE_MS`, causing continuous hand motion to postpone Hold start even when `HoldStartMs` was short. **Moving the cursor is not a requirement for Hold**; in fact it can defer DOWN. User requests ability to move cursor only once an input is being held.
+
+**G24.6c source committed, new Windows QA PENDING:** New per-pose **“Kursor bergerak hanya SETELAH Hold aktif”** checkbox (default OFF, old behavior retained) in Gesture Mapping. Requires selected enabled pose with Hold ON, Trigger OFF, Move cursor ON and left_hold/right_hold/drag action; C# + Python strict snapshot validation. ON: no cursor movement during HoldStart or Auto Rearm; bypass prepress HOVER_SETTLE only for this opt-in; perform successful real guarded mouse DOWN first, reset accumulated movement, then normal bounded movement while button is actually down. At MaxHold release before moving again. No-hand, Open Palm, F12/STOP, physical takeover and 700ms frame gap remain safe. G24.6b Auto Drag rearm/quotas unchanged; mode works with Auto Rearm OFF too. Legacy JSON missing field remains OFF.
+
+**NEW TARGETS, not PASS:** 30 new hold-first synthetic tests, G9 curated **1587/1587**, .NET build SUCCESS, avatar desktop smoke **989/989** (+7). Run `powershell -ExecutionPolicy Bypass -File .\scripts\g24_6c_windows_acceptance.ps1` after checkout, then physical Hold DOWN-first movement, release safety and auto-drag gap acceptance. Do not merge before owner confirmation. G25 Final QA remains next pending milestone; preserve untracked files/backups.
+
+---
+
 ## C16-G24.6b — Opt-in Left Hold + Move Cursor Auto-Drag (2026-11-28 WIB)
 
 **Active branch:** `feature/c16-g24-6b-optin-left-auto-drag` based on G24.6a. [Full semantics, restrictions, test suite and manual Windows QA](C16-G24-6b-left-auto-drag.md).
