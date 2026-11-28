@@ -66,7 +66,9 @@ class GroqDesktopPresentationContracts(unittest.TestCase):
         self.assertIn('if action in ("gui_chat", "gui_research"):', self.engine)
         self.assertIn('feed.publish_result(request_id, answer)', self.engine)
         self.assertIn('self._offer_workspace_intent(', self.engine)
-        self.assertIn('if (not research and not cloud_active', self.engine)
+        self.assertIn('if (not research and feed is self._visual_feed', self.engine)
+        self.assertIn('not request_id.startswith("chat-ws-")', self.engine)
+        self.assertIn('self._offer_workspace_intent(', self.engine)
 
     def test_cloud_only_from_managed_reader_and_owner_loop(self):
         self.assertIn('groq_callback = getattr(self, "_on_groq_control", None)', self.feed)
