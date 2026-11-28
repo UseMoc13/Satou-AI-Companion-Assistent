@@ -49,6 +49,10 @@ def mapping_mode(mapping, pose: str) -> str:
     row = mapping.for_pose(pose)
     if row is None or not row.enabled:
         return "off"
+    if row.action in (
+            "keyboard_slot_1", "keyboard_slot_2", "keyboard_slot_3",
+            "keyboard_slot_4", "keyboard_slot_5"):
+        return "keyboard"
     if row.action == "cursor_move":
         return "move" if row.move_cursor else "off"
     if row.action in ("none", "pause_release"):
