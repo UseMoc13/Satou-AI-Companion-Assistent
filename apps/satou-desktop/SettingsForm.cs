@@ -4326,6 +4326,16 @@ internal sealed class SettingsForm : Form
             "Model cloud Capri saat ini: Groq openai/gpt-oss-20b. " +
             "Gemini tidak otomatis menjadi provider chat; SerpAPI dan Tavily adalah pencarian.", 76));
 
+        string[] searchIds = { "tavily", "serpapi", "google_legacy", "brave" };
+        string[] searchLabels = { "Tavily", "SerpAPI",
+                                  "Google Legacy", "Brave" };
+        var search = MakeChoice(searchLabels,
+            Math.Max(0, Array.IndexOf(searchIds,
+                ProviderSettingsStore.SearchProvider(projectRoot))));
+        panel.Controls.Add(SettingRow("Provider pencarian",
+            "Tavily/SerpAPI untuk web search lokal dengan konfirmasi kueri; " +
+            "hanya memilih provider, tidak menjalankan search.", search, 84));
+
         var secretFields = new (string Key, string Label, string Help)[] {
             ("GROQ_API_KEY", "Groq API key", "Untuk chat cloud Capri; aktif hanya setelah izin Ya."),
             ("GEMINI_API_KEY", "Gemini API key", "Untuk jalur Gemini legacy yang memerlukan izin terpisah."),
@@ -4388,7 +4398,8 @@ internal sealed class SettingsForm : Form
                         changed[key] = entry.Text;
                 bool saved = ProviderSettingsStore.TrySave(projectRoot,
                     routeIds[Math.Max(0, route.SelectedIndex)],
-                    changed, Array.Empty<string>(), out var info);
+                    changed, Array.Empty<string>(), out var info,
+                    searchProvider: searchIds[Math.Max(0, search.SelectedIndex)]);
                 if (saved)
                 {
                     var availability = ProviderSettingsStore.Presence(projectRoot);
