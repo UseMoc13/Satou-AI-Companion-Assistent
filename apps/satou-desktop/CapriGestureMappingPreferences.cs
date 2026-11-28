@@ -33,6 +33,16 @@ internal sealed record CapriGesturePoseMapping(
     public int AutoRearmDelayMs { get; init; } = 800;
     public int AutoRearmMaxRepeats { get; init; } = 2;
 
+    // Exactly the same eligibility predicate is used by Settings and
+    // persistence validation. A Hold with MoveCursor ON is drag-like,
+    // therefore repeated automatic DOWN is deliberately not supported.
+    internal static bool CanAutoRearm(
+        string? action, bool enabled, bool moveCursor,
+        bool trigger, bool hold) =>
+        enabled && !moveCursor &&
+        ((action is ("left_hold" or "right_hold") && hold && !trigger) ||
+         (action is ("left_click" or "right_click") && trigger && !hold));
+
     internal bool Valid =>
         PoseId != null && ActionId != null &&
         CapriGestureMappingPreferences.PoseIds.Contains(PoseId,
@@ -46,12 +56,8 @@ internal sealed record CapriGesturePoseMapping(
         RepeatMs is >= 150 and <= 2000 &&
         AutoRearmDelayMs is >= 300 and <= 5000 &&
         AutoRearmMaxRepeats is >= 1 and <= 5 &&
-        (!AutoRearmEnabled ||
-            (Enabled && !MoveCursor &&
-             ((ActionId is ("left_hold" or "right_hold") &&
-               HoldEnabled && !TriggerEnabled) ||
-              (ActionId is ("left_click" or "right_click") &&
-               TriggerEnabled && !HoldEnabled)))) &&
+        (!AutoRearmEnabled || CanAutoRearm(
+            ActionId, Enabled, MoveCursor, TriggerEnabled, HoldEnabled)) &&
         // An enabled draft must have at least one mode selected. When
         // disabled, both can be unchecked while the user is editing.
         (!Enabled || TriggerEnabled || HoldEnabled) &&
