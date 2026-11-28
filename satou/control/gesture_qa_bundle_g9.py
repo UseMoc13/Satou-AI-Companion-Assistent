@@ -108,6 +108,7 @@ OFFLINE_SUITES = (
     ("test_c16_g245b_gesture_state_feedback.py", 37),
     ("test_c16_g245c_hold_prepress_stability.py", 22),
     ("test_c16_g246_same_pose_auto_rearm.py", 27),
+    ("test_c16_g246b_left_auto_drag.py", 28),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
