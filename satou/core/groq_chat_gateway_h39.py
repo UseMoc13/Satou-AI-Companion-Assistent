@@ -238,8 +238,17 @@ def _local_fallback(ai, text: str) -> str:
     hint = fixed_device_grounding_hint(text) if active else ""
     if hint:
         public_persona += " " + hint
+    # Explicit desktop model selection may override the historical fixed
+    # Qwen fallback only for Local/Cloud/Auto. Legacy routing is unchanged.
+    model = _LOCAL_MODEL
+    if (getattr(ai.settings, "capri_chat_route", "legacy") in
+            ("local", "cloud", "auto")):
+        configured = getattr(ai.settings, "capri_chat_model", "")
+        if (type(configured) is str and
+                re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,95}", configured)):
+            model = configured
     reply = ai.local.chat(
-        _LOCAL_MODEL,
+        model,
         [{"role": "system", "content": public_persona},
          {"role": "user", "content": text}],
         num_ctx=2048, max_tokens=160, keep_alive="10m",
@@ -254,9 +263,28 @@ def _local_fallback(ai, text: str) -> str:
 
 def process_local_only_turn(ai, text: str) -> tuple[str, str]:
     """Manual Groq-off local route: never contacts Groq or reads memory."""
-    if not state(ai).local_only or state(ai).active:
+    current = state(ai)
+    route = getattr(ai.settings, "capri_chat_route", "legacy")
+    managed_capri_local = (
+        getattr(ai.settings, "character_id", "") == "capri"
+        and route in ("local", "cloud", "auto")
+        and (route == "local" or not current.active)
+    )
+    # Historical CLI Qwen-only still requires explicit Groq OFF. A managed
+    # desktop owner-selected Local/Cloud/Auto route is independently trusted
+    # as a local route and does NOT need a prior Groq ON/OFF ceremony.
+    if not managed_capri_local and (not current.local_only or current.active):
         raise ValueError("Qwen-only session belum aktif")
-    from satou.core.groq_dialogue_grounding_h39 import locally_grounded_model_reply
+    from satou.core.groq_dialogue_grounding_h39 import (
+        asks_current_model, locally_grounded_model_reply,
+    )
+    if managed_capri_local and asks_current_model(text):
+        configured = getattr(ai.settings, "capri_chat_model", "")
+        if (type(configured) is str and
+                re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,95}", configured)):
+            return ("Model chat lokal Capri: " + configured
+                    + " melalui Ollama; Groq tidak dipakai untuk pesan ini.",
+                    "local-runtime-status")
     direct = locally_grounded_model_reply(
         text, character_id=getattr(ai.settings, "character_id", ""),
         route="qwen-only",
