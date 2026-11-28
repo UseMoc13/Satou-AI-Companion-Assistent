@@ -5046,6 +5046,16 @@ internal sealed class SettingsForm : Form
             "Auto Rearm boleh diaktifkan secara eksplisit untuk Left Hold; " +
             "tombol harus UP sebelum siklus drag berikutnya.",
             cursor, 85));
+        var moveOnlyWhileHolding = new CheckBox {
+            Text = "Kursor bergerak hanya SETELAH Hold aktif",
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground
+        };
+        panel.Controls.Add(SettingRow("Kapan kursor boleh bergerak",
+            "OFF: kursor bergerak sejak pose dikenali (perilaku lama). " +
+            "ON: mulai LEFT/RIGHT DOWN dahulu, lalu gerakkan kursor " +
+            "selama tombol benar-benar tertahan. Tanpa bergerak " +
+            "selama Hold Start, Auto Rearm, atau setelah LEFT/RIGHT UP.",
+            moveOnlyWhileHolding, 104));
 
         // G19.2.5: per-pose independent toggles. Users can select one
         // or BOTH modes; neither is allowed on an enabled draft. This
@@ -5139,6 +5149,7 @@ internal sealed class SettingsForm : Form
                     Math.Max(0, action.SelectedIndex)],
                 Enabled = enabled.Checked,
                 MoveCursor = cursor.Checked,
+                CursorMoveWhileHoldingOnly = moveOnlyWhileHolding.Checked,
                 TriggerEnabled = triggerMode.Checked,
                 HoldEnabled = holdMode.Checked,
                 TriggerMs = (int)trigger.Value,
@@ -5165,6 +5176,8 @@ internal sealed class SettingsForm : Form
                 action.SelectedIndex = Math.Max(0, index);
                 enabled.Checked = row.Enabled;
                 cursor.Checked = row.MoveCursor;
+                moveOnlyWhileHolding.Checked =
+                    row.CursorMoveWhileHoldingOnly;
                 triggerMode.Checked = row.TriggerEnabled;
                 holdMode.Checked = row.HoldEnabled;
                 trigger.Value = row.TriggerMs;
@@ -5259,6 +5272,16 @@ internal sealed class SettingsForm : Form
             holdStart.Enabled = !protectedRelease && holdMode.Checked;
             maxHold.Enabled = !protectedRelease && holdMode.Checked;
             repeat.Enabled = !protectedRelease && holdMode.Checked;
+            bool eligibleHoldOnlyMove =
+                CapriGesturePoseMapping.CanMoveOnlyWhileHolding(
+                    actionName, enabled.Checked, cursor.Checked,
+                    triggerMode.Checked, holdMode.Checked);
+            if (!eligibleHoldOnlyMove && moveOnlyWhileHolding.Checked) {
+                loading = true;
+                try { moveOnlyWhileHolding.Checked = false; }
+                finally { loading = false; }
+            }
+            moveOnlyWhileHolding.Enabled = eligibleHoldOnlyMove;
             bool eligibleAutoRearm = CapriGesturePoseMapping.CanAutoRearm(
                 actionName, enabled.Checked, cursor.Checked,
                 triggerMode.Checked, holdMode.Checked);
@@ -5329,6 +5352,9 @@ internal sealed class SettingsForm : Form
                           : triggerMode.Checked ? "Trigger saja"
                           : holdMode.Checked ? "Hold saja"
                           : "Nonaktif") +
+                      (moveOnlyWhileHolding.Checked
+                          ? " · HOLD DULU, BARU CURSOR BERGERAK"
+                          : "") +
                       (autoRearm.Checked
                           ? " · AUTO REARM +" + autoRearmMax.Value +
                             " tiap " + autoRearmDelay.Value + "ms"
@@ -5339,6 +5365,8 @@ internal sealed class SettingsForm : Form
         holdMode.CheckedChanged += (_, _) => RefreshModeControls();
         enabled.CheckedChanged += (_, _) => RefreshModeControls();
         cursor.CheckedChanged += (_, _) => RefreshModeControls();
+        moveOnlyWhileHolding.CheckedChanged += (_, _) =>
+            RefreshModeControls();
         autoRearm.CheckedChanged += (_, _) => RefreshModeControls();
         autoRearmDelay.ValueChanged += (_, _) => RefreshModeControls();
         autoRearmMax.ValueChanged += (_, _) => RefreshModeControls();
