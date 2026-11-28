@@ -5,6 +5,29 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Current Gesture stability repair: C16-G24.5c Hold-before-DOWN
+
+**Branch:** `feature/c16-g24-5c-hold-prepress-stability`, based on
+the owner Windows-tested G24.5b. User confirmed **Horns=Right Hold,
+Trigger OFF, Hold ON**. The gate's previous single-frame 100ms
+classifier-blip rule could revoke authorization before RIGHT DOWN when
+Horns briefly became ILY/cursor_only. G24.5c permits up to **three**
+<=150ms *non-action prepress* blips for Hold-only left/right mappings,
+then demands **90ms fresh stable** Horns reconfirmation as well as the
+original HoldStartMs. There is NO tolerance after DOWN; missing hand,
+Open Palm, changed pose, F12 and STOP still release immediately.
+Original click/drag/keyboard/scroll/rearm limits remain.
+
+Existing cosmetic `Hold...` shows during protected classifier blips.
+No mapping change or automatic consent. New Windows acceptance pending:
+**21** Hold-stability tests, **36** state feedback, **1500/1500**
+offline G9, .NET build and **965/965** desktop smoke. Use
+`powershell -ExecutionPolicy Bypass -File .\scripts\g24_5c_windows_acceptance.ps1`.
+[Milestone details and physical RIGHT UP QA](docs/C16-G24-5c-hold-prepress-stability.md).
+G25 Stable Checkpoint remains pending real owner acceptance.
+
+---
+
 ## Current Gesture feature: C16-G24.5b Cosmetic Gesture State Cursor Feedback
 
 **Branch:** `feature/c16-g24-5b-gesture-state-cursor-feedback`
