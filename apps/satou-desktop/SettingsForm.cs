@@ -1649,6 +1649,41 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine("Atur gaya komunikasi setiap karakter. Identitas, izin tool, model AI, suara dan memori tidak berubah. Berlaku untuk jawaban LLM berikutnya.", 74));
         var character = MakeChoice(new[] { "Satou", "Capri" }, getPack() == "capri-desktop" ? 1 : 0);
         panel.Controls.Add(SettingRow("Karakter", "Edit Satou atau Capri tanpa mengganti karakter aktif.", character));
+        panel.Controls.Add(TextLine("MODE PEMBAHASAN // TONE OF VOICE", 38, true));
+        panel.Controls.Add(TextLine(
+            "Preset ini mengatur bahasa, candaan, dan gaya kritik untuk chat lokal " +
+            "serta Groq Capri. Tidak mengubah identitas, izin cloud/tool, atau fakta. " +
+            "Mode sarkastis bukan izin menghina. Restart aplikasi setelah menyimpan.", 86));
+        string ToneKey() => character.SelectedIndex == 1
+            ? "SATOU_DIALOGUE_TONE_CAPRI" : "SATOU_DIALOGUE_TONE_SATOU";
+        var toneModes = new[] { "formal", "normal", "santai", "playful", "sarkastis" };
+        var toneLabels = new[] {
+            "Sopan / Formal", "Normal / Natural", "Santai / Akrab",
+            "Jahil / Playful", "Sarkastis ringan / Dry humor"
+        };
+        int ToneIndex() => Math.Max(0, Array.IndexOf(toneModes, initialValues[ToneKey()]));
+        var toneSelect = MakeChoice(toneLabels, ToneIndex());
+        panel.Controls.Add(SettingRow("Gaya bahasa", 
+            "Kritik beralasan tetap diperbolehkan di semua mode; pertanyaan seperlunya.",
+            toneSelect, 93));
+        var toneNotice = TextLine("Gaya tersimpan: " + toneLabels[ToneIndex()], 44);
+        panel.Controls.Add(MakeButton("Simpan mode pembahasan · restart diperlukan", (_, _) => {
+            if (toneSelect.SelectedIndex < 0) return;
+            string key = ToneKey(), value = toneModes[toneSelect.SelectedIndex];
+            if (SaveRuntimeSettings(new Dictionary<string, string> {
+                    [key] = value
+                }))
+            {
+                initialValues[key] = value;
+                toneNotice.Text = "Gaya tersimpan: " + toneLabels[toneSelect.SelectedIndex] +
+                                  " · restart untuk menerapkan ke Local dan Cloud.";
+            }
+        }));
+        panel.Controls.Add(toneNotice);
+        character.SelectedIndexChanged += (_, _) => {
+            toneSelect.SelectedIndex = ToneIndex();
+            toneNotice.Text = "Gaya tersimpan: " + toneLabels[ToneIndex()];
+        };
         var status = TextLine("Muat personality sebelum mengedit.", 60);
         panel.Controls.Add(status);
         var enabled = new CheckBox { Text = "Aktif", AutoSize = true, ForeColor = Foreground, BackColor = Surface };
