@@ -102,7 +102,7 @@ class FramePerformance:
             self.dropped_frames = min(999999, dropped_frames)
 
     def status(self, mode: str) -> str:
-        if mode not in ("shown", "minimized", "hidden"):
+        if mode not in ("shown", "minimized", "hidden", "off"):
             mode = "hidden"
         return (f"fps={min(240, max(0, round(self.fps)))} "
                 f"infer_ms={min(999, max(0, round(self.infer_ms)))} "
