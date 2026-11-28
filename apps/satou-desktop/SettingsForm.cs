@@ -552,9 +552,10 @@ internal sealed class SettingsForm : Form
         AddPage(BuildTeleportFx());
         AddPage(BuildDock());
         AddPage(BuildChat());
+        AddPage(BuildProviderSettings());
         AddPage(BuildFields("AI Models",
             "Model lokal · override",
-            "Pengaturan model lokal non-rahasia. Capri cloud/Groq dikonfigurasi terpisah; panel ini tidak mengganti provider atau API key.",
+            "Pilih model Ollama lokal di sini. Pilihan Groq/Cloud/Auto dan API key ada di halaman Providers & API Keys.",
             new[] {
                 ("SATOU_MODEL_CHAT", "Model chat bersama", "Dipakai saat preset tidak memilih model sendiri.", Array.Empty<string>()),
                 ("SATOU_MODEL_CHAT_SATOU", "Model chat Satou", "Kosongkan untuk memakai model chat bersama.", Array.Empty<string>()),
@@ -4294,7 +4295,117 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(MakeButton("Simpan pengaturan lokal · restart diperlukan",
             (_, _) => SaveRuntimeSettings()));
         panel.Controls.Add(TextLine(
-            "Hanya model dan pengaturan non-rahasia. API key dan izin tools tidak tersedia.", 48));
+            "Model lokal saja. Kunci API di halaman Providers & API Keys; izin tools tetap terpisah.", 48));
+        return page;
+    }
+
+    private Panel BuildProviderSettings()
+    {
+        var page = NewPage("Providers & API Keys");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("PROVIDERS // MODEL ROUTING & API KEYS", 36, true));
+        panel.Controls.Add(TextLine(
+            "Mode Capri mengatur teks yang diketik, bukan F9, screen, kamera, memory, atau tool. " +
+            "Cloud selalu memerlukan dialog izin eksplisit pada sesi aktif.", 64));
+
+        string[] routeIds = { "legacy", "local", "cloud", "auto" };
+        string[] routeLabels = {
+            "Legacy (perilaku sebelumnya)",
+            "Local — Qwen/Ollama saja",
+            "Cloud — Groq utama + fallback aman",
+            "Auto — Groq ⇄ Qwen ketika cloud gagal/selesai cooldown",
+        };
+        var current = ProviderSettingsStore.Route(projectRoot);
+        var route = MakeChoice(routeLabels,
+            Math.Max(0, Array.IndexOf(routeIds, current)));
+        panel.Controls.Add(SettingRow("Mode chat teks Capri",
+            "Local: tanpa Groq. Cloud/Auto: Groq hanya sesudah izin klik Chat; fallback " +
+            "Qwen otomatis saat privacy gate atau cloud gagal. Perlu restart.", route, 97));
+        panel.Controls.Add(TextLine(
+            "Model lokal dapat diubah di Models (SATOU_MODEL_CHAT_CAPRI). " +
+            "Model cloud Capri saat ini: Groq openai/gpt-oss-20b. " +
+            "Gemini tidak otomatis menjadi provider chat; SerpAPI dan Tavily adalah pencarian.", 76));
+
+        var secretFields = new (string Key, string Label, string Help)[] {
+            ("GROQ_API_KEY", "Groq API key", "Untuk chat cloud Capri; aktif hanya setelah izin Ya."),
+            ("GEMINI_API_KEY", "Gemini API key", "Untuk jalur Gemini legacy yang memerlukan izin terpisah."),
+            ("SERPAPI_KEY", "SerpAPI key", "Untuk web search; tidak dipakai sebagai model LLM."),
+            ("TAVILY_API_KEY", "Tavily API key", "Untuk web search dengan persetujuan setiap kueri."),
+            ("SUPERAPI_API_KEY", "SuperAPI key", "Disimpan saja; provider SuperAPI belum terintegrasi.")
+        };
+        var fields = new Dictionary<string, TextBox>(StringComparer.Ordinal);
+        var labels = new Dictionary<string, Label>(StringComparer.Ordinal);
+        var present = ProviderSettingsStore.Presence(projectRoot);
+        foreach (var (key, label, help) in secretFields)
+        {
+            var entry = new TextBox {
+                Width = 560, Height = 32, MaxLength = 256,
+                UseSystemPasswordChar = true, Text = "",
+                PlaceholderText = present[key] ? "******** (tersimpan)" :
+                                         "Masukkan key baru",
+                BorderStyle = BorderStyle.FixedSingle,
+                BackColor = Surface, ForeColor = Foreground,
+                AccessibleName = label + " (isi disembunyikan)",
+            };
+            DarkNative(entry);
+            fields.Add(key, entry);
+            panel.Controls.Add(SettingRow(label, help, entry, 83));
+            var status = TextLine(present[key] ? "••••••••  Tersimpan" :
+                                  "Belum disetel", 28);
+            labels.Add(key, status);
+            panel.Controls.Add(status);
+            var captured = key;
+            panel.Controls.Add(MakeButton("Hapus " + label, (_, _) => {
+                if (MessageBox.Show(this,
+                        "Hapus " + label + " dari konfigurasi lokal? " +
+                        "Proses Python lama tetap menggunakan key hingga restart.",
+                        "Hapus API key?", MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Warning,
+                        MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    return;
+                if (ProviderSettingsStore.TrySave(projectRoot,
+                    ProviderSettingsStore.Route(projectRoot),
+                    new Dictionary<string, string>(),
+                    new[] { captured }, out var info))
+                {
+                    fields[captured].Clear();
+                    labels[captured].Text = "Belum disetel";
+                    fields[captured].PlaceholderText = "Masukkan key baru";
+                }
+                MessageBox.Show(this, info, "Provider Settings",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }));
+        }
+        panel.Controls.Add(TextLine(
+            "Input disensor otomatis (•••), setelah simpan hanya status yang terlihat. " +
+            "Key disimpan dalam .env LOKAL sebagai teks biasa, bukan terenkripsi. " +
+            "Jangan bagikan .env/log, dan restart Satou setelah menyimpan.", 75));
+        panel.Controls.Add(MakeButton("SIMPAN MODE & API KEYS · RESTART",
+            (_, _) => {
+                var changed = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var (key, entry) in fields)
+                    if (!string.IsNullOrWhiteSpace(entry.Text))
+                        changed[key] = entry.Text;
+                bool saved = ProviderSettingsStore.TrySave(projectRoot,
+                    routeIds[Math.Max(0, route.SelectedIndex)],
+                    changed, Array.Empty<string>(), out var info);
+                if (saved)
+                {
+                    var availability = ProviderSettingsStore.Presence(projectRoot);
+                    foreach (var (key, entry) in fields)
+                    {
+                        entry.Clear();
+                        labels[key].Text = availability[key] ? "••••••••  Tersimpan" :
+                                                             "Belum disetel";
+                        entry.PlaceholderText = availability[key]
+                            ? "******** (tersimpan)" : "Masukkan key baru";
+                    }
+                }
+                MessageBox.Show(this, info,
+                    saved ? "Provider tersimpan" : "Provider tidak valid",
+                    MessageBoxButtons.OK,
+                    saved ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            }));
         return page;
     }
 
@@ -5486,9 +5597,9 @@ internal sealed class SettingsForm : Form
 
         panel.Controls.Add(TextLine("Keamanan", 32, true));
         panel.Controls.Add(TextLine(
-            "Izin screenshot, tool execution, cloud dan API key tidak dapat diubah lewat GUI.", 50));
+            "API key dan routing teks Capri bisa diatur pada Providers & API Keys; persetujuan cloud tetap harus diberikan di Chat pada setiap sesi.", 56));
         panel.Controls.Add(TextLine(
-            "Remap F7/F8/F9 dan setting .env sensitif belum diaktifkan agar voice tetap aman.", 52));
+            "Izin screenshot dan tools tidak berubah. F7/F8/F9 tetap lokal, dan pengaturan model/key memerlukan restart.", 52));
         return page;
     }
 
