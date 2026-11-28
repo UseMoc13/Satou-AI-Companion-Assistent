@@ -244,6 +244,82 @@ class ReadOnlySecurityTests(unittest.TestCase):
         self.assertIn("focus=changed", line)
         self.assertIn("verdict=inconclusive", line)
 
+    def test_synthetic_token_integrity_sid_and_elevation_high(self):
+        class FakeTokenInfo:
+            def __init__(self, rid, elevated):
+                self._rid = wintypes.DWORD(rid)
+                self._count = ctypes.c_ubyte(1)
+                self._dummy_sid = (ctypes.c_ubyte * 12)()
+                self._elevated = elevated
+                self.queries = []
+
+            def GetTokenInformation(self, token, klass, output, length, wanted):
+                self.queries.append(klass)
+                requested = (ctypes.sizeof(g._TokenMandatoryLabel)
+                             if klass == g.TOKEN_INTEGRITY_LEVEL else
+                             ctypes.sizeof(wintypes.DWORD))
+                ctypes.cast(wanted, ctypes.POINTER(wintypes.DWORD))[0] = requested
+                if not output:
+                    return False
+                if klass == g.TOKEN_INTEGRITY_LEVEL:
+                    value = ctypes.cast(
+                        output, ctypes.POINTER(g._TokenMandatoryLabel))
+                    value.contents.Label.Sid = ctypes.addressof(self._dummy_sid)
+                else:
+                    ctypes.cast(output, ctypes.POINTER(wintypes.DWORD))[0] = (
+                        self._elevated)
+                return True
+
+            def IsValidSid(self, sid):
+                return True
+
+            def GetSidSubAuthorityCount(self, sid):
+                return ctypes.pointer(self._count)
+
+            def GetSidSubAuthority(self, sid, index):
+                if index != 0:
+                    return None
+                return ctypes.pointer(self._rid)
+
+        api = FakeTokenInfo(0x3000, 1)
+        self.assertEqual(g._token_category(api, 987), (0x3000, "yes"))
+        self.assertEqual(api.queries,
+                         [g.TOKEN_INTEGRITY_LEVEL, g.TOKEN_INTEGRITY_LEVEL,
+                          g.TOKEN_ELEVATION])
+
+    def test_synthetic_token_integrity_medium_not_elevated(self):
+        class FakeTokenInfo:
+            def __init__(self):
+                self.rid = wintypes.DWORD(0x2000)
+                self.count = ctypes.c_ubyte(1)
+                self.dummy = (ctypes.c_ubyte * 12)()
+
+            def GetTokenInformation(self, token, klass, buf, size, needed):
+                length = (ctypes.sizeof(g._TokenMandatoryLabel)
+                          if klass == 25 else ctypes.sizeof(wintypes.DWORD))
+                ctypes.cast(needed, ctypes.POINTER(wintypes.DWORD))[0] = length
+                if not buf:
+                    return False
+                if klass == 25:
+                    ctypes.cast(
+                        buf, ctypes.POINTER(g._TokenMandatoryLabel)
+                    ).contents.Label.Sid = ctypes.addressof(self.dummy)
+                else:
+                    ctypes.cast(buf, ctypes.POINTER(wintypes.DWORD))[0] = 0
+                return True
+
+            def IsValidSid(self, sid):
+                return True
+
+            def GetSidSubAuthorityCount(self, sid):
+                return ctypes.pointer(self.count)
+
+            def GetSidSubAuthority(self, sid, index):
+                return ctypes.pointer(self.rid)
+
+        self.assertEqual(g._token_category(FakeTokenInfo(), 1),
+                         (0x2000, "no"))
+
     def test_cli_without_flag_never_queries_os(self):
         output = io.StringIO()
         with (patch.object(g.ctypes, "WinDLL",
