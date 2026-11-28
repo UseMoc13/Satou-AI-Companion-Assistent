@@ -34,6 +34,8 @@ _LOCAL_MODEL = "qwen3.5:4b-q4_K_M"
 @dataclass
 class GroqChatState:
     active: bool = False
+    # Every activate/revoke/reset invalidates an in-flight cloud result.
+    session_epoch: int = 0
     local_only: bool = False
     history: list[dict] = field(default_factory=list)
     cooldown_until: float = 0.0
@@ -129,6 +131,7 @@ def start(ai) -> str:
     if not key.startswith("gsk_") or len(key) < 16:
         raise ValueError("GROQ_API_KEY belum tersedia atau formatnya tidak sesuai.")
     active = state(ai)
+    active.session_epoch += 1
     active.active = True
     active.local_only = False
     active.history.clear()
@@ -149,6 +152,7 @@ def stop(ai) -> str:
     # After an opt-in Groq session, turning cloud off means Qwen-only for
     # this process, not silently falling back to legacy gemma3:4b.
     current.local_only = current.active or current.local_only
+    current.session_epoch += 1
     current.active = False
     current.history.clear()
     current.cooldown_until = 0.0
@@ -167,6 +171,7 @@ def stop(ai) -> str:
 def reset(ai) -> str:
     """Explicitly restore legacy routing; no cloud data survives."""
     current = state(ai)
+    current.session_epoch += 1
     current.active = False
     current.local_only = False
     current.history.clear()
@@ -300,11 +305,14 @@ def _process_public_concept_turn(ai, current: GroqChatState, text: str,
 
 
 def process_typed_turn(ai, text: str, *, cloud=None, now=None,
-                       concept_cloud=None) -> tuple[str, str]:
+                       concept_cloud=None, cancel=None) -> tuple[str, str]:
     """Return (answer, backend); no automatic retries or permission changes."""
     current = state(ai)
     if not current.active:
         raise ValueError("Groq chat belum aktif")
+    epoch = current.session_epoch
+    if cancel is not None and cancel.is_set():
+        return "", "cancelled"
     _record_intent_shadow(ai, current, text)
     current.last_social_flags = ()
     current.last_total_tokens = None
@@ -362,6 +370,9 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         if type(reply) is not str or not reply.strip():
             raise GroqPreviewError("invalid_response")
     except GroqPreviewError as exc:
+        if (not current.active or current.session_epoch != epoch
+                or (cancel is not None and cancel.is_set())):
+            return "", "cancelled"
         current.last_failure = exc.category
         # Mark cooldown and discard remote-only context to avoid stale
         # continuity and accidental re-upload of local fallback answers.
@@ -370,6 +381,11 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
             60 if exc.category == "rate_limited" else 30
         )
         return _local_fallback(ai, text), "qwen-local-" + exc.category
+    # An OFF/character-switch or ESC during HTTP cannot unsend a request
+    # already sent, but must never resurrect its cloud history or display it.
+    if (not current.active or current.session_epoch != epoch
+            or (cancel is not None and cancel.is_set())):
+        return "", "cancelled"
     from satou.evaluation.groq_conversation_quality_h39 import audit_social_turn
     current.last_social_flags = audit_social_turn(
         text, reply, character_id=getattr(ai.settings, "character_id", ""),
