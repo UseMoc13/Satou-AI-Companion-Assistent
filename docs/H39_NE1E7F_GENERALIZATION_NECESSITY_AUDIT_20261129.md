@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: feature/h39-ne1e7f-generalization-necessity-audit
 Base: feature/h39-ne1e7e-classifier-python-subject-shadow
-Status: CODE + SYNTHETIC TESTS COMMITTED; OWNER WINDOWS QA / LIVE LOCAL QWEN 7F PENDING
+Status: OWNER WINDOWS QA ACCEPTED; LIVE LOCAL V3 SEMANTIC TRAP REJECTION WEAK (2/12)
 
 ## Previous owner Windows evidence (NE1E.7E, Pasted text(20261128-181527).txt)
 
@@ -13,6 +13,17 @@ Status: CODE + SYNTHETIC TESTS COMMITTED; OWNER WINDOWS QA / LIVE LOCAL QWEN 7F 
 - V3 **live LOCAL** Qwen on original 7C corpus: complex positives 11/11 strict correct, simple positives 14/14 strict correct.
 - 17/17 ambiguous negatives were held by 7D **before Qwen**. This is an effective pipeline guard for those 17 inputs; **not** measured Qwen semantic skill. Ten-plus other negatives were previously preflight rejected.
 - Do NOT claim V3 generalizes or Qwen is necessary based solely on the perfect 25/25 original benchmark.
+
+## Accepted 7F owner QA and follow-up
+
+Owner log: Pasted text(20261128-182509).txt.
+
+- Focused 7F 33/33 OK; H39 1,029 OK (1 skipped); full Python 5,482 OK (6 skipped).
+- dotnet build succeeded, existing CS0649 SettingsForm.receiveFacts warning.
+- Python-only: strict_correct 18/30 positive, 12/36 false positives; 12 novel grammar positives missed.
+- LIVE LOCAL Qwen V3: strict_correct 18/30, 10/36 false positives; 2/12 eligible semantic trap negatives were stopped by the model (t07, t12), 10/12 still survived.
+- 31 potential model-call paths; 2 false positives vetoed and 0 correct positives lost. This is a modest but insufficient semantic safety gain.
+- 7G builds an isolated, explicit **nonliteral context review** layer for this known weakness and evaluates it against the frozen 7F corpus plus 24 new sanity checks. The 7F corpus is now *post-hoc regression* for 7G; zero false positives after a heuristic gate is NOT proof of Qwen improvement or production safety. See docs/H39_NE1E7G_NONLITERAL_REVIEW_SHADOW_20261129.md.
 
 ## Problem: what value does Qwen actually add?
 
