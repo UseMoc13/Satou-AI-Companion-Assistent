@@ -655,6 +655,12 @@ public sealed class AvatarForm : Form
             return false;
         if (action == "on")
         {
+            if (ProviderSettingsStore.Route(FindProjectRoot()) == "local")
+            {
+                ShowSurfaceHint("Mode Local-only. Pilih Cloud atau Auto di " +
+                                "Settings > Providers & Keys, simpan, lalu restart.");
+                return false;
+            }
             if (!voiceReady || voicePhase != "idle" ||
                 chatPanel?.CanSwitchCharacter != true ||
                 pendingStudioRequest != null || gestureProcess.IsRunning)
