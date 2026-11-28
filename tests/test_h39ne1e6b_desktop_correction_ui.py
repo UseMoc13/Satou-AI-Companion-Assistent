@@ -253,6 +253,22 @@ class DesktopCorrectionTests(unittest.TestCase):
         ):
             self.assertIsNone(validate_correction_request(json.dumps(modified)))
 
+    def test_duplicate_json_fields_rejected(self):
+        prefix = '{"version":1,"type":"correction.request","request_id":"correction-'
+        prefix += "b" * 32 + '","payload":'
+        self.assertIsNone(validate_correction_request(
+            prefix + '{"character":"capri","action":"list","action":"confirm"}}'))
+        self.assertIsNone(validate_correction_request(
+            '{"version":1,"version":1,"type":"correction.request",'
+            '"request_id":"correction-' + "b"*32 +
+            '","payload":{"character":"capri","action":"list"}}'))
+
+    def test_direct_controller_rejects_unhashable_action_without_write(self):
+        with self.assertRaises(ValueError):
+            self.ui.handle({"character": "capri", "action": ["confirm"]},
+                           character="capri")
+        self.assertEqual(self.ledger.history(), [])
+
     def test_request_size_limit(self):
         self.assertIsNone(validate_correction_request(" "*5000))
 
