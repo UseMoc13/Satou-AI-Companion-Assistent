@@ -21,9 +21,12 @@ from satou.memory.evidence_shadow_h39ne1e import (
 )
 
 # Preserve complete proper-name spans, e.g. 'Hollow Knight' != 'Hollow World'.
-# Generic leading context labels must never count as an entity anchor.
+# Generic context labels must never count as an entity anchor. In particular,
+# do not cap a run of uppercase words here: a capped match can split
+# "Orion West Proyek Orion West" into "Orion West Proyek Orion" + "West",
+# manufacturing an invalid shorter entity "Orion".
 _PROPER_SPAN = re.compile(
-    r"\b[A-Z][A-Za-z0-9_-]{3,}(?:\s+[A-Z][A-Za-z0-9_-]{3,}){0,3}\b"
+    r"\b[A-Z][A-Za-z0-9_-]{3,}(?:\s+[A-Z][A-Za-z0-9_-]{3,})*\b"
 )
 _IGNORE_NAME_WORDS = frozenset("""
 aku saya kamu kau kami kita dia mereka mereka semua dan atau game gim
@@ -102,10 +105,19 @@ def _shared_named_subject(first: _Evidence, second: _Evidence) -> bool:
     # allowed to improve entity matching, never to establish fact polarity.
     first_label = first.title + " " + first.text
     second_label = second.title + " " + second.text
-    names = _name_spans(first_label) | _name_spans(second_label)
+    first_names = _name_spans(first_label)
+    second_names = _name_spans(second_label)
+    if first_names and second_names:
+        # Complete, explicit entities have to agree. A common prefix alone
+        # ("Orion" in "Orion East" and "Orion West") is not evidence
+        # that the statements refer to the same project.
+        return bool(first_names & second_names)
+    # A lower-case legacy fact may not expose a capitalized name at all,
+    # whereas a curated title does. Preserve that conservative fallback,
+    # but only when one side has no recognized proper-name candidate.
     return any(
         _has_phrase(first_label, name) and _has_phrase(second_label, name)
-        for name in names
+        for name in (first_names | second_names)
     )
 
 
