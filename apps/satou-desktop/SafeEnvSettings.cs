@@ -18,6 +18,8 @@ internal static class SafeEnvSettings
         new Dictionary<string, string>(StringComparer.Ordinal) {
             ["SATOU_ASSISTANT_ENABLED"] = "true",
             ["SATOU_COMPANION_ENABLED"] = "true",
+            // Cloud still needs explicit owner click and Python acceptance.
+            ["SATOU_GROQ_CHAT_ENABLED"] = "false",
             ["SATOU_MODEL_CHAT"] = "qwen3.5:4b-q4_K_M",
             ["SATOU_MODEL_CHAT_SATOU"] = "",
             ["SATOU_MODEL_CHAT_CAPRI"] = "",
@@ -96,6 +98,7 @@ internal static class SafeEnvSettings
             "SATOU_TTS_BACKEND" => value is "auto" or "supertonic" or "piper" or "windows",
             "SATOU_LLM_STREAMING" or "SATOU_VOICE_CONCISE"
               or "SATOU_ASSISTANT_ENABLED" or "SATOU_COMPANION_ENABLED"
+              or "SATOU_GROQ_CHAT_ENABLED"
               or "SATOU_VOICE_WARMUP" or "SATOU_TTS_CHUNKED"
               or "SATOU_SUPERTONIC_LIVE_STREAM" or "SATOU_PROFILE"
               or "SATOU_MIC_AUTO_STOP_EXPERIMENTAL"
