@@ -2,6 +2,9 @@
 import contextlib
 import io
 import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -9,7 +12,7 @@ from satou.memory.groq_memory_shadow_h39ne1e7i import (
     fixed_case, fixed_messages,
     propose_fixed_synthetic_with_groq, validate_synthetic_reply,
 )
-from scripts.evaluate_groq_memory_shadow_h39ne1e7i import main, metrics
+from scripts.evaluate_groq_memory_shadow_h39ne1e7i import (main, metrics, _bootstrap_local_groq_key)
 from scripts.evaluate_memory_adversarial_h39ne1e7h import ADVERSARIAL_CASES
 from satou.providers.groq_preview_h39 import GroqPreviewError
 
@@ -284,6 +287,90 @@ class GroqMemoryShadowTests(unittest.TestCase):
         self.assertIn("'correct_negative': 0", result)
         self.assertIn("provider_invocations=1", result)
         self.assertNotIn("Candela", result)
+
+
+    def test_cli_offline_never_loads_dotenv_or_groq_key(self):
+        with patch(
+            "scripts.evaluate_groq_memory_shadow_h39ne1e7i._bootstrap_local_groq_key",
+            side_effect=AssertionError("offline cannot read .env"),
+        ):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(main(["--diagnostics"]), 0)
+            self.assertIn("CLOUD_CALLS=0", output.getvalue())
+            self.assertNotIn("GROQ_KEY_SOURCE", output.getvalue())
+
+    def test_explicit_live_requires_both_flags_before_key_access(self):
+        with patch(
+            "scripts.evaluate_groq_memory_shadow_h39ne1e7i._bootstrap_local_groq_key",
+            side_effect=AssertionError("no consent, no .env"),
+        ):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                main(["--live-groq", "--case", "s01"])
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                main(["--consent-fixed-synthetic", "--case", "s01"])
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                main(["--live-groq", "--consent-fixed-synthetic"])
+
+    def test_local_dotenv_bootstrap_loads_only_groq_key(self):
+        synthetic_key = "gsk_synthetic_dummy_only_123456789012345"
+        with TemporaryDirectory() as directory:
+            local_file = Path(directory) / ".env"
+            local_file.write_text(
+                "GROQ_API_KEY=" + synthetic_key +
+                "\\nDO_NOT_IMPORT_OTHER_SECRET=synthetic_other_dummy\\n",
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, {}, clear=True):
+                self.assertEqual(
+                    _bootstrap_local_groq_key(local_file), "local_env_loaded",
+                )
+                self.assertEqual(os.environ.get("GROQ_API_KEY"), synthetic_key)
+                self.assertNotIn("DO_NOT_IMPORT_OTHER_SECRET", os.environ)
+
+    def test_local_env_does_not_override_process_key(self):
+        with TemporaryDirectory() as directory:
+            local_file = Path(directory) / ".env"
+            local_file.write_text(
+                "GROQ_API_KEY=gsk_synthetic_file_key_123456789012345",
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, {
+                "GROQ_API_KEY": "gsk_synthetic_environment_key_1234567890",
+            }, clear=True):
+                self.assertEqual(
+                    _bootstrap_local_groq_key(local_file), "process_environment",
+                )
+                self.assertEqual(os.environ["GROQ_API_KEY"],
+                                 "gsk_synthetic_environment_key_1234567890")
+
+    def test_empty_or_missing_local_env_fail_closed_without_key(self):
+        with TemporaryDirectory() as directory:
+            local_file = Path(directory) / ".env"
+            with patch.dict(os.environ, {}, clear=True):
+                self.assertEqual(
+                    _bootstrap_local_groq_key(local_file), "not_configured",
+                )
+                local_file.write_text("GROQ_API_KEY=\\n", encoding="utf-8")
+                self.assertEqual(
+                    _bootstrap_local_groq_key(local_file), "not_configured",
+                )
+                self.assertNotIn("GROQ_API_KEY", os.environ)
+
+    def test_live_mock_sender_does_not_need_or_load_real_api_key(self):
+        with patch(
+            "scripts.evaluate_groq_memory_shadow_h39ne1e7i._bootstrap_local_groq_key",
+            side_effect=AssertionError("mock sender must not read key"),
+        ):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(main(
+                    ["--live-groq", "--consent-fixed-synthetic",
+                     "--case", "s01"],
+                    sender=lambda _: answer("project", "Driftwood"),
+                ), 0)
+            self.assertIn("'strict_correct': 1", output.getvalue())
+            self.assertNotIn("GROQ_KEY_SOURCE", output.getvalue())
 
 
 if __name__ == "__main__":
