@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: feature/h39-ne1e7b1-windows-qa-repair
 Base: feature/h39-ne1e7b-local-memory-extraction-shadow
-Status: PATCH COMMITTED; Windows QA for this repair PENDING
+Status: WINDOWS AUTOMATED QA ACCEPTED (owner log Pasted text(20261128-173025).txt); manual Windows correction UI 6B QA still PENDING
 
 ## Evidence: owner Windows log
 
@@ -16,6 +16,21 @@ Source: Pasted text(20261128-172423).txt.
 - Offline evaluator: 16 synthetic cases; 6 supported proposals, zero misses. This is a validator preview, not live model accuracy.
 - Live local Qwen: 16 synthetic cases, 0 supported positives, 6 positive misses, 10 correct negative cases, 15 invalid_or_blocked. Note: ten of those 15 are expected preflight exclusions of negative cases, not ten model failures. The aggregated original output cannot identify the exact causes for the other five; one of six positives was not counted invalid (possibly a valid abstention).
 - The original interactive ollama run prompt was given a Python command as conversational input once; this was not executing Python. The later correct PowerShell Python invocation reproduced the zero-positive result.
+
+## Windows owner acceptance for this repair (2026-11-28 log)
+
+From Pasted text(20261128-173025).txt:
+- Focused V1 semantic-shadow: **32/32 OK** (0.046s).
+- Legacy Memory Suggestions: **22/22 OK** (0.617s).
+- Legacy natural game follow-up: **13/13 OK** (0.365s).
+- Legacy no-save/privacy: **13/13 OK** (0.286s).
+- Full Python: **5,327 tests, OK (6 skipped)** (43.491s). All five previous regressions disappeared.
+- Desktop .NET: **build succeeded** (1 existing CS0649 warning on SettingsForm.receiveFacts).
+- Live local Qwen, 16 fixed synthetic cases: supported_proposals=0, missed_proposals=6, abstained_correctly=10, invalid_or_blocked=15.
+- Diagnostic reason histogram: **source_mismatch=5**, **model_abstained=1**, **unsafe_or_unqualified_input=10**. The ten negative controls were rejected before any model call. All five source mismatches are among the six positive cases; the remaining positive case is a valid abstention. No evidence in this log identifies the *exact* text transformations that caused source mismatch (diagnostics intentionally suppress raw Qwen output).
+- This is a V1 protocol problem requiring model to echo a complete sentence EXACTLY; it does not by itself prove Qwen understands or fails to understand project/preference/activity semantics. Do not loosen privacy filters to improve metrics.
+
+The subsequent **NE1E.7B.2 source-bound V2** experiment isolates that full-echo bottleneck. Its results are **not yet validated by the owner**. Compare V1 and V2 on the same synthetic cases without writing memories.
 
 ## Five full-suite regressions
 
