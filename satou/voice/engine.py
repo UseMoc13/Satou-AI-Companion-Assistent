@@ -913,12 +913,17 @@ class VoiceEngine:
             # Cloud is exclusively for explicit GUI-typed Capri text after
             # an owner-confirmed toggle. Voice, tools and research stay local.
             session = groq_state(self.assistant)
+            route = getattr(self.settings, "capri_chat_route", "legacy")
+            # All explicit Local/Cloud/Auto routes use Qwen until a separate
+            # human-confirmed Groq ON; Workspace Terminal never crosses.
             if (getattr(self.settings, "character_id", "") == "capri"
                     and not request_id.startswith("chat-ws-")
-                    and (session.active or session.local_only)):
+                    and (route in ("local", "cloud", "auto")
+                         or session.active or session.local_only)):
+                cloud_allowed = route != "local" and session.active
                 answer, backend = (
                     process_typed_turn(self.assistant, text, cancel=cancel)
-                    if session.active else
+                    if cloud_allowed else
                     process_local_only_turn(self.assistant, text)
                 )
                 if cancel.is_set() or backend == "cancelled":
@@ -1687,6 +1692,12 @@ class VoiceEngine:
         if command == "status":
             feed.publish_groq_control_result(
                 ident, active=session.active, reason="status")
+            return
+        route = getattr(self.settings, "capri_chat_route", "legacy")
+        if route not in ("legacy", "cloud", "auto"):
+            # Even a valid Groq key cannot bypass explicit Local-only route.
+            feed.publish_groq_control_result(
+                ident, active=False, reason="not_allowed")
             return
         if session.active:
             feed.publish_groq_control_result(ident, active=True, reason="enabled")
