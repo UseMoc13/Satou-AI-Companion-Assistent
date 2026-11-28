@@ -95,8 +95,12 @@ class G246SamePoseAutoRearmTests(unittest.TestCase):
         self.make_gate(enabled=False)
         self.first_right_hold()
         self.assertEqual(self.step("horns", 950).reason, "hold_safety_limit")
-        self.step("horns", 2000)
+        # Still render valid continuous camera ticks after release:
+        # OFF must not repeat even when more than delay+HoldStart elapsed.
+        for ms in (1200, 1500, 1800, 2000):
+            self.step("horns", ms)
         self.assertEqual(self.cursor.right_downs, 1)
+        self.assertEqual(self.cursor.right_ups, 1)
 
     def test_hold_autorearm_never_press_before_release(self):
         self.first_right_hold()
