@@ -5160,6 +5160,114 @@ try
                gestureDefaults with { CursorFeedbackText = "<unsafe>" }),
         "G24.5a visual-only cursor test refuses disabled and unsafe labels without creating a window");
 
+    // G24.5b: cosmetic states never change input authority or permission.
+    Verify(gestureDefaults.CursorFeedbackRearmText == "Rearm" &&
+           gestureDefaults.CursorFeedbackHoldText == "Hold..." &&
+           gestureDefaults.CursorFeedbackText == "Cooldown" &&
+           gestureDefaults.CursorFeedbackRateText == "Rate Limit" &&
+           gestureDefaults.CursorFeedbackHandoffText == "Handoff",
+        "G24.5b five bounded state label defaults with legacy Cooldown preserved");
+    Verify(CapriGestureCursorFeedback.TextForState(
+               gestureDefaults, "rearm") == "Rearm" &&
+           CapriGestureCursorFeedback.TextForState(
+               gestureDefaults, "hold") == "Hold..." &&
+           CapriGestureCursorFeedback.TextForState(
+               gestureDefaults, "cooldown") == "Cooldown",
+        "G24.5b waiting state label projections remain distinct");
+    Verify(CapriGestureCursorFeedback.TextForState(
+               gestureDefaults, "rate") == "Rate Limit" &&
+           CapriGestureCursorFeedback.TextForState(
+               gestureDefaults, "handoff") == "Handoff" &&
+           CapriGestureCursorFeedback.TextForState(
+               gestureDefaults, "clear") == null &&
+           CapriGestureCursorFeedback.TextForState(
+               gestureDefaults, "arbitrary") == null,
+        "G24.5b fixed state mapping never renders untrusted state strings");
+    Verify(new[] { "clear", "rearm", "hold", "cooldown", "rate",
+                    "handoff" }.All(x =>
+               CapriGestureProcess.ParseGestureStateFeedback(
+                   "[C16-G245B] state=" + x) == x),
+        "G24.5b exact six fixed local state markers parse");
+    Verify(new[] {
+               "[C16-G245B] state=unknown",
+               "[C16-G245B] state=rate;start",
+               " [C16-G245B] state=rate",
+               "[C16-G245B] state=rate\\n",
+               "[C16-G245B] state=RATE",
+               "[C16-G245B] state=rate extra",
+               "[C16-G23W] state=rearm",
+               ""
+           }.All(x => CapriGestureProcess.ParseGestureStateFeedback(x) == null) &&
+           CapriGestureProcess.ParseGestureStateFeedback(null) == null,
+        "G24.5b rejects arbitrary or malformed Python state output");
+    var g245bRoot = Path.Combine(root, "g245b-cosmetic-state");
+    var g245bPrefs = gestureDefaults with {
+        CursorFeedbackText = "Tunggu",
+        CursorFeedbackRearmText = "Siap Lagi",
+        CursorFeedbackHoldText = "Tahan...",
+        CursorFeedbackRateText = "Limit!",
+        CursorFeedbackHandoffText = "Pause",
+        PreviewTheme = "night_city_dock", PreviewMode = "hidden",
+        PreviewEnabled = false,
+        HoldToTalkEnabled = true, HoldToTalkPose = "pinky_only"
+    };
+    Verify(g245bPrefs.Valid &&
+           CapriGesturePreferences.Save(g245bRoot, g245bPrefs) &&
+           CapriGesturePreferences.Load(g245bRoot) == g245bPrefs,
+        "G24.5b five custom texts save and load independent of camera HIDE/Mic");
+    Verify(CapriGestureCursorFeedback.TextForState(
+               g245bPrefs, "cooldown") == "Tunggu" &&
+           CapriGestureCursorFeedback.TextForState(
+               g245bPrefs, "rearm") == "Siap Lagi" &&
+           CapriGestureCursorFeedback.TextForState(
+               g245bPrefs, "rate") == "Limit!",
+        "G24.5b custom labels resolve from the current user preferences");
+    Verify(!(g245bPrefs with { CursorFeedbackRearmText = "" }).Valid &&
+           !(g245bPrefs with { CursorFeedbackHoldText = "<script>" }).Valid &&
+           !(g245bPrefs with { CursorFeedbackRateText = new string('X', 25) }).Valid &&
+           !(g245bPrefs with { CursorFeedbackHandoffText = " " }).Valid,
+        "G24.5b reject invalid custom state labels without changing input");
+    var g245bJson = System.Text.Json.Nodes.JsonNode.Parse(
+        File.ReadAllText(CapriGesturePreferences.PathFor(g245bRoot)))!.AsObject();
+    foreach (string key in new[] {
+        "CursorFeedbackRearmText", "CursorFeedbackHoldText",
+        "CursorFeedbackRateText", "CursorFeedbackHandoffText"
+    }) g245bJson.Remove(key);
+    File.WriteAllText(CapriGesturePreferences.PathFor(g245bRoot),
+        g245bJson.ToJsonString());
+    var g245bOld = CapriGesturePreferences.Load(g245bRoot);
+    Verify(g245bOld.Valid &&
+           g245bOld.CursorFeedbackText == "Tunggu" &&
+           g245bOld.CursorFeedbackRearmText == "Rearm" &&
+           g245bOld.CursorFeedbackHoldText == "Hold..." &&
+           g245bOld.CursorFeedbackRateText == "Rate Limit" &&
+           g245bOld.CursorFeedbackHandoffText == "Handoff",
+        "G24.5b old Cooldown text is retained and new missing labels migrate");
+    Verify(g245bOld.HoldToTalkEnabled &&
+           g245bOld.HoldToTalkPose == "pinky_only" &&
+           g245bOld.PreviewTheme == "night_city_dock" &&
+           g245bOld.EffectivePreviewMode == "hidden" &&
+           !File.ReadAllText(CapriGesturePreferences.PathFor(g245bRoot))
+                .Contains("CursorFeedbackRearmText"),
+        "G24.5b old JSON is not rewritten and Mic/HIDE/theme remain intact");
+    Verify(!CapriGestureCursorFeedback.ShowVisualTest(
+               gestureDefaults, "clear") &&
+           !CapriGestureCursorFeedback.ShowVisualTest(
+               gestureDefaults, "run_shell") &&
+           !CapriGestureCursorFeedback.ShowVisualTest(
+               gestureDefaults with { CursorFeedbackEnabled = false },
+               "hold"),
+        "G24.5b invalid or disabled visual previews create no HWND");
+    Verify((gestureDefaults with {
+               PreviewMode = "off", PreviewEnabled = false,
+               CursorFeedbackEnabled = true
+           }).Valid &&
+           (gestureDefaults with {
+               PreviewMode = "hidden", PreviewEnabled = false,
+               CursorFeedbackEnabled = false
+           }).Valid,
+        "G24.5b visual states independent from HIDE/OFF camera preview");
+
     // G19.2.4: UI display feed must survive one malformed JSON line.
     // All checks use synthetic strings, never user chats or microphone.
     bool packetAccepted = VisualVoicePacketGuard.TryParse(
