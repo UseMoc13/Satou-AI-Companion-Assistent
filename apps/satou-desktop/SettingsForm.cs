@@ -121,6 +121,8 @@ internal sealed class SettingsForm : Form
     private readonly Action? toggleUnifiedMic;
     private readonly Func<bool>? canUseUnifiedMic;
     private readonly Func<string>? readUnifiedVoiceStatus;
+    // Revocation-only callback. Provider Settings may NEVER request ON.
+    private readonly Func<string, bool>? revokeGroq;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
     // G20: local slash action navigates to Gesture Control; never starts camera.
@@ -353,7 +355,8 @@ internal sealed class SettingsForm : Form
                         Func<string>? onUnifiedVoiceStatus = null,
                         Func<string>? onDiagnoseGestureStartup = null,
                         Func<string>? onDiagnoseG15Parity = null,
-                        Func<string>? onGestureInputDiagnostic = null)
+                        Func<string>? onGestureInputDiagnostic = null,
+                        Func<string, bool>? onRevokeGroq = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -396,6 +399,7 @@ internal sealed class SettingsForm : Form
         toggleUnifiedMic = onUnifiedMic;
         canUseUnifiedMic = onUnifiedMicAllowed;
         readUnifiedVoiceStatus = onUnifiedVoiceStatus;
+        revokeGroq = onRevokeGroq;
         getDock = readDock;
         setDock = writeDock;
         resetDock = onResetDock;
@@ -4381,6 +4385,8 @@ internal sealed class SettingsForm : Form
                     fields[captured].Clear();
                     labels[captured].Text = "Belum disetel";
                     fields[captured].PlaceholderText = "Masukkan key baru";
+                    if (captured == "GROQ_API_KEY")
+                        revokeGroq?.Invoke("off"); // revoke live session too
                 }
                 MessageBox.Show(this, info, "Provider Settings",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -4402,6 +4408,8 @@ internal sealed class SettingsForm : Form
                     searchProvider: searchIds[Math.Max(0, search.SelectedIndex)]);
                 if (saved)
                 {
+                    if (routeIds[Math.Max(0, route.SelectedIndex)] == "local")
+                        revokeGroq?.Invoke("off");
                     var availability = ProviderSettingsStore.Presence(projectRoot);
                     foreach (var (key, entry) in fields)
                     {
