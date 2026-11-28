@@ -46,6 +46,10 @@ def checkpoints():
                            "satou/control", "satou/desktop_bridge",
                            "satou/voice"], None),
     ]
+    stages.append(("g25_contract",
+                   [sys.executable, "-m", "unittest", "discover",
+                    "-s", "tests", "-p",
+                    "test_c16_g25_checkpoint_contract.py", "-v"], None))
     for index, name in enumerate(FOCUSED, 1):
         stages.append((
             f"focused_{index:02d}",
