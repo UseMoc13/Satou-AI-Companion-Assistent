@@ -355,6 +355,8 @@ class G243PreviewWindowTests(unittest.TestCase):
         self.assertFalse(native.guard(
             "top_right", (320, 240), True))
         self.assertEqual(native.api.events[0][1], -2)
+        self.assertEqual(native.api.events[1][0], 55)
+        self.assertEqual(native.api.events[1][1], 1)  # HWND_BOTTOM
 
     def test_native_disabled_topmost_stays_normal(self):
         native = fake_native_guard([])
