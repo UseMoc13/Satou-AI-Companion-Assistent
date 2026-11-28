@@ -1459,7 +1459,7 @@ internal sealed class SettingsForm : Form
             if (id != awaiting) return;
             awaiting = null;
             busy = false;
-            if (!page.Visible && expectedAction is "prepare" or "revoke_prepare")
+            if (!page.Visible && (expectedAction is "prepare" or "revoke_prepare"))
             {
                 ClearChallenge();
                 expectedAction = null;
