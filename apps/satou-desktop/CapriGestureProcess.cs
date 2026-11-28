@@ -25,6 +25,8 @@ internal sealed class CapriGestureProcess
 
     private readonly object sync = new();
     private Process? current;
+    // G24.5 display-only on the WinForms UI thread; no OS input ownership.
+    private CapriGestureCursorFeedback? cursorFeedback;
     // G23.3i: parent-minted, ephemeral per-process identity. Never read
     // from child stdout and never reused on restart.
     private string? activeSessionId;
@@ -411,6 +413,23 @@ internal sealed class CapriGestureProcess
                     return "Proses gesture tidak bisa dijalankan.";
                 }
                 current = process;
+                // A hidden, click-through visual overlay; no camera access.
+                // Created only after a human-approved process starts.
+                if (preferences.CursorFeedbackEnabled)
+                {
+                    try
+                    {
+                        var overlay = new CapriGestureCursorFeedback(preferences);
+                        _ = overlay.Handle; // enables safe GUI-thread BeginInvoke
+                        cursorFeedback = overlay;
+                    }
+                    catch (Exception e) when (e is ArgumentException or
+                                             InvalidOperationException or
+                                             System.ComponentModel.Win32Exception)
+                    {
+                        cursorFeedback = null; // optional presentation only
+                    }
+                }
                 activeSessionId = Guid.NewGuid().ToString("N");
                 activeMicConsent = preferences.HoldToTalkEnabled && micConsent;
                 // Owner GUI is the only producer. Event contains no pose,
@@ -452,8 +471,11 @@ internal sealed class CapriGestureProcess
                         : previewMode == "hidden"
                             ? "Preview HIDE, kamera tetap aktif. "
                             : "Preview OFF (tanpa render), kamera tetap aktif. ") +
-                    "Tema " + (preferences.PreviewTheme == "modern_black"
-                        ? "Modern Black" : "Night City") + ". " +
+                    "Tema " + (preferences.PreviewTheme switch {
+                        "modern_black" => "Modern Black",
+                        "night_city_dock" => "Night City / Dock",
+                        _ => "Night City"
+                    }) + ". " +
                     (micEnabled ? "Mic Hold=" + effectiveMicPose +
                         " (izin sesi ini). " : "Mic Gesture OFF. ") +
                     "STARTING. F12 / Stop tetap tersedia.";
@@ -564,6 +586,7 @@ internal sealed class CapriGestureProcess
         if (stopSent) return;
         bool starting = status.StartsWith("STARTING · ", StringComparison.Ordinal);
         stopSent = true;
+        cursorFeedback?.RequestHide();
         status = starting
             ? "STOPPING · Stop dikirim; menunggu import native selesai jika masih berjalan"
             : "STOPPING · Meminta pelepasan mouse dan kamera";
@@ -792,12 +815,18 @@ internal sealed class CapriGestureProcess
                 string? blockedRate = ParseRateDenialStatus(line);
                 if (blockedRate != null)
                 {
+                    CapriGestureCursorFeedback? feedback = null;
                     lock (sync)
-                        if (ReferenceEquals(current, process) && !stopSent)
+                        if (ReferenceEquals(current, process) &&
+                            mappingSession && !stopSent)
                         {
                             lastRateDenialStatus = blockedRate;
                             lastRateDenialTicks = Stopwatch.GetTimestamp();
+                            feedback = cursorFeedback;
                         }
+                    // Only the already allowlisted TRUE_RATE_DENIAL marker
+                    // may request a visual cue. The cue cannot send input.
+                    feedback?.NotifyRateLimit();
                     continue;
                 }
                 // G23.3s: fixed allowlisted fault category and stage only.
@@ -869,10 +898,13 @@ internal sealed class CapriGestureProcess
                     // Retain handle as uncertain. Never publish an exit ACK.
                 }
             }
+            CapriGestureCursorFeedback? finishedOverlay = null;
             lock (sync)
             {
                 if (ReferenceEquals(current, process))
                 {
+                    finishedOverlay = cursorFeedback;
+                    if (exitConfirmed) cursorFeedback = null;
                     // Never infer session identity or authority from stdout.
                     // Only notify if the managed process really terminated.
                     if (!exitConfirmed)
@@ -930,6 +962,9 @@ internal sealed class CapriGestureProcess
                     }
                 }
             }
+            if (finishedOverlay != null)
+                if (exitConfirmed) finishedOverlay.RequestDispose();
+                else finishedOverlay.RequestHide();
             if (exitSessionId is not null)
                 try { TrustedSessionExited?.Invoke(exitSessionId); }
                 catch (Exception) { /* never crash the gesture watcher */ }
