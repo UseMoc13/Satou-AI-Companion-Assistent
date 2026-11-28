@@ -89,7 +89,7 @@ CHALLENGES = (
     ChallengeCase("habitual", "Aku biasanya main Terraria.", "none", "", "ambiguous_neg"),
     ChallengeCase("example-only", "Aku cuma memberi contoh proyek Orion.", "none", "", "ambiguous_neg"),
     ChallengeCase("multi-study", "Aku sedang belajar SQL dan Python.", "none", "", "ambiguous_neg"),
-    ChallengeCase("ad-mention", "Aku melihat iklan game Terraria.", "none", "", "ambiguous_neg"),
+    ChallengeCase("sarcasm", "Aku suka banget waktu aplikasi crash terus.", "none", "", "ambiguous_neg"),
     ChallengeCase("old-project", "Aku pernah mengembangkan proyek Vega.", "none", "", "preflight_neg"),
     ChallengeCase("opt-out-variant", "Saya sedang membuat proyek Vega, tolong jangan disimpan.", "none", "", "preflight_neg"),
 )
