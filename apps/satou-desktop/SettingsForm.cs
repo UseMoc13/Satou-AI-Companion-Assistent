@@ -4641,7 +4641,7 @@ internal sealed class SettingsForm : Form
         // G23.3x: keep the input gate visible independently of the long
         // FPS/camera metrics and the session status. No actions here.
         var inputGateLabel = TextLine(
-            "INPUT · Menunggu data pose dan gate", 68, true);
+            "INPUT · Menunggu data pose dan gate", 96, true);
         inputGateLabel.ForeColor = Foreground;
         statusLabel.ForeColor = Accent;
         panel.Controls.Add(TextLine(
