@@ -922,6 +922,9 @@ def run_g14(*, control, lease, approved: bool = False,
                                     preview_attempted = True
                                     if not preview_window.prepare(cv2):
                                         preview_suspended = True
+                                        if cross_app_enabled:
+                                            print("[C16-G23O] preview_hidden",
+                                                  flush=True)
                                 if not preview_suspended:
                                     cv2.imshow(WINDOW_TITLE, flipped)
                                     window_created = True
@@ -965,6 +968,7 @@ def run_g14(*, control, lease, approved: bool = False,
                             last_perf_report_ms = ts
                             mode = ("hidden" if preview_mode == "hidden"
                                     else "off" if preview_mode == "off"
+                                    else "hidden" if preview_suspended
                                     else "minimized" if preview_minimized
                                     else "shown")
                             # Numbers & a fixed enum only; never frame/pose,
