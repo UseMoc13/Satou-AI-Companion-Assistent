@@ -314,3 +314,37 @@ class CapriMemoryConsent:
             ).fetchall()
         return [(kind, subject) for kind, subject in rows
                 if kind in _CATEGORIES and valid_subject(subject)]
+
+
+def read_cloud_subjects_read_only(path, *, limit=2):
+    """Cloud adapter: read approved Capri facts without storage write authority.
+
+    No schema creation, no new database, no migration, no writable connection.
+    The ordinary local GUI controller remains the only module that changes
+    individual permissions. Failure propagates for the caller to fail closed.
+    """
+    if type(limit) is not int or not 0 <= limit <= 2:
+        raise ValueError("invalid_read_only_limit")
+    source = Path(path)
+    if (source.name != "capri_manual_context.db" or
+            source.is_symlink() or not source.is_file()):
+        return []
+    # SQLite URI mode=ro refuses writes and refuses to create missing files.
+    # Path.as_uri correctly percent-encodes spaces / Unicode on Windows.
+    uri = source.resolve().as_uri() + "?mode=ro"
+    connection = sqlite3.connect(uri, uri=True, timeout=2)
+    try:
+        connection.execute("PRAGMA query_only=ON")
+        rows = connection.execute(
+            "SELECT kind,subject FROM capri_manual_facts "
+            "WHERE share_with_groq=1 ORDER BY updated_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    finally:
+        connection.close()
+    # Do NOT silently drop an invalid consented row to replace it with
+    # another. A corrupt/malicious row must block outbound context entirely.
+    if any(type(kind) is not str or kind not in _CATEGORIES or
+           not valid_subject(subject) for kind, subject in rows):
+        raise ValueError("invalid_consent_record")
+    return rows
