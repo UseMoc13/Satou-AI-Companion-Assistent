@@ -1419,9 +1419,9 @@ try
     var providerRoot = Path.Combine(root, "synthetic-provider-qa");
     Directory.CreateDirectory(providerRoot);
     File.WriteAllText(Path.Combine(providerRoot, ".env"),
-        "GROQ_API_KEY=gsk_synthetic_only_000000000\\n" +
-        "SATOU_GROQ_CHAT_ENABLED=false\\n" +
-        "UNRELATED_SECRET=keep_unchanged\\n");
+        "GROQ_API_KEY=gsk_synthetic_only_000000000\n" +
+        "SATOU_GROQ_CHAT_ENABLED=false\n" +
+        "UNRELATED_SECRET=keep_unchanged\n");
     var providerPresent = ProviderSettingsStore.Presence(providerRoot);
     Verify(providerPresent["GROQ_API_KEY"] &&
            !providerPresent["GEMINI_API_KEY"] &&
@@ -1444,7 +1444,7 @@ try
         "provider save preserves unrelated key and enables only future consent");
     Verify(!ProviderSettingsStore.TrySave(providerRoot, "auto",
         new Dictionary<string, string> {
-            ["GEMINI_API_KEY"] = "injection\\nOTHER_SECRET=value",
+            ["GEMINI_API_KEY"] = "injection\nOTHER_SECRET=value",
         }, Array.Empty<string>(), out _),
         "API key newline injection is rejected before writing");
     Verify(File.ReadAllText(Path.Combine(providerRoot, ".env")) == providerUpdated,
