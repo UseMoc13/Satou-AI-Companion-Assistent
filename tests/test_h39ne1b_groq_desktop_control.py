@@ -258,6 +258,35 @@ class GroqDesktopIpcTests(unittest.TestCase):
         self.assertEqual(session.history, [])
 
 
+class GroqReceiptQueueTests(unittest.TestCase):
+    def test_consent_receipt_survives_visual_pressure(self):
+        from satou.desktop_bridge.voice_feed import VisualVoiceFeed, _VisualQueue
+        feed = VisualVoiceFeed.__new__(VisualVoiceFeed)
+        feed._closed = False
+        feed._process = SimpleNamespace(poll=lambda: None)
+        feed._messages = _VisualQueue(maxsize=2)
+        self.assertTrue(feed.publish_groq_control_result(
+            IDENT, active=True, reason="enabled"))
+        self.assertTrue(feed._messages.put_latest("visual-a"))
+        self.assertTrue(feed._messages.put_latest("visual-b"))
+        values = list(feed._messages.queue)
+        self.assertEqual(len(values), 2)
+        self.assertTrue(any(json.loads(value).get("type") ==
+                            "groq.control.result" for value in values
+                            if value.startswith("{")))
+
+    def test_if_ack_queue_is_fully_protected_enabling_fails_closed(self):
+        from satou.desktop_bridge.voice_feed import VisualVoiceFeed, _VisualQueue
+        feed = VisualVoiceFeed.__new__(VisualVoiceFeed)
+        feed._closed = False
+        feed._process = SimpleNamespace(poll=lambda: None)
+        feed._messages = _VisualQueue(maxsize=1)
+        self.assertTrue(feed.publish_groq_control_result(
+            IDENT, active=True, reason="enabled"))
+        self.assertFalse(feed.publish_groq_control_result(
+            "groq-" + "b" * 32, active=False, reason="status"))
+
+
 class ChatRoutingNoNetworkTests(unittest.TestCase):
     """Synthetic worker checks; do not start any real cloud client."""
 
