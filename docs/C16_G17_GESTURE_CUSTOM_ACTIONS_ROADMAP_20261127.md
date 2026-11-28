@@ -1,3 +1,15 @@
+## C16-G24.5b — Gesture State Feedback for noninput Horns (2026-11-28 WIB)
+
+**Active branch:** `feature/c16-g24-5b-gesture-state-cursor-feedback` from `feature/c16-g24-5a1-hover-hitbox-init-fix`. [Full design, owner video interpretation and Windows retest](C16-G24-5b-gesture-state-feedback.md).
+
+**Owner baseline ACTUALLY PASSED:** G24.5a1 hover 29/29, theme 49/49, preview 43/43, keyboard 36/36, G9 offline 1443/1443, .NET build SUCCESS (historical CS0649), avatar smoke 953/953. Owner video showed Horns=Click often in gate REARM / DWELL, not a proven rate denial; index_only moves pointer. New request is aesthetic state text when gesture cannot input, **NOT relaxing rate limits**.
+
+**G24.5b code committed; Windows regression NOT YET RUN:** new pure gate-state cue module maps actual `MappedGestureGate.tick` reasons into `rearm`, `hold`, `cooldown`, `rate`, `handoff`, `clear` with bounded fixed-token output. Desktop WinForms existing click-through adaptive overlay now shows matching custom text and hides on clear/STOP. Existing custom `Cooldown` value remains unchanged; new defaults `Rearm`, `Hold...`, `Rate Limit`, `Handoff`. Font, ON/OFF, Auto/side and Settings visual-only test selector remain. Data migration in memory only. **No changes** to real gate/quotas/mouse/keyboard/mic/F12/consent/window ownership.
+
+**NEW test targets, PENDING:** G24.5b state **35/35**, full G9 **1478/1478** (1443+35), .NET build SUCCESS, desktop smoke **965/965** (953+12). Run `powershell -ExecutionPolicy Bypass -File .\scripts\g24_5b_windows_acceptance.ps1` on new branch. Then perform physical Horns rearm vs rate vs dwell, customized labels, Show/Hide/Off preview and cursor performance checks; G25 Final QA & Stable Checkpoint remains blocked until owner acceptance. Do not auto-merge; protect untracked assets.
+
+---
+
 ## C16-G24.5a — Native preview hover controls + cursor hint visual test (2026-11-28 WIB)
 
 **Working branch:** `feature/c16-g24-5a-rate-hint-hover-preview-controls`, from Windows-verified G24.5. [Full design, diagnosis and retest checklist](C16-G24-5a-rate-hint-hover-preview.md).
