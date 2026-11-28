@@ -18,7 +18,7 @@ Hold/Release, mouse/scroll and explicit Start/Stop remain unchanged.
 The Windows titlebar uses optional *own-HWND-only* DWM dark colors.
 
 **IMPLEMENTED; Windows owner QA not yet reported:** new G24.4 synthetic
-46/46 target, G9 curated **1411/1411** target, desktop smoke **939/939**
+46/46 target, G9 curated **1411/1411** target, desktop smoke **940/940**
 target, native desktop build and physical Night City / Modern Black visual
 confirmation pending. Use
 `powershell -ExecutionPolicy Bypass -File .\\scripts\\g24_4_windows_acceptance.ps1`
