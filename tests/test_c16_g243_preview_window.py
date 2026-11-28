@@ -6,6 +6,7 @@ process names, screen pixels or cloud calls are made in this suite.
 from __future__ import annotations
 
 import ctypes
+import os
 import unittest
 
 from satou.control.gesture_preview_window_g243 import (
@@ -328,6 +329,32 @@ class G243PreviewWindowTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 GestureTuning(**kwargs)
+
+    def test_same_title_foreign_hwnd_is_never_targeted(self):
+        native = _Win32WindowGuard("owned", None)
+        class ForeignWindow:
+            def FindWindowW(self, _, title):
+                return 55
+            def GetWindowThreadProcessId(self, hwnd, out):
+                from ctypes import wintypes
+                ctypes.cast(out, ctypes.POINTER(wintypes.DWORD))[0] = (
+                    os.getpid() + 1)
+                return 1
+        native.api = ForeignWindow()
+        self.assertIsNone(native._preview_hwnd())
+
+    def test_own_process_hwnd_is_allowed_for_local_preview(self):
+        native = _Win32WindowGuard("owned", None)
+        class OwnedWindow:
+            def FindWindowW(self, _, title):
+                return 55
+            def GetWindowThreadProcessId(self, hwnd, out):
+                from ctypes import wintypes
+                ctypes.cast(out, ctypes.POINTER(wintypes.DWORD))[0] = (
+                    os.getpid())
+                return 1
+        native.api = OwnedWindow()
+        self.assertEqual(native._preview_hwnd(), 55)
 
     def test_native_topmost_only_our_preview_hwnd(self):
         native = fake_native_guard([(0, 0, 250, 250)])
