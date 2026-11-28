@@ -32,12 +32,8 @@ _STYLES = {
 # Unlike the local small-model runtime, no social regex-instructions are
 # added to character-first/context-aware variant prompts.
 _BASE = (
-    "Kamu {name}, companion desktop berbahasa Indonesia. "
-    "Kepribadianmu {style}. "
-    "Tanggapi isi pesan secara alami dan relevan. Kamu boleh bercanda, "
-    "menyampaikan ide, atau bertanya ketika berguna, tanpa mengikuti "
-    "skrip jawaban tetap. Jangan mengarang fakta atau mengaku melihat "
-    "layar, kamera, file, tool, atau memori yang tidak tersedia."
+    "Kamu {name}, companion desktop Indonesia; {style}. "
+    "Balas secara relevan, jangan mengarang informasi atau akses alat. "
 )
 _CONTINUITY = (
     " Perhatikan alur beberapa pesan terakhir yang tersedia. "
@@ -56,18 +52,21 @@ def normalize_variant(value: str) -> str:
 
 
 def persona_for(variant: str, character_id: str, *,
-                latest_text: str = "", previous_assistant: str = "") -> str:
+                latest_text: str = "", previous_assistant: str = "",
+                dialogue_tone: str = "normal") -> str:
     variant = normalize_variant(variant)
     if character_id not in _STYLES:
         raise ValueError("Unknown managed character")
+    from satou.core.dialogue_tone_h39ne1c import public_tone_policy
     if variant == CURRENT:
         from satou.core.groq_dialogue_grounding_h39 import public_chat_persona
         return public_chat_persona(
             character_id, latest_text=latest_text,
             previous_assistant=previous_assistant,
+            dialogue_tone=dialogue_tone,
         )
     name, style = _STYLES[character_id]
-    text = _BASE.format(name=name, style=style)
+    text = _BASE.format(name=name, style=style) + public_tone_policy(dialogue_tone)
     if variant == CONTEXT_AWARE:
         text += _CONTINUITY
     if not 0 < len(text) <= 550:
@@ -81,7 +80,8 @@ def history_message_cap(variant: str) -> int:
 
 
 def compose_cloud_messages(variant: str, character_id: str,
-                           text: str, history: list[dict]) -> list[dict]:
+                           text: str, history: list[dict], *,
+                           dialogue_tone: str = "normal") -> list[dict]:
     """One role-separated payload, without access to local Assistant history.
 
     A 'context-aware' does not summarize unseen user context: it passes only
@@ -118,6 +118,7 @@ def compose_cloud_messages(variant: str, character_id: str,
     prompt = persona_for(
         variant, character_id, latest_text=text,
         previous_assistant=previous_assistant,
+        dialogue_tone=dialogue_tone,
     )
     # Retain only complete history pairs and never modify state.history.
     while True:
