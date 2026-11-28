@@ -44,4 +44,4 @@ Write-Host "[G23.4a] Automated checks completed; physical camera+mic acceptance 
 Write-Host "Open docs/C16-G23-4a-win32-input-failure-evidence.md for the manual checklist."
 
 Write-Host "G23.4a extended Win32 diagnostic is opt-in and NEVER run by this script."
-Write-Host "New G23.4a synthetic suite target: 19/19. G9 baseline stays 1286/1286."
+Write-Host "New G23.4a synthetic suite target: 21/21. G9 baseline stays 1286/1286."
