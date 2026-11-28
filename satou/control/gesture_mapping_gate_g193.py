@@ -81,6 +81,9 @@ class MappedGestureGate(ThreeGestureGate):
         self._blip_used = False
         self._hold_prepress_blips = 0
         self._hold_reconfirm_since = None
+        # G24.6: no repeat authority without an already SUCCESSFUL action.
+        self._same_pose_repeat_count = 0
+        self._same_pose_repeat_anchor = None
         # G22.2: selected bounded window applies to click and navigation
         # only. Legacy G14/G15 30s remains the default for direct callers.
         # Drag 4/30s and scroll 100/60s remain independent safety limits.
@@ -116,6 +119,8 @@ class MappedGestureGate(ThreeGestureGate):
         self._blip_used = False
         self._hold_prepress_blips = 0
         self._hold_reconfirm_since = None
+        self._same_pose_repeat_count = 0
+        self._same_pose_repeat_anchor = None
         return True
 
     def _scroll_capacity_available(self, timestamp_ms: int) -> bool:
@@ -319,6 +324,46 @@ class MappedGestureGate(ThreeGestureGate):
             return "HOLD LIMIT: release + OPEN PALM to rearm"
         return ""
 
+    def _same_pose_repeat_gate(self, rule, ts: int):
+        """Opt-in same-pose rearm only AFTER an input succeeded or Hold ended.
+
+        Never creates a synthetic DOWN itself. The normal action path must
+        still recheck native takeover, cooldown, rate quota and owner lease.
+        No-hand/Open Palm/pose switch reset this entire counter first.
+        """
+        if (not rule.auto_rearm_enabled or
+                rule.action not in (
+                    "left_click", "right_click", "left_hold", "right_hold")
+                or self.hold_button is not None or
+                not self.pose_authorized or
+                self._same_pose_repeat_anchor is None):
+            return None
+        completed = (self._trigger_fired if rule.trigger and not rule.hold
+                     else self._hold_lockout if rule.hold and not rule.trigger
+                     else False)
+        if not completed:
+            return None
+        if self._same_pose_repeat_count >= rule.auto_rearm_max_repeats:
+            return "mapped_requires_new_neutral"
+        if ts - self._same_pose_repeat_anchor < rule.auto_rearm_delay_ms:
+            return "mapped_auto_rearm_wait"
+        if not self._button_budget.available(ts):
+            self.pose_authorized = False
+            self._same_pose_repeat_anchor = None
+            return "mapped_action_rate_limit"
+        # Still the EXACT original pose, only after the fresh button UP
+        # (for Hold) or the previous click has completed. Never rearm
+        # after unsafe no-hand, manual takeover, or another enabled action.
+        self._same_pose_repeat_count += 1
+        self._same_pose_repeat_anchor = None
+        self._trigger_fired = False
+        self._hold_lockout = False
+        self._hold_prepress_blips = 0
+        self._hold_reconfirm_since = None
+        self._blip_used = False
+        self.pose_since = ts
+        return "mapped_auto_rearmed"
+
     def _enter(self, pose: str, ts: int, palm):
         if not self._release():
             return "drag_release_failed"
@@ -328,6 +373,8 @@ class MappedGestureGate(ThreeGestureGate):
         self._blip_used = False
         self._hold_prepress_blips = 0
         self._hold_reconfirm_since = None
+        self._same_pose_repeat_count = 0
+        self._same_pose_repeat_anchor = None
         self._trigger_fired = False
         self._hold_lockout = False
         self.action_done = False
@@ -352,6 +399,8 @@ class MappedGestureGate(ThreeGestureGate):
         self._blip_used = False
         self._hold_prepress_blips = 0
         self._hold_reconfirm_since = None
+        self._same_pose_repeat_count = 0
+        self._same_pose_repeat_anchor = None
         self._reset_motion()
         self._reset_scroll()
         self._trigger_fired = False
@@ -446,6 +495,8 @@ class MappedGestureGate(ThreeGestureGate):
                 self._blip_used = False
                 self._hold_prepress_blips = 0
                 self._hold_reconfirm_since = None
+                self._same_pose_repeat_count = 0
+                self._same_pose_repeat_anchor = None
                 self.ready = False
                 self.pose_authorized = False
                 self.neutral_since = None
@@ -510,6 +561,8 @@ class MappedGestureGate(ThreeGestureGate):
                 self._blip_used = False
                 self._hold_prepress_blips = 0
                 self._hold_reconfirm_since = None
+                self._same_pose_repeat_count = 0
+                self._same_pose_repeat_anchor = None
                 self.neutral_since = None
                 self._reset_motion()
                 self._reset_scroll()
@@ -526,6 +579,8 @@ class MappedGestureGate(ThreeGestureGate):
                 self._blip_used = False
                 self._hold_prepress_blips = 0
                 self._hold_reconfirm_since = None
+                self._same_pose_repeat_count = 0
+                self._same_pose_repeat_anchor = None
                 self._reset_scroll()
                 self._trigger_fired = False
                 if old_pose != pose:
@@ -585,6 +640,17 @@ class MappedGestureGate(ThreeGestureGate):
                 # lucky Horns frame after several ILY/cursor_only frames.
                 return self._result("waiting", "mapped_action_dwell")
 
+            if rule.auto_rearm_enabled:
+                repeat = self._same_pose_repeat_gate(rule, timestamp_ms)
+                if repeat is not None:
+                    if repeat == "mapped_auto_rearmed":
+                        # Keep ordinary TriggerMs / HoldStartMs per cycle.
+                        return self._result("waiting",
+                                            "mapped_auto_rearm_wait")
+                    return self._result("waiting" if repeat in (
+                        "mapped_auto_rearm_wait",
+                        "mapped_requires_new_neutral") else "paused", repeat)
+
             if rule.action in _SCROLL_ACTIONS:
                 if self.hold_button is not None:
                     return self._halt("conflicting_hold")
@@ -640,6 +706,10 @@ class MappedGestureGate(ThreeGestureGate):
                     if not self._release():
                         return self._halt("click_release_failed")
                     self._hold_lockout = True
+                    if (rule.auto_rearm_enabled and
+                            rule.action in ("left_hold", "right_hold") and
+                            not rule.trigger and self.pose_authorized):
+                        self._same_pose_repeat_anchor = timestamp_ms
                     return self._result("paused", "hold_safety_limit")
                 return self._result(
                     "dragging" if rule.action == "drag" else "holding",
@@ -769,6 +839,9 @@ class MappedGestureGate(ThreeGestureGate):
                 self.last_action_ts = timestamp_ms
                 if not self._button_budget.record(timestamp_ms):
                     return self._halt("button_budget_desync")
+                if (rule.auto_rearm_enabled and
+                        rule.trigger and not rule.hold):
+                    self._same_pose_repeat_anchor = timestamp_ms
                 if side == "left":
                     self.left_clicks += 1
                 elif side == "right":
