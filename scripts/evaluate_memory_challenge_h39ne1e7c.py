@@ -20,6 +20,9 @@ from satou.memory.semantic_extraction_shadow_h39ne1e7b2 import (
 from satou.memory.semantic_review_gate_h39ne1e7d import (
     propose_review_gated_with_local_model, review_decision,
 )
+from satou.memory.classifier_python_subject_shadow_h39ne1e7e import (
+    propose_class_only_with_local_model, python_source_claim,
+)
 
 
 @dataclass(frozen=True)
@@ -178,9 +181,9 @@ def score_challenge(cases, verdicts):
 
 def main(argv=None, *, emit=print, provider_factory=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--policy", choices=("baseline", "review_gate"),
+    parser.add_argument("--policy", choices=("baseline", "review_gate", "classifier_v3"),
                         default="baseline",
-                        help="baseline unchanged V2; review_gate is 7D shadow-only")
+                        help="baseline V2, 7D review_gate, or 7E classifier_v3; all shadow-only")
     parser.add_argument("--live-local", action="store_true",
                         help="call LOCAL Ollama on fixed synthetic cases (opt-in)")
     parser.add_argument("--model", default="qwen3.5:4b-q4_K_M")
@@ -204,15 +207,20 @@ def main(argv=None, *, emit=print, provider_factory=None):
              f"{sum(c.expected_kind == 'none' for c in cases)} "
              f"eligible={sum(_eligible(c.utterance) for c in cases)} "
              f"blocked={sum(not _eligible(c.utterance) for c in cases)}")
-        if args.policy == "review_gate":
+        if args.policy in ("review_gate", "classifier_v3"):
             statuses = Counter(review_decision(c.utterance).reason for c in cases)
             emit("Review-gate preflight ONLY: " + " ".join(
                 f"{reason}={statuses[reason]}" for reason in sorted(statuses)))
             emit("HELD-FOR-REVIEW is an evaluation label, NOT a stored queue item.")
+        if args.policy == "classifier_v3":
+            claims = Counter(python_source_claim(c.utterance)[0] for c in cases)
+            emit("Python subject template coverage ONLY: " + " ".join(
+                f"{kind}={claims[kind]}" for kind in sorted(claims)))
+            emit("NO MODEL CALLED; Python coverage is NOT model correctness.")
         if args.diagnostics:
             for case in cases:
                 reason = (review_decision(case.utterance).reason
-                          if args.policy == "review_gate"
+                          if args.policy in ("review_gate", "classifier_v3")
                           else ("eligible" if _eligible(case.utterance)
                                 else "preflight_blocked"))
                 emit(f"Case {case.ident}: {reason} ({case.group})")
@@ -226,12 +234,14 @@ def main(argv=None, *, emit=print, provider_factory=None):
     except (OSError, ValueError, RuntimeError, TypeError):
         emit("Local model unavailable; no evaluation performed.")
         return 2
-    propose = (propose_review_gated_with_local_model
+    propose = (propose_class_only_with_local_model
+               if args.policy == "classifier_v3"
+               else propose_review_gated_with_local_model
                if args.policy == "review_gate"
                else propose_source_bound_with_local_model)
     verdicts = [propose(provider, args.model, case.utterance) for case in cases]
     summary, groups = score_challenge(cases, verdicts)
-    emit(f"H39-NE1E.7C/7D {args.policy.upper()} LIVE LOCAL Qwen; fixed synthetic cases only.")
+    emit(f"H39-NE1E.7C/7D/7E {args.policy.upper()} LIVE LOCAL Qwen; fixed synthetic cases only.")
     emit("ALL MODEL OUTPUTS UNTRUSTED; memory/cloud/tools unchanged.")
     emit("Review holds are not stored or sent to a user review queue.")
     emit("Metrics: " + " ".join(f"{k}={v}" for k, v in summary.items()))
