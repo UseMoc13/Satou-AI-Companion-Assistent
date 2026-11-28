@@ -5,6 +5,29 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Current Gesture repair: C16-G24.5a1 hover hitbox initialization
+
+**Branch:** `feature/c16-g24-5a1-hover-hitbox-init-fix`, based on
+G24.5a. Owner Windows G24.5a log confirmed 3 actual failures from
+the 29 hover-control tests (Minimize, Maximize and Close); preview
+43/43, theme 49/49 and keyboard 36/36 passed. G9/build/smoke did not
+run because the acceptance script stopped at that test file.
+
+The UI-only fix initializes frame geometry before a hover-dependent
+paint return, so later mouse clicks can hit-test the buttons even when
+the preview first appeared without the pointer inside it. Existing
+test assertions are intact, plus a no-hover geometry regression check.
+**Post-fix Windows results are pending**, not PASS.
+
+Run `python -m unittest discover -s tests -p "test_c16_g245a_preview_hover_controls.py" -v`,
+then `powershell -ExecutionPolicy Bypass -File .\scripts\g24_5a_windows_acceptance.ps1`
+on G24.5a1. Targets remain **29/29** hover, **1443/1443** G9,
+.NET build SUCCESS and **953/953** smoke. Native preview button and
+cursor rate-label tests must still be done manually.
+[Full diagnosis and retest](docs/C16-G24-5a1-hover-hitbox-failure-repair.md).
+
+---
+
 ## Current Gesture feature: C16-G24.5a Hover Preview / Cursor Rate Feedback
 
 **Branch:** `feature/c16-g24-5a-rate-hint-hover-preview-controls`.
