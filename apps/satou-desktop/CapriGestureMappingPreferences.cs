@@ -94,7 +94,7 @@ internal sealed record CapriGestureMappingPreferences(
              // ACTIVE drag on the trusted G20.2 session when explicitly
              // Hold-only with pointer movement. Python verifies again.
              (row.ActionId != "drag" ||
-              (!row.TriggerEnabled && row.HoldEnabled && row.MoveCursor))) &&
+              (!row.TriggerEnabled && row.HoldEnabled && row.MoveCursor)) &&
              (row.ActionId != "capri_status_ping" ||
               (row.TriggerEnabled && !row.HoldEnabled && !row.MoveCursor)));
 
