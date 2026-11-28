@@ -7,6 +7,7 @@ The heuristic privacy guard is *not* a guarantee against all personal data.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from hashlib import sha256
 import re
 from time import monotonic
 from threading import RLock
@@ -42,6 +43,8 @@ class GroqChatState:
     session_epoch: int = 0
     local_only: bool = False
     history: list[dict] = field(default_factory=list)
+    # SHA-256 of last approved memory context; never retains factual text.
+    last_memory_consent_digest: str = ""
     cooldown_until: float = 0.0
     last_failure: str = ""
     last_social_flags: tuple[str, ...] = ()
@@ -142,6 +145,7 @@ def start(ai) -> str:
         active.active = True
         active.local_only = False
         active.history.clear()
+        active.last_memory_consent_digest = ""
         active.cooldown_until = 0.0
         active.last_failure = ""
         active.last_social_flags = ()
@@ -151,7 +155,9 @@ def start(ai) -> str:
         _clear_intent_shadow(active)
         _clear_public_concept(active)
         _clear_qwen_grounding_qa(active)
-    return "Groq chat aktif untuk teks yang kamu ketik; tidak mengirim memori/layar/file."
+    return ("Groq chat aktif untuk teks yang kamu ketik. Layar, kamera, file "
+            "dan tool tidak dikirim; hanya memori Capri dengan izin per-fakta "
+            "dan izin global dapat ditambahkan ke konteks Groq.")
 
 
 def stop(ai) -> str:
@@ -163,6 +169,7 @@ def stop(ai) -> str:
         current.session_epoch += 1
         current.active = False
         current.history.clear()
+        current.last_memory_consent_digest = ""
         current.cooldown_until = 0.0
         current.last_failure = ""
         current.last_social_flags = ()
@@ -197,6 +204,7 @@ def reset(ai) -> str:
         current.active = False
         current.local_only = False
         current.history.clear()
+        current.last_memory_consent_digest = ""
         current.cooldown_until = 0.0
         current.last_failure = ""
         current.last_social_flags = ()
@@ -312,6 +320,7 @@ def _process_public_concept_turn(ai, current: GroqChatState, text: str,
     except GroqPreviewError as exc:
         current.last_failure = exc.category
         current.history.clear()
+        current.last_memory_consent_digest = ""
         current.cooldown_until = clock + (
             60 if exc.category == "rate_limited" else 30
         )
@@ -389,12 +398,22 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
     if cloud is None:
         from satou.providers.groq_chat_h39 import groq_chat
         cloud = groq_chat
-    messages = _bounded_messages(ai, text)
-    # 7K: only per-fact user-confirmed Capri manual memory, with an
-    # independent global OFF-by-default .env switch. Satou / tool / chat
-    # histories are NEVER retrieval sources. Never change the user message.
+    # Before assembling conversation history, check the current local consent.
+    # Earlier cloud replies can contain a now-revoked fact. A change in the
+    # effective memory permission therefore invalidates all prior Groq turns,
+    # not just the current system prompt. Only a digest stays in RAM.
     from satou.core.capri_approved_context_h39ne1e7k import approved_capri_context
     memory_note = approved_capri_context(ai)
+    consent_digest = (
+        sha256(memory_note.encode("utf-8")).hexdigest() if memory_note else ""
+    )
+    with _GROQ_SESSION_LOCK:
+        if current.last_memory_consent_digest != consent_digest:
+            current.history.clear()
+            current.last_memory_consent_digest = consent_digest
+    messages = _bounded_messages(ai, text)
+    # Per-fact user-confirmed Capri manual memory + globally OFF-by-default
+    # scope only. Never query Satou tools, files or private conversations.
     if memory_note and (
         len(memory_note) > 220 or len(messages[0]["content"]) + 1 +
         len(memory_note) > 550
@@ -411,6 +430,9 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
     # Do not forward a stale share flag. Already-sent requests cannot be
     # recalled; this is a second local permission check before transport.
     if memory_note and approved_capri_context(ai) != memory_note:
+        with _GROQ_SESSION_LOCK:
+            current.history.clear()  # prior replies may echo revoked facts
+            current.last_memory_consent_digest = ""
         messages = _bounded_messages(ai, text)
     try:
         result = cloud(messages)
