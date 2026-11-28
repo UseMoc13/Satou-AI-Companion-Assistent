@@ -14,7 +14,7 @@ Therefore:
 - Work on the remaining **7J.4 (trusted desktop confirmation), 7K (private persistent Capri memory + explicit cloud-per-memory retrieval), 7L (held-out independent safety/quality + full regression)** as one batched feature program.
 - No claims of completing 7J.4–7L merely by creating scripts, passing synthetic tests, or writing this plan.
 - Intermediate code and test failures should be fixed in the same working branch/program before asking the owner to retest.
-- CI runs on every relevant push (Python 3.12 Windows and Ubuntu); final release gate runs all Python tests + offline benchmark + .NET desktop build.
+- CI runs on every relevant push (Python 3.12 Windows and Ubuntu); **on H39 roadmap-closure branches**, CI also automatically runs all Python tests + offline benchmark + Windows .NET desktop build. A manual workflow dispatch can request the same full checks.
 - The owner tests native desktop consent UI and privacy behavior **once at end** (unless a real platform blocker requires earlier manual evidence).
 - The final QA report must explicitly identify the feature commit SHA tested, test totals, any skipped tests, provider configuration, security review findings and owner acceptance.
 
@@ -68,7 +68,7 @@ python -m scripts.run_h39_memory_roadmap_qa --mode final --dry-run
 
 The FINAL mode runs the complete Python test suite ONCE, a no-cloud offline Groq baseline, and the desktop .NET build. The runner intentionally cannot and does not call live Groq or write to production memory. Missing dotnet is a FAILURE, not a skipped success.
 
-The GitHub Actions workflow `.github/workflows/h39-memory-roadmap-qa.yml` runs focused privacy/synthetic tests on Windows and Ubuntu and offers a Windows final QA job. CI requires the repository's GitHub Actions settings to permit workflows and runners; a committed workflow is **not evidence** that it actually ran.
+The GitHub Actions workflow `.github/workflows/h39-memory-roadmap-qa.yml` runs focused privacy/synthetic tests on Windows and Ubuntu and automatically executes the full Windows final QA job on pushes to `feature/h39-ne1e7-roadmap-closure*`; `workflow_dispatch` with `final_qa=true` also runs that job. CI requires the repository's GitHub Actions settings to permit workflows and runners; a committed workflow is **not evidence** that it actually ran.
 
 ## Release readiness rule
 
