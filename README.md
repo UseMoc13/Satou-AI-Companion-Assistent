@@ -5,32 +5,36 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
-## Current Gesture feature: C16-G24.4 Night City / Modern Black Preview
+## Current Gesture feature: C16-G24.5 Night City / Dock + Cursor Feedback
 
-**Branch:** `feature/c16-g24-4-preview-night-city-modern-black`
-from owner-satisfactory G24.3. Capri **Settings > Gesture Control >
-Tema Camera Preview** now selects **Night City** (cyan/violet HUD) or
-**Modern Black** (graphite/minimal). The local preview draws selected
-pose/action/status/F12 over the frame; original HIDE/OFF still skip
-rendering while the consented gesture camera continues. Existing four
-sizes, four positions, Capri-safe TopMost, Keyboard Slot 1–5, Mic
-Hold/Release, mouse/scroll and explicit Start/Stop remain unchanged.
-The Windows titlebar uses optional *own-HWND-only* DWM dark colors.
+**Branch:** `feature/c16-g24-5-dock-theme-cursor-feedback`, based on the
+Windows-verified G24.4a mapping-fixture branch. G24.4a owner confirms:
+**1411/1411** gesture offline, **940/940** avatar smoke, successful
+desktop build (existing CS0649 warning), and targeted **46/46** theme,
+**43/43** preview, **36/36** keyboard, **27/27** G19.3 tests.
 
-**IMPLEMENTED; Windows owner QA not yet reported:** new G24.4 synthetic
-46/46 target, G9 curated **1411/1411** target, desktop smoke **940/940**
-target, native desktop build and physical Night City / Modern Black visual
-confirmation pending. Use
-`powershell -ExecutionPolicy Bypass -File .\\scripts\\g24_4_windows_acceptance.ps1`
-then `.\\Start-Capri-Full.cmd`. Full instructions:
-[**G24.4 implementation & QA**](docs/C16-G24-4-preview-night-city-modern-black.md).
+**New G24.5 changes (committed, Windows acceptance pending):**
+Camera Preview has a third **Night City / Dock** skin inspired by the
+compact magenta/burgundy Capri dock, alongside existing Night City and
+Modern Black. Under Capri Settings > Gesture Control, the local **Cursor
+Rate Feedback** supports ON/OFF, editable text (default `Cooldown`),
+four font themes, and AUTO/top/bottom/left/right adaptive placement around
+the physical pointer. The click-through, no-activate overlay is shown
+only on an allowlisted **TRUE_RATE_DENIAL**; ordinary pose cooldown/rearm
+does not count as a rate-limit rejection. The overlay hides after about
+1.8s/on F12-Stop. This never injects mouse/keyboard actions, adjusts rate
+quotas, opens a camera, or grants Mic permission.
 
-**Final owner-approved Gesture roadmap:** G24.4 themes → **G25
-Final QA & Stable Checkpoint** → resume other Satou/Capri features.
-Existing gesture Mic Hold/Release is sufficient; no additional Mic
-features are required. Old G23.4c cross-app mouse findings remain
-inconclusive and are not a release promise. Historical sections below
-retain their original dates/statuses and should not override this entry.
+**New owner Windows targets (NOT yet verified):** themes **49/49**, curated
+gesture **1414/1414**, .NET build success, desktop smoke **952/952**,
+followed by physical preview/overlay/ON-OFF/edge/F12/Mic acceptance.
+Run `powershell -ExecutionPolicy Bypass -File .\scripts\g24_5_windows_acceptance.ps1`.
+[Full requirements and manual checklist](docs/C16-G24-5-dock-cursor-feedback.md).
+
+**Next:** G25 Final QA & Stable Checkpoint after actual owner approval.
+Old roadmap text below is preserved for historical reference.
+
+---
 
 ## C16-G22.2 — Rate Limit Adjustable (WINDOWS QA PENDING)
 
