@@ -1,3 +1,28 @@
+## Owner-directed G24.5 addition — 2026-11-28 (newest scope)
+
+Following **actual successful G24.4a Windows automated tests** (G19.3
+27/27, G9 1411/1411, .NET build SUCCESS, smoke 940/940), the owner
+explicitly requested another UI increment **before G25**:
+
+- **G24.5 Camera Night City / Dock**: third camera preview theme matching
+  compact burgundy/magenta/cyan Capri dock style (reference screenshot),
+  preserving ON/HIDE/OFF and all gesture/mic/keyboard safety.
+- **G24.5 Cursor rate feedback**: true input rate-limit denial only,
+  local click-through text beside cursor, customizable default `Cooldown`,
+  selectable fonts and ON/OFF, AUTO/above/below/left/right with
+  monitor-edge fallback. No change to actual rate quotas or mouse input.
+- **G25 Final QA & Stable Checkpoint** remains the sole next milestone
+  **after G24.5 Windows and native UI acceptance**.
+
+**Working branch:** `feature/c16-g24-5-dock-theme-cursor-feedback`.
+**Implemented and committed; owner Windows QA PENDING** (49/49 themes,
+1414/1414 offline, desktop build and 952/952 smoke targets).
+[Detailed code and acceptance](C16-G24-5-dock-cursor-feedback.md).
+The following older "only two items" section predates the owner's new
+G24.5 addition and is retained as historical evidence.
+
+---
+
 ## Owner-final Gesture scope update — 2026-11-28 (supersedes outstanding feature proposals)
 
 The old G17–G25 table below is retained as the ORIGINAL development
