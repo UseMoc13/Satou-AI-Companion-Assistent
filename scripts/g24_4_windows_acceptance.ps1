@@ -42,7 +42,7 @@ RunChecked "Offline gesture regression (expected 1411/1411)" "python" @(
     "-m", "satou.control.gesture_qa_bundle_g9", "--offline")
 RunChecked "Desktop compile" "dotnet" @("build",
     "apps/satou-desktop/Satou.Desktop.csproj")
-RunChecked "Avatar smoke (expected 939/939)" "dotnet" @("run", "--project",
+RunChecked "Avatar smoke (expected 940/940)" "dotnet" @("run", "--project",
     "apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj")
 Write-Host ""
 Write-Host "[G24.4] Automated checks completed; physical camera+mic acceptance still manual."
@@ -50,5 +50,5 @@ Write-Host "Open docs/C16-G24-4-preview-night-city-modern-black.md for the manua
 
 Write-Host "Themes remain render-only and off until a separately approved camera session begins."
 Write-Host "G24.4 theme synthetic tests target: 46/46; G24.3 preview 43/43; G24.2 keyboard 36/36."
-Write-Host "G9 expected 1411/1411; avatar smoke expected 939/939; Windows owner tests must confirm."
+Write-Host "G9 expected 1411/1411; avatar smoke expected 940/940; Windows owner tests must confirm."
 Write-Host "No camera, keyboard input, mouse movement, HWND mutation or TopMost change runs automatically."
