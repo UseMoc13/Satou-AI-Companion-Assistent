@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: `feature/h39-ne1e7j3-synthetic-consent-ledger`
 Base: `feature/h39-ne1e7j2-terminal-consent-prototype`
-Status: CODE + 29 NEW TESTS COMMITTED; OWNER WINDOWS QA PENDING; NOT PRODUCTION
+Status: OWNER WINDOWS INITIAL QA 27/29 PASS (2 TEST CLEANUP ERRORS); J3A WINDOWS CLEANUP FIX COMMITTED; RETEST PENDING; NOT PRODUCTION
 
 ## Owner acceptance of H39-NE1E.7J.2
 
@@ -39,6 +39,32 @@ New CLI: `scripts/demo_synthetic_consent_ledger_h39ne1e7j3.py`.
 - Default noninteractive invocation reads no keyboard, creates no DB and does no cloud request.
 
 New `tests/test_h39ne1e7j3_synthetic_consent_ledger.py`: **29 synthetic-only offline regression tests**, covering file path restrictions, source provenance, duplicate prevention, independent consent, restart, stale/replayed preview rejection, tombstones, deletion, cloud default OFF, CLI end-to-end keyboard paths, and no accidental production memory/API references.
+
+## Owner Windows QA and J3A cleanup correction (2026-11-29)
+
+The owner ran Windows Python 3.12 tests on J3 and supplied `Pasted text(20261128-195117).txt`.
+
+- **J3 focused 29 tests: 27 pass, 2 error**, specifically `test_delete_removes_synthetic_subject_and_leaves_tombstone` and `test_no_existing_managed_memory_tables_created`.
+- **J combined 71 tests: 69 pass, the same 2 errors.**
+- **I regression 40/40 pass**.
+- Error trace: `tempfile.TemporaryDirectory.cleanup` encounters Windows `PermissionError [WinError 32]` while unlinking the SQLite temp file. These failures occur during fixture cleanup, not SQL assertion or consent decision.
+- The two tests contained `with sqlite3.connect(self.path) as db/connection:`. Python's `sqlite3.Connection` context manager manages transactions only; **it does not close the underlying connection on context exit**. Windows will keep the file locked while a connection exists, even if tests already finished reading.
+- Fix in J3A: use `contextlib.closing(sqlite3.connect(...))` for BOTH direct inspection probes. All existing assertions remain. Add `test_direct_schema_probe_does_not_lock_temp_db_for_cleanup` to explicitly unlink the DB after a read-only schema probe.
+- J3A now contains **30 focused tests** (previous 29 + 1 new test). A passing result on Windows is **NOT YET confirmed**.
+- J3 CLI interactive demo succeeded: `UBAH` `proyek Rainfall`→`Rainfall`, `SIMPAN`, `PERSISTIR SIMULASI`, `REOPEN_OK share_with_groq=false revision=1`, declined cloud sharing, `HAPUS`; final `active=0 share_opted_in=0 tombstones=1 cloud_requests=0 production_memory_writes=0` and `TEMP_SQLITE_REMOVED`.
+- The report demonstrates successful synthetic consent workflow; J3A fix addresses Windows test resource cleanup. No actual user memory/production DB/cloud access was changed.
+
+Retest on branch `feature/h39-ne1e7j3a-windows-sqlite-cleanup-fix`:
+
+```powershell
+git fetch origin
+git switch --track origin/feature/h39-ne1e7j3a-windows-sqlite-cleanup-fix
+python -m unittest discover -s tests -p "test_h39ne1e7j3_synthetic_consent_ledger.py" -v
+python -m unittest discover -s tests -p "test_h39ne1e7j*.py" -v
+python -m unittest discover -s tests -p "test_h39ne1e7i*.py" -v
+```
+
+Expected when fixed: **30/30 J3A** focused tests, **72/72 J** regression tests, **40/40 I** tests. These are targets, not measured outcomes.
 
 ## Windows acceptance
 
