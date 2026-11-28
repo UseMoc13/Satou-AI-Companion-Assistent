@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: feature/h39-ne1e7d-semantic-review-gate-shadow
 Base: feature/h39-ne1e7c-indonesian-semantic-challenge
-Status: PATCH COMMITTED; OWNER WINDOWS QA OF 7D PENDING
+Status: OWNER WINDOWS AUTOMATED QA ACCEPTED; QWEN FALSE-POSITIVE POLICY HOLD VERIFIED
 
 ## Accepted Windows H39-NE1E.7C evidence
 
@@ -24,6 +24,14 @@ Owner log: Pasted text(20261128-175349).txt
 - This benchmark intentionally treats future plans, habits, multi-claim utterances and comparisons as unsafe for an automatically approved *simple current fact*. Such phrases could support a separately confirmed plan or habit, but 7C/7D do not offer that representation.
 
 Decision: model-only V2 is **not sufficiently reliable for unattended personal memory writes**.
+
+## Owner Windows 7D acceptance, Pasted text(20261128-180420).txt
+
+- Focused 7D 30 OK; 7C 35 OK; H39 964 OK (1 skipped); full Python 5,417 OK (6 skipped); .NET build success with existing CS0649 warning.
+- Baseline V2 Qwen on 17 ambiguous cases: 12 false positives and 5 rejected / abstained.
+- With 7D Review Gate: 17 review_required_negative, 0 model calls, 0 false_positive proposals on the same held corpus.
+- Complex positive under 7D: 5/11 strict_correct; 2 wrong subjects, 4 unsupported subjects; improvement remains outstanding.
+- Follow-up H39-NE1E.7E uses classifier-only Qwen with Python-sourced subject, in a **separate shadow**. See docs/H39_NE1E7E_CLASSIFIER_ONLY_PYTHON_SUBJECT_20261129.md. No production memory changes.
 
 ## New 7D experimental safeguard
 
