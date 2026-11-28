@@ -1,3 +1,15 @@
+## C16-G24.5c — Horns Right Hold pre-DOWN stability (2026-11-28 WIB)
+
+**Active branch:** `feature/c16-g24-5c-hold-prepress-stability`, from Windows-verified G24.5b. [Full source diagnosis, tests and operator QA](C16-G24-5c-hold-prepress-stability.md).
+
+**OWNER ACTUAL BASELINE:** 20261128-080506 Windows log: G24.5b status 35/35, hover 29/29, themes 49/49, preview 43/43, keyboard 36/36, offline gesture G9 **1478/1478 PASS**, .NET build **SUCCESS** (historical CS0649), avatar smoke **965/965 PASS**. User confirmed Horns already mapped correctly to **Right Hold, Trigger OFF, Hold ON**. This was NOT a misconfiguration. The log contains no physical per-frame gate trace.
+
+**Source diagnosis and implemented limited repair:** `MappedGestureGate.tick` previously allowed **only one** short nonaction classifier blip (<100ms); two ILY/cursor_only samples during Horns HoldStartMs could revoke pose authorization before RIGHT DOWN, forcing Rearm. G24.5c allows **up to three <=150ms nonaction blips**, exclusively for **Hold-only left/right button BEFORE DOWN**, then requires **90ms uninterrupted Horns reconfirmation** plus original HoldStartMs before any press. No input on blip frames. Once mouse RIGHT DOWN exists, any wrong pose/lost hand/Open Palm immediately releases as before; F12, STOP, active rate budget, physical takeover, session limit, max duration, other enabled actions and all trigger/drag/keyboard behavior unchanged. UI classifies `mapped_pose_blip_guard` as **Hold...**, not Rate Limit.
+
+**G24.5c code/tests/docs COMMITTED; NEW Windows retest PENDING.** 21 new synthetic Hold safety tests + 1 new status projection assertion; new G9 **1500/1500 TARGET**, desktop smoke **965/965 TARGET** (unchanged), .NET compile success target. Run `powershell -ExecutionPolicy Bypass -File .\scripts\g24_5c_windows_acceptance.ps1` and then do real Horns test, including immediate release after actual DOWN. No merge to main, G25 remains Final QA after owner acceptance; preserve untracked local assets/backups.
+
+---
+
 ## C16-G24.5b — Gesture State Feedback for noninput Horns (2026-11-28 WIB)
 
 **Active branch:** `feature/c16-g24-5b-gesture-state-cursor-feedback` from `feature/c16-g24-5a1-hover-hitbox-init-fix`. [Full design, owner video interpretation and Windows retest](C16-G24-5b-gesture-state-feedback.md).
