@@ -913,7 +913,7 @@ class VoiceEngine:
             # Cloud is exclusively for explicit GUI-typed Capri text after
             # an owner-confirmed toggle. Voice, tools and research stay local.
             session = groq_state(self.assistant)
-            if (self.settings.character_id == "capri"
+            if (getattr(self.settings, "character_id", "") == "capri"
                     and (session.active or session.local_only)):
                 answer, backend = (
                     process_typed_turn(self.assistant, text, cancel=cancel)
