@@ -50,14 +50,18 @@ def approved_capri_context(ai, *, global_permission=None,
     try:
         from satou.core.groq_chat_gateway_h39 import cloud_text_allowed
         from satou.memory.capri_manual_consent_h39ne1e7k import (
-            CapriMemoryConsent, valid_subject,
+            read_cloud_subjects_read_only, valid_subject,
         )
         path = ai.settings.data_dir / "capri_manual_context.db"
         if not path.is_file() or path.is_symlink():
             return ""
-        store = (CapriMemoryConsent(path) if store_factory is None
-                 else store_factory(path))
-        records = store.consented_cloud_subjects(limit=MAX_CLOUD_FACTS)
+        # Cloud retrieval must never acquire the local controller's
+        # schema-creation/write methods or instantiate a writable SQLite DB.
+        records = (
+            read_cloud_subjects_read_only(path, limit=MAX_CLOUD_FACTS)
+            if store_factory is None else
+            store_factory(path).consented_cloud_subjects(limit=MAX_CLOUD_FACTS)
+        )
         if not records:
             return ""
         parts = []
