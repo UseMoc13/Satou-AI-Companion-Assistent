@@ -80,6 +80,18 @@ class ProviderSettingsSourceContracts(TestCase):
         self.assertIn('["SATOU_GROQ_CHAT_ENABLED"]', self.storage)
         self.assertIn('if (route != "legacy")', self.storage)
 
+    def test_search_provider_is_independent_and_non_authorizing(self):
+        self.assertIn('string[] searchIds = { "tavily", "serpapi", "google_legacy", "brave" }', self.form)
+        self.assertIn('ProviderSettingsStore.SearchProvider(projectRoot)', self.form)
+        self.assertIn('searchProvider: searchIds[Math.Max(0, search.SelectedIndex)]', self.form)
+        self.assertIn('updates["SATOU_SEARCH_PROVIDER"] = searchProvider;', self.storage)
+
+    def test_revoke_live_groq_when_removing_key_or_selecting_local(self):
+        self.assertIn('revokeGroq?.Invoke("off")', self.form)
+        avatar = (ROOT / "apps/satou-desktop/AvatarForm.cs").read_text(encoding="utf-8")
+        self.assertIn('onRevokeGroq: action => action == "off" &&', avatar)
+        self.assertIn('ProviderSettingsStore.Route(FindProjectRoot()) == "local"', avatar)
+
     def test_ui_settings_do_not_auto_authorize_cloud(self):
         self.assertIn('dialog izin eksplisit', self.form)
         self.assertIn('mengatur teks yang diketik, bukan F9', self.form)
