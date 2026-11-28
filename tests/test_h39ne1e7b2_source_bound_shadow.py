@@ -86,7 +86,16 @@ class SourceBoundTests(unittest.TestCase):
         rows = [("project", ShadowVerdict("untrusted_proposal", "project", "proyek")),
                 ("activity", ShadowVerdict("model_abstained"))]
         self.assertEqual(subject_audit(chosen, rows), {
-            "subject_correct": 0, "subject_wrong": 1, "subject_missing": 1})
+            "subject_correct": 0, "subject_wrong": 1, "subject_missing": 1,
+            "strict_correct": 0})
+
+    def test_strict_score_requires_both_category_and_subject(self):
+        selected = [case for case in CASES if case[0] == "study-clear"]
+        rows = [("activity", ShadowVerdict("untrusted_proposal",
+                                           "project", "SQL"))]
+        audit = subject_audit(selected, rows)
+        self.assertEqual(audit["subject_correct"], 1)
+        self.assertEqual(audit["strict_correct"], 0)
 
     def test_synthetic_positive_labels_are_complete(self):
         positives = {name for name, _, kind in CASES if kind != "none"}
