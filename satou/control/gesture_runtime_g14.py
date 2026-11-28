@@ -664,6 +664,18 @@ def run_g14(*, control, lease, approved: bool = False,
                                 0.0, (time.perf_counter() - infer_start) * 1000)
                             state = decision.reason
                             pose_label = decision.pose
+                            # G24.2: fixed status-only keyboard acknowledgement.
+                            # SendInput submission is NOT proof that the
+                            # foreground application responded to a shortcut.
+                            if (decision.state == "triggered" and
+                                    state in (
+                                        "mapped_keyboard_slot_1",
+                                        "mapped_keyboard_slot_2",
+                                        "mapped_keyboard_slot_3",
+                                        "mapped_keyboard_slot_4",
+                                        "mapped_keyboard_slot_5")):
+                                print("[C16-G24K] slot=" + state[-1] +
+                                      " result=submitted", flush=True)
                             # G23.3w: one sampled, fixed local policy
                             # decision. ACTIVE does not imply that a pose
                             # is mapped, armed, or accepted by Windows.
@@ -803,7 +815,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                 (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .55,
                                 (0, 255, 255), 2)
                             cv2.putText(
-                                flipped, ("MAPPED MOUSE/SCROLL | F12 STOP"
+                                flipped, ("MAPPED MOUSE/KEYBOARD | F12 STOP"
                                          if mapping is not None else
                                          "FIST 4-WAY SCROLL | THUMB+INDEX LEFT | PEACE RIGHT"),
                                 (12, 55), cv2.FONT_HERSHEY_SIMPLEX, .50,
@@ -1031,7 +1043,8 @@ def main(argv=None) -> int:
     if mapping is not None:
         print("[C16-G193] Opt-in mapping mouse/scroll: profile snapshot "
               "locked to this session; F12/STOP releases mouse; "
-              "keyboard/mic=BLOCKED; nav=foreground-allowlisted; cloud=OFF.",
+              "keyboard=approved_presets; mic=BLOCKED; "
+              "nav=foreground-allowlisted; cloud=OFF.",
               flush=True)
     if mapping is None:
         print("[C16-G14.4] FIST=SCROLL atas/bawah/kiri/kanan, "
