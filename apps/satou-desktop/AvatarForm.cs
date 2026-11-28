@@ -125,6 +125,8 @@ public sealed class AvatarForm : Form
     private string? pendingGroqRequestId;
     private string? pendingGroqAction;
     private bool groqModeActive;
+    private bool rememberGroqOnCurrentApply;
+    private bool rememberedGroqResumeAttempted;
     private long pendingGroqRequestedAt;
     private string? pendingMicRequestId;
     private long pendingMicRequestedAt;
@@ -674,15 +676,18 @@ public sealed class AvatarForm : Form
                 "dan diproses di cloud. Penyaring otomatis tidak menjamin " +
                 "semua data pribadi tersaring. Jangan ketik rahasia atau data sensitif.\n\n" +
                 "Memori, file, layar, kamera, tool, dan audio tidak dikirim. " +
-                "Fitur ini hanya berlaku untuk sesi karakter Capri saat ini.\n\n" +
+                "YES: Izinkan dan INGAT untuk sesi Capri berikutnya di perangkat ini.\n" +
+                "NO: Izinkan hanya sesi saat ini. CANCEL: Batal.\n\n" +
                 "Pilih Local di Settings untuk menghentikan pengiriman berikutnya. " +
                 "Permintaan yang sudah terkirim tidak dapat ditarik kembali.";
             IWin32Window consentOwner = settingsPanel is { IsDisposed: false }
                 ? settingsPanel : this;
-            if (MessageBox.Show(consentOwner, warning, "Izinkan Groq untuk Chat Capri?",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
-                    MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-                return false;
+            var consent = MessageBox.Show(consentOwner, warning,
+                "Izin Groq · YES=Ingat, NO=Sesi Ini, CANCEL=Batal",
+                MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button3);
+            if (consent == DialogResult.Cancel) return false;
+            rememberGroqOnCurrentApply = consent == DialogResult.Yes;
         }
         // Preference alone NEVER authorizes cloud. The Python owner
         // reloads this flag and key, and revalidates the fresh consent.
@@ -690,7 +695,9 @@ public sealed class AvatarForm : Form
                 new Dictionary<string, string> {
                     ["SATOU_GROQ_CHAT_ENABLED"] = action == "on" ? "true" : "false",
                     // Persist the owner-selected route, not cloud authorization.
-                    ["SATOU_CAPRI_PROVIDER_PREFERENCE"] = action == "on" ? "groq" : "local"
+                    ["SATOU_CAPRI_PROVIDER_PREFERENCE"] = action == "on" ? "groq" : "local",
+                    ["SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"] =
+                        action == "on" && rememberGroqOnCurrentApply ? "true" : "false"
                 }, out _))
         {
             ShowSurfaceHint("Gagal menyimpan mode ke .env lokal.");
@@ -713,6 +720,32 @@ public sealed class AvatarForm : Form
             return false;
         }
         return true;
+    }
+
+    private void TryResumeRememberedGroq()
+    {
+        // Explicit opt-in was granted in the earlier trusted YES=remember
+        // dialog; merely selecting the Groq dropdown grants nothing.
+        if (rememberedGroqResumeAttempted || !voiceReady ||
+            managedPack != "capri-desktop" || characterName != "Capri" ||
+            closing || pendingGroqRequestId != null) return;
+        rememberedGroqResumeAttempted = true;
+        var saved = SafeEnvSettings.Read(FindProjectRoot());
+        if (saved.GetValueOrDefault("SATOU_CAPRI_GROQ_REMEMBERED_CONSENT") != "true" ||
+            saved.GetValueOrDefault("SATOU_CAPRI_PROVIDER_PREFERENCE") != "groq" ||
+            saved.GetValueOrDefault("SATOU_GROQ_CHAT_ENABLED") != "true" ||
+            !ApiKeyEnvStore.ReadConfigured(FindProjectRoot())
+                .GetValueOrDefault("GROQ_API_KEY")) return;
+        string ident = "groq-" + Guid.NewGuid().ToString("N");
+        string packet = JsonSerializer.Serialize(new {
+            version = 1, type = "groq.control", request_id = ident,
+            payload = new { action = "on", character = "capri", confirmed = true }
+        });
+        pendingGroqRequestId = ident;
+        pendingGroqAction = "on";
+        pendingGroqRequestedAt = Environment.TickCount64;
+        if (!WriteGuiPacket(packet, 512))
+            ShowSurfaceHint("Izin Groq tersimpan, tetapi backend belum siap. Chat tetap terkunci.");
     }
 
     private bool SendCapriVoiceConfirmation(string action, string text)
@@ -5147,7 +5180,10 @@ public sealed class AvatarForm : Form
                     if (!payload.TryGetProperty("ready", out var ready) ||
                         ready.ValueKind != JsonValueKind.True) continue;
                     if (!closing && !IsDisposed && IsHandleCreated)
-                        BeginInvoke((Action)(() => voiceReady = true));
+                        BeginInvoke((Action)(() => {
+                            voiceReady = true;
+                            TryResumeRememberedGroq();
+                        }));
                     continue;
                 }
                 if (packetType == "gesture.mic.state")
