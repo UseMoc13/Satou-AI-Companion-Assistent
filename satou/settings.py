@@ -242,6 +242,9 @@ class Settings:
     dual_model_chat_enabled: bool = _flag("SATOU_DUAL_MODEL_CHAT_ENABLED", False)
     # H39-B3.27: opt-in, text-terminal Groq session. Separate from legacy cloud.
     groq_chat_enabled: bool = _flag("SATOU_GROQ_CHAT_ENABLED", False)
+    # Owner Settings mode, applied only after restart. Legacy preserves prior
+    # deployments until they explicitly choose Local/Cloud/Auto in the GUI.
+    capri_chat_route: str = os.getenv("SATOU_CAPRI_CHAT_ROUTE", "legacy").strip().lower()
     # H39-B3.27e: separate explicit permission to compare Groq style profiles.
     groq_personality_ab_enabled: bool = _flag("SATOU_GROQ_PERSONA_AB_ENABLED", False)
     # H39-B3.28a: local, read-only intent diagnostics; never a cloud grant.
