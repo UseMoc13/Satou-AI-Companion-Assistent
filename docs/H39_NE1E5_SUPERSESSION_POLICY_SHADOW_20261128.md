@@ -133,12 +133,38 @@ time-accurate truth need a future audited migration.
   SATOU_MEMORY_SHADOW_ENABLED flag for prior NE1E.4 diagnostics;
   NE1E.5 does not modify flags or production behavior.
 
+## H39-NE1E.5 hotfix after owner Windows QA (2026-11-28)
+
+The first NE1E.5 Windows run was **FAILED**: 39 focused tests, 26
+errors; full Python had 5,198 tests with the same 26 errors (6 skipped).
+The previous NE1E.4 focused 19 tests and desktop .NET build were green.
+This was not a successful NE1E.5 checkpoint.
+
+All 26 reported errors had the same traceback at
+`_check_claim(): ValueError("Explicit subject missing from evidence")`.
+Root cause: the pre-existing `_has_phrase` helper casefolded the
+**evidence text** but expected its **phrase argument already casefolded**.
+NE1E.5 mistakenly passed `claim.subject` as-is, so mixed-case names like
+`Atlas` would be compared against lowercase evidence and falsely rejected.
+
+Fix confined to NE1E.5: pass `claim.subject.casefold()` to the helper,
+without changing the legacy v2 detector. Two new regression tests verify
+case-insensitive named subject matching and that prefix collisions like
+`Atlas` versus `AtlasII` remain rejected. This changes the focused
+count from 39 to **41**, anticipated H39 747 and full Python 5,200.
+**Those are targets, not verified passing results.**
+
+Because the user's current branch already tracks the remote branch,
+get this hotfix with `git pull --ff-only` instead of re-running
+`git switch --track`. Do NOT proceed to NE1E.6 or merge NE1E.5 until
+Windows QA confirms the fix.
+
 ## Windows verification for this branch
 
 Close the desktop app before switching branches. At repo root:
 
     git fetch origin
-    git switch --track origin/feature/h39-ne1e5-supersession-policy-shadow
+    git pull --ff-only  # already on this tracking branch
 
     python -m unittest discover -s tests -p "test_h39ne1e5_supersession_policy_shadow.py" -v
     python -m unittest discover -s tests -p "test_h39ne1e4_direct_recall_provenance_shadow.py" -v
@@ -167,4 +193,4 @@ The earlier NE1E.4 results above were observed directly from owner logs.
    user's device. Do not change direct recall until quality and consent
    are accepted.
 
-Status: **Implementation committed; new Windows QA pending.**
+Status: **First Windows QA failed (26/39 errors); targeted patch committed; re-test pending.**
