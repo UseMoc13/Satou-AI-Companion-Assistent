@@ -42,7 +42,13 @@ internal sealed record CapriGesturePreferences(
     // G24.5: display-only status for a real ACTION RATE refusal. Does not
     // enable mapping, remove quotas or change the mouse input policy.
     public bool CursorFeedbackEnabled { get; init; } = true;
+    // Existing label is preserved as the cooldown label, even for
+    // older saved preferences. Other labels are display-only.
     public string CursorFeedbackText { get; init; } = "Cooldown";
+    public string CursorFeedbackRearmText { get; init; } = "Rearm";
+    public string CursorFeedbackHoldText { get; init; } = "Hold...";
+    public string CursorFeedbackHandoffText { get; init; } = "Handoff";
+    public string CursorFeedbackRateText { get; init; } = "Rate Limit";
     public string CursorFeedbackFontTheme { get; init; } = "night_city";
     public string CursorFeedbackPosition { get; init; } = "auto";
     // Historical with { PreviewEnabled = false } must still mean OFF.
@@ -98,6 +104,10 @@ internal sealed record CapriGesturePreferences(
         PreviewMode is ("shown" or "hidden" or "off") &&
         PreviewTheme is ("night_city" or "modern_black" or "night_city_dock") &&
         ValidCursorFeedbackText(CursorFeedbackText) &&
+        ValidCursorFeedbackText(CursorFeedbackRearmText) &&
+        ValidCursorFeedbackText(CursorFeedbackHoldText) &&
+        ValidCursorFeedbackText(CursorFeedbackHandoffText) &&
+        ValidCursorFeedbackText(CursorFeedbackRateText) &&
         CursorFeedbackFontTheme is ("night_city" or "modern_black" or "terminal" or "classic") &&
         CursorFeedbackPosition is ("auto" or "top" or "bottom" or "left" or "right") &&
         PreviewSize is ("tiny" or "small" or "medium" or "large") &&
@@ -171,6 +181,20 @@ internal sealed record CapriGesturePreferences(
             if (value is not null && !doc.RootElement.TryGetProperty(
                     nameof(CursorFeedbackText), out _))
                 value = value with { CursorFeedbackText = "Cooldown" };
+            // G24.5b safe, in-memory migration: previous custom
+            // Cooldown text remains the chosen cooldown label.
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(CursorFeedbackRearmText), out _))
+                value = value with { CursorFeedbackRearmText = "Rearm" };
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(CursorFeedbackHoldText), out _))
+                value = value with { CursorFeedbackHoldText = "Hold..." };
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(CursorFeedbackHandoffText), out _))
+                value = value with { CursorFeedbackHandoffText = "Handoff" };
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(CursorFeedbackRateText), out _))
+                value = value with { CursorFeedbackRateText = "Rate Limit" };
             if (value is not null && !doc.RootElement.TryGetProperty(
                     nameof(CursorFeedbackFontTheme), out _))
                 value = value with { CursorFeedbackFontTheme = "night_city" };
