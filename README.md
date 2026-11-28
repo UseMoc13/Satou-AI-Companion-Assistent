@@ -5,6 +5,34 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Current Gesture feature: C16-G24.5b Cosmetic Gesture State Cursor Feedback
+
+**Branch:** `feature/c16-g24-5b-gesture-state-cursor-feedback`
+(base G24.5a1, owner-verified 1443/1443 offline, desktop build SUCCESS,
+953/953 avatar smoke, 29/29 preview hover). Owner video showed
+Horns=Click repeatedly in **REARM/DWELL**, not necessarily input rate
+denial. Accordingly the pointer hint now reports the exact cosmetic
+state without changing mouse/keyboard gating or its quotas:
+
+- Rearm (waiting to rearm), Hold... (pose dwell/settle),
+  Cooldown (actual inter-action delay), Rate Limit (actual quota denial),
+  Handoff (physical pointer takeover/blocked OS output).
+- Five independently editable texts (old customized Cooldown preserved),
+  existing ON/OFF, Night City/Modern Black/Terminal/Classic font, adaptive
+  AUTO/side placement and a no-camera visual-only test selector.
+- Strict fixed gate-state stdout protocol, 180ms stable suppress-flicker,
+  <=900ms status reminder; indicator clears when movement/action resumes.
+  F12/STOP, explicit consent and mic Hold/Release remain unchanged.
+
+**G24.5b new Windows QA PENDING, not yet PASS:** 35/35 state tests,
+1478/1478 curated G9, desktop build SUCCESS, avatar smoke 965/965,
+followed by physical Horns/rearm/camera HIDE/OFF/overlay acceptance.
+Run `powershell -ExecutionPolicy Bypass -File .\scripts\g24_5b_windows_acceptance.ps1`.
+[Milestone documentation and checklist](docs/C16-G24-5b-gesture-state-feedback.md).
+G25 Final QA/Stable Checkpoint follows owner approval only.
+
+---
+
 ## Current Gesture repair: C16-G24.5a1 hover hitbox initialization
 
 **Branch:** `feature/c16-g24-5a1-hover-hitbox-init-fix`, based on
