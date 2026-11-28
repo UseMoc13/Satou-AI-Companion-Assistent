@@ -23,6 +23,11 @@ internal sealed class CompanionBehavior
             ["avatar.clicked"] = new("surprised", "none", 50, 900, 1500),
             ["avatar.summoned"] = new("happy", "wave", 60, 1400, 1750),
             ["chat.opened"] = new("attentive", "none", 30, 800, 1200),
+            // NE1-A: subtle expression when an actually completed chat answer
+            // appears. These events are local UI feedback, NOT sentiment
+            // analysis of the user or a model-generated animation command.
+            ["chat.reply.final"] = new("attentive", "none", 28, 850, 1800),
+            ["chat.reply.error"] = new("concerned", "none", 45, 1100, 2000),
             ["model.switched"] = new("happy", "none", 55, 1200, 1600),
             [CapriPlayfulEvent] = new("happy", "none", 65, CapriPlayfulDurationMs, 1500),
         };
