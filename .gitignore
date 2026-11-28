@@ -1,4 +1,6 @@
 .env
+# Atomic local .env editor temporary files may briefly contain secrets.
+.env.satou-*.tmp
 .venv/
 .venv-supertonic/
 .venv-kokoro/
