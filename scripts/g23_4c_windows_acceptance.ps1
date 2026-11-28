@@ -46,6 +46,6 @@ Write-Host "[G23.4c] Automated checks completed; physical camera+mic acceptance 
 Write-Host "Open docs/C16-G23-4c-final-integrity-station-audit.md for the manual checklist."
 
 Write-Host "The G23.4c final permission audit is opt-in and NEVER run by this script."
-Write-Host "G23.4c synthetic suite target: 25/25; G23.4b remains 26/26."
+Write-Host "G23.4c synthetic suite target: 27/27; G23.4b remains 26/26."
 Write-Host "G9 baseline stays 1286/1286; avatar stays 908/908."
 Write-Host "No cursor movement, process read or permission probe runs automatically."
