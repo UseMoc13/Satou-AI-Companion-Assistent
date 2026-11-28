@@ -23,6 +23,9 @@ internal static class SafeEnvSettings
             ["SATOU_GROQ_CHAT_ENABLED"] = "false",
             // UI preference only; never a consent receipt or a cloud grant.
             ["SATOU_CAPRI_PROVIDER_PREFERENCE"] = "local",
+            // Explicit owner approval for resuming typed Groq across restarts.
+            // This is independent of route preference and can be revoked.
+            ["SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"] = "false",
             ["SATOU_DIALOGUE_TONE_SATOU"] = "normal",
             ["SATOU_DIALOGUE_TONE_CAPRI"] = "normal",
             ["SATOU_MODEL_CHAT"] = "qwen3.5:4b-q4_K_M",
@@ -103,7 +106,7 @@ internal static class SafeEnvSettings
             "SATOU_TTS_BACKEND" => value is "auto" or "supertonic" or "piper" or "windows",
             "SATOU_LLM_STREAMING" or "SATOU_VOICE_CONCISE"
               or "SATOU_ASSISTANT_ENABLED" or "SATOU_COMPANION_ENABLED"
-              or "SATOU_GROQ_CHAT_ENABLED"
+              or "SATOU_GROQ_CHAT_ENABLED" or "SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"
               or "SATOU_VOICE_WARMUP" or "SATOU_TTS_CHUNKED"
               or "SATOU_SUPERTONIC_LIVE_STREAM" or "SATOU_PROFILE"
               or "SATOU_MIC_AUTO_STOP_EXPERIMENTAL"
