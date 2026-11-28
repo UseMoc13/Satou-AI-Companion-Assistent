@@ -89,7 +89,7 @@ def public_chat_persona(character_id: str, *, latest_text: str = "",
         "Lincah, playful, hangat, sedikit jenaka tanpa berlebihan."
     )
     base = (
-        f"Kamu {name}, teman AI desktop Indonesia. {style} "
+        f"Kamu {name}, AI companion Indonesia. {style} "
         + public_tone_policy(dialogue_tone)
     )
     hint = public_turn_hint(
