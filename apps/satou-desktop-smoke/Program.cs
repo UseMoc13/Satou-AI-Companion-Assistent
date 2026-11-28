@@ -5808,6 +5808,112 @@ try
         "[C16-G23Z] cause=gate_handoff clip=full count=1000000") == null,
         "G23.3z rejects oversized handoff counters");
 
+    // G24.2: five preset keyboard slots share existing saved G19
+    // mapping; test fixtures never open camera or inject native keys.
+    Verify(CapriGestureMappingPreferences.KeyboardPresetIds.Length ==
+               CapriGestureMappingPreferences.KeyboardPresetNames.Length &&
+           CapriGestureMappingPreferences.KeyboardPresetIds.Length == 19 &&
+           CapriGestureMappingPreferences.Default.KeyboardSlotsValid &&
+           CapriGestureMappingPreferences.Default.KeyboardSlots.All(
+               p => p == "none"),
+        "G24.2 catalogue and all five OFF defaults");
+    Verify(Enumerable.Range(1, 5).All(i =>
+               CapriGestureMappingPreferences.RuntimeActionIds.Contains(
+                   "keyboard_slot_" + i, StringComparer.Ordinal)) &&
+           !CapriGestureMappingPreferences.RuntimeActionIds.Contains(
+               "capri_status_ping", StringComparer.Ordinal) &&
+           !CapriGestureMappingPreferences.ActionIds.Contains(
+               "capri_status_ping", StringComparer.Ordinal),
+        "G24.2 all five slots registered; Ping Capri retired");
+    Verify(CapriGestureProcess.ParseKeyboardSlotStatus(
+               "[C16-G24K] slot=1 result=submitted") == 1 &&
+           CapriGestureProcess.ParseKeyboardSlotStatus(
+               "[C16-G24K] slot=5 result=submitted") == 5,
+        "G24.2 exact slot submission status accepted");
+    Verify(CapriGestureProcess.ParseKeyboardSlotStatus(
+               "[C16-G24K] slot=6 result=submitted") == 0 &&
+           CapriGestureProcess.ParseKeyboardSlotStatus(
+               "[C16-G24K] slot=1 result=submitted extra=power") == 0 &&
+           CapriGestureProcess.ParseKeyboardSlotStatus(
+               "[C16-G24K] slot=1 result=failed") == 0 &&
+           CapriGestureProcess.ParseKeyboardSlotStatus(null) == 0,
+        "G24.2 malformed status never authorizes any action");
+    var g242Profile = mappingDefaults with {
+        RuntimeEnabled = true,
+        KeyboardSlots = new() {
+            "ctrl_c", "ctrl_v", "ctrl_z", "ctrl_s", "enter"
+        },
+        Poses = mappingDefaults.Poses.Select(row =>
+            row.PoseId == "shaka" ? row with {
+                ActionId = "keyboard_slot_1", Enabled = true,
+                TriggerEnabled = true, HoldEnabled = false, MoveCursor = false
+            } : row).ToList()
+    };
+    Verify(g242Profile.Valid && g242Profile.RuntimeSupported &&
+           g242Profile.KeyboardSlots.SequenceEqual(new[] {
+               "ctrl_c", "ctrl_v", "ctrl_z", "ctrl_s", "enter" }),
+        "G24.2 five independently configured presets can activate one pose");
+    Verify(!(g242Profile with {
+        KeyboardSlots = new() {
+            "none", "ctrl_v", "ctrl_z", "ctrl_s", "enter"
+        }
+    }).RuntimeSupported &&
+           !(g242Profile with {
+               KeyboardSlots = new() {
+                   "ctrl_c", "ctrl_v", "unknown", "ctrl_s", "enter"
+               }
+           }).Valid,
+        "G24.2 unconfigured active slot or unknown shortcut blocked");
+    Verify(!(g242Profile with {
+        Poses = g242Profile.Poses.Select(p => p.PoseId == "shaka"
+            ? p with { HoldEnabled = true } : p).ToList()
+    }).Valid &&
+           !(g242Profile with {
+               Poses = g242Profile.Poses.Select(p => p.PoseId == "shaka"
+                   ? p with { MoveCursor = true } : p).ToList()
+           }).Valid,
+        "G24.2 Hold and cursor motion forbidden for keyboard slots");
+    var g242Root = Path.Combine(root, "g242-keyboard-slot-profile");
+    Verify(CapriGestureMappingPreferences.Save(g242Root, g242Profile) &&
+           CapriGestureMappingPreferences.TryLoad(g242Root, out var
+               g242Reloaded) &&
+           g242Reloaded.RuntimeSupported &&
+           g242Reloaded.KeyboardSlots.SequenceEqual(g242Profile.KeyboardSlots),
+        "G24.2 five presets persist in existing atomic mapping JSON");
+    Verify(CapriGestureProcess.TryBuildMappingSnapshot(
+               g242Root, out var g242Snapshot, out var g242Error) &&
+           g242Snapshot is not null &&
+           System.Text.Encoding.UTF8.GetString(
+               Convert.FromBase64String(g242Snapshot)).Contains(
+                   "\"KeyboardSlots\""),
+        "G24.2 approved session snapshot contains frozen keyboard slots");
+    var g242PingRoot = Path.Combine(root, "g242-retired-ping-profile");
+    var g242PingFile = CapriGestureMappingPreferences.PathFor(g242PingRoot);
+    Directory.CreateDirectory(Path.GetDirectoryName(g242PingFile)!);
+    var g242OldPing = mappingDefaults with {
+        RuntimeEnabled = true,
+        Poses = mappingDefaults.Poses.Select(p =>
+            p.PoseId == "shaka" ? p with {
+                ActionId = "capri_status_ping", Enabled = true
+            } : p).ToList()
+    };
+    File.WriteAllText(g242PingFile,
+        System.Text.Json.JsonSerializer.Serialize(g242OldPing));
+    Verify(CapriGestureMappingPreferences.TryLoad(
+               g242PingRoot, out var g242Recovered) &&
+           g242Recovered.Valid &&
+           g242Recovered.Poses.First(p => p.PoseId == "shaka") is {
+               ActionId: "none", Enabled: false } &&
+           File.ReadAllText(g242PingFile).Contains("capri_status_ping"),
+        "G24.2 legacy Ping Capri mapping disabled in memory without data loss");
+    Verify(CapriGestureMappingPreferences.Save(
+               g242PingRoot, g242Recovered) &&
+           !File.ReadAllText(g242PingFile).Contains("capri_status_ping") &&
+           !CapriGestureMappingPreferences.Default.Poses.Any(
+               p => p.Enabled && CapriGestureMappingPreferences.IsKeyboardAction(
+                   p.ActionId)),
+        "G24.2 explicit save cleans Ping; no keyboard on by default");
+
     // C16-G15.1: do not confuse visual asset packs with managed voice
     // identity. Preview Capri must use the existing Night City Chat/All Chat.
     Verify(CapriPreviewIdentityPolicy.CharacterForPack("capri-desktop") == "Capri" &&
