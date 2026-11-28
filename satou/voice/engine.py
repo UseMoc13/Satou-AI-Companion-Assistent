@@ -914,6 +914,7 @@ class VoiceEngine:
             # an owner-confirmed toggle. Voice, tools and research stay local.
             session = groq_state(self.assistant)
             if (getattr(self.settings, "character_id", "") == "capri"
+                    and not request_id.startswith("chat-ws-")
                     and (session.active or session.local_only)):
                 answer, backend = (
                     process_typed_turn(self.assistant, text, cancel=cancel)
@@ -2113,8 +2114,9 @@ class VoiceEngine:
                                     error=True)
                 return True
             from satou.core.groq_chat_gateway_h39 import state as groq_state
-            cloud_active = (not research and
-                            getattr(self.settings, "character_id", "") == "capri"
+            cloud_active = (not research
+                            and not request_id.startswith("chat-ws-")
+                            and getattr(self.settings, "character_id", "") == "capri"
                             and groq_state(self.assistant).active)
             if (not research and not cloud_active and feed is self._visual_feed
                     and getattr(self.settings, "assistant_enabled", True)):
