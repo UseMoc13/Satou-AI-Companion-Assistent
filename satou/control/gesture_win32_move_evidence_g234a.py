@@ -42,12 +42,14 @@ _RESULTS = frozenset((
     "send_failed", "emergency_f12", "button_held",
     "position_unavailable", "takeover_or_stop", "clip_restricted",
     "clip_unknown", "target_unavailable", "readback_unavailable",
+    "foreground_changed", "foreground_unavailable",
 ))
 _ERRORS_OK = frozenset(_ERRORS.values()) | frozenset(("none", "other"))
 _STOP_RESULTS = frozenset((
     "emergency_f12", "button_held", "position_unavailable",
     "takeover_or_stop", "clip_restricted", "clip_unknown",
     "target_unavailable", "readback_unavailable",
+    "foreground_changed", "foreground_unavailable",
 ))
 
 
@@ -137,7 +139,7 @@ def _issue_sendinput(api, target, desktop):
 
 
 def run_stage(api, backend: str, *, wait=_sleep_cancelable,
-              read_error=_last_error) -> StageEvidence:
+              read_error=_last_error, foreground_guard=None) -> StageEvidence:
     """One fixed small move with pre/post clip and two readbacks.
 
     The separate probe does not intercept app events; readback success
@@ -167,6 +169,16 @@ def run_stage(api, backend: str, *, wait=_sleep_cancelable,
         return _evidence("takeover_or_stop", clip_before=before,
                          clip_after=before)
 
+    # G23.4b strictly read-only foreground equality check. Optional:
+    # standalone G23.4a retains its original behavior by default.
+    if foreground_guard is not None:
+        focus = foreground_guard()
+        if focus != "stable":
+            return _evidence(
+                "foreground_changed" if focus == "changed"
+                else "foreground_unavailable",
+                clip_before=before, clip_after=before)
+
     if backend == "SetCursorPos":
         _clear_error()
         issued = api.SetCursorPos(*target) != 0
@@ -180,15 +192,24 @@ def run_stage(api, backend: str, *, wait=_sleep_cancelable,
 
     immediate_point = _point(api)
     immediate = classify_readback(immediate_point, origin, target)
+    focus_after_submit = (foreground_guard() if foreground_guard is not None
+                          else "stable")
     # Even on Windows API failure, measure the pointer once more; this
     # distinguishes an unchanged pointer from a later OS adjustment.
     survived = wait(api, READBACK_DELAY_SECONDS)
     delayed_point = _point(api)
     delayed = classify_readback(delayed_point, origin, target)
     after = _clip(api, desktop)
+    focus_after_delay = (foreground_guard() if foreground_guard is not None
+                         else "stable")
 
     if not survived or _emergency(api):
         status = "emergency_f12"
+    elif foreground_guard is not None and (
+            focus_after_submit != "stable" or focus_after_delay != "stable"):
+        status = ("foreground_changed" if "changed" in (
+            focus_after_submit, focus_after_delay)
+            else "foreground_unavailable")
     elif immediate == "unavailable" or delayed == "unavailable":
         status = "readback_unavailable"
     elif not issued:
@@ -202,6 +223,8 @@ def run_stage(api, backend: str, *, wait=_sleep_cancelable,
     return _evidence(status, error=error, clip_before=before,
                      clip_after=after, immediate=immediate,
                      delayed=delayed)
+
+
 
 
 def main(argv=None) -> int:
