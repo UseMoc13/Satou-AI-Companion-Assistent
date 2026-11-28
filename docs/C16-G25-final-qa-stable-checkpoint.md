@@ -4,9 +4,40 @@
 **Branch:** `feature/c16-g25-final-qa-stable-checkpoint`
 **Pinned previous baseline:** G24.6c commit `23dcfad8b9ad8956145abb324d3cf11ffc9ccf7f`
 **Source branch:** `feature/c16-g24-6c-hold-first-cursor-motion`
-**Current status:** **RELEASE CANDIDATE / AUTOMATED WINDOWS AND MANUAL ACCEPTANCE PENDING.** Not tagged, merged, or declared stable.
+**Current status (latest evidence):** **G25 WINDOWS AUTOMATED QA PASS AND OWNER MANUAL M01–M12 PASS; RELEASE DECISION PENDING.** No merge, tag or formal stable release is implied.
 
-## G25 fixture repair — checkpoint contract failed on first owner run
+## Latest owner G25 Windows acceptance — 2026-11-28 WIB
+
+**Evidence provenance:** Owner supplied native Windows PowerShell output after the original synthetic contract-mock repair. Git branch `feature/c16-g25-final-qa-stable-checkpoint`, tested commit `2a4986b653ae3f6cef9345154929cf5dbe5d7f7a`, pinned baseline `23dcfad8b9ad8956145abb324d3cf11ffc9ccf7f`. Local preserved evidence: `benchmarks/g25-checkpoints/20261128T093558Z-8a97a76884/`.
+
+**Automated Windows results observed in owner logs:** all **15/15 stages PASS** with required markers and exit code 0, including Python syntax, G25 contract tests **15/15**, all 10 focused suites, G9 curated regression **1587/1587**, .NET build, and avatar desktop smoke **989 checks / 0 failures**. The first evidence folder `20261128T093110Z-821aa4d77d` remains the historical failed first attempt. No need to rerun merely to change the status label.
+
+**Owner-reported native manual acceptance:** all **12/12 PASS** on 2026-11-28, reported explicitly after the offline run:
+
+| ID | Scenario | Result |
+|---|---|---|
+| M01 | START consent / F12 emergency STOP | **PASS (owner reported)** |
+| M02 | Neutral Rearm 150ms and Hold-first pointer movement | **PASS (owner reported)** |
+| M03 | Left Hold + cursor move + release | **PASS (owner reported)** |
+| M04 | MaxHold and Auto Rearm ON/OFF | **PASS (owner reported)** |
+| M05 | Rate Limit, Cooldown and custom feedback | **PASS (owner reported)** |
+| M06 | Physical handoff, tracking loss and pose change | **PASS (owner reported)** |
+| M07 | Night City / Modern Black preview and HIDE/OFF | **PASS (owner reported)** |
+| M08 | Mic Hold-to-Talk and keyboard slots 1–5 | **PASS (owner reported)** |
+| M09 | F12 while Drag / Mic / Preview active | **PASS (owner reported)** |
+| M10 | Settings persistence after restart | **PASS (owner reported)** |
+| M11 | Cursor performance with Preview ON/HIDE | **PASS (owner reported)** |
+| M12 | Recovery after minimize / close / app switch | **PASS (owner reported)** |
+
+**Important evidence separation:** `summary.json` from the automated offline collector correctly says `native_camera_and_input_tested=false`, `owner_manual_acceptance=PENDING`, `stable_release_approved=false`, and `automated_status=PASS_PENDING_MANUAL`, because that offline script cannot operate real camera or OS input and ran before the owner provided manual results. **Do not edit, overwrite or reinterpret that immutable generated summary**. The subsequent owner's 12 real-device PASS assertions are documented here as separate acceptance evidence; they are not independent telemetry captured by the offline runner.
+
+**Decision:** G25 **QA ACCEPTED** at the pinned tested commit. Formal stable release, tagging, and merge to the default branch require an explicit separate owner decision and final Git review; none are authorized merely by these test results. Preserve untracked files, private backups, settings and local evidence. No gesture runtime, camera, OS input, source tests or tool behavior was modified as part of this documentation update.
+
+---
+
+
+
+## Historical: G25 fixture repair — checkpoint contract failed on first owner run
 
 **Reported Windows evidence:** owner successfully checked out G25, `python_syntax: PASS` and `g25_contract: FAIL` on the **first** automated run. Evidence folder was `benchmarks/g25-checkpoints/20261128T093110Z-821aa4d77d/`. No focused gesture, G9, .NET build, or smoke stages were reached in that run. The `-DryRun` plan printed previously was only a command preview, not a verified build.
 
