@@ -30,6 +30,18 @@ internal sealed record CapriGesturePreferences(
     bool HoldToTalkEnabled = false,
     string HoldToTalkPose = "pinky_only")
 {
+    // Preview controls are display-only, never camera/mic/gesture consent.
+    // Init-only fields preserve the old positional JSON record shape.
+    public string PreviewMode { get; init; } = "shown"; // shown/hidden/off
+    public string PreviewSize { get; init; } = "medium";
+    public string PreviewPosition { get; init; } = "top_right";
+    public bool PreviewTopMost { get; init; } = false;
+
+    internal static readonly string[] PreviewModes = { "shown", "hidden", "off" };
+    internal static readonly string[] PreviewSizes = { "tiny", "small", "medium", "large" };
+    internal static readonly string[] PreviewPositions = {
+        "top_left", "top_right", "bottom_left", "bottom_right"
+    };
     internal static readonly int[] CursorLandmarkChoices = { 8, 6, 5, 9 };
     internal static readonly int[] ActionRateWindowChoices = { 5, 10, 15, 30 };
     internal static readonly int[] ButtonActionLimitChoices = { 6, 12, 20, 30 };
@@ -57,6 +69,12 @@ internal sealed record CapriGesturePreferences(
         ThumbDeadzonePercent is >= 10 and <= 200 &&
         ThumbDeadzoneHeightPercent is >= 10 and <= 200 &&
         SessionMinutes is (0 or 5 or 10 or 15 or 30 or 60) &&
+        PreviewMode is ("shown" or "hidden" or "off") &&
+        PreviewSize is ("tiny" or "small" or "medium" or "large") &&
+        PreviewPosition is ("top_left" or "top_right" or
+                             "bottom_left" or "bottom_right") &&
+        // Keep the old PreviewEnabled flag consistent for legacy callers.
+        PreviewEnabled == (PreviewMode == "shown") &&
         CursorLandmark is (8 or 6 or 5 or 9) &&
         ActionRateWindowSeconds is (5 or 10 or 15 or 30) &&
         ButtonActionLimit is (6 or 12 or 20 or 30) &&
@@ -106,6 +124,13 @@ internal sealed record CapriGesturePreferences(
             if (value is not null && !doc.RootElement.TryGetProperty(
                     nameof(PreviewEnabled), out _))
                 value = value with { PreviewEnabled = true };
+            // Historic PreviewEnabled=false means render OFF, not a
+            // surprise hidden preview window. Do not rewrite on Load.
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(PreviewMode), out _))
+                value = value with {
+                    PreviewMode = value.PreviewEnabled ? "shown" : "off"
+                };
             // Older JSON lacks this field; missing positional int becomes 0.
             // Migrate in memory and preserve every other saved value.
             if (value is not null && !doc.RootElement.TryGetProperty(
