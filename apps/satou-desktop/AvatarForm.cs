@@ -4217,7 +4217,8 @@ public sealed class AvatarForm : Form
                 onCloudRoute: managedPack == "capri-desktop"
                     ? RequestGroqToggle : null,
                 onCloudActive: () => groqModeActive,
-                onCorrection: managedPack == null ? null : RequestCorrection
+                onCorrection: managedPack == null ? null : RequestCorrection,
+                onCapriMemory: managedPack == "capri-desktop" ? RequestCapriMemory : null
             );
             // A topmost Settings HWND (owned by the dock) must not obscure
             // Capri's sprite after activation. Avoid Activate/BringToFront on
@@ -4389,6 +4390,10 @@ public sealed class AvatarForm : Form
     private string? RequestLibrary(Dictionary<string, object> payload) => RequestProfile("library", payload);
 
     private string? RequestCorrection(Dictionary<string, object> payload) => RequestProfile("correction", payload);
+
+    private string? RequestCapriMemory(Dictionary<string, object> payload) =>
+        managedPack == "capri-desktop" && characterName == "Capri"
+            ? RequestProfile("caprimem", payload) : null;
 
     private string? RequestFacts(Dictionary<string, object> payload) => RequestProfile("facts", payload);
 
@@ -4981,7 +4986,7 @@ public sealed class AvatarForm : Form
                         }));
                     continue;
                 }
-                if (packetType is "studio.result" or "persona.result" or "memory.result" or "library.result" or "correction.result" or "facts.result" or "suggestions.result" or "perception.result")
+                if (packetType is "studio.result" or "persona.result" or "memory.result" or "library.result" or "correction.result" or "caprimem.result" or "facts.result" or "suggestions.result" or "perception.result")
                 {
                     if (!root.TryGetProperty("request_id", out var studioId) ||
                         studioId.ValueKind != JsonValueKind.String) continue;
@@ -4994,6 +4999,7 @@ public sealed class AvatarForm : Form
                             if (packetType == "facts.result") settingsPanel?.ApplyFactsResult(ident, result);
                             else if (packetType == "library.result") settingsPanel?.ApplyLibraryResult(ident, result);
                             else if (packetType == "correction.result") settingsPanel?.ApplyCorrectionResult(ident, result);
+                            else if (packetType == "caprimem.result") settingsPanel?.ApplyCapriMemoryResult(ident, result);
                             else if (packetType == "suggestions.result") settingsPanel?.ApplySuggestionsResult(ident, result);
                             else if (packetType == "perception.result") settingsPanel?.ApplyPerceptionResult(ident, result);
                             else if (packetType == "memory.result") settingsPanel?.ApplyMemoryResult(ident, result);
