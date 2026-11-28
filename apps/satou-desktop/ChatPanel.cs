@@ -71,6 +71,10 @@ internal sealed class ChatPanel : Form
     private readonly TableLayoutPanel capriHeader;
     private readonly Label capriHeaderTitle;
     private readonly Button capriAllModeButton;
+    private readonly Button capriGroqButton;
+    private readonly Func<string, bool>? requestGroqToggle;
+    private bool groqActive;
+    private string lastChatBackend = "local";
     private readonly TableLayoutPanel capriNavigation;
     private readonly Label capriPageIndicator;
     private readonly Button capriPrevious;
@@ -146,13 +150,15 @@ internal sealed class ChatPanel : Form
         Func<string, string, string, bool> submitResearch, string toolCatalog,
         Func<string, string, Dictionary<string, string>, bool> submitTool,
         Func<string, string, bool, bool> submitToolDecision,
-        Action? openGestureControl = null)
+        Action? openGestureControl = null,
+        Func<string, bool>? requestGroqToggle = null)
     {
         projectRoot = root;
         this.characterName = characterName;
         preferences = ChatPreferences.Load(root);
         openSettings = settings;
         openLocalGestureControl = openGestureControl;
+        this.requestGroqToggle = requestGroqToggle;
         submitChat = submit;
         this.openChoiceTool = openChoiceTool;
         this.researchProvider = researchProvider;
@@ -252,10 +258,11 @@ internal sealed class ChatPanel : Form
         // Capri-only Night City compact header: no legacy Show All,
         // Settings, old pagination chrome or extra controls.
         capriHeader = new TableLayoutPanel {
-            Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1,
+            Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1,
             Padding = new Padding(8, 4, 4, 4), Margin = Padding.Empty
         };
         capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 84));
         capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
         capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 30));
         capriHeader.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -266,14 +273,23 @@ internal sealed class ChatPanel : Form
             AccessibleName = "Mode panel Capri"
         };
         capriHeader.Controls.Add(capriHeaderTitle, 0, 0);
+        capriGroqButton = MakeButton("LOCAL",
+            "Groq OFF — klik untuk memilih secara eksplisit",
+            (_, _) => {
+                if (IsCapriPanel && requestGroqToggle != null)
+                    requestGroqToggle(groqActive ? "off" : "on");
+            }, icon: false);
+        capriGroqButton.Margin = new Padding(1);
+        capriGroqButton.AccessibleName = "Mode Groq Capri lokal";
+        capriHeader.Controls.Add(capriGroqButton, 1, 0);
         capriAllModeButton = MakeButton("Semua",
             "Tampilkan semua jawaban Capri",
             (_, _) => ToggleCapriAllAnswers(), icon: false);
         capriAllModeButton.Margin = new Padding(2, 1, 2, 1);
         capriAllModeButton.Visible = false;
-        capriHeader.Controls.Add(capriAllModeButton, 1, 0);
+        capriHeader.Controls.Add(capriAllModeButton, 2, 0);
         capriHeader.Controls.Add(MakeButton("×", "Tutup panel Capri",
-            (_, _) => CloseChat()), 2, 0);
+            (_, _) => CloseChat()), 3, 0);
         Point chromeDragStart = Point.Empty, chromeWindowStart = Point.Empty;
         capriHeaderTitle.MouseDown += (_, e) => {
             if (e.Button != MouseButtons.Left) return;
@@ -766,6 +782,7 @@ internal sealed class ChatPanel : Form
             ? "Tampilkan satu jawaban dan navigasi"
             : "Tampilkan semua jawaban sekaligus";
         hints.SetToolTip(capriAllModeButton, capriAllModeButton.AccessibleName);
+        RefreshGroqChrome();
         composerPanel.Visible = view.Input;
         composerRow.Height = view.Input ? 46 : 0;
         bool answersOnly = view.AnswerNavigation;
@@ -775,6 +792,44 @@ internal sealed class ChatPanel : Form
             toolMenu?.Close();
         }
         mainLayout.PerformLayout();
+    }
+
+    internal void ApplyGroqStatus(bool active)
+    {
+        groqActive = active;
+        lastChatBackend = active ? "groq" : "local";
+        RefreshGroqChrome();
+    }
+
+    internal void ApplyGroqReplyBackend(string requestId, string provider)
+    {
+        if (!IsCapriPanel || awaitingId != requestId ||
+            provider is not ("groq" or "qwen" or "local")) return;
+        lastChatBackend = provider;
+        RefreshGroqChrome();
+    }
+
+    private void RefreshGroqChrome()
+    {
+        capriGroqButton.Visible = IsCapriPanel && !capriHistoryView
+            && requestGroqToggle != null;
+        capriGroqButton.Enabled = !characterSwitchPending
+            && requestGroqToggle != null;
+        capriGroqButton.Text = groqActive ? "GROQ ON" : "LOCAL";
+        string provider = lastChatBackend switch {
+            "groq" => "Groq cloud", "qwen" => "Qwen lokal (fallback)",
+            _ => "AI lokal"
+        };
+        capriGroqButton.AccessibleName = groqActive
+            ? "Groq aktif, klik untuk OFF" : "Groq nonaktif, klik untuk mengaktifkan";
+        hints.SetToolTip(capriGroqButton,
+            (groqActive ? "Groq aktif untuk teks yang diketik. " :
+                          "Groq OFF, teks diproses lokal. ") +
+            "Balasan terakhir: " + provider + ". Mic dan tools tetap lokal.");
+        if (IsCapriPanel && !capriHistoryView)
+            capriHeaderTitle.Text = groqActive
+                ? lastChatBackend == "qwen" ? "CAPRI // QWEN" : "CAPRI // GROQ"
+                : "CAPRI // CHAT";
     }
 
     private void SelectCapriView(bool answersOnly)
@@ -1092,6 +1147,8 @@ internal sealed class ChatPanel : Form
         turns = characterTurns.TryGetValue(name, out var previousTurns)
             ? previousTurns : new List<ChatTurn>();
         characterName = name;
+        groqActive = false;
+        lastChatBackend = "local";
         Text = $"{characterName} Chat";
         conversation.AccessibleName = $"Percakapan {characterName}";
         input.AccessibleName = $"Pertanyaan untuk {characterName}, tekan Enter untuk mengirim";
