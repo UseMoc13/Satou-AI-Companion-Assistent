@@ -43,6 +43,7 @@ internal sealed class CapriGestureProcess
     private string liveGateStatus = "";
     private string lastHandoffStatus = "";
     private string lastKeyboardStatus = "";
+    private string previewFallbackStatus = "";
     private int keyboardStatusCount;
     private long lastGatePulseTicks;
     private long lastRateDenialTicks;
@@ -70,6 +71,7 @@ internal sealed class CapriGestureProcess
                 return CapriGestureStartupPolicy.WithElapsed(status, seconds) +
                        performanceStatus + activeRateStatus +
                        micPoseDiagnostic + externalAppDiagnostic +
+                       previewFallbackStatus +
                        (lastRateDenialTicks != 0 &&
                         Stopwatch.GetElapsedTime(lastRateDenialTicks)
                             .TotalSeconds <= 4
@@ -422,6 +424,7 @@ internal sealed class CapriGestureProcess
                 liveGateStatus = "";
                 lastHandoffStatus = "";
                 lastKeyboardStatus = "";
+                previewFallbackStatus = "";
                 keyboardStatusCount = 0;
                 lastRateDenialStatus = "";
                 lastRateDenialTicks = 0;
@@ -591,6 +594,16 @@ internal sealed class CapriGestureProcess
         {
             while (await process.StandardOutput.ReadLineAsync() is { } line)
             {
+                // G24.3: one fixed informational failure state. Never
+                // authorize camera, tool or window action from stdout.
+                if (line == "[C16-G243] preview_hidden_fallback_off")
+                {
+                    lock (sync)
+                        if (ReferenceEquals(current, process) && !stopSent)
+                            previewFallbackStatus =
+                                " · Preview HIDE tidak tersedia → OFF";
+                    continue;
+                }
                 // G24.2: status-only acknowledgement for a bounded
                 // already-consented keyboard preset. This cannot initiate
                 // any OS input from the parent, run tools or change mapping.
@@ -904,6 +917,7 @@ internal sealed class CapriGestureProcess
                     liveGateStatus = "";
                     lastHandoffStatus = "";
                     lastKeyboardStatus = "";
+                    previewFallbackStatus = "";
                     keyboardStatusCount = 0;
                     lastGatePulseTicks = 0;
                     lastRateDenialStatus = "";
