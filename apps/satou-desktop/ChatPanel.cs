@@ -815,7 +815,8 @@ internal sealed class ChatPanel : Form
             && requestGroqToggle != null;
         capriGroqButton.Enabled = !characterSwitchPending
             && requestGroqToggle != null;
-        capriGroqButton.Text = groqActive ? "GROQ ON" : "LOCAL";
+        capriGroqButton.Text = groqActive ? "GROQ ON" :
+            lastChatBackend == "qwen" ? "QWEN" : "LOCAL";
         string provider = lastChatBackend switch {
             "groq" => "Groq cloud", "qwen" => "Qwen lokal (fallback)",
             _ => "AI lokal"
