@@ -100,6 +100,7 @@ class PreviewHoverChrome:
                         font, .36 if self.width < 340 else .43,
                         (240, 244, 251), 1, getattr(cv2, "LINE_AA", 16))
         # Retain a permanent emergency-stop hint in hover mode too.
-        cv2.putText(frame, "F12 STOP", (8, self.height - 8), font, .34,
+        cv2.putText(frame, "F12 STOP",
+                    (max(4, self.width - 85), self.height - 8), font, .34,
                     (239, 230, 245), 1, getattr(cv2, "LINE_AA", 16))
         return frame
