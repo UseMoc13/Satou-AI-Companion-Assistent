@@ -364,6 +364,11 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         from satou.providers.groq_chat_h39 import groq_chat
         cloud = groq_chat
     messages = _bounded_messages(ai, text)
+    # Recheck immediately before transport: an OFF/ESC during message
+    # composition must not initiate a new cloud request.
+    if (not current.active or current.session_epoch != epoch
+            or (cancel is not None and cancel.is_set())):
+        return "", "cancelled"
     try:
         result = cloud(messages)
         reply = result["answer"]
