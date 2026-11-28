@@ -677,7 +677,9 @@ public sealed class AvatarForm : Form
                 "Fitur ini hanya berlaku untuk sesi karakter Capri saat ini.\n\n" +
                 "Pilih Local di Settings untuk menghentikan pengiriman berikutnya. " +
                 "Permintaan yang sudah terkirim tidak dapat ditarik kembali.";
-            if (MessageBox.Show(this, warning, "Izinkan Groq untuk Chat Capri?",
+            IWin32Window consentOwner = settingsPanel is { IsDisposed: false }
+                ? settingsPanel : this;
+            if (MessageBox.Show(consentOwner, warning, "Izinkan Groq untuk Chat Capri?",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                     MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return false;
