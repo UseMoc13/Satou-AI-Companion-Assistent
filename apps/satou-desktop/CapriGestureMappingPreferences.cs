@@ -6,9 +6,9 @@ using System.Text.Json;
 
 namespace Satou.Desktop;
 
-// Capri G19–G22 saved pose-to-action profile. Saving never starts camera,
-// input, Mic, keyboard, cloud or tools. A separately consented next session
-// may use only the explicitly runtime-allowlisted mouse/scroll/XBUTTON actions.
+// Capri G19–G24 saved pose-to-action profile. Saving never starts camera,
+// input, Mic, keyboard, cloud or tools. After an explicit G20.2 consent,
+// G24.2 allows five strictly configured one-shot keyboard presets.
 // Existing G15 hold/scroll toggles remain in CapriGesturePreferences.
 internal sealed record CapriGesturePoseMapping(
     string PoseId,
@@ -42,8 +42,10 @@ internal sealed record CapriGesturePoseMapping(
         // An enabled draft must have at least one mode selected. When
         // disabled, both can be unchecked while the user is editing.
         (!Enabled || TriggerEnabled || HoldEnabled) &&
-        // G22.1: navigation is a single XBUTTON tap, never hold/drag.
-        (!Enabled || ActionId is not ("forward" or "backward") ||
+        // Navigation and G24 keyboard slots are one-shot; never Hold or
+        // move the cursor. Disabled drafts still load for editing.
+        (!Enabled || (ActionId is not ("forward" or "backward") &&
+                      !CapriGestureMappingPreferences.IsKeyboardAction(ActionId)) ||
          (TriggerEnabled && !HoldEnabled && !MoveCursor)) &&
         // Scroll must never implicitly move a cursor, even in a future
         // action dispatcher: reject contradictory drafts today.
@@ -67,17 +69,55 @@ internal sealed record CapriGestureMappingPreferences(
     internal const bool RuntimeDispatcherEnabled = false;
     internal const int CurrentVersion = 1;
 
-    // Approved G14 mouse/scroll, G19.5 middle tap, G21.2 bounded drag and
-    // G22.1 one-shot foreground XBUTTON navigation. Never keyboard or Mic.
+    // Approved existing mouse and G24.2 one-shot keyboard preset slots.
+    // Keyboard uses no held gesture input and cannot grant Mic/tools.
     // All actions require separate G20.2 user consent on the NEXT session.
     internal static readonly string[] RuntimeActionIds = {
         "none", "cursor_move", "pause_release", "left_click",
         "right_click", "left_hold", "right_hold", "drag", "middle_click",
         "scroll_universal", "scroll_up", "scroll_down",
-        "forward", "backward"
+        "forward", "backward",
+        "keyboard_slot_1", "keyboard_slot_2", "keyboard_slot_3",
+        "keyboard_slot_4", "keyboard_slot_5"
     };
 
     public bool RuntimeEnabled { get; init; } = false;
+
+    // Backward-compatible optional five-slot setting. Old v1 mapping
+    // files deserialize with all five slots OFF. Each preset is a fixed
+    // token, NOT user-provided keystroke text or shell command.
+    public List<string> KeyboardSlots { get; init; } =
+        new() { "none", "none", "none", "none", "none" };
+
+    internal static readonly string[] KeyboardPresetIds = {
+        "none", "ctrl_c", "ctrl_v", "ctrl_x", "ctrl_z", "ctrl_y",
+        "ctrl_a", "ctrl_s", "ctrl_f", "ctrl_t", "ctrl_shift_t",
+        "tab", "enter", "space", "escape", "up", "down", "left", "right"
+    };
+    internal static readonly string[] KeyboardPresetNames = {
+        "Nonaktif / belum diatur", "Ctrl+C · Copy", "Ctrl+V · Paste",
+        "Ctrl+X · Cut", "Ctrl+Z · Undo", "Ctrl+Y · Redo",
+        "Ctrl+A · Select All", "Ctrl+S · Save", "Ctrl+F · Find",
+        "Ctrl+T · Tab baru", "Ctrl+Shift+T · Pulihkan tab",
+        "Tab", "Enter", "Spasi", "Escape",
+        "Panah atas", "Panah bawah", "Panah kiri", "Panah kanan"
+    };
+
+    internal static bool IsKeyboardAction(string? action) =>
+        action is ("keyboard_slot_1" or "keyboard_slot_2" or
+                   "keyboard_slot_3" or "keyboard_slot_4" or
+                   "keyboard_slot_5");
+
+    internal static int KeyboardIndex(string? action) => action switch {
+        "keyboard_slot_1" => 0, "keyboard_slot_2" => 1,
+        "keyboard_slot_3" => 2, "keyboard_slot_4" => 3,
+        "keyboard_slot_5" => 4, _ => -1
+    };
+    internal bool KeyboardSlotsValid =>
+        KeyboardSlots is { Count: 5 } &&
+        KeyboardSlots.All(preset => preset is not null &&
+            KeyboardPresetIds.Contains(preset, StringComparer.Ordinal));
+
 
     internal bool RuntimeSupported => Valid &&
         Poses.All(row => !row.Enabled ||
@@ -90,7 +130,10 @@ internal sealed record CapriGestureMappingPreferences(
              // ACTIVE drag on the trusted G20.2 session when explicitly
              // Hold-only with pointer movement. Python verifies again.
              (row.ActionId != "drag" ||
-              (!row.TriggerEnabled && row.HoldEnabled && row.MoveCursor))));
+              (!row.TriggerEnabled && row.HoldEnabled && row.MoveCursor)) &&
+             (!IsKeyboardAction(row.ActionId) ||
+              (row.TriggerEnabled && !row.HoldEnabled && !row.MoveCursor &&
+               KeyboardSlots[KeyboardIndex(row.ActionId)] != "none"))));
 
     // G21.3: ID order is STABLE, preserving all older v1 saved pose names
     // and index positions. Four new patterns are appended, never inserted
@@ -155,8 +198,8 @@ internal sealed record CapriGestureMappingPreferences(
     {
         get
         {
-            if (SchemaVersion != CurrentVersion || Poses is null ||
-                Poses.Count != PoseIds.Length ||
+            if (SchemaVersion != CurrentVersion || !KeyboardSlotsValid ||
+                Poses is null || Poses.Count != PoseIds.Length ||
                 Poses.Any(p => p is null || !p.Valid))
                 return false;
             var names = new HashSet<string>(Poses.Select(p => p.PoseId),
@@ -249,6 +292,19 @@ internal sealed record CapriGestureMappingPreferences(
             var candidate =
                 JsonSerializer.Deserialize<CapriGestureMappingPreferences>(raw);
             if (candidate is null || candidate.Poses is null) return false;
+            // G24.2 removes G24.1 Ping Capri without deleting the
+            // owner's other saved gesture mappings. Legacy ping rows
+            // migrate to disabled "none" in memory, not on disk.
+            if (candidate.Poses.Any(p => p != null &&
+                    p.ActionId == "capri_status_ping"))
+                candidate = candidate with {
+                    Poses = candidate.Poses.Select(p =>
+                        p is { ActionId: "capri_status_ping" } ? p with {
+                            ActionId = "none", Enabled = false,
+                            TriggerEnabled = true, HoldEnabled = false,
+                            MoveCursor = false
+                        } : p).ToList()
+                };
             // G23.3m: silently DISABLE obsolete mic mapping rows only
             // in memory. Keep the owner file intact until explicit Save.
             // Never transfer their pose or consent into Gesture Control.
