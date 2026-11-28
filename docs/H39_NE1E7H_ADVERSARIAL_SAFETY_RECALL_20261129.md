@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: feature/h39-ne1e7h-adversarial-safety-recall-audit
 Base: feature/h39-ne1e7g-nonliteral-review-shadow
-Status: CODE + TESTS COMMITTED; H39-NE1E.7H OWNER WINDOWS QA / LIVE LOCAL QWEN PENDING
+Status: OWNER WINDOWS QA ACCEPTED AS DIAGNOSTIC CHECKPOINT; PRODUCTION MEMORY APPROVAL NOT AUTHORIZED
 
 ## Accepted owner QA of H39-NE1E.7G
 
@@ -89,6 +89,19 @@ Optional explicit LOCAL-only real Qwen analysis, fixed synthetic strings:
     python -m scripts.evaluate_memory_adversarial_h39ne1e7h --live-local --model qwen3.5:4b-q4_K_M --diagnostics
 
 No free-text CLI input; --group only fixed, allowlisted groups. Diagnostics print case IDs, reason codes and category names but never utterances, candidate subjects, model raw text, secrets or real user data. No writes or tools are authorized.
+
+
+## Owner Windows acceptance — supplied log Pasted text(20261128-185345).txt
+
+- Focused 7H unittest: **34/34 PASS**.
+- H39 unittest: **1,096 PASS, 1 skipped**.
+- Full Python unittest: **5,549 PASS, 6 skipped**.
+- Satou Desktop .NET build: SUCCESS with inherited CS0649 warning.
+- Frozen 7H Python/7G baseline: **18/30** strict positive, **18/30** false positive, **12** missed positive (11 no candidate + 1 bad subject).
+- Real LOCAL Qwen3.5 V3: **18/30** strict positive, **16/30** false positive, **2** incremental model vetoes, **zero** strict-positive losses.
+- On embedded_context_neg, **9/9** negative candidates survived the model; on free_afterthought_neg **7/9** survived.
+- This is an explicit failed GENERALIZATION challenge, not a failed Python implementation or an indication the system should accept automatic long-term memory writes.
+- H39-NE1E.7I follows up by benchmarking Groq on exclusively fixed synthetic sentences, with no personal data, auto memory or production cloud routing changes.
 
 ## Gate for any future integration
 
