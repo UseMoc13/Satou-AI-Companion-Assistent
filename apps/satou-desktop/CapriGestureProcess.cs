@@ -41,6 +41,7 @@ internal sealed class CapriGestureProcess
     private string micPoseDiagnostic = "";
     private string externalAppDiagnostic = "";
     private string liveGateStatus = "";
+    private string lastHandoffStatus = "";
     private long lastGatePulseTicks;
     private long lastRateDenialTicks;
     private long startedAtTicks;
@@ -84,13 +85,30 @@ internal sealed class CapriGestureProcess
                 if (current == null || stopSent)
                     return "INPUT · Sesi gesture tidak aktif";
                 if (liveGateStatus.Length == 0 || lastGatePulseTicks == 0)
-                    return "INPUT · Menunggu data pose dan gate (1,5 detik)";
+                    return "INPUT · Menunggu data pose dan gate (1,5 detik)" +
+                           lastHandoffStatus;
                 if (Stopwatch.GetElapsedTime(lastGatePulseTicks).TotalSeconds > 5)
                     return "INPUT · Tidak ada keputusan gate baru (>5 detik)" +
-                           externalAppDiagnostic;
-                return "INPUT LIVE" + liveGateStatus;
+                           externalAppDiagnostic + lastHandoffStatus;
+                return "INPUT LIVE" + liveGateStatus + lastHandoffStatus;
             }
         }
+    }
+
+    internal static string? ParseHandoffDiagnostic(string? line)
+    {
+        const string prefix = "[C16-G23Z] ";
+        if (line == null || line.Length > 110 ||
+            !line.StartsWith(prefix, StringComparison.Ordinal))
+            return null;
+        var match = System.Text.RegularExpressions.Regex.Match(
+            line[prefix.Length..],
+            @"\Acause=(physical_button|physical_displacement|button_race|move_denied|output_constrained|gate_handoff) clip=(full|restricted|unknown) count=([1-9][0-9]{0,5})\z");
+        if (!match.Success) return null;
+        return Environment.NewLine + "HANDOFF | Cause=" +
+               match.Groups[1].Value + " Clip=" +
+               match.Groups[2].Value + " Count=" +
+               match.Groups[3].Value;
     }
 
     internal bool IsRunning
@@ -373,6 +391,7 @@ internal sealed class CapriGestureProcess
                 micPoseDiagnostic = "";
                 externalAppDiagnostic = "";
                 liveGateStatus = "";
+                lastHandoffStatus = "";
                 lastRateDenialStatus = "";
                 lastRateDenialTicks = 0;
                 stopSent = false;
@@ -620,6 +639,17 @@ internal sealed class CapriGestureProcess
                     }
                     continue;
                 }
+                // G23.3z: provenance of an actual safe handoff.
+                // Strict, fixed, local-only values; never parse arbitrary
+                // child output into Settings text or into an action.
+                var handoff = ParseHandoffDiagnostic(line);
+                if (handoff != null)
+                {
+                    lock (sync)
+                        if (ReferenceEquals(current, process) && !stopSent)
+                            lastHandoffStatus = handoff;
+                    continue;
+                }
                 // G23.3o: display-only allowlisted mic pose diagnostics.
                 // This NEVER grants microphone ownership or permissions.
                 const string posePrefix = "[C16-G23MIC] pose selected=";
@@ -821,6 +851,7 @@ internal sealed class CapriGestureProcess
                     micPoseDiagnostic = "";
                     externalAppDiagnostic = "";
                     liveGateStatus = "";
+                    lastHandoffStatus = "";
                     lastGatePulseTicks = 0;
                     lastRateDenialStatus = "";
                     lastRateDenialTicks = 0;
