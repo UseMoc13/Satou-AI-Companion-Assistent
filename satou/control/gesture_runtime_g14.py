@@ -901,6 +901,10 @@ def run_g14(*, control, lease, approved: bool = False,
                                             "G14.4 DESKTOP | F12 STOP",
                                             (12, 28), cv2.FONT_HERSHEY_SIMPLEX,
                                             .55, (0, 255, 255), 2)
+                                    if preview_window is not None:
+                                        preview_frame = (
+                                            preview_window.draw_hover_controls(
+                                                cv2, preview_frame))
                                     cv2.imshow(WINDOW_TITLE, preview_frame)
                                     window_created = True
                                     if preview_window is not None:
@@ -930,6 +934,13 @@ def run_g14(*, control, lease, approved: bool = False,
                                 key = -1
                             if key in (27, ord("q"), ord("Q")):
                                 reason = "user_stop"
+                                break
+                            # Mouse callback only queues a button intent.
+                            # Dispatch on this owner thread, then CLOSE
+                            # follows the same F12/window-stop release.
+                            if (preview_window is not None and
+                                    preview_window.apply_hover_action()):
+                                reason = "window_closed"
                                 break
                         runtime_stage = "owner_loop"
                         ui_ms = max(
