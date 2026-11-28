@@ -283,6 +283,7 @@ class VisualVoiceFeed:
         self._on_memory = None
         self._on_library = None
         self._on_correction = None
+        self._on_capri_memory = None
         self._on_suggestions = None
         self._on_perception = None
         self._on_facts = None
@@ -462,6 +463,25 @@ class VisualVoiceFeed:
         packet = json.dumps({
             "version": 1, "type": "perception.result",
             "request_id": ident, "payload": payload,
+        }, ensure_ascii=False, separators=(",", ":"))
+        if len(packet.encode("utf-8")) > 12000:
+            return False
+        return self._messages.put_latest(_CharacterAck(packet))
+
+    def bind_capri_memory_callback(self, callback):
+        # Only a managed GUI pipe enqueue; the VoiceEngine is authoritative.
+        self._on_capri_memory = callback
+
+    def publish_capri_memory_result(self, ident, ok, message, profile=None):
+        from satou.memory.capri_manual_consent_h39ne1e7k import _REQUEST_ID
+        if (self._closed or self._process.poll() is not None
+                or type(ident) is not str or _REQUEST_ID.fullmatch(ident) is None
+                or type(ok) is not bool or type(message) is not str):
+            return False
+        packet = json.dumps({
+            "version": 1, "type": "caprimem.result", "request_id": ident,
+            "payload": {"character": "capri", "ok": ok, "message": message[:160],
+                        "profile": profile if ok else None},
         }, ensure_ascii=False, separators=(",", ":"))
         if len(packet.encode("utf-8")) > 12000:
             return False
@@ -685,6 +705,18 @@ class VisualVoiceFeed:
                     if perception:
                         try:
                             perception_callback(*perception)
+                        except Exception:
+                            pass
+                        continue
+                capri_memory_callback = getattr(self, "_on_capri_memory", None)
+                if capri_memory_callback is not None:
+                    from satou.memory.capri_manual_consent_h39ne1e7k import (
+                        validate_capri_memory_request,
+                    )
+                    capri_memory = validate_capri_memory_request(line)
+                    if capri_memory is not None:
+                        try:
+                            capri_memory_callback(*capri_memory)
                         except Exception:
                             pass
                         continue
