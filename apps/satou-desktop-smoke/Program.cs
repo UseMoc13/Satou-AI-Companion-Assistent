@@ -5750,6 +5750,112 @@ try
     Verify(optedMapping.Valid && optedMapping.RuntimeSupported &&
            optedMapping.RuntimeEnabled,
         "G19.3a explicit opt-in accepts only supported built-in mouse/scroll defaults");
+    // G24.6 Auto Rearm is optional, local, per-mapping and OFF by
+    // default. No smoke test runs OS input or starts camera/desktop.
+    Verify(mappingDefaults.Poses.All(p =>
+               !p.AutoRearmEnabled &&
+               p.AutoRearmDelayMs == 800 &&
+               p.AutoRearmMaxRepeats == 2),
+        "G24.6 all legacy pose rows default to Auto Rearm OFF");
+    var g246Optin = optedMapping with {
+        Poses = optedMapping.Poses.Select(p =>
+            p.PoseId == "horns" ? p with {
+                ActionId = "right_hold", Enabled = true,
+                TriggerEnabled = false, HoldEnabled = true,
+                MoveCursor = false, AutoRearmEnabled = true,
+                AutoRearmDelayMs = 750, AutoRearmMaxRepeats = 3
+            } : p).ToList()
+    };
+    var g246Horns = g246Optin.Poses.Find(p => p.PoseId == "horns")!;
+    Verify(g246Optin.Valid && g246Optin.RuntimeSupported &&
+           g246Horns.AutoRearmEnabled &&
+           g246Horns.AutoRearmDelayMs == 750 &&
+           g246Horns.AutoRearmMaxRepeats == 3,
+        "G24.6 valid opt-in Horns Right Hold-only bounded 750ms x3");
+    Verify((g246Horns with { AutoRearmDelayMs = 300 }).Valid &&
+           (g246Horns with { AutoRearmDelayMs = 5000 }).Valid &&
+           !(g246Horns with { AutoRearmDelayMs = 299 }).Valid &&
+           !(g246Horns with { AutoRearmDelayMs = 5001 }).Valid,
+        "G24.6 auto rearm delay strictly limited to 300-5000ms");
+    Verify((g246Horns with { AutoRearmMaxRepeats = 1 }).Valid &&
+           (g246Horns with { AutoRearmMaxRepeats = 5 }).Valid &&
+           !(g246Horns with { AutoRearmMaxRepeats = 0 }).Valid &&
+           !(g246Horns with { AutoRearmMaxRepeats = 6 }).Valid,
+        "G24.6 auto repeat ceiling strictly limited to 1-5 extra actions");
+    Verify(!(g246Horns with { TriggerEnabled = true }).Valid &&
+           !(g246Horns with { HoldEnabled = false }).Valid &&
+           !(g246Horns with { MoveCursor = true }).Valid &&
+           !(g246Horns with { Enabled = false }).Valid,
+        "G24.6 no Trigger+Hold, cursor move or disabled-pose auto permission");
+    Verify(!(g246Horns with {
+               ActionId = "drag", MoveCursor = true
+           }).Valid &&
+           !(g246Horns with {
+               ActionId = "keyboard_slot_1", TriggerEnabled = true,
+               HoldEnabled = false
+           }).Valid &&
+           !(g246Horns with {
+               ActionId = "scroll_up", TriggerEnabled = true,
+               HoldEnabled = false
+           }).Valid,
+        "G24.6 drag, keyboard and scroll can never Auto Rearm");
+    Verify(!(g246Horns with {
+               ActionId = "forward", TriggerEnabled = true,
+               HoldEnabled = false
+           }).Valid &&
+           !(g246Horns with {
+               ActionId = "middle_click", TriggerEnabled = true,
+               HoldEnabled = false
+           }).Valid,
+        "G24.6 browser navigation and middle click remain one-shot");
+    var g246Click = g246Horns with {
+        ActionId = "right_click", TriggerEnabled = true,
+        HoldEnabled = false
+    };
+    Verify(g246Click.Valid &&
+           (g246Click with { ActionId = "left_click" }).Valid,
+        "G24.6 trigger-only mouse left/right click is explicitly eligible");
+    var g246Root = Path.Combine(root, "g246-auto-rearm");
+    Directory.CreateDirectory(g246Root);
+    Verify(CapriGestureMappingPreferences.Save(g246Root, g246Optin) &&
+           CapriGestureMappingPreferences.TryLoad(
+               g246Root, out var g246Loaded) &&
+           g246Loaded == g246Optin,
+        "G24.6 bounded opt-in fields persist with unchanged v1 mapping schema");
+    var g246Json = System.Text.Json.Nodes.JsonNode.Parse(
+        File.ReadAllText(CapriGestureMappingPreferences.PathFor(
+            g246Root)))!.AsObject();
+    foreach (var rowNode in g246Json["Poses"]!.AsArray()) {
+        foreach (var name in new[] {
+            "AutoRearmEnabled", "AutoRearmDelayMs", "AutoRearmMaxRepeats"
+        }) rowNode!.AsObject().Remove(name);
+    }
+    File.WriteAllText(CapriGestureMappingPreferences.PathFor(
+        g246Root), g246Json.ToJsonString());
+    Verify(CapriGestureMappingPreferences.TryLoad(
+               g246Root, out var g246Legacy) &&
+           g246Legacy.Poses.All(p =>
+               !p.AutoRearmEnabled && p.AutoRearmDelayMs == 800 &&
+               p.AutoRearmMaxRepeats == 2) &&
+           g246Legacy.Poses.Find(p => p.PoseId == "horns") is {
+               ActionId: "right_hold", Enabled: true,
+               TriggerEnabled: false, HoldEnabled: true },
+        "G24.6 old JSON preserves Horns Hold mapping but NO repeat permission");
+    Verify(!File.ReadAllText(CapriGestureMappingPreferences.PathFor(
+               g246Root)).Contains("AutoRearm") &&
+           CapriGestureMappingPreferences.RuntimeDispatcherEnabled == false,
+        "G24.6 migration never silently rewrites JSON or grants new Start");
+    Verify(CapriGestureMappingPreferences.Save(
+               g246Root, g246Optin with {
+                   Poses = g246Optin.Poses.Select(p =>
+                       p.PoseId == "horns" ? p with {
+                           AutoRearmEnabled = false
+                       } : p).ToList()
+               }) &&
+           !CapriGestureMappingPreferences.Load(g246Root)
+               .Poses.Find(p => p.PoseId == "horns")!.AutoRearmEnabled,
+        "G24.6 OFF persists without deleting Horns Hold action");
+
     // G21.2: Drag kiri is a bounded existing LEFT-DOWN/move/LEFT-UP
     // operation, never a click Trigger, keyboard, Mic or app navigation.
     // Smoke uses only isolated on-disk JSON inside its temporary test root;
