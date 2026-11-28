@@ -197,6 +197,34 @@ def run_g14(*, control, lease, approved: bool = False,
                  if chosen_mic_pose in POSES else None)
     last_mic_pose_report_ms = -2000
     last_gate_report_ms = -1500
+    handoff_event_count = 0
+
+    def report_handoff(cause: str) -> None:
+        """Status-only: no permission, injection or control-flow changes."""
+        nonlocal handoff_event_count
+        if not cross_app_enabled:
+            return
+        from satou.control.gesture_handoff_diagnostics_g233z import (
+            CAUSES, CLIP_STATES, handoff_pulse,
+        )
+        if cause not in CAUSES:
+            return
+        # A mocked or unavailable cursor has no authority to report a
+        # confinement state. This call never moves/releases the pointer.
+        clip = "unknown"
+        reader = getattr(cursor, "clip_status", None)
+        if callable(reader):
+            try:
+                value = reader()
+                if type(value) is str and value in CLIP_STATES:
+                    clip = value
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+        handoff_event_count = min(999999, handoff_event_count + 1)
+        line = handoff_pulse(cause, clip, handoff_event_count)
+        if line is not None:
+            print(line, flush=True)
+
     try:
         _abort_requested(stop_requested)
         _capri_phase(tuning, "initializing_landmarker")
@@ -322,6 +350,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                 if mic_edges.abort() == "cancel":
                                     print("[C16-G23MIC] cancel", flush=True)
                             if not external_mouse_handoff:
+                                report_handoff("physical_button")
                                 print("[C16-G23O] external_mouse_pause",
                                       flush=True)
                             external_mouse_handoff = True
@@ -577,6 +606,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                     break
                                 neutral_rearm_after_handoff = True
                                 neutral_rearm_since = None
+                                report_handoff("physical_displacement")
                                 print("[C16-G23O] pointer_takeover_pause",
                                       flush=True)
                             # After physical mouse handoff require an
@@ -620,6 +650,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                 if not gate._release():
                                     reason = "drag_release_failed"
                                     break
+                                report_handoff("button_race")
                                 external_mouse_handoff = True
                                 neutral_rearm_after_handoff = True
                                 neutral_rearm_since = None
@@ -695,6 +726,11 @@ def run_g14(*, control, lease, approved: bool = False,
                                 external_mouse_handoff = True
                                 neutral_rearm_after_handoff = True
                                 neutral_rearm_since = None
+                                report_handoff(
+                                    "output_constrained"
+                                    if decision.reason ==
+                                    "cursor_output_constrained"
+                                    else "move_denied")
                                 print(("[C16-G23V] cursor_output_constrained"
                                        if decision.reason ==
                                        "cursor_output_constrained"
@@ -711,6 +747,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                 neutral_rearm_since = None
                                 if mic_edges is not None and mic_edges.abort() == "cancel":
                                     print("[C16-G23MIC] cancel", flush=True)
+                                report_handoff("gate_handoff")
                                 print("[C16-G23O] external_mouse_pause", flush=True)
                                 continue
                             if decision.state == "stopped":
