@@ -388,6 +388,9 @@ internal sealed class CapriGestureProcess
                 psi.ArgumentList.Add(preferences.PreviewSize);
                 psi.ArgumentList.Add(preferences.PreviewPosition);
                 psi.ArgumentList.Add(preferences.PreviewTopMost ? "1" : "0");
+                // G24.4: a single allowlisted theme ID. This is not a
+                // permission, command, window title or path.
+                psi.ArgumentList.Add(preferences.PreviewTheme);
                 psi.Environment["SATOU_GESTURE_CAPRI_PID"] =
                     Environment.ProcessId.ToString(
                         System.Globalization.CultureInfo.InvariantCulture);
