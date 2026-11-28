@@ -173,6 +173,56 @@ class ProviderRoutingRuntimeTests(TestCase):
         cloud.assert_called_once()
         self.assertEqual(responses[0], ("backend", "groq"))
 
+    def test_explicit_local_route_works_without_prior_groq_session(self):
+        from satou.core.groq_chat_gateway_h39 import process_local_only_turn
+        calls = []
+        def local_chat(model, messages, **kwargs):
+            calls.append(model)
+            return "Jawaban lokal sintetis"
+        for route in ("local", "cloud", "auto"):
+            with self.subTest(route=route):
+                ai = SimpleNamespace(
+                    settings=SimpleNamespace(
+                        character_id="capri", capri_chat_route=route,
+                        capri_chat_model="",
+                    ),
+                    local=SimpleNamespace(
+                        base_url="http://127.0.0.1:11434", chat=local_chat,
+                    ),
+                )
+                self.assertFalse(state(ai).active)
+                self.assertFalse(state(ai).local_only)
+                answer, backend = process_local_only_turn(ai, "Halo Capri!")
+                self.assertEqual((answer, backend),
+                                 ("Jawaban lokal sintetis", "qwen-local-manual"))
+        self.assertEqual(calls, ["qwen3.5:4b-q4_K_M"] * 3)
+
+    def test_explicit_model_override_is_restricted_to_local_ollama(self):
+        from satou.core.groq_chat_gateway_h39 import process_local_only_turn
+        calls = []
+        ai = SimpleNamespace(
+            settings=SimpleNamespace(
+                character_id="capri", capri_chat_route="local",
+                capri_chat_model="qwen3.5:4b-q4_K_M",
+            ),
+            local=SimpleNamespace(
+                base_url="http://127.0.0.1:11434",
+                chat=lambda model, messages, **kwargs:
+                    calls.append(model) or "Local response",
+            ),
+        )
+        self.assertEqual(process_local_only_turn(ai, "Halo!")[0], "Local response")
+        self.assertEqual(calls, ["qwen3.5:4b-q4_K_M"])
+
+    def test_legacy_local_only_still_requires_terminal_off(self):
+        from satou.core.groq_chat_gateway_h39 import process_local_only_turn
+        ai = SimpleNamespace(
+            settings=SimpleNamespace(character_id="capri",
+                                     capri_chat_route="legacy"),
+        )
+        with self.assertRaises(ValueError):
+            process_local_only_turn(ai, "Halo!")
+
     def test_local_route_denies_groq_enable_event(self):
         from test_h39ne1b_groq_desktop_control import engine_fixture, IDENT
         eng, ai, feed = engine_fixture()
