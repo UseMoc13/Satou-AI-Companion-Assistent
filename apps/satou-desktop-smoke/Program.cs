@@ -24,7 +24,7 @@ Directory.CreateDirectory(keysSandbox);
 try
 {
     string sandboxEnv = Path.Combine(keysSandbox, ".env");
-    File.WriteAllText(sandboxEnv, "KEEP_UNRELATED=untouched\\n# keep comment\\n");
+    File.WriteAllText(sandboxEnv, "KEEP_UNRELATED=untouched\n# keep comment\n");
     Verify(!ApiKeyEnvStore.ReadConfigured(keysSandbox)["GROQ_API_KEY"],
         "Groq credential is unset by default; only configured status is exposed");
     var sampleKey = "gsk_" + new string('x', 28);
@@ -38,7 +38,7 @@ try
         File.ReadAllText(sandboxEnv).Contains("# keep comment"),
         "API key save preserves unrelated env values and comments");
     Verify(!ApiKeyEnvStore.TrySave(keysSandbox,
-        new Dictionary<string, string> { ["GROQ_API_KEY"] = "injected\\nBAD=true" },
+        new Dictionary<string, string> { ["GROQ_API_KEY"] = "injected\nBAD=true" },
         out _) &&
         ApiKeyEnvStore.ReadConfigured(keysSandbox)["GROQ_API_KEY"],
         "invalid or multiline keys cannot replace a saved credential");
