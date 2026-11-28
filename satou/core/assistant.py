@@ -747,11 +747,11 @@ class Assistant:
                 or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
             return
         try:
-            from satou.memory.evidence_shadow_h39ne1e import inspect_local_memory
-            report = inspect_local_memory(prompt, context, history)
+            from satou.memory.evidence_shadow_v2_h39ne1e import inspect_local_memory_v2
+            report = inspect_local_memory_v2(prompt, context, history)
             self._memory_shadow_last = report
             if getattr(self.settings, "profile", False):
-                print(report.safe_log())
+                print(report.safe_log().replace("[H39-NE1E.1]", "[H39-NE1E.3]", 1))
         except (ValueError, TypeError, OverflowError, RecursionError):
             # Optional observability must not break an otherwise valid reply.
             if getattr(self.settings, "profile", False):
