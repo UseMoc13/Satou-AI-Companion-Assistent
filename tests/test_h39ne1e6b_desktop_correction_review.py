@@ -73,6 +73,19 @@ class GuiCorrectionTests(unittest.TestCase):
             {"character": "capri", "action": "list", "filler": "🧪" * 1100})))
         self.assertIsNone(validate_correction_request(None))
 
+    def test_duplicate_json_fields_are_denied_not_overwritten(self):
+        packet = (
+            '{"version":1,"type":"correction.request",'
+            '"request_id":"correction-' + 'a'*32 + '",'
+            '"payload":{"character":"capri","action":"list","action":"approve"}}'
+        )
+        self.assertIsNone(validate_correction_request(packet))
+
+    def test_nonfinite_time_rejected(self):
+        for value in (float("nan"), float("inf"), -float("inf"), True):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.request("list", now=value)
+
     def test_read_only_inventory_contains_only_shared_user_sources(self):
         self.old.remember_fact("assistant", "project", "Proyek Atlas masih aktif.")
         self.old.remember_fact("user", "other", "Catatan lain.")
@@ -266,7 +279,8 @@ class GuiCorrectionTests(unittest.TestCase):
         self.assertIn("BuildMemoryCorrection()", settings)
         self.assertIn('mode == "approve"', settings)
         self.assertIn('string.Equals(typed.Text, requiredText, StringComparison.Ordinal)', settings)
-        self.assertIn('"action"', '"action"')  # local UI routes actions as explicit values
+        self.assertIn('["action"] = action', settings)
+        self.assertIn("Review sudah ditutup", settings)
         self.assertNotIn("correction.request", settings)  # serialized by owner AvatarForm
 
     def test_preview_and_history_read_only_before_confirm(self):
