@@ -962,7 +962,8 @@ public sealed class AvatarForm : Form
         capriLastAnswerFinal = final;
         capriLastAnswerError = error;
         capriHasLastAnswer = true;
-        if (firstFinal)
+        // Do not animate hidden/suppressed overlays during a modal or full Chat.
+        if (firstFinal && Visible && CanShowPassiveCapriAnswer())
             TriggerVisual(error ? "chat.reply.error" : "chat.reply.final");
         if (!Visible) return;
         if (!CanShowPassiveCapriAnswer())
