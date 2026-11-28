@@ -166,6 +166,15 @@ class IndonesianChallengeTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             score_challenge([CHALLENGES[0]], [object()])
 
+    def test_arbitrary_private_message_is_not_a_cli_fixture(self):
+        import contextlib
+        import io
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as raised:
+                main(["--case", "my private real conversation"],
+                     provider_factory=lambda _: 1 / 0)
+        self.assertEqual(raised.exception.code, 2)
+
     def test_offline_default_does_not_create_provider(self):
         lines = []
         code = main([], emit=lines.append, provider_factory=lambda _: 1 / 0)
