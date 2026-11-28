@@ -727,14 +727,17 @@ class MappedGestureGate(ThreeGestureGate):
             # next movement. A due release must not move even one frame
             # while still holding the old LEFT DOWN.
             auto_drag = self._is_auto_drag(rule)
-            if (auto_drag and self.hold_button is not None and
+            hold_first_motion = rule.cursor_move_while_holding_only
+            if ((auto_drag or hold_first_motion)
+                    and self.hold_button is not None and
                     self.hold_since is not None and
                     timestamp_ms - self.hold_since >=
                     min(rule.max_hold_ms, MAX_HOLD_MS)):
                 if not self._release():
                     return self._halt("drag_release_failed")
                 self._hold_lockout = True
-                self._same_pose_repeat_anchor = timestamp_ms
+                if auto_drag:
+                    self._same_pose_repeat_anchor = timestamp_ms
                 self._reset_motion()
                 return self._result("paused", "hold_safety_limit")
 
@@ -749,9 +752,15 @@ class MappedGestureGate(ThreeGestureGate):
                 point = _safe_point(hand, self.cursor_landmark)
                 if point is None:
                     return self._pause_release("neutral_none", timestamp_ms)
-                problem = self._move(point, timestamp_ms)
-                if problem:
-                    return self._cursor_output_failure(problem)
+                # G24.6c: selecting Hold-first only changes *when* the
+                # ordinary bounded _move may run. LEFT/RIGHT DOWN must
+                # succeed first, not merely be due or in its dwell.
+                # Therefore cursor motion cannot indefinitely renew
+                # the HOVER_SETTLE timer before the hold begins.
+                if not hold_first_motion or self.hold_button is not None:
+                    problem = self._move(point, timestamp_ms)
+                    if problem:
+                        return self._cursor_output_failure(problem)
             if self.hold_button is not None:
                 if self.hold_since is not None and (
                         timestamp_ms - self.hold_since >=
@@ -769,7 +778,8 @@ class MappedGestureGate(ThreeGestureGate):
                     "mapped_drag_moving" if rule.action == "drag"
                     else "mapped_button_hold")
 
-            if (rule.move_cursor and self.last_motion_ts is not None and
+            if (rule.move_cursor and not hold_first_motion and
+                    self.last_motion_ts is not None and
                     timestamp_ms - self.last_motion_ts < HOVER_SETTLE_MS):
                 return self._result("waiting", "mapped_hover_settle")
             # G24.2: five configured, one-shot keyboard presets. These
@@ -928,6 +938,11 @@ class MappedGestureGate(ThreeGestureGate):
                 self.hold_button = side.upper()
                 self.hold_since = timestamp_ms
                 self.drag_held = side == "left"
+                if hold_first_motion:
+                    # Anchor the next camera frame at the newly pressed
+                    # pointer position; never apply accumulated movement
+                    # from frames where no mouse button was held.
+                    self._reset_motion()
                 self.last_action_ts = timestamp_ms
                 if not self._button_budget.record(timestamp_ms):
                     return self._halt("button_budget_desync")
