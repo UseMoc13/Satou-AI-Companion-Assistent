@@ -73,6 +73,8 @@ def main(argv=None, *, emit=print, provider_factory=None):
     parser.add_argument("--model", default="qwen3.5:4b-q4_K_M")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     parser.add_argument("--case", choices=[case[0] for case in CASES])
+    parser.add_argument("--diagnostics", action="store_true",
+                        help="print fixed synthetic case IDs and bounded reason codes only")
     args = parser.parse_args(argv)
     selected = [case for case in CASES if args.case is None or case[0] == args.case]
     if not args.live_local:
@@ -111,6 +113,16 @@ def main(argv=None, *, emit=print, provider_factory=None):
         emit("UNTRUSTED proposals; no persistence, cloud, tools, or recall changes.")
     report = summarize(rows)
     emit("Metrics: " + " ".join(f"{key}={value}" for key, value in report.items()))
+    if args.diagnostics:
+        # IDs originate from fixed local fixtures, NOT real users. The reason
+        # enum is returned by the Python validator; neither raw Qwen output
+        # nor user text, subject, exception string or provider payload appears.
+        from collections import Counter
+        counts = Counter(verdict.reason for _, verdict in rows)
+        emit("Reason counts: " + " ".join(
+            f"{key}={counts[key]}" for key in sorted(counts)))
+        for (case_id, _, _), (_, verdict) in zip(selected, rows):
+            emit(f"Case {case_id}: {verdict.reason} ({verdict.kind})")
     return 0
 
 
