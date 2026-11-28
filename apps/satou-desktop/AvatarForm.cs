@@ -4216,7 +4216,8 @@ public sealed class AvatarForm : Form
                 onGestureInputDiagnostic: () => gestureProcess.InputDiagnostic,
                 onCloudRoute: managedPack == "capri-desktop"
                     ? RequestGroqToggle : null,
-                onCloudActive: () => groqModeActive
+                onCloudActive: () => groqModeActive,
+                onCorrection: managedPack == null ? null : RequestCorrection
             );
             // A topmost Settings HWND (owned by the dock) must not obscure
             // Capri's sprite after activation. Avoid Activate/BringToFront on
@@ -4387,6 +4388,8 @@ public sealed class AvatarForm : Form
 
     private string? RequestLibrary(Dictionary<string, object> payload) => RequestProfile("library", payload);
 
+    private string? RequestCorrection(Dictionary<string, object> payload) => RequestProfile("correction", payload);
+
     private string? RequestFacts(Dictionary<string, object> payload) => RequestProfile("facts", payload);
 
     private string? RequestSuggestions(Dictionary<string, object> payload) => RequestProfile("suggestions", payload);
@@ -4400,7 +4403,7 @@ public sealed class AvatarForm : Form
         var id = kind + "-" + Guid.NewGuid().ToString("N");
         if (!WriteGuiPacket(JsonSerializer.Serialize(new {
             version = 1, type = kind + ".request", request_id = id, payload
-        }), kind is "library" or "suggestions" ? 4096 : 2048)) return null;
+        }), kind is "library" or "suggestions" or "correction" ? 4096 : 2048)) return null;
         pendingStudioRequest = id;
         return id;
     }
@@ -4910,7 +4913,9 @@ public sealed class AvatarForm : Form
                 {
                 if (line.Length > 12_000 &&
                     (line.Length > 48_000 ||
-                     !(line.StartsWith("{\"version\":1,\"type\":\"library.result\",",
+                     !(line.StartsWith("{\"version\":1,\"type\":\"correction.result\",",
+                          StringComparison.Ordinal) ||
+                       line.StartsWith("{\"version\":1,\"type\":\"library.result\",",
                           StringComparison.Ordinal) ||
                        line.StartsWith("{\"version\":1,\"type\":\"facts.result\",",
                           StringComparison.Ordinal) ||
@@ -4976,7 +4981,7 @@ public sealed class AvatarForm : Form
                         }));
                     continue;
                 }
-                if (packetType is "studio.result" or "persona.result" or "memory.result" or "library.result" or "facts.result" or "suggestions.result" or "perception.result")
+                if (packetType is "studio.result" or "persona.result" or "memory.result" or "library.result" or "correction.result" or "facts.result" or "suggestions.result" or "perception.result")
                 {
                     if (!root.TryGetProperty("request_id", out var studioId) ||
                         studioId.ValueKind != JsonValueKind.String) continue;
@@ -4988,6 +4993,7 @@ public sealed class AvatarForm : Form
                             pendingStudioRequest = null;
                             if (packetType == "facts.result") settingsPanel?.ApplyFactsResult(ident, result);
                             else if (packetType == "library.result") settingsPanel?.ApplyLibraryResult(ident, result);
+                            else if (packetType == "correction.result") settingsPanel?.ApplyCorrectionResult(ident, result);
                             else if (packetType == "suggestions.result") settingsPanel?.ApplySuggestionsResult(ident, result);
                             else if (packetType == "perception.result") settingsPanel?.ApplyPerceptionResult(ident, result);
                             else if (packetType == "memory.result") settingsPanel?.ApplyMemoryResult(ident, result);
