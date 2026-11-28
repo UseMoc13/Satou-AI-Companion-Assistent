@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ctypes
 from ctypes import wintypes
+import os
 import sys
 
 SIZE_PIXELS = {
@@ -127,7 +128,19 @@ class _Win32WindowGuard:
             self.api = None
 
     def _preview_hwnd(self):
-        return self.api.FindWindowW(None, self.title) if self.api else None
+        # A title match alone is NOT proof of ownership. A foreign app
+        # can create an identically named window; never ShowWindow or
+        # SetWindowPos against another process' HWND.
+        if not self.api:
+            return None
+        hwnd = self.api.FindWindowW(None, self.title)
+        if not hwnd:
+            return None
+        pid = wintypes.DWORD(0)
+        if not self.api.GetWindowThreadProcessId(
+                hwnd, ctypes.byref(pid)):
+            return None
+        return hwnd if pid.value == os.getpid() else None
 
     def work_area(self):
         if not self.api:
