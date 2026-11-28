@@ -221,7 +221,7 @@ internal sealed class CapriGestureProcess
         if (line == null || line.Length > 140) return null;
         var match = System.Text.RegularExpressions.Regex.Match(
             line,
-            @"\A\[C16-G194\] perf fps=(\d{1,3}) infer_ms=(\d{1,3}) preview_ms=(\d{1,3}) mode=(shown|minimized|hidden)(?: read_ms=(\d{1,3}) read_peak_ms=(\d{1,3}))?(?: drops=(\d{1,6}))?\z");
+            @"\A\[C16-G194\] perf fps=(\d{1,3}) infer_ms=(\d{1,3}) preview_ms=(\d{1,3}) mode=(shown|minimized|hidden|off)(?: read_ms=(\d{1,3}) read_peak_ms=(\d{1,3}))?(?: drops=(\d{1,6}))?\z");
         if (!match.Success ||
             !int.TryParse(match.Groups[1].Value, out int fps) ||
             !int.TryParse(match.Groups[2].Value, out int inference) ||
