@@ -4567,7 +4567,8 @@ internal sealed class SettingsForm : Form
         var previewThemeIds = CapriGesturePreferences.PreviewThemes;
         var previewTheme = MakeChoice(new[] {
             "Night City · neon cyan / violet / cyberpunk",
-            "Modern Black · hitam minimalis / monochrome"
+            "Modern Black · hitam minimalis / monochrome",
+            "Night City / Dock · magenta, cyan, panel dock"
         }, Math.Max(0, Array.IndexOf(
             previewThemeIds, current.PreviewTheme)));
         panel.Controls.Add(SettingRow("Tema Camera Preview",
@@ -4577,8 +4578,68 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "NIGHT CITY: bingkai neon, indikator cyan dan panel HUD. " +
             "MODERN BLACK: graphite, putih netral dan layout minimal. " +
-            "Keduanya mempertahankan skeleton, deadzone dan status " +
-            "gesture. Tema berlaku setelah Stop/Start.", 108));
+            "NIGHT CITY / DOCK: panel gelap-magenta bergaya dock Capri " +
+            "dengan accent cyan. Ketiga tema mempertahankan skeleton, " +
+            "deadzone dan status gesture. Berlaku setelah Stop/Start.", 108));
+        // G24.5: Cursor feedback is local display-only. It is not a
+        // new input action and is shown only on TRUE_RATE_DENIAL.
+        panel.Controls.Add(TextLine(
+            "CURSOR FEEDBACK // RATE LIMIT", 34, true));
+        var cursorFeedbackEnabled = new CheckBox {
+            Text = "Tampilkan teks di dekat kursor saat rate limit",
+            Checked = current.CursorFeedbackEnabled, AutoSize = true,
+            BackColor = Surface, ForeColor = Foreground
+        };
+        panel.Controls.Add(SettingRow("Teks indikator ON / OFF",
+            "Hanya tampil bila percobaan aksi benar-benar ditolak " +
+            "kuota rate. Tidak muncul untuk dwell, rearm atau cooldown " +
+            "pose biasa.", cursorFeedbackEnabled, 103));
+        var cursorFeedbackText = new TextBox {
+            Text = current.CursorFeedbackText, MaxLength = 24,
+            Width = 240, BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+        panel.Controls.Add(SettingRow("Teks custom (default Cooldown)",
+            "Isi 1-24 huruf/angka/spasi atau tanda - _ . ! ?. " +
+            "Hanya label visual, bukan perintah atau gesture baru.",
+            cursorFeedbackText, 96));
+        var cursorFeedbackFonts = CapriGesturePreferences.CursorFeedbackFonts;
+        var cursorFeedbackFont = MakeChoice(new[] {
+            "Night City · Bahnschrift / neon magenta",
+            "Modern Black · Segoe UI / netral",
+            "Terminal · Consolas / cyan",
+            "Classic · Tahoma"
+        }, Math.Max(0, Array.IndexOf(cursorFeedbackFonts,
+            current.CursorFeedbackFontTheme)));
+        panel.Controls.Add(SettingRow("Tema font teks kursor",
+            "Font dan warna overlay. Tidak mengubah tema kamera.",
+            cursorFeedbackFont, 85));
+        var cursorFeedbackPositions =
+            CapriGesturePreferences.CursorFeedbackPositions;
+        var cursorFeedbackPosition = MakeChoice(new[] {
+            "Adaptif / AUTO · mulai di atas, pindah bila terpotong",
+            "Atas · fallback otomatis",
+            "Bawah · fallback otomatis",
+            "Kiri · fallback otomatis",
+            "Kanan · fallback otomatis"
+        }, Math.Max(0, Array.IndexOf(cursorFeedbackPositions,
+            current.CursorFeedbackPosition)));
+        panel.Controls.Add(SettingRow("Arah teks kursor",
+            "Prioritas posisi awal. Auto berpindah ke sisi lain ketika " +
+            "mendekati tepi monitor (termasuk multi-monitor).",
+            cursorFeedbackPosition, 97));
+        var cursorFeedbackSample = TextLine(
+            "PREVIEW: " + current.CursorFeedbackText + "  /  pos AUTO", 42, true);
+        cursorFeedbackSample.ForeColor = Accent;
+        cursorFeedbackText.TextChanged += (_, _) =>
+            cursorFeedbackSample.Text = "PREVIEW: " +
+                (cursorFeedbackText.Text.Length == 0
+                    ? "(kosong)" : cursorFeedbackText.Text);
+        panel.Controls.Add(cursorFeedbackSample);
+        panel.Controls.Add(TextLine(
+            "Overlay tidak bisa diklik, tidak merebut fokus atau " +
+            "menggerakkan kursor; hilang otomatis. Tersimpan untuk " +
+            "sesi gesture berikutnya. F12 / STOP menutup overlay.", 82));
         var previewSize = MakeChoice(new[] {
             "Sangat kecil · 240×180", "Kecil · 320×240",
             "Sedang · 480×360", "Besar · 640×480"
@@ -4695,6 +4756,14 @@ internal sealed class SettingsForm : Form
             PreviewTopMost = previewTopMost.Checked,
             PreviewTheme = previewThemeIds[Math.Clamp(
                 previewTheme.SelectedIndex, 0, previewThemeIds.Length - 1)],
+            CursorFeedbackEnabled = cursorFeedbackEnabled.Checked,
+            CursorFeedbackText = cursorFeedbackText.Text.Trim(),
+            CursorFeedbackFontTheme = cursorFeedbackFonts[Math.Clamp(
+                cursorFeedbackFont.SelectedIndex, 0,
+                cursorFeedbackFonts.Length - 1)],
+            CursorFeedbackPosition = cursorFeedbackPositions[Math.Clamp(
+                cursorFeedbackPosition.SelectedIndex, 0,
+                cursorFeedbackPositions.Length - 1)],
             HoldToTalkEnabled = micHoldEnabled.Checked,
             HoldToTalkPose = micPoseChoices[Math.Clamp(
                 micPoseSelect.SelectedIndex, 0, micPoseChoices.Length - 1)]
