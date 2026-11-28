@@ -192,6 +192,7 @@ class _Win32WindowGuard:
             # Do not interpret 'no access to Capri windows' as permission
             # for TopMost. An unknown parent geometry cannot be bypassed.
             placement = None
+            kept_current = False
             if self._last_xy is not None and parents is not None:
                 # Respect the user's live preview dragging/position:
                 # do not pull it back to the initial preferred corner
@@ -206,6 +207,7 @@ class _Win32WindowGuard:
                             not any(intersects(current_rect, p)
                                     for p in parents)):
                         placement = (current.left, current.top, True)
+                        kept_current = True
             if placement is None:
                 placement = layout_candidates(
                     area, size, preferred, occupied=parents or ())
@@ -218,7 +220,12 @@ class _Win32WindowGuard:
             # SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOSENDCHANGING.
             insert = wintypes.HWND(-1 if allowed else -2)
             flags = 0x0001 | 0x0010 | 0x0200 | 0x0400
-            # Move only if placement changes; avoid repeated DWM layout.
+            # Never snap a manually moved window back when it still
+            # avoids Capri and the requested topmost layer is unchanged.
+            if kept_current and self._topmost == allowed:
+                self._last_xy = (x, y)
+                return allowed
+            # Move only if placement/layer changes, not each camera frame.
             if self._last_xy != (x, y) or self._topmost != allowed:
                 if not self.api.SetWindowPos(
                         hwnd, insert, x, y, 0, 0, flags):
@@ -285,6 +292,10 @@ class PreviewWindow:
                 type(now_ms) is not int or now_ms < 0 or
                 (self._last_guard is not None and
                  now_ms - self._last_guard < CHECK_INTERVAL_MS)):
+            return
+        if self._last_guard is not None and not self.topmost:
+            # Initial placement only for ordinary preview windows.
+            # No need to enumerate Capri windows on every live frame.
             return
         self._last_guard = now_ms
         self.guard.guard(self.position, self.size, self.topmost)
