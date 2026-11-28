@@ -21,12 +21,12 @@ The G24.6c stable candidate preserves:
 
 ## G25 scope completed in this branch
 
-1. **Deterministic checkpoint collector:** `scripts/g25_checkpoint_qa.py`
+1. **Deterministic checkpoint collector:** `scripts/g25_checkpoint_qa.py` (also available through `scripts/g25_windows_checkpoint.ps1`)
    - Accepts only the exact G25 branch descended from pinned G24.6c commit. Refuses tracked dirty files but NEVER resets/reverts them. Untracked local backups, assets, .env variants and existing `benchmarks/` files remain untouched.
    - Uses fixed offline commands (no shell injection, arbitrary document-supplied arguments or web calls) for Python compile, G25 self-tests, focused hold/drag/auto-rearm/feedback/preview/theme/keyboard/mic regressions, curated G9, .NET desktop build, and avatar smoke.
    - `dotnet build --no-restore` / `dotnet run --no-restore` prevent restore-time network requests; dependencies must already be available locally.
    - Stops on the first failed stage, never fabricates a PASS based solely on exit code when G9/smoke success markers are missing.
-   - Writes a NEW timestamp-and-nonce folder in `benchmarks/g25-checkpoints/`, containing one local log per stage, `summary.json`, and `README.txt`. It does not overwrite existing evidence, alter source, tag, release, merge, launch webcam, or use OS input.
+   - Writes a NEW timestamp-and-nonce folder in `benchmarks/g25-checkpoints/`, containing one local log per stage, `summary.json`, and `README.txt`. This generated folder is also explicitly listed in `.gitignore` to prevent accidental Git staging of local test evidence. It does not overwrite existing evidence, alter source, tag, release, merge, launch webcam, or use OS input.
    - `summary.json` records commit/branch/target counts and stage statuses only. Full test logs stay LOCAL and may contain file paths; review before choosing whether to share. It never auto-uploads logs or private data.
    - Even with all tests green, output is `PASS_PENDING_MANUAL`, explicitly `stable_release_approved=false` and `owner_manual_acceptance=PENDING`.
 2. **Checkpoint self-test:** `tests/test_c16_g25_checkpoint_contract.py` (15 synthetic-only assertions) checks fixed scope, clean tracked provenance, branch/ancestor guards, dry-run, no user file overwrites, non-Windows refusal, pass-marker enforcement, and fail-closed result handling. This suite is run separately, **not added to the frozen G9 denominator**.
@@ -42,10 +42,10 @@ git fetch origin
 git switch --track origin/feature/c16-g25-final-qa-stable-checkpoint
 
 # Preview the command plan without running any tests:
-python .\scripts\g25_checkpoint_qa.py --dry-run
+powershell -ExecutionPolicy Bypass -File .\scripts\g25_windows_checkpoint.ps1 -DryRun
 
 # Collect safe offline QA evidence and actual result markers:
-python .\scripts\g25_checkpoint_qa.py
+powershell -ExecutionPolicy Bypass -File .\scripts\g25_windows_checkpoint.ps1
 ```
 
 If local branch already exists, switch to it normally and `git pull --ff-only`. The checkpoint aborts if tracked working tree modifications are present. In that case preserve those modifications and commit them intentionally or stash using your own review process. **Never execute `git clean` or `git reset --hard` automatically.**
