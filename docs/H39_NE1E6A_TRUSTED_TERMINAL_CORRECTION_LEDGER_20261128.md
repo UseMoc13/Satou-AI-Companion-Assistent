@@ -3,7 +3,7 @@
 Date: 2026-11-28  
 Branch: `feature/h39-ne1e6a-trusted-terminal-correction-ledger`  
 Base: `feature/h39-ne1e5-supersession-policy-shadow`  
-Status: **Python code committed; Windows repository QA pending**.
+Status: **Windows owner QA VERIFIED (2026-11-28); NE1E.6A checkpoint accepted**.
 
 ## Baseline accepted from owner Windows log
 
@@ -11,7 +11,7 @@ Status: **Python code committed; Windows repository QA pending**.
 - H39 regression: **747 tests, 1 skipped, OK**.
 - Entire Python: **5,200 tests, 6 skipped, OK**.
 - These verify the existing synthetic policy contract; they do **not** establish production memory accuracy.
-- The supplied latest Windows log did **not** repeat the .NET build, so the most recent .NET build remains the previously verified NE1E.4 baseline.
+- NE1E.6A Windows retest confirms 36/36 focused, H39 783 OK (1 skipped), all Python 5,236 OK (6 skipped), and .NET 10 desktop build succeeded with one existing CS0649 warning.
 
 ## What this milestone implements
 
@@ -66,7 +66,7 @@ dotnet build apps/satou-desktop/Satou.Desktop.csproj
 
 Expected NEW unit-test count: **36**. If no other test changes occurred,
 H39 target is **783**, full Python target **5,236** (plus existing skips).
-These numbers are **targets, not verified Windows outcomes**.
+These counts are **now verified by the owner Windows QA log**. NE1E.6B runs separately on its experimental branch.
 
 A portable Linux/container smoke run against a synthetic test SQLite database
 verified the confirmation, duplicate-block, revocation and re-confirm paths;
