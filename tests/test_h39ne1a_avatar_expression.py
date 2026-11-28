@@ -18,6 +18,7 @@ class NaturalExpressionContracts(unittest.TestCase):
     def test_partials_do_not_trigger_animation(self):
         self.assertIn("bool firstFinal = final && (!capriLastAnswerFinal ||", self.avatar)
         self.assertIn('TriggerVisual(error ? "chat.reply.error" : "chat.reply.final")', self.avatar)
+        self.assertIn("if (firstFinal && Visible && CanShowPassiveCapriAnswer())", self.avatar)
 
     def test_legacy_voice_and_preferences_still_override(self):
         self.assertIn('if (!preferences.EnableReactions || voicePhase != "idle"', self.behavior)
