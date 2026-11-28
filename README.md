@@ -20,7 +20,7 @@ Original click/drag/keyboard/scroll/rearm limits remain.
 
 Existing cosmetic `Hold...` shows during protected classifier blips.
 No mapping change or automatic consent. New Windows acceptance pending:
-**21** Hold-stability tests, **36** state feedback, **1500/1500**
+**22** Hold-stability tests, **36** state feedback, **1501/1501**
 offline G9, .NET build and **965/965** desktop smoke. Use
 `powershell -ExecutionPolicy Bypass -File .\scripts\g24_5c_windows_acceptance.ps1`.
 [Milestone details and physical RIGHT UP QA](docs/C16-G24-5c-hold-prepress-stability.md).
