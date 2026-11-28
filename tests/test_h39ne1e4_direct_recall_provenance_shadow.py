@@ -203,6 +203,18 @@ class DirectRecallProvenanceTests(unittest.TestCase):
         self._observe("Bagaimana cuaca?", backend="chat")
         self.assertFalse(hasattr(self.ai, "_direct_memory_shadow_last"))
 
+    def test_character_switch_clears_last_shadow_snapshot(self):
+        self._atlas()
+        self._observe("Apa proyek saya?")
+        self.assertIsNotNone(self.ai._direct_memory_shadow_last)
+        self.ai._character_histories = {}
+        next_settings = SimpleNamespace(**vars(self.ai.settings))
+        next_settings.character_id = "satou"
+        next_memory = MemoryStore(self.path, character_id="satou")
+        self.ai.activate_character((next_settings, next_memory, []))
+        self.assertEqual(self.ai.settings.character_id, "satou")
+        self.assertFalse(hasattr(self.ai, "_direct_memory_shadow_last"))
+
     def test_storage_failure_never_blocks_original_response(self):
         self._atlas()
         answer_before = self.ai._direct_reply("Apa proyek saya?")
