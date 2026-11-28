@@ -1,3 +1,15 @@
+## C16-G24.4 — Night City / Modern Black Camera Preview THEMES (2026-11-28 WIB)
+
+**Current implementation branch:** `feature/c16-g24-4-preview-night-city-modern-black`, based on owner-reported satisfactory G24.3 `feature/c16-g24-3-camera-preview-layout-visibility`. [Complete new QA & acceptance](C16-G24-4-preview-night-city-modern-black.md). G24.3 owner visually/functionally accepted, but the historical G24.3 automated 43/1365/930 targets have not been supplied as a fresh Windows log here.
+
+**G24.4 code committed, owner Windows build/test/physical theme acceptance PENDING:** New Capri Settings > Gesture Control > Tema Camera Preview dropdown **Night City (neon cyan/violet HUD)** / **Modern Black (monochrome graphite HUD)**. Preview ON renders themed fixed-size local camera image, skeleton/deadzone, LIVE/F12, pose/action, bounded diagnostics and optional dark native DWM caption; HIDE/OFF remain no-render while inference/gesture continue. Theme is local, session-frozen, persisted with strict allowlist and migration from existing G24.3 JSON. No new Mic or keyboard actions or avatar/OS privileges. Also corrects 25/26-argument G22.4 Drag/Scroll period parsing to preserve saved choices.
+
+**Targets, not PASS until Windows:** new synthetic themes **46/46**, existing G24.3 preview **43/43**, G24.2 keyboard **36/36**, G9 offline **1411/1411**, VoiceBridge **9/9**, C# desktop build SUCCESS and avatar smoke **939/939**. Run `scripts/g24_4_windows_acceptance.ps1`, then manually check both themes, ON/HIDE/OFF, 4 sizes/positions, TopMost/Capri, F12, keyboard and gesture Mic Hold/Release. No silent auto-camera.
+
+**Final gesture roadmap fixed by owner:** G24.4 THEMES, then **G25 FINAL QA & CHECKPOINT only**. G23 gesture Hold-to-Talk Hold/Release/hand-loss ending is accepted as sufficient; do not add new Mic behavior. Live preview toggles, custom positions/reset, profile cloning, universal Discord/Steam pointer and other enhancements are not gesture-release prerequisites. G23.4c generic mouse investigation remains inconclusive/parked, not a universal fix.
+
+---
+
 ## C16-G23.1 — Mic owner-scoped protocol + bounded replay ledger (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Active feature branch:** `feature/c16-g23-1-owner-scoped-mic-protocol` from **owner-verified G23.0** `checkpoint/c16-g23-0-owner-windows-verified-20261127`. [G23.1 PRE-CODE BACKUP](C16_G231_PRECODE_OWNER_PROTOCOL_BACKUP_20261127.md) was committed first; [complete G23.1 QA and architecture](C16_G231_MIC_OWNER_PROTOCOL_QA_20261127.md).
