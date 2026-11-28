@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: feature/h39-ne1e7b2-source-bound-shadow
 Base: feature/h39-ne1e7b1-windows-qa-repair
-Status: IMPLEMENTED IN GITHUB; WINDOWS QA FOR V2 NOT YET VERIFIED
+Status: WINDOWS AUTOMATED QA ACCEPTED (owner log Pasted text(20261128-174026).txt); model quality challenged further in NE1E.7C
 
 ## Accepted previous Windows checkpoint
 
@@ -18,6 +18,15 @@ Source: Pasted text(20261128-173025).txt.
 - Local Qwen V1 shadow on 16 **synthetic** cases: 0/6 positive category proposals accepted; 5 rejected as source_mismatch and 1 model_abstained; 10/10 negative controls were prefiltered as unsafe_or_unqualified_input. All these results are source-bound to the owner's log, not newly rerun here.
 
 The V1 weakness is asking a small local model to copy the *entire* user sentence exactly into the JSON "evidence" field. Any change in capitalization/punctuation/wording caused fail-closed source_mismatch. The exact transformed text is intentionally absent from diagnostics; this log does NOT establish whether the five rejected categories would otherwise have been correct.
+
+## Owner acceptance, 2026-11-28 log
+
+- V2 focused **25/25 OK**; V1 focused **32/32 OK**.
+- H39 **899 OK (1 skipped)**; full Python **5,352 OK (6 skipped)**; .NET desktop build succeeded, with pre-existing CS0649 warning.
+- V1 live local: **0/6** successful, five source_mismatch and one model_abstained.
+- V2 live local: **6/6 strict_correct**, no wrong subjects/categories, six model-produced positive proposals accepted as *untrusted*, and ten negative preflight exclusions.
+- The ten negatives never reached Qwen. This is NOT a claim that Qwen safely abstains on ambiguous eligible utterances.
+- New **H39-NE1E.7C Indonesian Semantic Challenge** adds 60 independent synthetic cases to measure precisely that blind spot. See docs/H39_NE1E7C_INDONESIAN_SEMANTIC_CHALLENGE_20261129.md.
 
 ## V2 design and rationale
 
