@@ -229,6 +229,14 @@ class HoverControlTests(unittest.TestCase):
         chrome, cv, frame = PreviewHoverChrome(), FakeCV(), FakeFrame()
         chrome.draw(cv, frame, pointer_over=False)
         self.assertEqual(cv.calls, [])
+        # G24.5a1: first frame may paint before mouse enters the window.
+        # Geometry MUST exist for later native callback clicks, even
+        # though no control pixels are drawn until cursor hover.
+        self.assertEqual((chrome.width, chrome.height), (240, 180))
+        x, y, _, _ = control_rects(240, 180)["close"]
+        chrome.on_mouse(1, x + 2, y + 2)
+        chrome.on_mouse(4, x + 2, y + 2)
+        self.assertEqual(chrome.take_action(), "close")
 
     def test_hover_draws_three_buttons_and_f12(self):
         chrome, cv, frame = PreviewHoverChrome(), FakeCV(), FakeFrame()
