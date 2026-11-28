@@ -36,10 +36,16 @@ internal sealed record CapriGesturePreferences(
     public string PreviewSize { get; init; } = "medium";
     public string PreviewPosition { get; init; } = "top_right";
     public bool PreviewTopMost { get; init; } = false;
+    // G24.4: display-only skin, NEVER an input, camera, microphone
+    // consent or cloud preference. Default matches Capri Night City.
+    public string PreviewTheme { get; init; } = "night_city";
     // Historical with { PreviewEnabled = false } must still mean OFF.
     internal string EffectivePreviewMode =>
         !PreviewEnabled && PreviewMode == "shown" ? "off" : PreviewMode;
 
+    internal static readonly string[] PreviewThemes = {
+        "night_city", "modern_black"
+    };
     internal static readonly string[] PreviewModes = { "shown", "hidden", "off" };
     internal static readonly string[] PreviewSizes = { "tiny", "small", "medium", "large" };
     internal static readonly string[] PreviewPositions = {
@@ -73,6 +79,7 @@ internal sealed record CapriGesturePreferences(
         ThumbDeadzoneHeightPercent is >= 10 and <= 200 &&
         SessionMinutes is (0 or 5 or 10 or 15 or 30 or 60) &&
         PreviewMode is ("shown" or "hidden" or "off") &&
+        PreviewTheme is ("night_city" or "modern_black") &&
         PreviewSize is ("tiny" or "small" or "medium" or "large") &&
         PreviewPosition is ("top_left" or "top_right" or
                              "bottom_left" or "bottom_right") &&
@@ -132,6 +139,11 @@ internal sealed record CapriGesturePreferences(
                 value = value with {
                     PreviewMode = value.PreviewEnabled ? "shown" : "off"
                 };
+            // G24.4: old G24.3 and earlier files have no theme. Keep
+            // every existing saved size, mode, position and camera rule.
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(PreviewTheme), out _))
+                value = value with { PreviewTheme = "night_city" };
             // Older JSON lacks this field; missing positional int becomes 0.
             // Migrate in memory and preserve every other saved value.
             if (value is not null && !doc.RootElement.TryGetProperty(
