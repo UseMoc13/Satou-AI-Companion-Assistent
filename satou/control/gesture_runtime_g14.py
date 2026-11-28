@@ -691,14 +691,17 @@ def run_g14(*, control, lease, approved: bool = False,
                                 local_event = capri_action_edge.observe(
                                     exact_mic_pose, local_rule, ts,
                                     consented=(not neutral_rearm_after_handoff
-                                               and not mic_is_selected),
+                                               and not mic_is_selected
+                                               and decision.state != "stopped"),
                                     f12=cursor.f12_pressed(),
                                     buttons_held=cursor.buttons_pressed(),
                                     tracking_ok=(hand is not None))
                                 if local_event is not None:
                                     _require_gesture(control, lease)
-                                    if (stop_requested is None or
-                                            not stop_requested.is_set()):
+                                    if (not cursor.f12_pressed() and
+                                            not cursor.buttons_pressed() and
+                                            (stop_requested is None or
+                                             not stop_requested.is_set())):
                                         print(local_event, flush=True)
                             # G23.3w: one sampled, fixed local policy
                             # decision. ACTIVE does not imply that a pose
@@ -718,7 +721,9 @@ def run_g14(*, control, lease, approved: bool = False,
                                     observed_pose=exact_mic_pose,
                                     handoff_suppressed=(
                                         neutral_rearm_after_handoff and
-                                        safe_pause)), flush=True)
+                                        safe_pause),
+                                    local_suppressed=local_action_pose),
+                                    flush=True)
                                 last_gate_report_ms = ts
                             if mic_edges is not None:
                                 # Report only bounded pose names, no landmarks
