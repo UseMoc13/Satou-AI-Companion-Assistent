@@ -118,7 +118,7 @@ internal sealed class CapriGestureProcess
     // Status parser only: never run keystrokes from stdout or from AI.
     internal static int ParseKeyboardSlotStatus(string? line)
     {
-        if (line is null || line.Length != 33) return 0;
+        if (line is null || line.Length != 34) return 0;
         const string prefix = "[C16-G24K] slot=";
         const string suffix = " result=submitted";
         if (!line.StartsWith(prefix, StringComparison.Ordinal) ||
