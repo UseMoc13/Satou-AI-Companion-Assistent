@@ -200,7 +200,9 @@ class G246SamePoseAutoRearmTests(unittest.TestCase):
         self.arm()
         self.step("horns", 200)
         self.step("horns", 450)
-        for ms in (800, 1250, 2000, 3100):
+        # Keep every simulated camera frame gap <= MAX_FRAME_GAP_MS
+        # (700ms), otherwise the real gate must release on tracking_gap.
+        for ms in (800, 1200, 1600, 2000, 2400, 2800, 3100):
             self.assertEqual(self.step("horns", ms).state, "holding")
         self.assertEqual(self.cursor.right_downs, 1)
         self.assertEqual(self.cursor.right_ups, 0)
@@ -263,9 +265,52 @@ class G246SamePoseAutoRearmTests(unittest.TestCase):
         self.arm()
         self.step("horns", 200)
         self.step("horns", 225)
+        # A previous synthetic 225->1200 gap (975ms) correctly
+        # produced tracking_gap, which is a different safety rule.
+        self.assertEqual(self.step("horns", 700).reason,
+                         "mapped_requires_new_neutral")
         self.assertEqual(self.step("horns", 1200).reason,
                          "mapped_requires_new_neutral")
         self.assertEqual(self.cursor.right_clicks, 1)
+
+    def test_left_hold_with_move_cursor_on_cannot_auto_repeat(self):
+        # Exact screenshot case: left Hold + cursor ON is drag-like and
+        # intentionally ineligible for repeated automatic DOWN.
+        row = {
+            "Enabled": True, "ActionId": "left_hold",
+            "TriggerEnabled": False, "HoldEnabled": True,
+            "MoveCursor": True, "AutoRearmEnabled": True,
+        }
+        self.assertIsNone(parse_mapping_snapshot(
+            legacy.encode(legacy.document(horns=row))))
+        row["MoveCursor"] = False
+        snapshot = parse_mapping_snapshot(
+            legacy.encode(legacy.document(horns=row)))
+        self.assertIsNotNone(snapshot)
+        self.assertTrue(snapshot.for_pose("horns").auto_rearm_enabled)
+
+    def test_tracking_gap_releases_held_button_and_cancels_repeat(self):
+        self.first_right_hold()
+        # 450->1200 = 750ms, exceeding the existing 700ms camera gap.
+        self.assertEqual(self.step("horns", 1200).reason, "tracking_gap")
+        self.assertFalse(self.cursor.right_held)
+        self.assertEqual(self.cursor.right_ups, 1)
+        self.assertEqual(self.step("horns", 1250).reason,
+                         "mapped_requires_neutral")
+        self.assertEqual(self.cursor.right_downs, 1)
+
+    def test_tracking_gap_during_auto_wait_cancels_repeat(self):
+        self.first_right_hold()
+        self.assertEqual(self.step("horns", 950).reason,
+                         "hold_safety_limit")
+        # The gate must not treat a missing 710ms of frames as a valid
+        # uninterrupted Horns pose even though the Auto Rearm deadline
+        # would have elapsed.
+        self.assertEqual(self.step("horns", 1660).reason, "tracking_gap")
+        self.assertEqual(self.step("horns", 1700).reason,
+                         "mapped_requires_neutral")
+        self.assertEqual(self.cursor.right_downs, 1)
+        self.assertEqual(self.cursor.right_ups, 1)
 
     def test_parser_blocks_zero_delay_and_max_repeat(self):
         def bad(**kw):
