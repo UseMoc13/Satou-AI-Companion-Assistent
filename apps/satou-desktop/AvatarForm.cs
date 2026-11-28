@@ -409,7 +409,8 @@ public sealed class AvatarForm : Form
             OpenChoiceTool, researchProvider, SendResearch,
             assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
             SendToolRequest, SendToolDecision,
-            StartCapriGestureFromPalette, RequestGroqToggle);
+            StartCapriGestureFromPalette,
+            managedPack == null ? null : RequestGroqToggle);
         chatPanel.CapriAnswerChanged += OnCapriAnswerChanged;
         chatPanel.ApplyCapriNightCityTheme(dockPrefs.Theme);
         capriHoverTimer.Tick += (_, _) => TickCapriHover();
