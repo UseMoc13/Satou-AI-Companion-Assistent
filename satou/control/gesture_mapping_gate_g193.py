@@ -485,6 +485,12 @@ class MappedGestureGate(ThreeGestureGate):
                                    "mouse_button_held")):
                     if not self._release():
                         return self._halt("drag_release_failed")
+                    # A physical takeover invalidates all same-pose
+                    # automatic retries, even if the next input frame
+                    # happens to report the original gesture.
+                    self._same_pose_repeat_anchor = None
+                    self._same_pose_repeat_count = 0
+                    self.pose_authorized = False
                     return self._result("paused", "external_pointer_handoff")
                 return self._halt(danger)
             if gap > MAX_FRAME_GAP_MS:
