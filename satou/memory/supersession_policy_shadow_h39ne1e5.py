@@ -128,7 +128,7 @@ def _check_claim(claim: MemoryClaimFixture) -> _Evidence:
         raise ValueError("Invalid synthetic subject/content")
     _aware(claim.updated_at, optional=True)
     evidence = _Evidence(claim.source, claim.category, claim.content, claim.title)
-    if not _has_phrase(claim.title + " " + claim.content, claim.subject):
+    if not _has_phrase(claim.title + " " + claim.content, claim.subject.casefold()):
         raise ValueError("Explicit subject missing from evidence")
     return evidence
 
