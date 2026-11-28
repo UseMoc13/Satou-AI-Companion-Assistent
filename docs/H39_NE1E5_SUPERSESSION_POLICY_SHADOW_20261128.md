@@ -193,4 +193,4 @@ The earlier NE1E.4 results above were observed directly from owner logs.
    user's device. Do not change direct recall until quality and consent
    are accepted.
 
-Status: **First Windows QA failed (26/39 errors); targeted patch committed; re-test pending.**
+Status (2026-11-28 owner Windows retest): **VERIFIED.** Casefold hotfix accepted; NE1E.5 41/41 tests OK; H39 747 tests OK (1 skipped); full Python 5,200 tests OK (6 skipped). The 26 errors described above are retained for postmortem, not current failures. The NEXT experimental milestone is H39-NE1E.6A on a separate branch; no production memory answer changes.
