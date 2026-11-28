@@ -42,6 +42,8 @@ internal sealed class CapriGestureProcess
     private string externalAppDiagnostic = "";
     private string liveGateStatus = "";
     private string lastHandoffStatus = "";
+    private string lastKeyboardStatus = "";
+    private int keyboardStatusCount;
     private long lastGatePulseTicks;
     private long lastRateDenialTicks;
     private long startedAtTicks;
@@ -86,11 +88,13 @@ internal sealed class CapriGestureProcess
                     return "INPUT · Sesi gesture tidak aktif";
                 if (liveGateStatus.Length == 0 || lastGatePulseTicks == 0)
                     return "INPUT · Menunggu data pose dan gate (1,5 detik)" +
-                           lastHandoffStatus;
+                           lastHandoffStatus + lastKeyboardStatus;
                 if (Stopwatch.GetElapsedTime(lastGatePulseTicks).TotalSeconds > 5)
                     return "INPUT · Tidak ada keputusan gate baru (>5 detik)" +
-                           externalAppDiagnostic + lastHandoffStatus;
-                return "INPUT LIVE" + liveGateStatus + lastHandoffStatus;
+                           externalAppDiagnostic + lastHandoffStatus +
+                           lastKeyboardStatus;
+                return "INPUT LIVE" + liveGateStatus + lastHandoffStatus +
+                       lastKeyboardStatus;
             }
         }
     }
@@ -109,6 +113,19 @@ internal sealed class CapriGestureProcess
                match.Groups[1].Value + " Clip=" +
                match.Groups[2].Value + " Count=" +
                match.Groups[3].Value;
+    }
+
+    // Status parser only: never run keystrokes from stdout or from AI.
+    internal static int ParseKeyboardSlotStatus(string? line)
+    {
+        if (line is null || line.Length != 33) return 0;
+        const string prefix = "[C16-G24K] slot=";
+        const string suffix = " result=submitted";
+        if (!line.StartsWith(prefix, StringComparison.Ordinal) ||
+            !line.EndsWith(suffix, StringComparison.Ordinal))
+            return 0;
+        char slot = line[prefix.Length];
+        return slot is >= '1' and <= '5' ? slot - '0' : 0;
     }
 
     internal bool IsRunning
@@ -392,6 +409,8 @@ internal sealed class CapriGestureProcess
                 externalAppDiagnostic = "";
                 liveGateStatus = "";
                 lastHandoffStatus = "";
+                lastKeyboardStatus = "";
+                keyboardStatusCount = 0;
                 lastRateDenialStatus = "";
                 lastRateDenialTicks = 0;
                 stopSent = false;
@@ -406,7 +425,7 @@ internal sealed class CapriGestureProcess
                 running.StandardInput.WriteLine(confirmedSessionToken);
                 running.StandardInput.Flush();
                 return (mappingSession
-                    ? "Mapping G19.3 mouse/scroll aktif untuk SESI INI; "
+                    ? "Mapping G24 mouse/scroll/keyboard aktif untuk SESI INI; "
                     : "Mapping G15 lama aktif untuk SESI INI; ") +
                     (preferences.SessionMinutes == 0
                         ? "Manual hingga F12/Stop; "
@@ -558,6 +577,24 @@ internal sealed class CapriGestureProcess
         {
             while (await process.StandardOutput.ReadLineAsync() is { } line)
             {
+                // G24.2: status-only acknowledgement for a bounded
+                // already-consented keyboard preset. This cannot initiate
+                // any OS input from the parent, run tools or change mapping.
+                int keyboardSlot = ParseKeyboardSlotStatus(line);
+                if (keyboardSlot != 0)
+                {
+                    lock (sync)
+                        if (ReferenceEquals(current, process) &&
+                            mappingSession && !stopSent &&
+                            keyboardStatusCount < 30)
+                        {
+                            keyboardStatusCount++;
+                            lastKeyboardStatus = Environment.NewLine +
+                                "KEYBOARD | Slot " + keyboardSlot +
+                                " submitted (respons aplikasi tidak dijamin)";
+                        }
+                    continue;
+                }
                 // Only exact, local G17.2 stage tokens are allowed. Any
                 // startup wait is visible (with elapsed seconds) without
                 // dumping arbitrary Python stdout or private camera data.
@@ -601,7 +638,7 @@ internal sealed class CapriGestureProcess
                                 StringComparison.Ordinal)
                                 ? "CAMERA ON · Menunggu stabilisasi"
                                 : mappingSession
-                                    ? "ACTIVE · MAPPING G19.3 mouse/scroll (F12 / STOP)"
+                                    ? "ACTIVE · MAPPING G24 mouse/keyboard (F12 / STOP)"
                                     : "ACTIVE · Gesture G15 siap (F12 / STOP)";
                     continue;
                 }
@@ -614,7 +651,7 @@ internal sealed class CapriGestureProcess
                 {
                     var match = System.Text.RegularExpressions.Regex.Match(
                         line[gatePrefix.Length..],
-                        @"\Apose=([a-z_]{3,24}|NEUTRAL|MOVE|SCROLL|LEFT_CLICK|RIGHT_CLICK) mode=(off|move|click|scroll|hold|drag|none|nav|pause|legacy) gate=(no_hand|neutral|disabled|tracking|rearm|handoff|blocked|moving|rate|dwell|action|other) ready=([01]) rearm=([01]) moves=([0-9]{1,7})\z");
+                        @"\Apose=([a-z_]{3,24}|NEUTRAL|MOVE|SCROLL|LEFT_CLICK|RIGHT_CLICK) mode=(off|move|click|scroll|hold|drag|none|nav|pause|legacy|keyboard) gate=(no_hand|neutral|disabled|tracking|rearm|handoff|blocked|moving|rate|dwell|action|other) ready=([01]) rearm=([01]) moves=([0-9]{1,7})\z");
                     if (match.Success &&
                         (CapriGestureMappingPreferences.PoseIds.Contains(
                              match.Groups[1].Value, StringComparer.Ordinal) ||
@@ -852,6 +889,8 @@ internal sealed class CapriGestureProcess
                     externalAppDiagnostic = "";
                     liveGateStatus = "";
                     lastHandoffStatus = "";
+                    lastKeyboardStatus = "";
+                    keyboardStatusCount = 0;
                     lastGatePulseTicks = 0;
                     lastRateDenialStatus = "";
                     lastRateDenialTicks = 0;
