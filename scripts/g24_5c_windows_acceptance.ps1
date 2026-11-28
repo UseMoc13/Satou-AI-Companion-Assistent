@@ -41,7 +41,7 @@ foreach ($testFile in @(
     RunChecked $testFile "python" @("-m", "unittest", "discover",
         "-s", "tests", "-p", $testFile, "-v")
 }
-RunChecked "Offline gesture regression (expected 1500/1500)" "python" @(
+RunChecked "Offline gesture regression (expected 1501/1501)" "python" @(
     "-m", "satou.control.gesture_qa_bundle_g9", "--offline")
 RunChecked "Desktop compile" "dotnet" @("build",
     "apps/satou-desktop/Satou.Desktop.csproj")
@@ -53,5 +53,5 @@ Write-Host "Open docs/C16-G24-5c-hold-prepress-stability.md for the manual check
 
 Write-Host "Themes remain render-only and off until a separately approved camera session begins."
 Write-Host "G24.5c theme synthetic tests target: 49/49; G24.3 preview 43/43; G24.2 keyboard 36/36."
-Write-Host "G9 expected 1500/1500; avatar smoke expected 965/965; Windows owner tests must confirm."
+Write-Host "G9 expected 1501/1501; avatar smoke expected 965/965; Windows owner tests must confirm."
 Write-Host "No webcam, actual OS input, cursor overlay display or camera window mutation runs automatically."
