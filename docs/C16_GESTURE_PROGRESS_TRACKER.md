@@ -1,3 +1,15 @@
+## C16-G24.5 — Night City Dock preview and cursor rate-limit text (2026-11-28)
+
+**New branch:** `feature/c16-g24-5-dock-theme-cursor-feedback` (base `feature/c16-g24-4a-mapping-runtime-fixture-fix`). [Source, contract, manual QA](C16-G24-5-dock-cursor-feedback.md).
+
+**Owner G24.4a actual PASS** in log 20261128-053948: G19.3 **27/27**, preview themes **46/46**, G24.3 **43/43**, G24.2 **36/36**, voice **9/9**, G9 **1411/1411**, .NET build successful with existing CS0649, desktop smoke **940/0**. Native overlay and new G24.5 theme were not in that log.
+
+**New implementation:** third `night_city_dock` preview theme for camera ON (magenta/cyan Dock HUD); custom near-cursor text (default `Cooldown`, editable, ON/OFF), four bounded font themes and AUTO/top/bottom/left/right with fallback. Renderer remains local and does not affect HIDE/OFF gesture input. The Capri-owned click-through HUD only reacts to verified **TRUE_RATE_DENIAL**, not generic `mapped_cooldown` or simply full quota. It follows cursor read-only, times out, and closes on Stop/F12. Saved old settings remain valid and migrate in memory without losing Mic/mapping preferences.
+
+**After-code owner QA PENDING:** new themes **49/49**, full curated **1414/1414**, build, desktop smoke **952/952**, real Night City Dock/overlay/edge/focus/ON-OFF/camera HIDE-OFF, G24 keyboard/mic and F12 checks. Exact command `powershell -ExecutionPolicy Bypass -File .\scripts\g24_5_windows_acceptance.ps1` on new branch. No stable checkpoint or main merge. G25 QA/Checkpoint remains final next milestone.
+
+---
+
 ## C16-G24.4a — Mapping runtime synthetic fixture / Windows failure follow-up (2026-11-28)
 
 **Branch:** `feature/c16-g24-4a-mapping-runtime-fixture-fix`, based on `feature/c16-g24-4-preview-night-city-modern-black`. [QA failure diagnosis and retest commands](C16-G24-4a-g193-mapping-runtime-regression-fix.md).
