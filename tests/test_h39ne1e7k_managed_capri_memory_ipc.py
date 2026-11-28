@@ -168,7 +168,6 @@ class CapriMemoryOwnedIpcTests(unittest.TestCase):
         def on_memory(ident, data):
             self.engine.events.put(("capri_memory_request",
                                     (ident, data, feed)))
-            feed._closed = True  # suppress EOF notice without worker threads
 
         feed.bind_capri_memory_callback(on_memory)
         with contextlib.redirect_stdout(io.StringIO()):
