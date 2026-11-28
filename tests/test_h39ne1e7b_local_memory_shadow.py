@@ -234,6 +234,14 @@ class LocalMemoryShadowTests(unittest.TestCase):
         self.assertEqual(counts["false_proposals"], 1)
         self.assertEqual(counts["missed_proposals"], 1)
         self.assertEqual(counts["supported_proposals"], 1)
+        self.assertEqual(counts["wrong_category"], 0)
+
+    def test_wrong_category_is_reported_even_with_exact_evidence(self):
+        counts = summarize([
+            ("activity", ShadowVerdict("untrusted_proposal", "project", "SQL")),
+        ])
+        self.assertEqual(counts["wrong_category"], 1)
+        self.assertEqual(counts["missed_proposals"], 1)
 
     def test_fixture_is_fixed_and_has_negative_controls(self):
         names = [case[0] for case in CASES]
