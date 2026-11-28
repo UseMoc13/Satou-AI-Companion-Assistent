@@ -5782,6 +5782,17 @@ try
            !(g246Horns with { AutoRearmMaxRepeats = 0 }).Valid &&
            !(g246Horns with { AutoRearmMaxRepeats = 6 }).Valid,
         "G24.6 auto repeat ceiling strictly limited to 1-5 extra actions");
+    Verify(!CapriGesturePoseMapping.CanAutoRearm(
+               "left_hold", true, true, false, true) &&
+           CapriGesturePoseMapping.CanAutoRearm(
+               "left_hold", true, false, false, true) &&
+           CapriGesturePoseMapping.CanAutoRearm(
+               "right_hold", true, false, false, true) &&
+           !CapriGesturePoseMapping.CanAutoRearm(
+               "left_hold", true, false, true, true) &&
+           !CapriGesturePoseMapping.CanAutoRearm(
+               "drag", true, true, false, true),
+        "G24.6a screenshot: Left Hold + Move cursor ON disables Auto Rearm; OFF enables it");
     Verify(!(g246Horns with { TriggerEnabled = true }).Valid &&
            !(g246Horns with { HoldEnabled = false }).Valid &&
            !(g246Horns with { MoveCursor = true }).Valid &&
