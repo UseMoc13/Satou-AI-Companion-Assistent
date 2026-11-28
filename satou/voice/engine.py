@@ -1691,6 +1691,18 @@ class VoiceEngine:
         if session.active:
             feed.publish_groq_control_result(ident, active=True, reason="enabled")
             return
+        # The user may have just saved their masked key/route in Settings.
+        # Only the Python owner reads .env (no secret-bearing IPC packets).
+        from satou.core.desktop_cloud_config_h39ne1b2 import (
+            refresh_groq_owner_settings,
+        )
+        try:
+            self.settings = refresh_groq_owner_settings(
+                self.settings, self.assistant)
+        except (ValueError, OSError):
+            feed.publish_groq_control_result(
+                ident, active=False, reason="not_configured")
+            return
         from satou.core.groq_desktop_preflight_h39ne1 import (
             GroqDesktopSnapshot, evaluate_groq_desktop_preflight,
         )
