@@ -73,7 +73,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\g23_4b_windows_acceptance.ps1
 ```
 
 Targets (NOT yet owner-verified):
-- G23.4b: 24/24 new synthetic cases.
+- G23.4b: 26/26 new synthetic cases.
 - G23.4a: 21/21 unchanged tests.
 - G23.4: 12/12 unchanged tests.
 - G9: 1286/1286 existing offline gesture regression, camera OFF.
