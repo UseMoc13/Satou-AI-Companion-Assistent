@@ -188,18 +188,20 @@ class _Win32WindowGuard:
             hwnd = self._preview_hwnd()
             if not hwnd or not self.api:
                 return False
-            ctypes.set_last_error(0)
+            reset_error = getattr(ctypes, "set_last_error", lambda _: None)
+            last_error = getattr(ctypes, "get_last_error", lambda: 0)
+            reset_error(0)
             style = self.api.GetWindowLongW(hwnd, -16)  # GWL_STYLE
-            if style == 0 and ctypes.get_last_error() != 0:
+            if style == 0 and last_error() != 0:
                 return False
             if not (style & 0x00C00000):  # WS_CAPTION
                 return self._original_style is not None
             # Keep WS_THICKFRAME for ordinary edge-resizing; do not
             # remove TopMost/permission or alter any parent Capri HWND.
             new_style = style & ~0x00C00000
-            ctypes.set_last_error(0)
+            reset_error(0)
             previous = self.api.SetWindowLongW(hwnd, -16, new_style)
-            if previous == 0 and ctypes.get_last_error() != 0:
+            if previous == 0 and last_error() != 0:
                 return False
             # SWP_FRAMECHANGED | NOSIZE | NOMOVE | NOZORDER | NOACTIVATE.
             if not self.api.SetWindowPos(
