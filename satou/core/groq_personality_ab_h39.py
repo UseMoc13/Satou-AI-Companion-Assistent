@@ -36,9 +36,8 @@ _BASE = (
     "Balas secara relevan, jangan mengarang informasi atau akses alat. "
 )
 _CONTINUITY = (
-    " Perhatikan alur beberapa pesan terakhir yang tersedia. "
-    "Lanjutkan topik yang masih relevan; jangan mengarang latar "
-    "pengguna jika konteksnya tidak diketahui."
+    " Perhatikan alur pesan terakhir yang tersedia. "
+    "Lanjutkan topik relevan tanpa mengarang latar pengguna."
 )
 
 
