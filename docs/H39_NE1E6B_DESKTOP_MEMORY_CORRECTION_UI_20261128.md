@@ -14,7 +14,7 @@ From the owner Windows QA in `Pasted text(20261128-161715).txt`:
 - Entire Python **5,236 tests, 6 skipped, OK**.
 - .NET desktop build **succeeded** with one unrelated warning `CS0649` (`SettingsForm.receiveFacts` was never assigned).
 
-Expected regression targets after adding NE1E.6B's 30 Python tests, if the rest of the repo is unchanged: **H39 813 tests (1 skipped)**, **all Python 5,266 tests (6 skipped)**. This milestone's targets are not yet verified in Windows.
+Expected regression targets after adding NE1E.6B's 32 Python tests, if the rest of the repo is unchanged: **H39 815 tests (1 skipped)**, **all Python 5,268 tests (6 skipped)**. This milestone's targets are not yet verified in Windows.
 
 ## Implementation scope
 
@@ -26,12 +26,13 @@ This is a local UI continuation of NE1E.6A. In Settings → **Memory Library**, 
 4. If the actual records remain byte-for-byte identical to the reviewed snapshots, the owner process appends a decision receipt through NE1E.6A's ledger. No source row changes.
 5. Load bounded append-only correction history and select a currently active confirmation for a separate, newly challenged revocation.
 
-Settings UI never opens SQLite or creates a second voice/cloud pipeline; all requests go to the existing managed avatar→`VisualVoiceFeed`→`VoiceEngine` owner loop. The reader only parses and enqueues and does not authorize anything. The owner rechecks strict packet schema, current character, voice idle, no live workers and matching registered child feed. On character switch, close/quit or invalid challenge, pending approval is invalidated; pending approval is also lost on process restart and expires even if the window cannot send Cancel.
+Settings UI never opens SQLite or creates a second voice/cloud pipeline; all requests go to the existing managed avatar→`VisualVoiceFeed`→`VoiceEngine` owner loop. The reader only parses and enqueues and does not authorize anything. The owner rechecks strict packet schema, current character, voice idle, no live workers and matching registered child feed. On voice/chat/tool interruption, character switch, close/quit or invalid challenge, pending approval is invalidated; pending approval is also lost on process restart and expires even if the window cannot send Cancel.
 
 - **No automatic memory supremacy**: confirmation does NOT change retrieval, direct recall, prompts, or answer content.
 - No cloud/Groq/Ollama, screen, camera, operating system tool or model API calls. No model/voice/gesture command route creates a correction request.
 - Only specifically user-owned legacy facts and shared curated records are eligible; character experiences are not replaceable. Complete proper-name matching and NE1E.3a status conflict constraints are still enforced.
 - IPC results containing actual memory text are sent ONLY to the managed local desktop over inherited local stdio; no raw text or receipt is written to general diagnostics logs. Since the SQLite file and local process are not encrypted, do not treat this as protection from other local processes or administrators.
+- Duplicate JSON fields are rejected, including in nested request payloads.
 - The user's manually confirmed `CONFIRM` / `REVOKE` string is a meaningful UI barrier, **not cryptographic OS/user attestation**. Another local process controlling the desktop child or Python process could attempt forgery; do not expose this protocol remotely or grant it to a model.
 - Source hashes bind source values and metadata, but cannot detect ABA edit→revert to exact old fields. True per-row monotonic revision counters, code signing and OS-backed provenance are separate future milestones.
 - The button text must not claim that a decision changes facts. This is intentionally a *review and audit* workflow only.
@@ -39,7 +40,7 @@ Settings UI never opens SQLite or creates a second voice/cloud pipeline; all req
 ## Added and updated files
 
 - New `satou/memory/desktop_correction_h39ne1e6b.py`: strict closed-schema message validation, bounded list, one-shot token/TTL/session, confirm and revoke ledger operations.
-- New `tests/test_h39ne1e6b_desktop_correction_ui.py`: 30 synthetic tests for scope, exact preview, token replay, wrong or expired challenge, source modification, history and rollback.
+- New `tests/test_h39ne1e6b_desktop_correction_ui.py`: 32 synthetic tests for scope, exact preview, token replay, wrong or expired challenge, source modification, history and rollback.
 - Updated `satou/desktop_bridge/voice_feed.py`: new correction callback, validated ingress and compact local result.
 - Updated `satou/cli.py`: wire only the managed voice owner event queue.
 - Updated `satou/voice/engine.py`: idle-only owner handling and invalidation on character switch or quit.
