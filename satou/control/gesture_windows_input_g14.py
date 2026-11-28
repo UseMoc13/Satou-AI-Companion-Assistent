@@ -115,6 +115,38 @@ class GestureWindowsCursor(FingerWindowsCursor):
         except (OSError, TypeError, ValueError, AttributeError):
             return None
 
+    def clip_status(self) -> str:
+        """Read ONLY whether Windows currently confines the OS cursor.
+
+        Never calls ClipCursor (which would change another app's ownership).
+        No rectangle, window name, position or monitor layout leaves this
+        method; even an unavailable native query produces a fixed label.
+        """
+        try:
+            from satou.control.gesture_handoff_diagnostics_g233z import (
+                classify_clip_rect,
+            )
+            self._api.GetClipCursor.argtypes = [ctypes.POINTER(wintypes.RECT)]
+            self._api.GetClipCursor.restype = wintypes.BOOL
+            clip = wintypes.RECT()
+            if not self._api.GetClipCursor(ctypes.byref(clip)):
+                return "unknown"
+            # SM_X/YVIRTUALSCREEN = 76/77; CX/CYVIRTUALSCREEN = 78/79.
+            virtual_left = int(self._api.GetSystemMetrics(76))
+            virtual_top = int(self._api.GetSystemMetrics(77))
+            virtual_width = int(self._api.GetSystemMetrics(78))
+            virtual_height = int(self._api.GetSystemMetrics(79))
+            if virtual_width < 1 or virtual_height < 1:
+                return "unknown"
+            return classify_clip_rect(
+                (int(clip.left), int(clip.top),
+                 int(clip.right), int(clip.bottom)),
+                (virtual_left, virtual_top, virtual_left + virtual_width,
+                 virtual_top + virtual_height))
+        except (AttributeError, OSError, TypeError, ValueError,
+                OverflowError):
+            return "unknown"
+
     def primary_screen_center(self) -> tuple[int, int]:
         """Center of primary display, not center of combined monitors.
 
