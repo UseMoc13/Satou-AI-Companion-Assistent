@@ -77,6 +77,8 @@ class TemporalShadowQualityTests(unittest.TestCase):
             ("Orion East", "Orion West"),
             ("Atlas Beta", "Atlas Gamma"),
             ("Nebula One", "Nebula Two"),
+            ("Orion A", "Orion B"),
+            ("Orion AI", "Orion UI"),
         )
         for first, second in project_pairs:
             for left, right in ((first, second), (second, first)):
