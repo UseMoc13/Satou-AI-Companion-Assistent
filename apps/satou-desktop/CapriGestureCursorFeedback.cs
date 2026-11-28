@@ -15,18 +15,21 @@ internal sealed class CapriGestureCursorFeedback : Form
     private const int WsExToolWindow = 0x80;
     private const int WsExNoActivate = 0x08000000;
     private readonly System.Windows.Forms.Timer pulse;
-    private readonly string displayText;
+    private string displayText;
+    private readonly CapriGesturePreferences labels;
     private readonly string placement;
     private readonly Color accent;
     private readonly Color panel;
     private readonly Color textColor;
     private long visibleUntil;
+    private long ratePriorityUntil;
     private bool disposed;
 
     internal CapriGestureCursorFeedback(CapriGesturePreferences preferences)
     {
         if (preferences is null || !preferences.Valid)
             throw new ArgumentException("Invalid local display settings.", nameof(preferences));
+        labels = preferences;
         displayText = preferences.CursorFeedbackText;
         placement = preferences.CursorFeedbackPosition;
         string theme = preferences.CursorFeedbackFontTheme;
@@ -43,7 +46,7 @@ internal sealed class CapriGestureCursorFeedback : Form
             _ => "Bahnschrift"
         };
         Font = new Font(family, 10.0f, FontStyle.Bold, GraphicsUnit.Point);
-        Text = "Capri Gesture Rate Hint";
+        Text = "Capri Gesture State Hint";
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
@@ -83,15 +86,17 @@ internal sealed class CapriGestureCursorFeedback : Form
 
     // UI-only preview. The caller must be a real local Settings click.
     // No simulated rate event enters the gesture gate or rate counters.
-    internal static bool ShowVisualTest(CapriGesturePreferences preferences)
+    internal static bool ShowVisualTest(
+        CapriGesturePreferences preferences, string state = "cooldown")
     {
         if (preferences is null || !preferences.Valid ||
-            !preferences.CursorFeedbackEnabled)
+            !preferences.CursorFeedbackEnabled ||
+            TextForState(preferences, state) is null)
             return false;
         try {
             var hint = new CapriGestureCursorFeedback(preferences);
             _ = hint.Handle;  // constructed on the WinForms UI thread
-            hint.NotifyRateLimit();
+            hint.NotifyState(state);
             var cleanup = new System.Windows.Forms.Timer { Interval = 2300 };
             cleanup.Tick += (_, _) => {
                 cleanup.Stop();
@@ -107,19 +112,56 @@ internal sealed class CapriGestureCursorFeedback : Form
         }
     }
 
-    // Called by stdout watcher; always marshal paint to the GUI thread.
-    internal void NotifyRateLimit()
+    // Exact fixed vocabulary only. Never paint raw untrusted stdout.
+    // CLEAR hides a stale waiting label as soon as an action/move resumes.
+    internal static string? TextForState(
+        CapriGesturePreferences preferences, string state) => state switch {
+            "rearm" => preferences.CursorFeedbackRearmText,
+            "hold" => preferences.CursorFeedbackHoldText,
+            "cooldown" => preferences.CursorFeedbackText,
+            "rate" => preferences.CursorFeedbackRateText,
+            "handoff" => preferences.CursorFeedbackHandoffText,
+            _ => null
+        };
+
+    internal void NotifyRateLimit() => NotifyState("rate");
+
+    internal void NotifyState(string state)
     {
-        if (disposed || IsDisposed || !IsHandleCreated) return;
+        if (disposed || IsDisposed || !IsHandleCreated ||
+            (state != "clear" && TextForState(labels, state) is null))
+            return;
         try {
             BeginInvoke(new Action(() => {
                 if (disposed || IsDisposed) return;
-                visibleUntil = Environment.TickCount64 + 1800;
+                long now = Environment.TickCount64;
+                if (state == "clear") {
+                    // Keep a genuine rate denial visible briefly, even if
+                    // the next frame returns 'rearm'.
+                    if (now >= ratePriorityUntil) {
+                        pulse.Stop();
+                        visibleUntil = 0;
+                        Hide();
+                    }
+                    return;
+                }
+                if (state != "rate" && now < ratePriorityUntil)
+                    return;
+                string next = TextForState(labels, state)!;
+                if (!string.Equals(displayText, next, StringComparison.Ordinal)) {
+                    displayText = next;
+                    Size = new Size(Math.Clamp(
+                        TextRenderer.MeasureText(displayText, Font).Width + 25,
+                        80, 320), 33);
+                    Invalidate();
+                }
+                visibleUntil = now + (state == "rate" ? 1800 : 1100);
+                ratePriorityUntil = state == "rate" ? visibleUntil : 0;
                 OnPulse();
                 if (!pulse.Enabled) pulse.Start();
             }));
         }
-        catch (InvalidOperationException) { /* includes disposed form */ }
+        catch (InvalidOperationException) { /* GUI shutting down */ }
     }
 
     internal void RequestHide()
@@ -130,6 +172,7 @@ internal sealed class CapriGestureCursorFeedback : Form
                 if (disposed || IsDisposed) return;
                 pulse.Stop();
                 visibleUntil = 0;
+                ratePriorityUntil = 0;
                 Hide();
             }));
         }
