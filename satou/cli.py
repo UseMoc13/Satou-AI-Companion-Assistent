@@ -1222,6 +1222,13 @@ def main():
                             ("gui_chat", (request_id, question, feed))
                         )
                     )
+                    # Only the managed WinForms control can request this
+                    # event; VoiceEngine rechecks real owner-session state.
+                    feed.bind_groq_control_callback(
+                        lambda ident, command, confirmed: engine.events.put(
+                            ("gui_groq_control", (ident, command, confirmed, feed))
+                        )
+                    )
                     # A trusted local GUI button queues the SAME F9 state
                     # machine on VoiceEngine's single owning thread.
                     feed.bind_voice_control_callback(
