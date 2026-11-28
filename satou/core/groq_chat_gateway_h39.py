@@ -390,11 +390,28 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         from satou.providers.groq_chat_h39 import groq_chat
         cloud = groq_chat
     messages = _bounded_messages(ai, text)
+    # 7K: only per-fact user-confirmed Capri manual memory, with an
+    # independent global OFF-by-default .env switch. Satou / tool / chat
+    # histories are NEVER retrieval sources. Never change the user message.
+    from satou.core.capri_approved_context_h39ne1e7k import approved_capri_context
+    memory_note = approved_capri_context(ai)
+    if memory_note and (
+        len(memory_note) > 220 or len(messages[0]["content"]) + 1 +
+        len(memory_note) > 550
+    ):
+        memory_note = ""  # preserve persona and bounded provider contract
+    if memory_note:
+        messages[0]["content"] += "\n" + memory_note
     # Recheck immediately before transport: an OFF/ESC during message
     # composition must not initiate a new cloud request.
     if (not current.active or current.session_epoch != epoch
             or (cancel is not None and cancel.is_set())):
         return "", "cancelled"
+    # A user could revoke a fact while the model request was prepared.
+    # Do not forward a stale share flag. Already-sent requests cannot be
+    # recalled; this is a second local permission check before transport.
+    if memory_note and approved_capri_context(ai) != memory_note:
+        messages = _bounded_messages(ai, text)
     try:
         result = cloud(messages)
         reply = result["answer"]
