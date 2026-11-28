@@ -423,11 +423,12 @@ internal sealed class CapriGestureProcess
                         _ = overlay.Handle; // enables safe GUI-thread BeginInvoke
                         cursorFeedback = overlay;
                     }
-                    catch (Exception e) when (e is ArgumentException or
-                                             InvalidOperationException or
-                                             System.ComponentModel.Win32Exception)
+                    catch (Exception)
                     {
-                        cursorFeedback = null; // optional presentation only
+                        // An OS/font/display error in an OPTIONAL overlay
+                        // must never cancel the consented gesture process.
+                        // Never log private settings, HWNDs or exception text.
+                        cursorFeedback = null;
                     }
                 }
                 activeSessionId = Guid.NewGuid().ToString("N");
