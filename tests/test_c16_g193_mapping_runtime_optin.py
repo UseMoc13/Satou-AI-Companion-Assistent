@@ -300,10 +300,18 @@ class G193FakeInputGateTests(unittest.TestCase):
         fixture = fake.G14MockRuntimeTests()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
+        # G19.3 verifies the mapped-gate selection in a SHOWN camera
+        # session. G24.4 owns the real theme rendering assertions in its
+        # dedicated suite. This old G14 fake has no cv2.resize/rectangle;
+        # an identity renderer preserves the owner-loop/ESC lifecycle
+        # without attributing a preview mock limitation to the input gate.
         with patch(
             "satou.control.gesture_runtime_g14.MappedGestureGate",
             wraps=MappedGestureGate
-        ) as constructor, redirect_stdout(io.StringIO()):
+        ) as constructor, patch(
+            "satou.control.gesture_preview_themes_g244.render_preview",
+            side_effect=lambda _cv2, frame, **_kwargs: frame
+        ) as renderer, redirect_stdout(io.StringIO()):
             result = run_g14(
                 control=fixture.owner, lease=fixture.lease,
                 approved=True, speed="balanced",
@@ -312,6 +320,7 @@ class G193FakeInputGateTests(unittest.TestCase):
                 mp_module=fixture.mp, cursor_factory=lambda: fixture.cursor,
                 clock=Monotonic())
         self.assertEqual(constructor.call_count, 1)
+        self.assertGreater(renderer.call_count, 0)
         self.assertNotEqual(result.reason, "session_runtime_failed")
         self.assertTrue(fixture.cv.capture.released)
 
