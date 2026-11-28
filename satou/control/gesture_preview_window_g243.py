@@ -232,6 +232,13 @@ class _Win32WindowGuard:
                     return False
                 self._last_xy = (x, y)
                 self._topmost = allowed
+            if parents is not None and not no_overlap:
+                # No free corner at all: explicitly keep our preview
+                # below normal Capri windows too, rather than merely
+                # removing its TopMost state. Never alter Capri HWNDs.
+                # HWND_BOTTOM=1, SWP_NOMOVE=0x0002.
+                self.api.SetWindowPos(
+                    hwnd, wintypes.HWND(1), 0, 0, 0, 0, flags | 0x0002)
             return allowed
         except (OSError, AttributeError, TypeError, ValueError):
             return False
