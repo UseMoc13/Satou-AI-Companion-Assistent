@@ -36,6 +36,9 @@ internal sealed record CapriGesturePreferences(
     public string PreviewSize { get; init; } = "medium";
     public string PreviewPosition { get; init; } = "top_right";
     public bool PreviewTopMost { get; init; } = false;
+    // Historical with { PreviewEnabled = false } must still mean OFF.
+    internal string EffectivePreviewMode =>
+        !PreviewEnabled && PreviewMode == "shown" ? "off" : PreviewMode;
 
     internal static readonly string[] PreviewModes = { "shown", "hidden", "off" };
     internal static readonly string[] PreviewSizes = { "tiny", "small", "medium", "large" };
@@ -73,8 +76,6 @@ internal sealed record CapriGesturePreferences(
         PreviewSize is ("tiny" or "small" or "medium" or "large") &&
         PreviewPosition is ("top_left" or "top_right" or
                              "bottom_left" or "bottom_right") &&
-        // Keep the old PreviewEnabled flag consistent for legacy callers.
-        PreviewEnabled == (PreviewMode == "shown") &&
         CursorLandmark is (8 or 6 or 5 or 9) &&
         ActionRateWindowSeconds is (5 or 10 or 15 or 30) &&
         ButtonActionLimit is (6 or 12 or 20 or 30) &&
