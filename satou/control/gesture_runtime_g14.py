@@ -163,7 +163,23 @@ def run_g14(*, control, lease, approved: bool = False,
         MAX_SESSION_MS if tuning is None else
         None if tuning.session_minutes == 0 else
         tuning.session_minutes * 60_000)
-    preview_enabled = tuning is None or tuning.preview_enabled
+    # G24.3: preview is presentation only. Hide/Off NEVER affects
+    # camera capture, MediaPipe inference, mouse/keyboard or F12.
+    preview_mode = (
+        tuning.preview_mode if tuning is not None else "shown")
+    if tuning is not None and not tuning.preview_enabled and preview_mode == "shown":
+        preview_mode = "off"  # legacy G15 PreviewEnabled=False
+    preview_enabled = preview_mode == "shown"
+    from satou.control.gesture_preview_window_g243 import (
+        PreviewWindow, valid_parent_pid,
+    )
+    preview_window = (
+        PreviewWindow(
+            WINDOW_TITLE, preview_mode, tuning.preview_size,
+            tuning.preview_position, tuning.preview_topmost,
+            valid_parent_pid(os.environ.get("SATOU_GESTURE_CAPRI_PID", "")))
+        if tuning is not None else None)
+    preview_attempted = False
     # Explicitly timed G15 sessions use the TIME limit, not the old
     # 120k-frame budget which could stop a 60min session early at high FPS.
     # Unmanaged historical G14 still retains its original hard cap.
@@ -766,6 +782,18 @@ def run_g14(*, control, lease, approved: bool = False,
                                 reason = decision.reason
                                 break
                         runtime_stage = "preview"
+                        # HIDE creates an allocated (SW_HIDE) preview HWND
+                        # exactly once, without imshow/redraw/event pump.
+                        # OFF never creates it. Both keep inference active.
+                        if (preview_mode == "hidden" and
+                                preview_window is not None and
+                                not preview_attempted):
+                            preview_attempted = True
+                            window_created = preview_window.prepare(cv2)
+                            preview_suspended = True
+                            if not window_created and cross_app_enabled:
+                                print("[C16-G243] preview_hidden_fallback_off",
+                                      flush=True)
                         # Minimized OpenCV windows are UI only. Gesture
                         # detection/input never depend on preview visibility.
                         # On Windows, IsIconic checks only our owned title.
@@ -890,8 +918,17 @@ def run_g14(*, control, lease, approved: bool = False,
                                         (12, 190), cv2.FONT_HERSHEY_SIMPLEX,
                                         .42, (225, 135, 50), 1)
                             try:
-                                cv2.imshow(WINDOW_TITLE, flipped)
-                                window_created = True
+                                if preview_window is not None and not preview_attempted:
+                                    preview_attempted = True
+                                    if not preview_window.prepare(cv2):
+                                        preview_suspended = True
+                                if not preview_suspended:
+                                    cv2.imshow(WINDOW_TITLE, flipped)
+                                    window_created = True
+                                    if preview_window is not None:
+                                        # Does not move or promote avatar HWND;
+                                        # parents are read only and never logged.
+                                        preview_window.ensure_layout(ts)
                             except Exception:
                                 if not cross_app_enabled:
                                     raise
@@ -926,7 +963,7 @@ def run_g14(*, control, lease, approved: bool = False,
                         if tuning is not None and (
                                 ts - last_perf_report_ms >= 10_000):
                             last_perf_report_ms = ts
-                            mode = ("hidden" if not preview_enabled
+                            mode = ("hidden" if preview_mode != "shown"
                                     else "minimized" if preview_minimized
                                     else "shown")
                             # Numbers & a fixed enum only; never frame/pose,
@@ -1014,7 +1051,8 @@ def main(argv=None) -> int:
     mapping = None
     capri_mode = bool(args and args[0] in
                       ("--capri-gesture-g15", "--capri-gesture-g20"))
-    if (capri_mode and len(args) in (12, 13, 14, 15, 16, 17, 20, 21, 23)
+    if (capri_mode and len(args) in (
+            12, 13, 14, 15, 16, 17, 20, 21, 23, 27)
             and args[-2] == "--mapping-g193"):
         raw_args = args[:-2]
         # A mapping snapshot can never authorize microphone operation.
@@ -1037,7 +1075,7 @@ def main(argv=None) -> int:
     if tuning is not None:
         duration = ("manual_stop" if tuning.session_minutes == 0 else
                     str(tuning.session_minutes) + "min")
-        preview = ("shown" if tuning.preview_enabled else "hidden")
+        preview = tuning.preview_mode
         print(f"[C16-G194] session duration={duration} preview={preview} "
               "F12=STOP camera_failure=STOP cloud=OFF", flush=True)
     if mapping is not None:
