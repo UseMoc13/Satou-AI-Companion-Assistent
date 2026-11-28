@@ -4583,28 +4583,55 @@ internal sealed class SettingsForm : Form
             "NIGHT CITY / DOCK: panel gelap-magenta bergaya dock Capri " +
             "dengan accent cyan. Ketiga tema mempertahankan skeleton, " +
             "deadzone dan status gesture. Berlaku setelah Stop/Start.", 108));
-        // G24.5: Cursor feedback is local display-only. It is not a
-        // new input action and is shown only on TRUE_RATE_DENIAL.
+        // G24.5b: cosmetic gate-state text, never sends OS input.
         panel.Controls.Add(TextLine(
-            "CURSOR FEEDBACK // RATE LIMIT", 34, true));
+            "CURSOR FEEDBACK // GESTURE STATE", 34, true));
         var cursorFeedbackEnabled = new CheckBox {
-            Text = "Tampilkan teks di dekat kursor saat rate limit",
+            Text = "Tampilkan status gesture di dekat kursor",
             Checked = current.CursorFeedbackEnabled, AutoSize = true,
             BackColor = Surface, ForeColor = Foreground
         };
         panel.Controls.Add(SettingRow("Teks indikator ON / OFF",
-            "Hanya tampil bila percobaan aksi benar-benar ditolak " +
-            "kuota rate. Tidak muncul untuk dwell, rearm atau cooldown " +
-            "pose biasa.", cursorFeedbackEnabled, 103));
+            "Status: Rearm, Hold, Cooldown, Rate Limit dan Handoff. " +
+            "Muncul saat gesture menunggu input; tidak mengambil alih " +
+            "gerakan kursor/klik. Tidak tampil saat input aktif.",
+            cursorFeedbackEnabled, 103));
         var cursorFeedbackText = new TextBox {
             Text = current.CursorFeedbackText, MaxLength = 24,
             Width = 240, BackColor = Surface, ForeColor = Foreground,
             BorderStyle = BorderStyle.FixedSingle
         };
-        panel.Controls.Add(SettingRow("Teks custom (default Cooldown)",
-            "Isi 1-24 huruf/angka/spasi atau tanda - _ . ! ?. " +
-            "Hanya label visual, bukan perintah atau gesture baru.",
-            cursorFeedbackText, 96));
+        panel.Controls.Add(SettingRow("Teks status · Cooldown",
+            "Jeda antar-aksi (bukan kuota rate). Bisa custom 1–24 " +
+            "karakter. Pengaturan lama Cooldown tetap dipertahankan.",
+            cursorFeedbackText, 88));
+        TextBox StateText(string text) => new() {
+            Text = text, MaxLength = 24, Width = 240,
+            BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+        var rearmText = StateText(current.CursorFeedbackRearmText);
+        var holdText = StateText(current.CursorFeedbackHoldText);
+        var rateText = StateText(current.CursorFeedbackRateText);
+        var handoffText = StateText(current.CursorFeedbackHandoffText);
+        panel.Controls.Add(SettingRow("Teks status · Rearm",
+            "Horns atau aksi lain belum boleh dipicu ulang. " +
+            "Kembali ke pose rearm pilihan selama 150 ms.",
+            rearmText, 86));
+        panel.Controls.Add(SettingRow("Teks status · Hold / Dwell",
+            "Pose/gerakan masih dalam waktu tunggu stabil.",
+            holdText, 82));
+        panel.Controls.Add(SettingRow("Teks status · Rate Limit",
+            "Kuota benar-benar menolak percobaan input baru.",
+            rateText, 82));
+        panel.Controls.Add(SettingRow("Teks status · Handoff",
+            "Gesture ditahan karena pengguna menggerakkan mouse fisik " +
+            "atau Windows menolak output. Perlu rearm.",
+            handoffText, 88));
+        panel.Controls.Add(TextLine(
+            "Semua teks boleh diubah (1–24 karakter: huruf, angka, " +
+            "spasi, tanda - _ . ! ?). Warna/font dan arah berlaku " +
+            "untuk seluruh status; kamera dan limit tidak berubah.", 78));
         var cursorFeedbackFonts = CapriGesturePreferences.CursorFeedbackFonts;
         var cursorFeedbackFont = MakeChoice(new[] {
             "Night City · Bahnschrift / neon magenta",
@@ -4630,13 +4657,35 @@ internal sealed class SettingsForm : Form
             "Prioritas posisi awal. Auto berpindah ke sisi lain ketika " +
             "mendekati tepi monitor (termasuk multi-monitor).",
             cursorFeedbackPosition, 97));
+        var cursorFeedbackStates = new[] {
+            "cooldown", "rearm", "hold", "rate", "handoff"
+        };
+        var cursorFeedbackState = MakeChoice(new[] {
+            "Cooldown · jeda antar-aksi", "Rearm · aksi belum siap",
+            "Hold · pose menunggu stabil",
+            "Rate Limit · kuota benar-benar habis",
+            "Handoff · kursor sementara diambil alih"
+        }, 0);
+        panel.Controls.Add(SettingRow("Status contoh untuk preview",
+            "Pilih kondisi lalu TEST untuk melihat label di kursor. " +
+            "Tidak mengubah status gate asli.", cursorFeedbackState, 88));
         var cursorFeedbackSample = TextLine(
-            "PREVIEW: " + current.CursorFeedbackText + "  /  pos AUTO", 42, true);
+            "PREVIEW: " + current.CursorFeedbackText, 42, true);
         cursorFeedbackSample.ForeColor = Accent;
-        cursorFeedbackText.TextChanged += (_, _) =>
+        void RefreshSample()
+        {
+            string sample = cursorFeedbackState.SelectedIndex switch {
+                1 => rearmText.Text, 2 => holdText.Text,
+                3 => rateText.Text, 4 => handoffText.Text,
+                _ => cursorFeedbackText.Text
+            };
             cursorFeedbackSample.Text = "PREVIEW: " +
-                (cursorFeedbackText.Text.Length == 0
-                    ? "(kosong)" : cursorFeedbackText.Text);
+                (sample.Length == 0 ? "(kosong)" : sample);
+        }
+        foreach (var box in new[] { cursorFeedbackText, rearmText,
+                                    holdText, rateText, handoffText })
+            box.TextChanged += (_, _) => RefreshSample();
+        cursorFeedbackState.SelectedIndexChanged += (_, _) => RefreshSample();
         panel.Controls.Add(cursorFeedbackSample);
         var testCursorHint = new Button {
             Text = "TEST TEXT DI KURSOR · VISUAL SAJA",
@@ -4650,6 +4699,10 @@ internal sealed class SettingsForm : Form
             var draft = current with {
                 CursorFeedbackEnabled = cursorFeedbackEnabled.Checked,
                 CursorFeedbackText = cursorFeedbackText.Text.Trim(),
+                CursorFeedbackRearmText = rearmText.Text.Trim(),
+                CursorFeedbackHoldText = holdText.Text.Trim(),
+                CursorFeedbackRateText = rateText.Text.Trim(),
+                CursorFeedbackHandoffText = handoffText.Text.Trim(),
                 CursorFeedbackFontTheme = cursorFeedbackFonts[Math.Clamp(
                     cursorFeedbackFont.SelectedIndex, 0,
                     cursorFeedbackFonts.Length - 1)],
@@ -4657,17 +4710,19 @@ internal sealed class SettingsForm : Form
                     cursorFeedbackPosition.SelectedIndex, 0,
                     cursorFeedbackPositions.Length - 1)]
             };
-            if (CapriGestureCursorFeedback.ShowVisualTest(draft))
+            if (CapriGestureCursorFeedback.ShowVisualTest(
+                    draft, cursorFeedbackStates[Math.Clamp(
+                        cursorFeedbackState.SelectedIndex, 0,
+                        cursorFeedbackStates.Length - 1)]))
                 cursorFeedbackSample.Text =
-                    "PREVIEW VISUAL: indikator tampil tanpa event rate.";
+                    "PREVIEW VISUAL: contoh status tampil, tanpa input gesture.";
             else
                 cursorFeedbackSample.Text =
                     "Preview tidak tersedia: aktifkan ON dan cek teks 1-24 karakter.";
         };
         panel.Controls.Add(SettingRow("Uji visual label",
-            "Tampilkan label di dekat kursor selama 1,8 detik TANPA " +
-            "kamera, gesture, atau menghabiskan rate limit. Bukan " +
-            "bukti TRUE_RATE_DENIAL saat sesi berlangsung.",
+            "Uji label pilihan tanpa kamera, gesture atau menghabiskan " +
+            "kuota. Ini hanya contoh visual, bukan bukti aksi ditolak.",
             testCursorHint, 106));
         panel.Controls.Add(TextLine(
             "Overlay tidak bisa diklik, tidak merebut fokus atau " +
@@ -4791,6 +4846,10 @@ internal sealed class SettingsForm : Form
                 previewTheme.SelectedIndex, 0, previewThemeIds.Length - 1)],
             CursorFeedbackEnabled = cursorFeedbackEnabled.Checked,
             CursorFeedbackText = cursorFeedbackText.Text.Trim(),
+            CursorFeedbackRearmText = rearmText.Text.Trim(),
+            CursorFeedbackHoldText = holdText.Text.Trim(),
+            CursorFeedbackRateText = rateText.Text.Trim(),
+            CursorFeedbackHandoffText = handoffText.Text.Trim(),
             CursorFeedbackFontTheme = cursorFeedbackFonts[Math.Clamp(
                 cursorFeedbackFont.SelectedIndex, 0,
                 cursorFeedbackFonts.Length - 1)],
