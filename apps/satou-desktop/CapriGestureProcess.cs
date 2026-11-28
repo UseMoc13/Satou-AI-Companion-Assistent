@@ -648,7 +648,7 @@ internal sealed class CapriGestureProcess
                 {
                     var match = System.Text.RegularExpressions.Regex.Match(
                         line[gatePrefix.Length..],
-                        @"\Apose=([a-z_]{3,24}|NEUTRAL|MOVE|SCROLL|LEFT_CLICK|RIGHT_CLICK) mode=(off|move|click|scroll|hold|drag|none|nav|pause|legacy) gate=(no_hand|neutral|disabled|tracking|rearm|handoff|blocked|moving|rate|dwell|action|other) ready=([01]) rearm=([01]) moves=([0-9]{1,7})\z");
+                        @"\Apose=([a-z_]{3,24}|NEUTRAL|MOVE|SCROLL|LEFT_CLICK|RIGHT_CLICK) mode=(off|move|click|scroll|hold|drag|none|nav|pause|legacy|local) gate=(no_hand|neutral|disabled|tracking|rearm|handoff|blocked|moving|rate|dwell|action|other|local) ready=([01]) rearm=([01]) moves=([0-9]{1,7})\z");
                     if (match.Success &&
                         (CapriGestureMappingPreferences.PoseIds.Contains(
                              match.Groups[1].Value, StringComparer.Ordinal) ||
