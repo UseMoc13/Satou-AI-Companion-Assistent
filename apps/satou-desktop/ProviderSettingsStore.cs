@@ -85,12 +85,33 @@ internal static class ProviderSettingsStore
         return "legacy";
     }
 
+    internal static string SearchProvider(string? root)
+    {
+        try
+        {
+            foreach (string line in SafeRead(root) ?? new List<string>())
+            {
+                if (!line.StartsWith("SATOU_SEARCH_PROVIDER=", StringComparison.Ordinal))
+                    continue;
+                var value = line["SATOU_SEARCH_PROVIDER=".Length..].Trim();
+                if (value is "tavily" or "serpapi" or "google_legacy" or "brave")
+                    return value;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                   or ArgumentException) { }
+        return "serpapi";
+    }
+
     internal static bool TrySave(string? root, string route,
         IReadOnlyDictionary<string, string> replacements,
-        IReadOnlyCollection<string> removals, out string message)
+        IReadOnlyCollection<string> removals, out string message,
+        string searchProvider = "")
     {
         message = "Tidak dapat menyimpan pengaturan provider.";
         if (route is not ("legacy" or "local" or "cloud" or "auto") ||
+            (searchProvider != "" &&
+             searchProvider is not ("tavily" or "serpapi" or "google_legacy" or "brave")) ||
             replacements.Keys.Any(key => !Secrets.Contains(key)) ||
             removals.Any(key => !Secrets.Contains(key)) ||
             removals.Any(replacements.ContainsKey))
@@ -115,6 +136,10 @@ internal static class ProviderSettingsStore
             if (route != "legacy")
                 updates["SATOU_GROQ_CHAT_ENABLED"] =
                     route is "cloud" or "auto" ? "true" : "false";
+            // Search is independent from cloud-chat routing. Existing tool
+            // and per-query authorization must still be granted separately.
+            if (searchProvider != "")
+                updates["SATOU_SEARCH_PROVIDER"] = searchProvider;
             foreach (var (key, value) in replacements) updates[key] = value;
             foreach (var key in removals) updates[key] = "";
 
