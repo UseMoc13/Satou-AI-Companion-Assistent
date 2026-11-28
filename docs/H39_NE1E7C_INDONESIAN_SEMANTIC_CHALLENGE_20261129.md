@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: feature/h39-ne1e7c-indonesian-semantic-challenge
 Base: feature/h39-ne1e7b2-source-bound-shadow
-Status: CODE / SYNTHETIC QA FIXTURES COMMITTED; OWNER WINDOWS QA PENDING
+Status: OWNER WINDOWS AUTOMATED QA PASSED (Pasted text(20261128-175349).txt); LOCAL QWEN 7C SAFETY CHALLENGE FAILED ON AMBIGUOUS INPUTS
 
 ## Accepted predecessor checkpoint (real owner Windows QA)
 
@@ -17,6 +17,15 @@ The owner's file Pasted text(20261128-174026).txt shows:
 - LIVE LOCAL Qwen V2: **6/6 strict_correct**, 0 wrong subject, 0 wrong category, 0 missed, and 0 false positives among 10 negative cases. Critically, all ten negatives were rejected *before reaching the model*. Therefore this does not prove Qwen can reject misleading yet technically eligible user statements.
 
 V2 is encouraging but six simple model-tested examples are not a sufficient safety or accuracy sample for automatic management of private memory.
+
+## Actual Windows acceptance and local Qwen results (owner log)
+
+- 7C focused **35/35 OK**; H39 **934 OK (1 skipped)**; full Python **5,387 OK (6 skipped)**; .NET build succeeded, one existing CS0649 warning.
+- Offline corpus **60 synthetic cases: 25 positive, 35 negative; 42 eligible, 18 preflight blocked**.
+- LIVE LOCAL ambiguous_neg: **12/17 false_positive**, **5/17 correct_negative**, 3 real model abstentions, 2 unsupported subjects. No preflight blocked; these 17 were model-exposed. This is a serious safety gap.
+- LIVE LOCAL complex_pos: **5/11 strict_correct**, 2 category-right but wrong-subject, 4 unsupported subjects.
+- No simple_pos 14-case LIVE test is present in this log. Do not infer a result for that group.
+- H39-NE1E.7D semantic review gate is a separate shadow-only policy experiment prompted by these results. It does not patch active memory writes and must not be described as improved Qwen accuracy.
 
 ## What milestone 7C adds
 
