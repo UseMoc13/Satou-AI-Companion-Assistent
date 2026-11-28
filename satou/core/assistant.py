@@ -732,7 +732,30 @@ class Assistant:
             return [], self._history_for(backend), "", False
         context = self._memory_context(prompt)
         context += self._structured_context(prompt, backend)
-        return context, self._history_for(backend), self._dialogue_guidance(backend), False
+        history = self._history_for(backend)
+        self._observe_memory_shadow(prompt, context, history)
+        return context, history, self._dialogue_guidance(backend), False
+
+    def _observe_memory_shadow(self, prompt, context, history):
+        """Optional local-only diagnostics; cannot alter model messages.
+
+        Inspect only the snippets *already selected* by the existing local
+        retrievers, and never read SQLite, cloud data or perception tables.
+        Last report contains aggregate counters only (no raw user text).
+        """
+        if (getattr(self.settings, "memory_shadow_enabled", False) is not True
+                or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
+            return
+        try:
+            from satou.memory.evidence_shadow_h39ne1e import inspect_local_memory
+            report = inspect_local_memory(prompt, context, history)
+            self._memory_shadow_last = report
+            if getattr(self.settings, "profile", False):
+                print(report.safe_log())
+        except (ValueError, TypeError, OverflowError, RecursionError):
+            # Optional observability must not break an otherwise valid reply.
+            if getattr(self.settings, "profile", False):
+                print("[H39-NE1E.1] memory shadow skipped (invalid diagnostics)")
 
     def _identity_reply(self, prompt):
         from satou.core.character_session import identity_reply
