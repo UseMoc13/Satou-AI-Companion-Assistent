@@ -200,11 +200,15 @@ def run_g14(*, control, lease, approved: bool = False,
     # G23.3z is passive diagnosis, sampled only at true native handoff
     # events. It never changes the mouse gate or emits cursor coordinates.
     last_handoff_diagnostic_at = -1.0
+    last_handoff_diagnostic_kind = None
 
     def report_handoff_diagnostic(kind, cursor, gate):
-        nonlocal last_handoff_diagnostic_at
+        nonlocal last_handoff_diagnostic_at, last_handoff_diagnostic_kind
         moment = clock()
-        if (last_handoff_diagnostic_at >= 0 and
+        # Repeated identical events are throttled, but the NEXT distinct
+        # cause is shown immediately even if it follows within 800ms.
+        if (kind == last_handoff_diagnostic_kind and
+                last_handoff_diagnostic_at >= 0 and
                 moment - last_handoff_diagnostic_at < 0.8):
             return
         from satou.control.gesture_handoff_diagnostic_g233z import (
@@ -213,6 +217,7 @@ def run_g14(*, control, lease, approved: bool = False,
         origin = gate.expected if gate is not None else None
         print(handoff_pulse(kind, cursor, origin), flush=True)
         last_handoff_diagnostic_at = moment
+        last_handoff_diagnostic_kind = kind
 
     try:
         _abort_requested(stop_requested)
