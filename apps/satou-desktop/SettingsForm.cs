@@ -13,9 +13,10 @@ using System.Text.Json;
 namespace Satou.Desktop;
 
 /// <summary>
-/// Local visual/runtime settings. Explicit, validated non-secret environment
-/// controls; all privileged tool, screen and cloud permission gates stay outside
-/// this UI. Changes to runtime settings require a restart of the Python core.
+/// Local visual/runtime settings. Credentials are masked and saved only
+/// in the owner's ignored .env; a separate consented Settings action asks the
+/// authoritative Python voice loop to change Capri chat route. Tool/screen
+/// permissions cannot be granted from this UI.
 /// </summary>
 internal sealed class SettingsForm : Form
 {
@@ -562,11 +563,11 @@ internal sealed class SettingsForm : Form
         AddPage(BuildChat());
         AddPage(BuildFields("AI Models",
             "Model lokal · override",
-            "Pengaturan model lokal non-rahasia. Capri cloud/Groq dikonfigurasi terpisah; panel ini tidak mengganti provider atau API key.",
+            "Pilih Local (Qwen) atau Cloud (Groq) untuk chat teks Capri, masukkan API key tersensor, dan ubah override model lokal di bagian bawah.",
             new[] {
                 ("SATOU_MODEL_CHAT", "Model chat bersama", "Dipakai saat preset tidak memilih model sendiri.", Array.Empty<string>()),
                 ("SATOU_MODEL_CHAT_SATOU", "Model chat Satou", "Kosongkan untuk memakai model chat bersama.", Array.Empty<string>()),
-                ("SATOU_MODEL_CHAT_CAPRI", "Fallback lokal Capri", "Companion memakai Groq cloud; pengaturan ini hanya override fallback lokal, bukan provider cloud.", Array.Empty<string>()),
+                ("SATOU_MODEL_CHAT_CAPRI", "Model lokal Capri (legacy)", "Override untuk mode legacy lokal. Local Qwen pada pemilih di atas memakai gateway Qwen3.5 4B.", Array.Empty<string>()),
                 ("SATOU_MODEL_FAST", "Fast model", "Model ringan untuk tugas sederhana.", Array.Empty<string>()),
                 ("SATOU_MODEL_VISION", "Vision model", "Model visual jika fitur vision diizinkan.", Array.Empty<string>()),
                 ("SATOU_MODEL_EMBED", "Embedding model", "Model embedding lokal.", Array.Empty<string>()),
@@ -5620,9 +5621,9 @@ internal sealed class SettingsForm : Form
 
         panel.Controls.Add(TextLine("Keamanan", 32, true));
         panel.Controls.Add(TextLine(
-            "Izin screenshot, tool execution, cloud dan API key tidak dapat diubah lewat GUI.", 50));
+            "Izin screenshot dan tool execution tetap melalui persetujuan yang terpisah. API key dan model chat Capri diatur melalui Settings > AI Models.", 57));
         panel.Controls.Add(TextLine(
-            "Remap F7/F8/F9 dan setting .env sensitif belum diaktifkan agar voice tetap aman.", 52));
+            "F7/F8/F9 tetap sama. API key disimpan hanya ke .env lokal melalui kolom tersensor; tidak ada izin tool otomatis.", 52));
         return page;
     }
 
