@@ -153,6 +153,10 @@ public sealed class AvatarForm : Form
     private string characterName;
     private string? pendingCharacterSwitch;
     private string? pendingStudioRequest;
+    // H39 Capri Memory IPC: bounded wait, never leave settings permanently
+    // disabled if a managed Python response was dropped.
+    private long pendingCapriMemoryAt = -1;
+    private const int CapriMemoryReplyTimeoutMs = 12000;
     private readonly System.Windows.Forms.Timer characterSwitchWatchdog = new() { Interval = 15000 };
     private readonly string legacyPack;
     private string status = "Preview only";
@@ -886,6 +890,25 @@ public sealed class AvatarForm : Form
 
     private void TickCapriHover()
     {
+        if (pendingCapriMemoryAt >= 0 && pendingStudioRequest is { } waiting &&
+            waiting.StartsWith("caprimem-", StringComparison.Ordinal) &&
+            Environment.TickCount64 - pendingCapriMemoryAt > CapriMemoryReplyTimeoutMs)
+        {
+            pendingStudioRequest = null;
+            pendingCapriMemoryAt = -1;
+            // A timed-out confirmation may already have been processed by the
+            // owner; do not retry it. Ask user to reload authoritative list.
+            using var timeout = JsonDocument.Parse(
+                "{\"character\":\"capri\",\"ok\":false," +
+                "\"message\":\"Respons Capri Memory tidak diterima. " +
+                "Muat daftar untuk memeriksa status sebelum mencoba lagi.\"," +
+                "\"profile\":null}");
+            settingsPanel?.ApplyCapriMemoryResult(
+                waiting, timeout.RootElement);
+            ShowSurfaceHint(
+                "Capri Memory: balasan Python tidak diterima; " +
+                "periksa terminal dan muat ulang daftar.");
+        }
         if (pendingGroqRequestId != null &&
             Environment.TickCount64 - pendingGroqRequestedAt > 10000)
         {
@@ -4413,6 +4436,8 @@ public sealed class AvatarForm : Form
             version = 1, type = kind + ".request", request_id = id, payload
         }), kind is "library" or "suggestions" or "correction" ? 4096 : 2048)) return null;
         pendingStudioRequest = id;
+        pendingCapriMemoryAt = kind == "caprimem"
+            ? Environment.TickCount64 : -1;
         return id;
     }
 
@@ -4999,6 +5024,8 @@ public sealed class AvatarForm : Form
                         BeginInvoke((Action)(() => {
                             if (closing || IsDisposed || ident == null || pendingStudioRequest != ident) return;
                             pendingStudioRequest = null;
+                            if (packetType == "caprimem.result")
+                                pendingCapriMemoryAt = -1;
                             if (packetType == "facts.result") settingsPanel?.ApplyFactsResult(ident, result);
                             else if (packetType == "library.result") settingsPanel?.ApplyLibraryResult(ident, result);
                             else if (packetType == "correction.result") settingsPanel?.ApplyCorrectionResult(ident, result);
