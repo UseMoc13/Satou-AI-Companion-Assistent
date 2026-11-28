@@ -162,7 +162,7 @@ class G246bLeftAutoDragTests(unittest.TestCase):
         self.first_up()
         self.step("horns", 1250, .1)
         moves = len(self.cursor.moves)
-        self.assertEqual(self.step("horns", 1350, .2).reason,
+        self.assertEqual(self.step("horns", 1300, .2).reason,
                          "mapped_action_dwell")
         self.assertEqual(len(self.cursor.moves), moves)
         self.assertEqual(self.step("horns", 1500, .2).state, "holding")
