@@ -160,12 +160,15 @@ class ShadowLocalIntegrationTests(unittest.TestCase):
             result = self.ai._model_turn_context("Proyek Aurora?", "cloud")
         self.assertEqual(result, ([], [], "", False))
 
-    def test_legacy_shadow_exception_is_still_nonfatal(self):
+    def test_underlying_shadow_exception_is_still_nonfatal(self):
+        # Patch the reference used by v2, not the old module's exported
+        # name, which would silently miss a previously imported symbol.
         with patch(
-            "satou.memory.evidence_shadow_h39ne1e.inspect_local_memory",
+            "satou.memory.evidence_shadow_v2_h39ne1e.inspect_local_memory",
             side_effect=ValueError("synthetic invalid"),
         ):
             self.assertEqual(self._run_local()[0], self.snippets)
+        self.assertFalse(hasattr(self.ai, "_memory_shadow_last"))
 
 
 if __name__ == "__main__":
