@@ -4880,6 +4880,83 @@ try
         "G19.4 never displays arbitrary child stdout as performance telemetry");
     CapriGesturePreferences.Save(gestureRoot, gestureSaved);
 
+    // G24.3: preview display is separate from camera consent and avatar.
+    // All smoke assertions are read-only or use isolated temporary JSON.
+    Verify(CapriGesturePreferences.Default.PreviewMode == "shown" &&
+           CapriGesturePreferences.Default.PreviewSize == "medium" &&
+           CapriGesturePreferences.Default.PreviewPosition == "top_right" &&
+           !CapriGesturePreferences.Default.PreviewTopMost,
+        "G24.3 preview defaults show, medium, right/top and TopMost OFF");
+    Verify(CapriGesturePreferences.PreviewModes.SequenceEqual(new[] {
+               "shown", "hidden", "off" }) &&
+           CapriGesturePreferences.PreviewSizes.SequenceEqual(new[] {
+               "tiny", "small", "medium", "large" }) &&
+           CapriGesturePreferences.PreviewPositions.SequenceEqual(new[] {
+               "top_left", "top_right", "bottom_left", "bottom_right" }),
+        "G24.3 strict 3 modes, 4 sizes, 4 corners");
+    Verify((gestureDefaults with {
+               PreviewEnabled = false, PreviewMode = "hidden",
+               PreviewSize = "tiny", PreviewPosition = "bottom_left",
+               PreviewTopMost = true
+           }).Valid &&
+           (gestureDefaults with {
+               PreviewEnabled = false, PreviewMode = "off",
+               PreviewSize = "large", PreviewPosition = "bottom_right"
+           }).Valid,
+        "G24.3 HIDE/OFF never change consent or input tuning");
+    Verify(!(gestureDefaults with { PreviewMode = "fullscreen" }).Valid &&
+           !(gestureDefaults with { PreviewSize = "huge" }).Valid &&
+           !(gestureDefaults with { PreviewPosition = "0,0" }).Valid,
+        "G24.3 reject unknown modes, dimensions and raw coordinates");
+    Verify((gestureDefaults with { PreviewEnabled = false })
+               .EffectivePreviewMode == "off" &&
+           (gestureDefaults with {
+               PreviewEnabled = false, PreviewMode = "hidden"
+           }).EffectivePreviewMode == "hidden",
+        "G24.3 old PreviewEnabled=false still means OFF, not HIDE");
+    var g243Root = Path.Combine(root, "g243-preview-display-policy");
+    var g243Prefs = gestureDefaults with {
+        PreviewEnabled = false, PreviewMode = "hidden",
+        PreviewSize = "small", PreviewPosition = "bottom_right",
+        PreviewTopMost = true, ScrollSensitivity = 120
+    };
+    Verify(CapriGesturePreferences.Save(g243Root, g243Prefs) &&
+           CapriGesturePreferences.Load(g243Root) == g243Prefs,
+        "G24.3 five display options roundtrip with existing G15 tuning");
+    var g243OldNode = System.Text.Json.Nodes.JsonNode.Parse(
+        System.Text.Json.JsonSerializer.Serialize(gestureDefaults with {
+            PreviewEnabled = false, ScrollSensitivity = 130
+        }))!.AsObject();
+    foreach (string key in new[] {
+        "PreviewMode", "PreviewSize", "PreviewPosition", "PreviewTopMost"
+    })
+        g243OldNode.Remove(key);
+    File.WriteAllText(CapriGesturePreferences.PathFor(g243Root),
+        g243OldNode.ToJsonString());
+    var g243Migrated = CapriGesturePreferences.Load(g243Root);
+    Verify(g243Migrated.Valid && !g243Migrated.PreviewEnabled &&
+           g243Migrated.PreviewMode == "off" &&
+           g243Migrated.EffectivePreviewMode == "off" &&
+           g243Migrated.ScrollSensitivity == 130,
+        "G24.3 legacy OFF remains OFF and preserves the gesture settings");
+    Verify(g243Migrated.PreviewSize == "medium" &&
+           g243Migrated.PreviewPosition == "top_right" &&
+           !g243Migrated.PreviewTopMost,
+        "G24.3 legacy size/corner/TopMost absent defaults safely");
+    Verify(CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=28 infer_ms=12 preview_ms=0 mode=off read_ms=14 read_peak_ms=23")
+           is string offPreview && offPreview.Contains("(off)") &&
+           offPreview.Contains("FPS 28") &&
+           offPreview.Contains("Kamera 14ms"),
+        "G24.3 OFF FPS and read timing remain visible for stutter comparison");
+    Verify(CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=28 infer_ms=12 preview_ms=0 mode=hidden read_ms=14 read_peak_ms=23")
+           is string hidePreview && hidePreview.Contains("(hidden)") &&
+           CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=28 infer_ms=12 preview_ms=0 mode=off;code")
+           == null,
+        "G24.3 HIDE vs OFF bounded metrics without untrusted stdout");
+
     // G19.2.4: UI display feed must survive one malformed JSON line.
     // All checks use synthetic strings, never user chats or microphone.
     bool packetAccepted = VisualVoicePacketGuard.TryParse(
