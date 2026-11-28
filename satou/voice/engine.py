@@ -1347,6 +1347,67 @@ class VoiceEngine:
                 if data["action"] == "list" else
                 "Persepsi terpilih telah ditolak.", profile)
 
+    def _handle_correction(self, payload):
+        """H39-NE1E.6B: only verified managed GUI feed at idle may review.
+
+        Normal prompts, mic transcripts, local model, and Groq have no entry
+        into this event. A typed challenge is additionally checked by the
+        per-engine controller; no original memories or AI replies are edited.
+        """
+        if not isinstance(payload, tuple) or len(payload) != 3:
+            return
+        ident, data, feed = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        import json
+        import sqlite3
+        from satou.memory.correction_gui_h39ne1e6b import (
+            validate_correction_request, DesktopCorrectionController,
+        )
+        try:
+            valid = validate_correction_request(json.dumps({
+                "version": 1, "type": "correction.request", "request_id": ident,
+                "payload": data,
+            }, ensure_ascii=False))
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            return
+        character = getattr(self.settings, "character_id", "")
+        if valid is None or character not in {"satou", "capri"}:
+            return
+        action = data["action"]
+
+        def respond(ok, message, profile=None):
+            try:
+                feed.publish_correction_result(
+                    ident, character, action, ok, message, profile)
+            except Exception:
+                pass
+
+        if (data["character"] != character
+                or self.phase != VoicePhase.IDLE or self._terminal_editing
+                or self._pending_transcript is not None
+                or self._pending_correction is not None
+                or (self._worker is not None and self._worker.is_alive())
+                or (self._confirmation_worker is not None
+                    and self._confirmation_worker.is_alive())):
+            controller = getattr(self, "_correction_gui_controller", None)
+            if controller is not None:
+                controller.clear()
+            respond(False, "Sesi/karakter berubah atau runtime belum idle.")
+            return
+
+        try:
+            controller = getattr(self, "_correction_gui_controller", None)
+            if controller is None:
+                controller = DesktopCorrectionController(self.assistant.memory.path)
+                self._correction_gui_controller = controller
+            ok, message, _, profile = controller.handle(
+                data, current_character=character)
+        except (ValueError, sqlite3.Error, OSError, TypeError):
+            respond(False, "Review tidak valid, kedaluwarsa, atau sumber berubah. Muat ulang.")
+            return
+        respond(ok, message, profile)
+
     def _handle_library(self, payload):
         if not isinstance(payload, tuple) or len(payload) != 3:
             return
@@ -2059,6 +2120,9 @@ class VoiceEngine:
         if action == "perception_request":
             self._handle_perception(payload)
             return True
+        if action == "correction_request":
+            self._handle_correction(payload)
+            return True
         if action == "library_request":
             self._handle_library(payload)
             return True
@@ -2072,6 +2136,9 @@ class VoiceEngine:
             self._handle_studio(payload)
             return True
         if action == "character_switch":
+            if getattr(self, "_correction_gui_controller", None) is not None:
+                self._correction_gui_controller.clear()
+                self._correction_gui_controller = None
             if getattr(self, "_workspace_changes", None):
                 self._workspace_changes.clear()
             self._handle_character_switch(payload)
