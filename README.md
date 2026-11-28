@@ -5,6 +5,32 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Current Gesture UI/QA repair: C16-G24.6a Auto Rearm lock reason
+
+**Branch:** `feature/c16-g24-6a-auto-rearm-lock-explanation-and-test-fix`.
+An owner screenshot of **Left Hold / Trigger OFF / Hold ON** still
+had **Move cursor ON**. The Auto Rearm checkbox was deliberately
+disabled: auto-repeating a held mouse button **while moving the
+pointer** risks repeating a drag. Turn OFF **Izinkan cursor saat pose**
+in Gesture Mapping to unlock Auto Rearm for ordinary left/right
+Hold-only actions. G24.6a displays this reason dynamically and warns
+that a MaxHold value of 15000ms waits 15s before Auto Rearm timer
+begins. It does not enable auto-drag or relax native input guards.
+
+Owner's G24.6 Windows log revealed two false failures in 24 focused
+tests because timestamps skipped over the old **700ms camera
+tracking-gap failsafe**. G24.6a fixes the timestamps, keeps 700ms
+safety unchanged, and adds real gap-release/cancel and Left Hold
+eligibility regressions. **New Windows QA PENDING**: **27/27**
+focused Auto Rearm tests, **1529/1529** curated offline G9,
+.NET build SUCCESS, **978/978** desktop smoke. Run
+`powershell -ExecutionPolicy Bypass -File .\scripts\g24_6a_windows_acceptance.ps1`
+and check actual gesture behavior. [Full details and retest]
+(docs/C16-G24-6a-auto-rearm-locked-UI-regression-repair.md).
+G25 stable checkpoint still pending physical acceptance.
+
+---
+
 ## Current Gesture enhancement: C16-G24.6 Auto Rearm same pose
 
 **Branch:** `feature/c16-g24-6-optin-same-pose-auto-rearm`, based on
