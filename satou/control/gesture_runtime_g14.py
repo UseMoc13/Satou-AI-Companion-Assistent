@@ -197,6 +197,23 @@ def run_g14(*, control, lease, approved: bool = False,
                  if chosen_mic_pose in POSES else None)
     last_mic_pose_report_ms = -2000
     last_gate_report_ms = -1500
+    # G23.3z is passive diagnosis, sampled only at true native handoff
+    # events. It never changes the mouse gate or emits cursor coordinates.
+    last_handoff_diagnostic_at = -1.0
+
+    def report_handoff_diagnostic(kind, cursor, gate):
+        nonlocal last_handoff_diagnostic_at
+        moment = clock()
+        if (last_handoff_diagnostic_at >= 0 and
+                moment - last_handoff_diagnostic_at < 0.8):
+            return
+        from satou.control.gesture_handoff_diagnostic_g233z import (
+            handoff_pulse,
+        )
+        origin = gate.expected if gate is not None else None
+        print(handoff_pulse(kind, cursor, origin), flush=True)
+        last_handoff_diagnostic_at = moment
+
     try:
         _abort_requested(stop_requested)
         _capri_phase(tuning, "initializing_landmarker")
@@ -322,6 +339,9 @@ def run_g14(*, control, lease, approved: bool = False,
                                 if mic_edges.abort() == "cancel":
                                     print("[C16-G23MIC] cancel", flush=True)
                             if not external_mouse_handoff:
+                                if cross_app_enabled:
+                                    report_handoff_diagnostic(
+                                        "physical_button", cursor, gate)
                                 print("[C16-G23O] external_mouse_pause",
                                       flush=True)
                             external_mouse_handoff = True
@@ -572,6 +592,10 @@ def run_g14(*, control, lease, approved: bool = False,
                                 if mic_edges is not None:
                                     if mic_edges.abort() == "cancel":
                                         print("[C16-G23MIC] cancel", flush=True)
+                                # Capture the exact verified takeover
+                                # cause before rebasing expected position.
+                                report_handoff_diagnostic(
+                                    "pointer_displacement", cursor, gate)
                                 if not gate.resume_after_external_pointer(ts):
                                     reason = "pointer_rearm_failed"
                                     break
@@ -623,6 +647,8 @@ def run_g14(*, control, lease, approved: bool = False,
                                 external_mouse_handoff = True
                                 neutral_rearm_after_handoff = True
                                 neutral_rearm_since = None
+                                report_handoff_diagnostic(
+                                    "physical_button", cursor, gate)
                                 continue
                             runtime_stage = "input_gate"
                             decision = gate.tick(
@@ -692,6 +718,10 @@ def run_g14(*, control, lease, approved: bool = False,
                                 if (mic_edges is not None and
                                         mic_edges.abort() == "cancel"):
                                     print("[C16-G23MIC] cancel", flush=True)
+                                report_handoff_diagnostic(
+                                    ("output_constrained" if decision.reason ==
+                                     "cursor_output_constrained" else
+                                     "output_rejected"), cursor, gate)
                                 external_mouse_handoff = True
                                 neutral_rearm_after_handoff = True
                                 neutral_rearm_since = None
@@ -706,6 +736,8 @@ def run_g14(*, control, lease, approved: bool = False,
                                 # explicitly returned PAUSED, not STOPPED.
                                 # Wait for mouse release, then read new cursor
                                 # origin and the required neutral Open Palm.
+                                report_handoff_diagnostic(
+                                    "gate_handoff", cursor, gate)
                                 external_mouse_handoff = True
                                 neutral_rearm_after_handoff = True
                                 neutral_rearm_since = None
