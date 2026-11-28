@@ -4470,7 +4470,9 @@ internal sealed class SettingsForm : Form
             "not_allowed" => "Tidak diubah: hanya Capri Companion terkelola.",
             _ => active ? "Mode aktif: GROQ cloud" : "Mode aktif: LOCAL"
         };
-        if (cloudRoutePicker != null)
+        // Preserve the last chosen preference on error/inactive startup;
+        // only an accepted explicit ON/OFF action changes the picker.
+        if (cloudRoutePicker != null && reason is ("enabled" or "disabled" or "already_off"))
             cloudRoutePicker.SelectedIndex = active ? 1 : 0;
     }
 
