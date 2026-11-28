@@ -240,7 +240,7 @@ class Settings:
     interaction_mode_preview_enabled: bool = _flag("SATOU_INTERACTION_MODE_PREVIEW_ENABLED", False)
     # H39-B3.24: off by default; local chat only, never changes tool permissions.
     dual_model_chat_enabled: bool = _flag("SATOU_DUAL_MODEL_CHAT_ENABLED", False)
-    # H39-B3.27: opt-in, text-terminal Groq session. Separate from legacy cloud.
+    # H39-NE1C: style is a closed enum, not a tool/cloud permission.\n    dialogue_tone_satou: str = os.getenv("SATOU_DIALOGUE_TONE_SATOU", "normal")\n    dialogue_tone_capri: str = os.getenv("SATOU_DIALOGUE_TONE_CAPRI", "normal")\n    # H39-B3.27: opt-in, text-terminal Groq session. Separate from legacy cloud.
     groq_chat_enabled: bool = _flag("SATOU_GROQ_CHAT_ENABLED", False)
     # H39-B3.27e: separate explicit permission to compare Groq style profiles.
     groq_personality_ab_enabled: bool = _flag("SATOU_GROQ_PERSONA_AB_ENABLED", False)
