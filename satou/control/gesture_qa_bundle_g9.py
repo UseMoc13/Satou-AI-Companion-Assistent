@@ -102,7 +102,7 @@ OFFLINE_SUITES = (
     ("test_c16_g233w_live_input_decision.py", 13),
     ("test_c16_g233z_handoff_diagnostics.py", 11),
     ("test_c16_g242_keyboard_slots.py", 36),
-    ("test_c16_g243_preview_window.py", 34),
+    ("test_c16_g243_preview_window.py", 41),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
