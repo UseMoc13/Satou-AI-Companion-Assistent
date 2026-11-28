@@ -1,3 +1,15 @@
+## C16-G25 — Final QA & Stable Checkpoint candidate (2026-11-28 WIB)
+
+**Active branch:** `feature/c16-g25-final-qa-stable-checkpoint`, pinned on G24.6c commit `23dcfad8b9ad8956145abb324d3cf11ffc9ccf7f`. [Full checkpoint controls and manual native acceptance matrix](C16-G25-final-qa-stable-checkpoint.md).
+
+**LATEST OWNER FEEDBACK:** G24.6c Hold-first cursor improvement **"sudah baik"** (behavioral acceptance) and requested progress + saved documentation. **Not proof** of G24.6c/G25 Windows 1587 offline / 989 smoke; no new Windows log supplied. Never promote test targets to observed PASS. Owner already accepted behavior of move-after-DOWN; remain mindful of auto-drag, MaxHold UP-before-repress and 150ms neutral rearm.
+
+**G25 CHECKPOINT INFRASTRUCTURE COMMITTED, RELEASE NOT YET STABLE.** New `scripts/g25_checkpoint_qa.py` enforces exact G25 branch ancestry and clean tracked files (untracked backups untouched), performs fixed no-camera Python syntax + self-audit + focused gesture/preview/Mic tests + frozen **G9 1587/1587** + offline dotnet build + avatar smoke **989/989**, verifies actual pass markers, stores unique local evidence at `benchmarks/g25-checkpoints/`, stops on first failure. New **15-test** `tests/test_c16_g25_checkpoint_contract.py` verifies the evidence gate separately (does not change frozen 1587 denominator). Never auto merge/tag, call cloud, or mark manual input safety PASS.
+
+**G25 AUTOMATED WINDOWS QA and 12 MANUAL NATIVE SAFETY CHECKS PENDING.** `python .\scripts\g25_checkpoint_qa.py --dry-run` then `python .\scripts\g25_checkpoint_qa.py`. Success state is **PASS_PENDING_MANUAL**, never stable. After the owner validates actual Hold/down-move/up, F12/STOP, hand loss, mic, camera hover/HIDE/OFF and continuity, only then consider a deliberate stable release action. Preserve all untracked assets, mic settings, .env backups and logs.
+
+---
+
 ## C16-G24.6c — Hold-first Cursor Movement (2026-11-28 WIB)
 
 **Current branch:** `feature/c16-g24-6c-hold-first-cursor-motion` from G24.6b. [Detailed reason, settings, tests, Windows acceptance](C16-G24-6c-hold-first-cursor-motion.md).
