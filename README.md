@@ -5,6 +5,34 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Current Gesture improvement: C16-G24.6c Hold-first cursor movement
+
+**Branch:** `feature/c16-g24-6c-hold-first-cursor-motion`, based on
+G24.6b. Source audit: before Hold, moving-hand pose used to update the
+Windows cursor first; subsequent HOVER_SETTLE checks can keep delaying
+LEFT DOWN while the user is still moving. Moving was NOT a requirement
+for Hold; it was a possible blocker.
+
+Per-pose Gesture Mapping now provides **“Kursor bergerak hanya SETELAH
+Hold aktif”**. Leave OFF for old behavior or turn ON for Left/Right
+Hold-only or Drag with Move cursor ON. With ON, the gate performs its
+normal protected HoldStart and native LEFT/RIGHT DOWN **before** any
+cursor motion, resets stale prepress anchor, then allows smoothing and
+movement only during a truly pressed button. No movement during Auto
+Rearm gaps or after release at MaxHold; no bypass of F12/STOP, physical
+takeover, tracking gap or rate quotas. Previous Auto Drag opt-in remains
+independent; old mapping JSON safely defaults OFF.
+
+**Code committed, owner Windows QA PENDING:** new 30/30 synthetic suite,
+curated G9 **1587/1587**, .NET desktop build SUCCESS, desktop smoke
+**989/989** are targets, not yet verified on native Windows.
+Run `powershell -ExecutionPolicy Bypass -File .\scripts\g24_6c_windows_acceptance.ps1`,
+then real Hold DOWN-first/Move/UP checks before the final G25
+checkpoint. [Documentation and QA checklist]
+(docs/C16-G24-6c-hold-first-cursor-motion.md).
+
+---
+
 ## Current Gesture enhancement: C16-G24.6b Opt-in Left Auto-Drag
 
 **Branch:** `feature/c16-g24-6b-optin-left-auto-drag`
