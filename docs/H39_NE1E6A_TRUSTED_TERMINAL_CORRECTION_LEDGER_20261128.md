@@ -3,7 +3,7 @@
 Date: 2026-11-28  
 Branch: `feature/h39-ne1e6a-trusted-terminal-correction-ledger`  
 Base: `feature/h39-ne1e5-supersession-policy-shadow`  
-Status: **Python code committed; Windows repository QA pending**.
+Status: **Windows checkpoint ACCEPTED on 2026-11-28**. Focused 36/36 OK; H39 783 tests (1 skipped) OK; full Python 5236 tests (6 skipped) OK; desktop .NET build succeeded (one unrelated CS0649 warning).
 
 ## Baseline accepted from owner Windows log
 
@@ -66,7 +66,7 @@ dotnet build apps/satou-desktop/Satou.Desktop.csproj
 
 Expected NEW unit-test count: **36**. If no other test changes occurred,
 H39 target is **783**, full Python target **5,236** (plus existing skips).
-These numbers are **targets, not verified Windows outcomes**.
+These counts are **verified Windows outcomes** in the owner log `Pasted text(20261128-161715).txt` (the corresponding NE1E.6A branch).
 
 A portable Linux/container smoke run against a synthetic test SQLite database
 verified the confirmation, duplicate-block, revocation and re-confirm paths;
