@@ -31,12 +31,22 @@ _CHARACTERS = frozenset(("satou", "capri"))
 _TTL_SECONDS = 120.0
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict:
+    """Reject duplicate JSON fields (including nested payload keys)."""
+    data: dict = {}
+    for key, value in pairs:
+        if key in data:
+            raise ValueError("Duplicate correction packet field")
+        data[key] = value
+    return data
+
+
 def validate_correction_request(line: str) -> tuple[str, dict] | None:
     """Closed-schema inbound GUI IPC. Unknown fields fail closed."""
     try:
         if type(line) is not str or len(line.encode("utf-8")) > 4096:
             return None
-        packet = json.loads(line)
+        packet = json.loads(line, object_pairs_hook=_unique_object)
         if (type(packet) is not dict or set(packet) != {"version", "type", "request_id", "payload"}
                 or type(packet["version"]) is not int or packet["version"] != 1
                 or packet["type"] != "correction.request"
@@ -165,7 +175,8 @@ class DesktopCorrectionController:
         if (type(data) is not dict or type(character) is not str
                 or character not in _CHARACTERS
                 or data.get("character") != character
-                or data.get("action") not in _ACTIONS):
+                or type(data.get("action")) is not str
+                or data["action"] not in _ACTIONS):
             self.clear()
             raise ValueError("Invalid correction owner or action")
         action = data["action"]
