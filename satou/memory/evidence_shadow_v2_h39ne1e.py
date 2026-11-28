@@ -24,9 +24,10 @@ from satou.memory.evidence_shadow_h39ne1e import (
 # Generic context labels must never count as an entity anchor. In particular,
 # do not cap a run of uppercase words here: a capped match can split
 # "Orion West Proyek Orion West" into "Orion West Proyek Orion" + "West",
-# manufacturing an invalid shorter entity "Orion".
+# manufacturing an invalid shorter entity "Orion". Allow short suffixes
+# too (e.g. "Orion A" vs "Orion B").
 _PROPER_SPAN = re.compile(
-    r"\b[A-Z][A-Za-z0-9_-]{3,}(?:\s+[A-Z][A-Za-z0-9_-]{3,})*\b"
+    r"\b[A-Z][A-Za-z0-9_-]{3,}(?:\s+[A-Z][A-Za-z0-9_-]*)*\b"
 )
 _IGNORE_NAME_WORDS = frozenset("""
 aku saya kamu kau kami kita dia mereka mereka semua dan atau game gim
