@@ -125,4 +125,4 @@ supersession (corrected facts), unknown/abstention cases, explicit
 owner scope, effective time and rollback. Keep it shadow-only
 until the user approves a separate production migration.
 
-**Status: implemented in GitHub, not yet Windows verified.**
+**Status (2026-11-28 owner Windows checkpoint): VERIFIED.** Focused 19/19 OK; H39 706 tests OK (1 skipped); full Python 5,159 tests OK (6 skipped); desktop .NET build succeeded with pre-existing CS0649 warning. v2 synthetic fixed/holdout scores remain 100% on only 42 labelled examples; this does not prove real-world accuracy. H39-NE1E.5 has moved to a separate experimental branch and remains shadow-only.
