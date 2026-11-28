@@ -137,9 +137,37 @@ class DesktopCorrectionTests(unittest.TestCase):
     def test_preview_new_selection_invalidates_old(self):
         first = self.preview()
         second = self.preview()
+        self.assertNotEqual(first["token"], second["token"])
+        # A stale-token attempt is rejected and intentionally consumes the
+        # *current* pending challenge as well. This is fail-closed behavior,
+        # not an authorization failure or a regression.
         with self.assertRaises(ValueError):
             self.approve(first)
+        with self.assertRaises(ValueError):
+            self.approve(second)
+        self.assertEqual(self.ledger.history(), [])
+
+    def test_new_selection_can_confirm_without_stale_attempt(self):
+        first = self.preview()
+        second = self.preview()
+        self.assertNotEqual(first["token"], second["token"])
         self.assertEqual(self.approve(second)["kind"], "confirm")
+        with self.assertRaises(ValueError):
+            self.approve(first)
+        self.assertEqual(len(self.ledger.history()), 1)
+
+    def test_stale_attempt_requires_new_preview_before_recovery(self):
+        first = self.preview()
+        second = self.preview()
+        with self.assertRaises(ValueError):
+            self.approve(first)
+        with self.assertRaises(ValueError):
+            self.approve(second)
+        # Legitimate user recovery requires explicitly opening a new review.
+        recovered = self.preview()
+        self.assertNotIn(recovered["token"], {first["token"], second["token"]})
+        self.assertEqual(self.approve(recovered)["kind"], "confirm")
+        self.assertEqual(len(self.ledger.history()), 1)
 
     def test_user_can_revoke_and_history_is_preserved(self):
         confirmed = self.approve(self.preview())
