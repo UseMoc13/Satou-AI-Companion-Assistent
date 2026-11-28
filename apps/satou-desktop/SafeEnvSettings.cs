@@ -9,8 +9,9 @@ namespace Satou.Desktop;
 
 /// <summary>
 /// Explicit allowlist for non-secret runtime knobs. Never expose .env raw text
-/// or allow changing cloud/tool permissions from desktop UI.
-/// Changes take effect only when the Python process is restarted.
+/// or grant cloud/tool authority from a saved flag. A Groq preference flag
+/// can be saved, but owner-side confirmation and consent are still mandatory.
+/// Ordinary settings take effect when the Python process is restarted.
 /// </summary>
 internal static class SafeEnvSettings
 {
