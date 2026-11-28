@@ -92,7 +92,7 @@ class GestureTuning:
                     "top_left", "top_right", "bottom_left", "bottom_right") or
                 type(self.preview_topmost) is not bool or
                 type(self.preview_theme) is not str or
-                self.preview_theme not in ("night_city", "modern_black") or
+                self.preview_theme not in ("night_city", "modern_black", "night_city_dock") or
                 type(self.cursor_landmark) is not int or
                 self.cursor_landmark not in CURSOR_LANDMARKS or
                 type(self.action_rate_window_seconds) is not int or
