@@ -52,10 +52,20 @@ class UnifiedCapriSourceContractTests(unittest.TestCase):
     def test_gesture_requires_separate_owner_consent_and_stop(self):
         avatar = read("apps/satou-desktop/AvatarForm.cs")
         controller = read("apps/satou-desktop/CapriGestureProcess.cs")
-        self.assertIn("gestureProcess.Start(FindProjectRoot(), value, consent)", avatar)
+        # G20.2/G23.3n replaced the obsolete G15 consent prompt:
+        # one human-clicked, per-session START authorizes desktop input and,
+        # when explicitly selected, Mic Hold-to-Talk. Do not regress to
+        # silent process launch or the pre-G20 fixed text assertion.
+        self.assertIn("CapriGestureStartFlow.PromptAndStart(", avatar)
+        self.assertIn("StartGestureWithMicConsent(", avatar)
+        self.assertIn("root, preferences, confirmedToken, preferences.HoldToTalkEnabled", avatar)
+        self.assertIn(": StartGestureWithMicConsent(root, prefs, consent)", avatar)
+        self.assertIn(": StartGestureWithMicConsent(FindProjectRoot(), value, consent)", avatar)
         self.assertIn("gestureProcess.RequestShutdown()", avatar)
-        self.assertIn('internal const string Consent = "IZINKAN KONTROL GESTUR DESKTOP G15"', controller)
-        self.assertIn('internal const string StopCommand = "STOP GESTURE G15"', controller)
+        self.assertIn('internal const string Consent = "Mulai Gesture";', controller)
+        self.assertIn("if (confirmedSessionToken != Consent)", controller)
+        self.assertIn("if (preferences.HoldToTalkEnabled && !micConsent)", controller)
+        self.assertIn('internal const string StopCommand = "STOP GESTURE G15";', controller)
 
 
 if __name__ == "__main__":
