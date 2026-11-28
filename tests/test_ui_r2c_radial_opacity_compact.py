@@ -81,7 +81,9 @@ class RadialOpacityCompactTests(unittest.TestCase):
         self.assertIn("AvatarCategoryLayout.PreferAdjacent", self.box)
 
     def test_tools_not_automatically_authorized(self):
-        self.assertIn("if (shortClick) OpenChatPanel();", self.avatar)
+        # Desktop Capri uses quick composer; Satou retains full Chat.
+        self.assertIn('if (packId == "capri-desktop") OpenCapriQuickInput();', self.avatar)
+        self.assertIn("else OpenChatPanel();", self.avatar)
         self.assertIn("if (rightHeld) radialMenu?.Complete(Control.MousePosition);", self.avatar)
         self.assertIn("chatPanel?.OpenToolPaletteFromRadial();", self.avatar)
         self.assertIn('Add("Produktivitas lokal", "Todo"', self.avatar)
