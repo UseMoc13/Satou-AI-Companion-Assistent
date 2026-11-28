@@ -39,13 +39,30 @@ internal sealed record CapriGesturePreferences(
     // G24.4: display-only skin, NEVER an input, camera, microphone
     // consent or cloud preference. Default matches Capri Night City.
     public string PreviewTheme { get; init; } = "night_city";
+    // G24.5: display-only status for a real ACTION RATE refusal. Does not
+    // enable mapping, remove quotas or change the mouse input policy.
+    public bool CursorFeedbackEnabled { get; init; } = true;
+    public string CursorFeedbackText { get; init; } = "Cooldown";
+    public string CursorFeedbackFontTheme { get; init; } = "night_city";
+    public string CursorFeedbackPosition { get; init; } = "auto";
     // Historical with { PreviewEnabled = false } must still mean OFF.
     internal string EffectivePreviewMode =>
         !PreviewEnabled && PreviewMode == "shown" ? "off" : PreviewMode;
 
     internal static readonly string[] PreviewThemes = {
-        "night_city", "modern_black"
+        "night_city", "modern_black", "night_city_dock"
     };
+    internal static readonly string[] CursorFeedbackFonts = {
+        "night_city", "modern_black", "terminal", "classic"
+    };
+    internal static readonly string[] CursorFeedbackPositions = {
+        "auto", "top", "bottom", "left", "right"
+    };
+    internal static bool ValidCursorFeedbackText(string? text) =>
+        text is { Length: >= 1 and <= 24 } &&
+        text == text.Trim() &&
+        Array.TrueForAll(text.ToCharArray(), c =>
+            char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' or '.' or '!' or '?');
     internal static readonly string[] PreviewModes = { "shown", "hidden", "off" };
     internal static readonly string[] PreviewSizes = { "tiny", "small", "medium", "large" };
     internal static readonly string[] PreviewPositions = {
@@ -79,7 +96,10 @@ internal sealed record CapriGesturePreferences(
         ThumbDeadzoneHeightPercent is >= 10 and <= 200 &&
         SessionMinutes is (0 or 5 or 10 or 15 or 30 or 60) &&
         PreviewMode is ("shown" or "hidden" or "off") &&
-        PreviewTheme is ("night_city" or "modern_black") &&
+        PreviewTheme is ("night_city" or "modern_black" or "night_city_dock") &&
+        ValidCursorFeedbackText(CursorFeedbackText) &&
+        CursorFeedbackFontTheme is ("night_city" or "modern_black" or "terminal" or "classic") &&
+        CursorFeedbackPosition is ("auto" or "top" or "bottom" or "left" or "right") &&
         PreviewSize is ("tiny" or "small" or "medium" or "large") &&
         PreviewPosition is ("top_left" or "top_right" or
                              "bottom_left" or "bottom_right") &&
@@ -144,6 +164,19 @@ internal sealed record CapriGesturePreferences(
             if (value is not null && !doc.RootElement.TryGetProperty(
                     nameof(PreviewTheme), out _))
                 value = value with { PreviewTheme = "night_city" };
+            // G24.5 in-memory migration; loading never writes old preferences.
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(CursorFeedbackEnabled), out _))
+                value = value with { CursorFeedbackEnabled = true };
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(CursorFeedbackText), out _))
+                value = value with { CursorFeedbackText = "Cooldown" };
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(CursorFeedbackFontTheme), out _))
+                value = value with { CursorFeedbackFontTheme = "night_city" };
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(CursorFeedbackPosition), out _))
+                value = value with { CursorFeedbackPosition = "auto" };
             // Older JSON lacks this field; missing positional int becomes 0.
             // Migrate in memory and preserve every other saved value.
             if (value is not null && !doc.RootElement.TryGetProperty(
