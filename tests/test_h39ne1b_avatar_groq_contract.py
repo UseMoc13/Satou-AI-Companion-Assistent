@@ -18,11 +18,13 @@ class GroqDesktopPresentationContracts(unittest.TestCase):
         cls.engine = (ROOT / "satou/voice/engine.py").read_text(encoding="utf-8")
         cls.feed = (ROOT / "satou/desktop_bridge/voice_feed.py").read_text(encoding="utf-8")
 
-    def test_groq_button_only_on_managed_capri_chat(self):
-        self.assertIn('capriGroqButton = MakeButton("LOCAL"', self.chat)
-        self.assertIn('requestGroqToggle(groqActive ? "off" : "on")', self.chat)
-        self.assertIn('capriGroqButton.Visible = IsCapriPanel && requestGroqToggle != null', self.chat)
-        self.assertIn("managedPack == null ? null : RequestGroqToggle", self.avatar)
+    def test_cloud_switch_resides_in_settings_not_capri_chat(self):
+        settings = (APP / "SettingsForm.cs").read_text(encoding="utf-8")
+        self.assertNotIn('capriGroqButton = MakeButton("LOCAL"', self.chat)
+        self.assertNotIn('requestGroqToggle(groqActive ? "off" : "on")', self.chat)
+        self.assertIn("BuildCloudAndKeyEditors(panel);", settings)
+        self.assertIn('cloudRoutePicker.SelectedIndex == 1 ? "on" : "off"', settings)
+        self.assertIn('onCloudRoute: managedPack == "capri-desktop"', self.avatar)
 
     def test_real_yes_no_warning_is_separate_from_button_press(self):
         self.assertIn('MessageBoxButtons.YesNo, MessageBoxIcon.Warning,', self.avatar)
