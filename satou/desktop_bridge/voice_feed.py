@@ -307,7 +307,9 @@ class VisualVoiceFeed:
             return None
         env = os.environ.copy()
         # Secrets stay in the Python owner, never the desktop child.
-        env.pop("GROQ_API_KEY", None)
+        for key in ("GROQ_API_KEY", "TAVILY_API_KEY", "SERPAPI_KEY",
+                    "GEMINI_API_KEY", "GOOGLE_SEARCH_API_KEY", "BRAVE_SEARCH_API_KEY"):
+            env.pop(key, None)
         env["SATOU_VISUAL_EVENTS_STDIN"] = "1"
         env["SATOU_COMPANION_ENABLED"] = "true" if companion_enabled else "false"
         env["SATOU_ASSISTANT_ENABLED"] = "true" if assistant_enabled else "false"
