@@ -48,7 +48,7 @@ internal static class SettingsPageRegistry
             "Random Events" or "Behavior"
                 => "CAPRI AVATAR",
             "Voice" or "Voice Studio" => "VOICE",
-            "AI Models" or "Modes" or "Runtime" => "MODELS & RUNTIME",
+            "AI Models" or "Modes" or "Runtime" or "Providers & API Keys" => "MODELS & RUNTIME",
             "Controls" => "SYSTEM",
             "Chat" => "CHAT",
             _ => "MEMORY & PERSONA"
@@ -75,6 +75,7 @@ internal static class SettingsPageRegistry
         "Behavior" => "Motion",
         "Desktop Dock" => "Dock",
         "AI Models" => "Models",
+        "Providers & API Keys" => "Providers & Keys",
         "Controls" => "Shortcuts",
         "Memory Suggestions" => "Memory Review",
         _ => pageName
