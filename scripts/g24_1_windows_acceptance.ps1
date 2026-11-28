@@ -36,7 +36,7 @@ foreach ($testFile in @(
     RunChecked $testFile "python" @("-m", "unittest", "discover",
         "-s", "tests", "-p", $testFile, "-v")
 }
-RunChecked "Offline gesture regression (expected 1310/1310)" "python" @(
+RunChecked "Offline gesture regression (expected 1312/1312)" "python" @(
     "-m", "satou.control.gesture_qa_bundle_g9", "--offline")
 RunChecked "Desktop compile" "dotnet" @("build",
     "apps/satou-desktop/Satou.Desktop.csproj")
@@ -47,6 +47,6 @@ Write-Host "[G24.1] Automated checks completed; physical camera+mic acceptance s
 Write-Host "Open docs/C16-G24-1-safe-capri-local-action-bridge.md for the manual checklist."
 
 Write-Host "G24.1 local Capri action has no mouse/keyboard/voice output."
-Write-Host "G24.1 synthetic suite target: 24/24; G23.4c remains 27/27."
-Write-Host "G9 expected 1310/1310; avatar smoke expected 914/914."
+Write-Host "G24.1 synthetic suite target: 26/26; G23.4c remains 27/27."
+Write-Host "G9 expected 1312/1312; avatar smoke expected 914/914."
 Write-Host "No camera, OS input, microphone or network launches automatically."
