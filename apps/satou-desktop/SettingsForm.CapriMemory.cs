@@ -167,7 +167,7 @@ internal sealed partial class SettingsForm
             busy = false;
             try
             {
-                if (!payload.GetProperty("character").GetString()!.Equals(
+                if (!string.Equals(payload.GetProperty("character").GetString(),
                         "capri", StringComparison.Ordinal))
                     throw new FormatException("Character mismatch");
                 if (!payload.GetProperty("ok").GetBoolean())
