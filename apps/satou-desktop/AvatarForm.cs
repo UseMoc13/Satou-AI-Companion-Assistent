@@ -953,10 +953,17 @@ public sealed class AvatarForm : Form
         if (!CapriMicReplyPolicy.ShouldShowBubbleText(
                 guiMicBubblePending, guiMicQuestionAccepted, answer))
             return;
+        // Show a bounded, passive face reaction only when this answer has
+        // *completed*; partial streaming updates must not spam reactions.
+        // Existing voice/gesture/physics and user click animations win.
+        bool firstFinal = final && (!capriLastAnswerFinal ||
+            capriLastAnswer != answer || capriLastAnswerError != error);
         capriLastAnswer = answer;
         capriLastAnswerFinal = final;
         capriLastAnswerError = error;
         capriHasLastAnswer = true;
+        if (firstFinal)
+            TriggerVisual(error ? "chat.reply.error" : "chat.reply.final");
         if (!Visible) return;
         if (!CanShowPassiveCapriAnswer())
         {
