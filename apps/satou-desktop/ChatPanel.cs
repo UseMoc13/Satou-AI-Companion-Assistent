@@ -811,8 +811,8 @@ internal sealed class ChatPanel : Form
 
     private void RefreshGroqChrome()
     {
-        capriGroqButton.Visible = IsCapriPanel && !capriHistoryView
-            && requestGroqToggle != null;
+        // OFF remains reachable in both Chat and read-only All Chat.
+        capriGroqButton.Visible = IsCapriPanel && requestGroqToggle != null;
         capriGroqButton.Enabled = !characterSwitchPending
             && requestGroqToggle != null;
         capriGroqButton.Text = groqActive ? "GROQ ON" :
