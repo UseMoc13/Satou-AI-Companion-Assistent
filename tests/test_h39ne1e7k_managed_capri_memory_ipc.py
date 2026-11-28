@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+import queue
 import unittest
 
 from satou.memory.capri_manual_consent_h39ne1e7k import (
@@ -142,6 +143,45 @@ class CapriMemoryOwnedIpcTests(unittest.TestCase):
             self.send("prepare_add", kind="project", subject="Rainfall")
         self.assertIn("ack=unavailable", stdout.getvalue())
         self.assertNotIn("Rainfall", stdout.getvalue())
+
+    def test_real_managed_gui_wire_reader_owner_reply_roundtrip(self):
+        """Exact C# JSON contract -> real Python feed parser -> engine ACK."""
+        from satou.desktop_bridge.voice_feed import VisualVoiceFeed, _VisualQueue
+        body = json.dumps({
+            "version": 1, "type": "caprimem.request",
+            "request_id": "caprimem-" + "7" * 32,
+            "payload": {"character": "capri", "action": "prepare_add",
+                        "kind": "project", "subject": "Rainfall"},
+        }, ensure_ascii=False, separators=(",", ":"))
+        sent = []
+        process = SimpleNamespace(
+            stdout=io.BytesIO(body.encode("utf-8") + b"\n"),
+            poll=lambda: None,
+        )
+        feed = VisualVoiceFeed.__new__(VisualVoiceFeed)
+        feed._process = process
+        feed._closed = False
+        feed._messages = _VisualQueue(maxsize=16)
+        self.engine._visual_feed = feed
+        self.engine.events = queue.Queue()
+
+        def on_memory(ident, data):
+            self.engine.events.put(("capri_memory_request",
+                                    (ident, data, feed)))
+            feed._closed = True  # suppress EOF notice without worker threads
+
+        feed.bind_capri_memory_callback(on_memory)
+        with contextlib.redirect_stdout(io.StringIO()):
+            feed._read_gui_loop()
+            action, payload = self.engine.events.get_nowait()
+            self.assertEqual(action, "capri_memory_request")
+            self.engine._handle_capri_manual_memory(payload)
+        wire = feed._messages.get_nowait()
+        response = json.loads(wire)
+        self.assertEqual(response["type"], "caprimem.result")
+        self.assertEqual(response["request_id"], "caprimem-" + "7" * 32)
+        self.assertTrue(response["payload"]["ok"])
+        self.assertEqual(response["payload"]["profile"]["stage"], "review")
 
 
 if __name__ == "__main__":
