@@ -27,6 +27,12 @@ CORNERS = ("top_left", "top_right", "bottom_left", "bottom_right")
 MODES = ("shown", "hidden", "off")
 MARGIN = 18
 CHECK_INTERVAL_MS = 1500
+THEME_IDS = ("night_city", "modern_black")
+# Windows DWM uses 0x00BBGGRR COLORREF, not OpenCV's BGR triple.
+DWM_CAPTION_PALETTES = {
+    "night_city": (0x1B1015, 0xE2B7FF, 0xF5F1EA),
+    "modern_black": (0x141414, 0x666666, 0xF5F5F5),
+}
 
 
 def layout_candidates(work_area, size, preferred, occupied=()):
@@ -91,6 +97,7 @@ class _Win32WindowGuard:
         self.title = title
         self.parent_pid = parent_pid
         self.api = None
+        self.dwm = None
         self._topmost = False
         self._last_xy = None
         if sys.platform != "win32" or type(title) is not str:
@@ -124,6 +131,19 @@ class _Win32WindowGuard:
             api.EnumWindows.restype = wintypes.BOOL
             self._cbtype = cbtype
             self.api = api
+            # DWM caption styling is OPTIONAL. If Windows/version does
+            # not support it, themed camera pixels still display.
+            try:
+                dwm_api = ctypes.WinDLL("dwmapi", use_last_error=True)
+                dwm = dwm_api.DwmSetWindowAttribute
+                dwm.argtypes = [
+                    wintypes.HWND, wintypes.DWORD,
+                    ctypes.c_void_p, wintypes.DWORD,
+                ]
+                dwm.restype = ctypes.c_long
+                self.dwm = dwm
+            except (OSError, AttributeError, TypeError, ValueError):
+                self.dwm = None
         except (OSError, AttributeError, TypeError, ValueError):
             self.api = None
 
@@ -141,6 +161,34 @@ class _Win32WindowGuard:
                 hwnd, ctypes.byref(pid)):
             return None
         return hwnd if pid.value == os.getpid() else None
+
+    def apply_caption(self, theme) -> bool:
+        """Style own preview titlebar on Windows 11 where DWM supports it.
+
+        This never calls DWM on Capri/any other HWND; preview HWND must
+        match our own Python process ID. All effects are cosmetic.
+        """
+        if theme not in THEME_IDS or self.dwm is None:
+            return False
+        try:
+            hwnd = self._preview_hwnd()  # verifies os.getpid()
+            if not hwnd:
+                return False
+            pairs = (
+                (20, ctypes.c_int(1)),  # immersive dark titlebar
+                (35, ctypes.c_uint32(DWM_CAPTION_PALETTES[theme][0])),
+                (34, ctypes.c_uint32(DWM_CAPTION_PALETTES[theme][1])),
+                (36, ctypes.c_uint32(DWM_CAPTION_PALETTES[theme][2])),
+            )
+            results = []
+            for attr, value in pairs:
+                results.append(self.dwm(
+                    hwnd, attr, ctypes.byref(value),
+                    ctypes.sizeof(value)) == 0)
+            return any(results)
+        except (OSError, AttributeError, TypeError, ValueError,
+                ctypes.ArgumentError):
+            return False
 
     def work_area(self):
         if not self.api:
@@ -261,15 +309,18 @@ class PreviewWindow:
     """Manages only HighGUI presentation; no change to camera/inference."""
 
     def __init__(self, title, mode="shown", size="medium",
-                 position="top_right", topmost=False, parent_pid=None):
+                 position="top_right", topmost=False, parent_pid=None,
+                 theme="night_city"):
         if (type(title) is not str or not title or
                 type(mode) is not str or mode not in MODES or
                 type(size) is not str or size not in SIZE_PIXELS or
                 type(position) is not str or position not in CORNERS or
-                type(topmost) is not bool):
+                type(topmost) is not bool or
+                type(theme) is not str or theme not in THEME_IDS):
             raise ValueError("invalid_preview_layout")
         self.title = title
         self.mode = mode
+        self.theme = theme
         self.size = SIZE_PIXELS[size]
         self.position = position
         self.topmost = topmost
@@ -294,6 +345,13 @@ class PreviewWindow:
             cv2.namedWindow(self.title, getattr(cv2, "WINDOW_NORMAL", 0))
             if hasattr(cv2, "resizeWindow"):
                 cv2.resizeWindow(self.title, *self.size)
+            if self.mode == "shown":
+                # Cosmetic only; Windows may ignore unsupported DWM
+                # attributes without changing the camera lifecycle.
+                try:
+                    self.guard.apply_caption(self.theme)
+                except (OSError, AttributeError, TypeError, ValueError):
+                    pass
             if self.mode == "hidden":
                 if not self.guard.hide():
                     if hasattr(cv2, "destroyWindow"):
