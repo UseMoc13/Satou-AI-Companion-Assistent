@@ -963,7 +963,8 @@ def run_g14(*, control, lease, approved: bool = False,
                         if tuning is not None and (
                                 ts - last_perf_report_ms >= 10_000):
                             last_perf_report_ms = ts
-                            mode = ("hidden" if preview_mode != "shown"
+                            mode = ("hidden" if preview_mode == "hidden"
+                                    else "off" if preview_mode == "off"
                                     else "minimized" if preview_minimized
                                     else "shown")
                             # Numbers & a fixed enum only; never frame/pose,
