@@ -4549,16 +4549,51 @@ internal sealed class SettingsForm : Form
             "Manual tidak memiliki timeout waktu. F12/STOP, kamera " +
             "gagal, atau mouse diambil alih tetap menghentikan sesi.",
             duration, 95));
-        var previewEnabled = new CheckBox {
-            Text = "Tampilkan jendela preview kamera",
-            Checked = current.PreviewEnabled,
+        // G24.3: display options do not start camera, alter the input
+        // session or change Capri avatar TopMost. Changes apply NEXT Start.
+        var previewModeIds = CapriGesturePreferences.PreviewModes;
+        var previewMode = MakeChoice(new[] {
+            "ON · Tampilkan preview",
+            "HIDE · Jendela tersembunyi, kamera tetap aktif",
+            "OFF · Tidak membuat/render jendela preview"
+        }, Math.Max(0, Array.IndexOf(previewModeIds,
+            current.EffectivePreviewMode)));
+        panel.Controls.Add(SettingRow("Camera Preview · ON / HIDE / OFF",
+            "HIDE menyimpan jendela HighGUI tanpa menggambar frame; " +
+            "OFF tidak membuat jendela. Kamera dan gesture tetap aktif " +
+            "setelah izin sesi. F12/STOP selalu berlaku.", previewMode, 122));
+        var previewSize = MakeChoice(new[] {
+            "Sangat kecil · 240×180", "Kecil · 320×240",
+            "Sedang · 480×360", "Besar · 640×480"
+        }, Math.Max(0, Array.IndexOf(
+            CapriGesturePreferences.PreviewSizes, current.PreviewSize)));
+        panel.Controls.Add(SettingRow("Ukuran preview kamera",
+            "Ukuran jendela preview, bukan resolusi pemrosesan kamera.",
+            previewSize, 86));
+        var previewPosition = MakeChoice(new[] {
+            "Kiri atas", "Kanan atas", "Kiri bawah", "Kanan bawah"
+        }, Math.Max(0, Array.IndexOf(
+            CapriGesturePreferences.PreviewPositions,
+            current.PreviewPosition)));
+        panel.Controls.Add(SettingRow("Posisi awal preview",
+            "Jendela dipasang di sudut layar, tidak memindah avatar Capri.",
+            previewPosition, 88));
+        var previewTopMost = new CheckBox {
+            Text = "Always on Top · preview",
+            Checked = current.PreviewTopMost,
             AutoSize = true, BackColor = Surface, ForeColor = Foreground
         };
-        panel.Controls.Add(SettingRow("Preview kamera",
-            "Jika OFF, kamera tetap bekerja setelah Start berizin " +
-            "tetapi tidak membuka jendela preview. F12/STOP tetap wajib. " +
-            "Jika ON, menutup X preview berarti STOP.",
-            previewEnabled, 106));
+        panel.Controls.Add(SettingRow("Preview selalu di depan",
+            "Khusus preview, BUKAN avatar. Jika bertabrakan dengan " +
+            "jendela Capri yang terdeteksi, preview tidak dipaksa " +
+            "TopMost. Default OFF; tidak menjamin anti-overlap 100%.",
+            previewTopMost, 118));
+        panel.Controls.Add(TextLine(
+            "Pengaturan preview berlaku pada Start berikutnya. " +
+            "HIDE dan OFF tetap mengaktifkan pengambilan frame MediaPipe; " +
+            "HIDE diuji untuk membandingkan kelancaran cursor, bukan " +
+            "perbaikan yang dijamin. Tutup X preview ON: perilaku lama " +
+            "G23 dipertahankan; F12/Stop lebih aman.", 112));
         var thumbZone = new NumericUpDown {
             Minimum = CapriGestureDeadzoneGeometry.MinimumPercent,
             Maximum = CapriGestureDeadzoneGeometry.MaximumPercent,
@@ -4630,7 +4665,17 @@ internal sealed class SettingsForm : Form
             ThumbDeadzoneHeightPercent = (int)thumbHeightZone.Value,
             SessionMinutes = sessionMinutes[Math.Clamp(
                 duration.SelectedIndex, 0, sessionMinutes.Length - 1)],
-            PreviewEnabled = previewEnabled.Checked,
+            PreviewEnabled = previewModeIds[Math.Clamp(
+                previewMode.SelectedIndex, 0, previewModeIds.Length - 1)] == "shown",
+            PreviewMode = previewModeIds[Math.Clamp(
+                previewMode.SelectedIndex, 0, previewModeIds.Length - 1)],
+            PreviewSize = CapriGesturePreferences.PreviewSizes[Math.Clamp(
+                previewSize.SelectedIndex, 0,
+                CapriGesturePreferences.PreviewSizes.Length - 1)],
+            PreviewPosition = CapriGesturePreferences.PreviewPositions[Math.Clamp(
+                previewPosition.SelectedIndex, 0,
+                CapriGesturePreferences.PreviewPositions.Length - 1)],
+            PreviewTopMost = previewTopMost.Checked,
             HoldToTalkEnabled = micHoldEnabled.Checked,
             HoldToTalkPose = micPoseChoices[Math.Clamp(
                 micPoseSelect.SelectedIndex, 0, micPoseChoices.Length - 1)]
