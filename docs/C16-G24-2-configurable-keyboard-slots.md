@@ -107,7 +107,7 @@ Expected targets (**not yet run on owner's Windows**):
 - Offline G9: **1322/1322** (previous 1286 + 36)
 - Existing VoiceBridge: **9/9**
 - .NET desktop `dotnet build`: successful (old CS0649 warning accepted)
-- Avatar .NET smoke: **919/919** (previous 908 + 11)
+- Avatar .NET smoke: **920/920** (previous 908 + 12)
 - Python syntax `compileall`: success
 - No real camera or OS input during scripted QA.
 
@@ -165,7 +165,7 @@ If the checkout is already on the new branch, use
 - `satou/control/gesture_windows_input_g14.py` (narrow native method)
 - `satou/control/gesture_runtime_g14.py` (status-only event)
 - `tests/test_c16_g242_keyboard_slots.py` (36 offline cases)
-- `apps/satou-desktop-smoke/Program.cs` (+11 smoke checks)
+- `apps/satou-desktop-smoke/Program.cs` (+12 smoke checks)
 - `scripts/g24_2_windows_acceptance.ps1` (offline automated QA)
 
 Windows API references:
