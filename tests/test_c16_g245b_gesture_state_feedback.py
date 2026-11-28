@@ -38,6 +38,10 @@ class GestureStateFeedbackTests(unittest.TestCase):
         self.assertEqual(state_for_decision(
             "mapped_action_dwell", "click"), "hold")
 
+    def test_prepress_classifier_blip_is_hold_not_clear(self):
+        self.assertEqual(state_for_decision(
+            "mapped_pose_blip_guard", "hold"), "hold")
+
     def test_keyboard_dwell(self):
         self.assertEqual(state_for_decision(
             "mapped_keyboard_dwell", "keyboard"), "hold")
