@@ -4957,6 +4957,87 @@ try
            == null,
         "G24.3 HIDE vs OFF bounded metrics without untrusted stdout");
 
+    // G24.4: preview theme is cosmetic and session-frozen, not camera
+    // consent, microphone, input access, or arbitrary user text.
+    Verify(CapriGesturePreferences.Default.PreviewTheme == "night_city" &&
+           CapriGesturePreferences.PreviewThemes.SequenceEqual(new[] {
+               "night_city", "modern_black"
+           }),
+        "G24.4 exactly two preview themes, Night City default");
+    Verify((gestureDefaults with {
+               PreviewTheme = "night_city"
+           }).Valid &&
+           (gestureDefaults with {
+               PreviewTheme = "modern_black"
+           }).Valid,
+        "G24.4 both preview theme IDs accepted");
+    Verify(!(gestureDefaults with {
+               PreviewTheme = "external_css"
+           }).Valid &&
+           !(gestureDefaults with {
+               PreviewTheme = ""
+           }).Valid,
+        "G24.4 arbitrary theme names never reach camera child");
+    var g244Root = Path.Combine(root, "g244-preview-theme-profile");
+    var g244Prefs = gestureDefaults with {
+        PreviewTheme = "modern_black",
+        PreviewMode = "hidden",
+        PreviewEnabled = false,
+        PreviewSize = "tiny",
+        PreviewPosition = "bottom_left",
+        PreviewTopMost = true,
+        ScrollSensitivity = 135,
+        HoldToTalkEnabled = true,
+        HoldToTalkPose = "ring_only"
+    };
+    Verify(CapriGesturePreferences.Save(g244Root, g244Prefs) &&
+           CapriGesturePreferences.Load(g244Root) == g244Prefs,
+        "G24.4 theme JSON roundtrip preserves preview and Mic Hold settings");
+    var g244OldNode = System.Text.Json.Nodes.JsonNode.Parse(
+        System.Text.Json.JsonSerializer.Serialize(g244Prefs))!.AsObject();
+    g244OldNode.Remove("PreviewTheme");
+    File.WriteAllText(CapriGesturePreferences.PathFor(g244Root),
+        g244OldNode.ToJsonString());
+    var g244Migrated = CapriGesturePreferences.Load(g244Root);
+    Verify(g244Migrated.Valid &&
+           g244Migrated.PreviewTheme == "night_city" &&
+           g244Migrated.PreviewMode == "hidden" &&
+           !g244Migrated.PreviewEnabled &&
+           g244Migrated.PreviewSize == "tiny" &&
+           g244Migrated.PreviewPosition == "bottom_left" &&
+           g244Migrated.PreviewTopMost,
+        "G24.4 missing legacy theme defaults in memory without resetting preview");
+    Verify(g244Migrated.HoldToTalkEnabled &&
+           g244Migrated.HoldToTalkPose == "ring_only" &&
+           g244Migrated.ScrollSensitivity == 135 &&
+           File.ReadAllText(CapriGesturePreferences.PathFor(g244Root))
+               .Contains("PreviewTheme") == false,
+        "G24.4 theme migration preserves old user file and Mic authorization");
+    var g244InvalidPrefs = g244Prefs with { PreviewTheme = "cmd" };
+    Verify(!CapriGesturePreferences.Save(g244Root, g244InvalidPrefs) &&
+           CapriGesturePreferences.Load(g244Root).PreviewTheme == "night_city",
+        "G24.4 invalid theme cannot overwrite saved preferences");
+    Verify((gestureDefaults with {
+               PreviewTheme = "modern_black",
+               PreviewMode = "off",
+               PreviewEnabled = false
+           }).Valid &&
+           (gestureDefaults with {
+               PreviewTheme = "night_city",
+               PreviewMode = "hidden",
+               PreviewEnabled = false
+           }).Valid,
+        "G24.4 both skins valid while camera preview remains hidden/off");
+    Verify((gestureDefaults with {
+               PreviewTheme = "modern_black", PreviewSize = "large",
+               PreviewPosition = "top_left", PreviewTopMost = false
+           }).Valid &&
+           (gestureDefaults with {
+               PreviewTheme = "night_city", PreviewSize = "small",
+               PreviewPosition = "bottom_right", PreviewTopMost = true
+           }).Valid,
+        "G24.4 theme independent from size, location and TopMost");
+
     // G19.2.4: UI display feed must survive one malformed JSON line.
     // All checks use synthetic strings, never user chats or microphone.
     bool packetAccepted = VisualVoicePacketGuard.TryParse(
