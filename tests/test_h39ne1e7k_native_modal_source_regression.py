@@ -49,6 +49,7 @@ class CapriMemoryNativeModalSourceTests(unittest.TestCase):
         self.assertIn('Text = "Konfirmasi"', self.content)
         self.assertIn('Text = "Batal"', self.content)
         self.assertIn("dialog.CancelButton = cancel;", self.content)
+        self.assertIn("cancel.Focus();", self.content)
         self.assertNotIn("dialog.AcceptButton =", self.content)
         self.assertNotIn("typed.Text", self.content)
         self.assertNotIn("Ketik persis tantangan lokal", self.content)
