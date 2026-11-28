@@ -1,3 +1,15 @@
+## C16-G24.4a — Windows G19.3 regression fixture repair (2026-11-28 WIB; RETEST PENDING)
+
+**Current QA repair branch:** `feature/c16-g24-4a-mapping-runtime-fixture-fix` (from committed G24.4 theme branch). [Root cause, exact source diff rationale and owner commands](C16-G24-4a-g193-mapping-runtime-regression-fix.md).
+
+**ACTUAL OWNER LOG:** G24.4 targeted themes **46/46 OK**, preview **43/43 OK**, keyboard **36/36 OK**, and voice bridge **9/9 OK**. Curated G9 **FAILED** at G19.3 `test_approved_fake_g14_runtime_actually_selects_mapping_gate` (**27 run, 1 failure, 0 errors**); G9 **1411/1411 NOT passed**. PowerShell stops on that failure, so fresh .NET build/**940 smoke** were **not run** by the failed acceptance script. G25 stable checkpoint remains BLOCKED.
+
+**Source-based probable cause and repair:** Old fake G14 CV does not implement new theme drawing API (`resize`/`rectangle`), while G19.3's goal is to verify mapped gate construction. Patch **that single test only** to use an identity synthetic renderer, still assert `MappedGestureGate` constructed exactly once, renderer invoked, camera released and no `session_runtime_failed`. No product or safety code changed. **Windows focused 27, curated 1411, build/smoke and native visual acceptance all remain pending after this repair**; never call them pass until observed.
+
+**Next:** checkout G24.4a, run `python -m unittest discover -s tests -p "test_c16_g193_mapping_runtime_optin.py" -v` then `powershell -ExecutionPolicy Bypass -File .\scripts\g24_4_windows_acceptance.ps1`. Keep F12/manual F9/mic Hold/Release unchanged; G25 only after acceptance.
+
+---
+
 ## C16-G24.4 — Night City / Modern Black Camera Preview THEMES (2026-11-28 WIB)
 
 **Current implementation branch:** `feature/c16-g24-4-preview-night-city-modern-black`, based on owner-reported satisfactory G24.3 `feature/c16-g24-3-camera-preview-layout-visibility`. [Complete new QA & acceptance](C16-G24-4-preview-night-city-modern-black.md). G24.3 owner visually/functionally accepted, but the historical G24.3 automated 43/1365/930 targets have not been supplied as a fresh Windows log here.
