@@ -173,6 +173,21 @@ class CapriLocalActionTests(unittest.TestCase):
             self.assertIsNone(parse_mapping_snapshot(
                 encode(document(shaka=opts))))
 
+    def test_switch_through_other_pose_cannot_borrow_palm(self):
+        edge = CapriLocalActionEdge()
+        arm(edge)
+        self.assertIsNone(check(edge, "peace", 200))
+        self.assertIsNone(check(edge, "shaka", 250))
+        self.assertIsNone(check(edge, "shaka", 650))
+        self.assertEqual(edge.count, 0)
+
+    def test_duplicate_frame_timestamp_revokes_palm_arm(self):
+        edge = CapriLocalActionEdge()
+        arm(edge)
+        self.assertIsNone(check(edge, "shaka", 150))
+        self.assertIsNone(check(edge, "shaka", 600))
+        self.assertEqual(edge.count, 0)
+
     def test_blank_and_foreign_pose_cannot_emit(self):
         edge = CapriLocalActionEdge()
         arm(edge)
