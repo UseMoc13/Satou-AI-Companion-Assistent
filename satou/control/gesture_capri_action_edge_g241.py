@@ -81,6 +81,9 @@ class CapriLocalActionEdge:
             return None
         self.open_palm_since = None
         if not is_local_action_rule(rule) or pose != rule.pose:
+            # No action-to-action privilege borrowing. Any intervening
+            # non-local pose requires a NEW protected Open Palm dwell.
+            self.armed = False
             self.last_pose = pose
             self.pose_since = None
             return None
