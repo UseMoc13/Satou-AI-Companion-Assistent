@@ -21,6 +21,7 @@ internal static class SafeEnvSettings
             ["SATOU_COMPANION_ENABLED"] = "true",
             // Cloud still needs explicit owner click and Python acceptance.
             ["SATOU_GROQ_CHAT_ENABLED"] = "false",
+            ["SATOU_GROQ_MEMORY_CONTEXT_ENABLED"] = "false",
             // UI preference only; never a consent receipt or a cloud grant.
             ["SATOU_CAPRI_PROVIDER_PREFERENCE"] = "local",
             // Explicit owner approval for resuming typed Groq across restarts.
@@ -107,6 +108,7 @@ internal static class SafeEnvSettings
             "SATOU_LLM_STREAMING" or "SATOU_VOICE_CONCISE"
               or "SATOU_ASSISTANT_ENABLED" or "SATOU_COMPANION_ENABLED"
               or "SATOU_GROQ_CHAT_ENABLED" or "SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"
+              or "SATOU_GROQ_MEMORY_CONTEXT_ENABLED"
               or "SATOU_VOICE_WARMUP" or "SATOU_TTS_CHUNKED"
               or "SATOU_SUPERTONIC_LIVE_STREAM" or "SATOU_PROFILE"
               or "SATOU_MIC_AUTO_STOP_EXPERIMENTAL"
