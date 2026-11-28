@@ -81,6 +81,32 @@ internal sealed class CapriGestureCursorFeedback : Form
         base.WndProc(ref m);
     }
 
+    // UI-only preview. The caller must be a real local Settings click.
+    // No simulated rate event enters the gesture gate or rate counters.
+    internal static bool ShowVisualTest(CapriGesturePreferences preferences)
+    {
+        if (preferences is null || !preferences.Valid ||
+            !preferences.CursorFeedbackEnabled)
+            return false;
+        try {
+            var hint = new CapriGestureCursorFeedback(preferences);
+            _ = hint.Handle;  // constructed on the WinForms UI thread
+            hint.NotifyRateLimit();
+            var cleanup = new System.Windows.Forms.Timer { Interval = 2300 };
+            cleanup.Tick += (_, _) => {
+                cleanup.Stop();
+                cleanup.Dispose();
+                if (!hint.IsDisposed) hint.Dispose();
+            };
+            cleanup.Start();
+            return true;
+        }
+        catch (Exception) {
+            // Nonessential preview never changes camera or input consent.
+            return false;
+        }
+    }
+
     // Called by stdout watcher; always marshal paint to the GUI thread.
     internal void NotifyRateLimit()
     {
