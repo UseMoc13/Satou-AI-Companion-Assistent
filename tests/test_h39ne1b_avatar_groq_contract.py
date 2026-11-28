@@ -70,6 +70,12 @@ class GroqDesktopPresentationContracts(unittest.TestCase):
         self.assertIn('not request_id.startswith("chat-ws-")', self.engine)
         self.assertIn('self._offer_workspace_intent(', self.engine)
 
+    def test_uncertain_consent_blocks_typed_submissions(self):
+        self.assertIn('pendingGroqRequestId != null) return false;', self.avatar)
+        self.assertIn('Environment.TickCount64 - pendingGroqRequestedAt > 10000', self.avatar)
+        self.assertIn('pendingGroqAction == "on"', self.avatar)
+        self.assertIn('action = "off", character = "capri"', self.avatar)
+
     def test_cloud_only_from_managed_reader_and_owner_loop(self):
         self.assertIn('groq_callback = getattr(self, "_on_groq_control", None)', self.feed)
         self.assertIn('validate_gui_groq_control(line)', self.feed)
