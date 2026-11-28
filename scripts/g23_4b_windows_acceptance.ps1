@@ -45,5 +45,5 @@ Write-Host "[G23.4b] Automated checks completed; physical camera+mic acceptance 
 Write-Host "Open docs/C16-G23-4b-final-foreground-desktop-audit.md for the manual checklist."
 
 Write-Host "G23.4b extended Win32 diagnostic is opt-in and NEVER run by this script."
-Write-Host "New G23.4b synthetic suite target: 24/24. G23.4a remains 21/21."
+Write-Host "New G23.4b synthetic suite target: 26/26. G23.4a remains 21/21."
 Write-Host "G9 baseline stays 1286/1286. No physical mouse probe is auto-run."
