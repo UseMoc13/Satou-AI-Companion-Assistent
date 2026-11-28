@@ -213,7 +213,7 @@ class SettingsToneContracts(unittest.TestCase):
         cls.env = (ROOT / "apps/satou-desktop/SafeEnvSettings.cs").read_text(encoding="utf-8")
         cls.example = (ROOT / ".env.example").read_text(encoding="utf-8")
 
-    def test_ui_has_five_clear_tone_choices(self):
+    def test_ui_has_six_clear_tone_choices(self):
         for label in ("Sopan / Formal", "Normal / Natural",
                       "Santai / Akrab", "Tegas / Kritis", "Jahil / Playful",
                       "Sarkastis ringan / Dry humor"):
