@@ -159,6 +159,19 @@ class SafeAutoMemoryTests(unittest.TestCase):
         before = self.memory.list_facts("user")
         self.observe("Saya sedang mengerjakan proyek Atlas.")
         self.assertEqual(self.memory.list_facts("user"), before)
+        self.assertEqual(self.shared(), [])
+        self.assertEqual(len(self.suggestions.pending("capri")), 1)
+
+    def test_legacy_preference_subject_is_review_only(self):
+        self.memory.remember_fact("user", "likes", "Suka Arknights sejak lama.")
+        self.observe("Saya suka bermain Arknights.")
+        self.assertEqual(self.shared(), [])
+        self.assertEqual(len(self.suggestions.pending("capri")), 1)
+
+    def test_legacy_prefix_collision_does_not_block_distinct_project(self):
+        self.memory.remember_fact("user", "project", "Proyek AtlasII masih berjalan.")
+        self.observe("Saya sedang mengerjakan proyek Atlas.")
+        self.assertEqual(len(self.shared()), 1)
 
     def test_cross_character_shared_candidate_does_not_duplicate(self):
         self.observe("Saya sedang mengerjakan proyek Atlas.")
