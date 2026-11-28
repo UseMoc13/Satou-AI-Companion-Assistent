@@ -5,6 +5,8 @@ No real profile, network, Qwen, Groq, desktop session or user memory.
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
+from threading import Event
 import sqlite3
 import unittest
 
@@ -34,8 +36,12 @@ class SafeAutoMemoryTests(unittest.TestCase):
             memory_safe_auto_approve_enabled=True,
             companion_auto_capture=False,
             profile=False,
+            enable_cloud=False,
+            conversation_log=False,
+            topic_tracking_enabled=False,
         )
         self.assistant._suggestion_store = None
+        self.assistant.history = []
 
     @property
     def suggestions(self):
@@ -206,6 +212,46 @@ class SafeAutoMemoryTests(unittest.TestCase):
         for ident in (None, True, -1, "1", 0):
             self.assertFalse(approve_fresh_explicit_user_fact(
                 store, "capri", "Saya sedang mengerjakan proyek Atlas.", ident))
+
+    def _stub_direct_local_turn(self):
+        # Test real reply/voice lifecycle without starting either model.
+        from contextlib import ExitStack
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        for method, value in (
+            ("_conversational_control", None),
+            ("_proactive_game_followup", None),
+            ("_direct_reply", ("Respons sintetis.", "companion-memory")),
+            ("_observe_direct_recall_shadow", None),
+            ("_persist_turn", None),
+        ):
+            stack.enter_context(patch.object(self.assistant, method, return_value=value))
+
+    def test_real_reply_direct_path_auto_saves_after_success(self):
+        self._stub_direct_local_turn()
+        answer, _ = self.assistant.reply("Saya sedang mengerjakan proyek Atlas.")
+        self.assertEqual(answer, "Respons sintetis.")
+        self.assertEqual(len(self.shared()), 1)
+
+    def test_real_reply_stream_saves_only_after_completed_yield(self):
+        self._stub_direct_local_turn()
+        chunks = self.assistant.reply_stream("Saya sedang mengerjakan proyek Atlas.")
+        self.assertEqual(next(chunks), "Respons sintetis.")
+        self.assertEqual(self.shared(), [])
+        self.assertEqual(list(chunks), [])
+        self.assertEqual(len(self.shared()), 1)
+
+    def test_cancel_or_close_stream_never_auto_saves(self):
+        self._stub_direct_local_turn()
+        stopped = Event()
+        stopped.set()
+        self.assertEqual(list(self.assistant.reply_stream(
+            "Saya sedang mengerjakan proyek Atlas.", cancel=stopped)), [])
+        self.assertEqual(self.shared(), [])
+        chunks = self.assistant.reply_stream("Saya sedang mengerjakan proyek Atlas.")
+        self.assertEqual(next(chunks), "Respons sintetis.")
+        chunks.close()
+        self.assertEqual(self.shared(), [])
 
     def test_no_model_inference_or_network_dependency(self):
         from satou.memory import safe_auto_approve_h39ne1e7a as module
