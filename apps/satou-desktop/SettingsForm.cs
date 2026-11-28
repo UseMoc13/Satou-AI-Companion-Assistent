@@ -122,6 +122,10 @@ internal sealed class SettingsForm : Form
     private readonly Func<bool>? canUseUnifiedMic;
     private readonly Func<string>? readUnifiedVoiceStatus;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
+    private readonly Func<string, bool>? requestCloudRoute;
+    private readonly Func<bool>? readCloudActive;
+    private Label? cloudRouteStatus;
+    private ComboBox? cloudRoutePicker;
     private readonly Dictionary<string, string> initialValues;
     // G20: local slash action navigates to Gesture Control; never starts camera.
     private Action? selectGestureControlPage;
@@ -353,9 +357,13 @@ internal sealed class SettingsForm : Form
                         Func<string>? onUnifiedVoiceStatus = null,
                         Func<string>? onDiagnoseGestureStartup = null,
                         Func<string>? onDiagnoseG15Parity = null,
-                        Func<string>? onGestureInputDiagnostic = null)
+                        Func<string>? onGestureInputDiagnostic = null,
+                        Func<string, bool>? onCloudRoute = null,
+                        Func<bool>? onCloudActive = null)
     {
         projectRoot = root;
+        requestCloudRoute = onCloudRoute;
+        readCloudActive = onCloudActive;
         changeMode = onMode;
         setHeight = onSetHeight;
         currentHeight = getHeight;
@@ -4263,6 +4271,7 @@ internal sealed class SettingsForm : Form
         var panel = Stack(page);
         panel.Controls.Add(TextLine(heading, 38, true));
         panel.Controls.Add(TextLine(introduction, 38));
+        if (title == "AI Models") BuildCloudAndKeyEditors(panel);
         foreach (var (key, label, help, options) in fields)
         {
             // Different personas see only their model-specific runtime
@@ -4294,8 +4303,132 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(MakeButton("Simpan pengaturan lokal · restart diperlukan",
             (_, _) => SaveRuntimeSettings()));
         panel.Controls.Add(TextLine(
-            "Hanya model dan pengaturan non-rahasia. API key dan izin tools tidak tersedia.", 48));
+            "Pengaturan model lokal membutuhkan restart. Model Capri Cloud Groq dipilih di atas melalui tombol Terapkan; API key tersimpan hanya di .env lokal.", 57));
         return page;
+    }
+
+    private void BuildCloudAndKeyEditors(FlowLayoutPanel panel)
+    {
+        panel.Controls.Add(TextLine("MODEL CHAT CAPRI // LOKAL ATAU CLOUD", 38, true));
+        panel.Controls.Add(TextLine(
+            "Local memakai Qwen melalui Ollama. Cloud memakai Groq hanya " +
+            "setelah konfirmasi pengguna, untuk teks Capri Chat/Quick Input. " +
+            "Voice, Gesture, tools, memori dan layar tetap lokal.", 75));
+
+        cloudRoutePicker = MakeChoice(new[] {
+            "Local · Qwen (Ollama)", "Cloud · Groq (opt-in)"
+        }, readCloudActive?.Invoke() == true ? 1 : 0);
+        panel.Controls.Add(SettingRow("Model Chat Capri",
+            "Pilih mode lalu tekan Terapkan. Memilih dropdown saja tidak mengirim data ke cloud.",
+            cloudRoutePicker, 95));
+        cloudRouteStatus = TextLine("Mode aktif: " +
+            (readCloudActive?.Invoke() == true ? "GROQ cloud" : "LOCAL / Qwen"),
+            42, true);
+        cloudRouteStatus.ForeColor = Accent;
+        panel.Controls.Add(cloudRouteStatus);
+        var applyRoute = MakeButton("Terapkan model yang dipilih", (_, _) => {
+            if (requestCloudRoute is null || cloudRoutePicker is null) return;
+            string action = cloudRoutePicker.SelectedIndex == 1 ? "on" : "off";
+            if (requestCloudRoute(action))
+                cloudRouteStatus!.Text = "Menunggu konfirmasi backend...";
+            else
+                cloudRouteStatus!.Text =
+                    "Mode belum berubah. Periksa status, izin dan konfigurasi.";
+        });
+        applyRoute.Enabled = requestCloudRoute != null;
+        panel.Controls.Add(applyRoute);
+        panel.Controls.Add(TextLine(
+            "Cloud tidak aktif otomatis dari .env. Konfirmasi di Settings " +
+            "diperlukan setiap sesi Capri. Jangan mengirim teks pribadi ke cloud. " +
+            "Tombol switch tidak lagi ada di Chat.", 80));
+
+        panel.Controls.Add(TextLine("API KEYS // TERSENSOR", 38, true));
+        panel.Controls.Add(TextLine(
+            "Kunci disimpan di .env lokal (diabaikan Git). " +
+            "Kolom selalu kosong saat dibuka; status hanya menampilkan " +
+            "tersimpan/belum. Kosong berarti pertahankan nilai lama. " +
+            "Centang Hapus untuk mengosongkan key.", 84));
+
+        var configured = ApiKeyEnvStore.ReadConfigured(projectRoot);
+        var secretEditors = new Dictionary<string, TextBox>(StringComparer.Ordinal);
+        var clearEditors = new Dictionary<string, CheckBox>(StringComparer.Ordinal);
+        foreach (var (key, label) in new[] {
+            ("GROQ_API_KEY", "Groq · Cloud Chat"),
+            ("TAVILY_API_KEY", "Tavily · Web Search"),
+            ("SERPAPI_KEY", "SerpApi · Web Search"),
+            ("GEMINI_API_KEY", "Gemini · Cloud (izin terpisah)")
+        })
+        {
+            var entry = new TextBox {
+                Text = "", Width = 515, Height = 32,
+                MaxLength = 512, UseSystemPasswordChar = true,
+                BackColor = Surface, ForeColor = Foreground,
+                BorderStyle = BorderStyle.FixedSingle,
+                PlaceholderText = configured.TryGetValue(key, out bool exists) && exists
+                    ? "•••••••• · tersimpan" : "Belum disetel",
+                AccessibleName = label + " · input rahasia tersensor",
+            };
+            DarkNative(entry);
+            secretEditors[key] = entry;
+            panel.Controls.Add(SettingRow(label,
+                "Tidak pernah ditampilkan ulang, di-log, atau dikirim lewat IPC.", entry, 93));
+            var clear = new CheckBox {
+                Text = "Hapus key ini saat Simpan", AutoSize = true,
+                BackColor = Background, ForeColor = Muted,
+            };
+            clearEditors[key] = clear;
+            panel.Controls.Add(clear);
+        }
+        var feedback = TextLine("", 58);
+        panel.Controls.Add(MakeButton("Simpan API Keys", (_, _) => {
+            var updates = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var key in ApiKeyEnvStore.Keys)
+            {
+                if (clearEditors[key].Checked) updates[key] = "";
+                else if (secretEditors[key].TextLength > 0)
+                    updates[key] = secretEditors[key].Text;
+            }
+            if (updates.Count == 0)
+            {
+                feedback.Text = "Tidak ada API key yang diubah.";
+                return;
+            }
+            bool saved = ApiKeyEnvStore.TrySave(projectRoot, updates, out string info);
+            // Never reflect secret contents or exception details to GUI.
+            foreach (var key in ApiKeyEnvStore.Keys)
+            {
+                secretEditors[key].Clear();
+                clearEditors[key].Checked = false;
+            }
+            feedback.Text = info;
+            if (saved)
+            {
+                var fresh = ApiKeyEnvStore.ReadConfigured(projectRoot);
+                foreach (var key in ApiKeyEnvStore.Keys)
+                    secretEditors[key].PlaceholderText =
+                        fresh.TryGetValue(key, out bool ok) && ok
+                        ? "•••••••• · tersimpan" : "Belum disetel";
+            }
+        }));
+        panel.Controls.Add(feedback);
+        panel.Controls.Add(TextLine(
+            "Groq bisa langsung diterapkan lewat pilihan model di atas setelah " +
+            "API key disimpan. Tavily, SerpApi dan Gemini mengikuti pengaturan " +
+            "izin masing-masing dan memerlukan restart Python untuk reload.", 84));
+    }
+
+    internal void ApplyCloudRouteResult(bool active, string reason)
+    {
+        if (cloudRouteStatus is null) return;
+        cloudRouteStatus.Text = reason switch {
+            "enabled" => "Mode aktif: GROQ cloud (Capri teks)",
+            "disabled" or "already_off" => "Mode aktif: LOCAL / Qwen",
+            "busy" => "Tidak diubah: sesi masih sibuk.",
+            "not_configured" => "Tidak diubah: API key Groq atau flag tidak valid.",
+            "not_allowed" => "Tidak diubah: hanya Capri Companion terkelola.",
+            _ => active ? "Mode aktif: GROQ cloud" : "Mode aktif: LOCAL"
+        };
+        cloudRoutePicker?.SelectedIndex = active ? 1 : 0;
     }
 
     private Panel BuildModes()
