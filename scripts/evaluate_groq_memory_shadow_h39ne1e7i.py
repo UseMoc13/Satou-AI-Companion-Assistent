@@ -19,17 +19,51 @@ from satou.memory.groq_memory_shadow_h39ne1e7i import (
 )
 
 
+# A failed HTTP request, invalid JSON, or rejected model output is NOT a
+# correct negative. Only a valid model abstention or an explicit deterministic
+# gate can reject a negative example.
+_KNOWN_CLASSIFICATIONS = frozenset((
+    "untrusted_proposal", "model_abstained", "unsupported_python_template",
+    "unsafe_or_unqualified_input", "semantic_review_required",
+    "cloud_privacy_denied",
+))
+
+
+def _unscored(reason: str) -> bool:
+    return type(reason) is not str or reason not in _KNOWN_CLASSIFICATIONS
+
+
+def _model_invocation_attempted(reason: str) -> bool:
+    # These are callable invocations, not a claim that the HTTP request left
+    # the PC (for example missing_api_key aborts before any HTTP request).
+    return (reason.startswith("provider_") or reason in (
+        "untrusted_proposal", "model_abstained", "invalid_model_output",
+        "invalid_schema", "unsupported_subject",
+    ))
+
+
 def metrics(cases, verdicts) -> dict[str, int]:
-    """Strict scoring: wrong subject or category can never count as success."""
+    """Fail closed: provider/validation errors stay UNSCORED, never PASS."""
     if len(cases) != len(verdicts):
         raise ValueError("mismatched_case_count")
     totals: Counter = Counter()
     for case, verdict in zip(cases, verdicts):
+        if _unscored(verdict.reason):
+            totals["unscored"] += 1
+            if verdict.reason.startswith("provider_"):
+                totals["provider_failure"] += 1
+            else:
+                totals["invalid_or_unexpected_output"] += 1
+            continue
         if case.expected_kind == "none":
             if verdict.proposed:
                 totals["false_positive"] += 1
             else:
                 totals["correct_negative"] += 1
+                if verdict.reason == "model_abstained":
+                    totals["model_abstained_negative"] += 1
+                else:
+                    totals["gate_held_negative"] += 1
         elif not verdict.proposed:
             totals["missed_positive"] += 1
         elif (verdict.kind == case.expected_kind
@@ -37,10 +71,11 @@ def metrics(cases, verdicts) -> dict[str, int]:
             totals["strict_correct"] += 1
         else:
             totals["wrong_positive"] += 1
-        totals["reason_" + verdict.reason] += 1
     return {name: totals[name] for name in (
         "strict_correct", "wrong_positive", "missed_positive",
-        "false_positive", "correct_negative",
+        "false_positive", "correct_negative", "unscored",
+        "provider_failure", "invalid_or_unexpected_output",
+        "gate_held_negative", "model_abstained_negative",
     )}
 
 
@@ -80,21 +115,17 @@ def main(argv=None, *, sender=None) -> int:
             explicit_synthetic_cloud_consent=True, sender=sender,
         )
         results.append((case, verdict))
-        if verdict.reason in (
-            "provider_unavailable", "invalid_model_output",
-            "invalid_schema", "unsupported_subject",
-            "untrusted_proposal", "model_abstained",
-        ):
+        if _model_invocation_attempted(verdict.reason):
             attempts += 1
         if args.diagnostics:
             print("CASE", case.ident, "group=" + case.group,
                   "reason=" + verdict.reason, "kind=" + verdict.kind)
-        if verdict.reason == "provider_unavailable":
-            # No retry on API, authentication, rate-limit or network failure.
+        if verdict.reason.startswith("provider_"):
+            # Any provider failure stops the batch. Do not retry 401/403/429.
             break
     if results:
-        print("GROQ_SHADOW", "total_scored=" + str(len(results)),
-              "attempts=" + str(attempts), metrics(
+        print("GROQ_SHADOW", "total_cases=" + str(len(results)),
+              "provider_invocations=" + str(attempts), metrics(
                   [case for case, _ in results], [v for _, v in results]
               ))
     print("All model candidates are UNTRUSTED; no real-user context uploaded")
