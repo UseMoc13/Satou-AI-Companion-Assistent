@@ -249,8 +249,11 @@ class PreviewWindow:
 
     def __init__(self, title, mode="shown", size="medium",
                  position="top_right", topmost=False, parent_pid=None):
-        if (mode not in MODES or size not in SIZE_PIXELS or
-                position not in CORNERS or type(topmost) is not bool):
+        if (type(title) is not str or not title or
+                type(mode) is not str or mode not in MODES or
+                type(size) is not str or size not in SIZE_PIXELS or
+                type(position) is not str or position not in CORNERS or
+                type(topmost) is not bool):
             raise ValueError("invalid_preview_layout")
         self.title = title
         self.mode = mode
@@ -286,7 +289,9 @@ class PreviewWindow:
                     return False
             self.created = True
             return True
-        except (OSError, AttributeError, TypeError, ValueError, RuntimeError):
+        except Exception:
+            # HighGUI raises cv2.error (not always a RuntimeError).
+            # Visual failure must NOT cancel an approved camera session.
             try:
                 cv2.destroyWindow(self.title)
             except Exception:
@@ -305,4 +310,9 @@ class PreviewWindow:
             # No need to enumerate Capri windows on every live frame.
             return
         self._last_guard = now_ms
-        self.guard.guard(self.position, self.size, self.topmost)
+        try:
+            self.guard.guard(self.position, self.size, self.topmost)
+        except Exception:
+            # TopMost/placement is optional display-only behavior.
+            # Never terminate camera or OS-input safety gates for it.
+            return
