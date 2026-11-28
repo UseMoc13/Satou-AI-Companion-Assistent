@@ -675,7 +675,10 @@ public sealed class AvatarForm : Form
                 "Pesan yang lolos Privacy Gateway akan dikirim ke penyedia Groq " +
                 "dan diproses di cloud. Penyaring otomatis tidak menjamin " +
                 "semua data pribadi tersaring. Jangan ketik rahasia atau data sensitif.\n\n" +
-                "Memori, file, layar, kamera, tool, dan audio tidak dikirim. " +
+                "File, layar, kamera, tool, audio, dan memori Satou tetap lokal. " +
+                "HANYA fakta Capri yang kamu simpan sendiri, tandai IZIN GROQ " +
+                "per-fakta, dan aktifkan pada pengaturan global Capri Memory " +
+                "boleh ikut sebagai konteks cloud. Izin default OFF. " +
                 "YES: Izinkan dan INGAT untuk sesi Capri berikutnya di perangkat ini.\n" +
                 "NO: Izinkan hanya sesi saat ini. CANCEL: Batal.\n\n" +
                 "Pilih Local di Settings untuk menghentikan pengiriman berikutnya. " +
