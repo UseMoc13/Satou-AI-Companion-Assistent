@@ -83,7 +83,13 @@ class PreviewHoverChrome:
 
     def draw(self, cv2, frame, *, pointer_over: bool):
         """Draw only while pointer is over OWNED preview, never on HIDE/OFF."""
-        if pointer_over is not True or not self.update_dimensions(frame):
+        # Always prime image-frame geometry, even if the Windows cursor
+        # is outside the preview on the first painted frame. The OpenCV
+        # callback needs these dimensions to hit-test a later first click.
+        # This updates only local integers; never draws while not hovered.
+        if not self.update_dimensions(frame):
+            return frame
+        if pointer_over is not True:
             return frame
         font = getattr(cv2, "FONT_HERSHEY_SIMPLEX", 0)
         for action, (left, top, right, bottom) in control_rects(
