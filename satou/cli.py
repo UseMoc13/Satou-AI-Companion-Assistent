@@ -1304,6 +1304,11 @@ def main():
                                 ("correction_request", (ident, data, feed))
                             )
                         )
+                        feed.bind_capri_memory_callback(
+                            lambda ident, data: engine.events.put(
+                                ("capri_memory_request", (ident, data, feed))
+                            )
+                        )
                         feed.bind_suggestions_callback(
                             lambda ident, data: engine.events.put(
                                 ("suggestions_request", (ident, data, feed))
