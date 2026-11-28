@@ -5887,6 +5887,21 @@ try
                Convert.FromBase64String(g242Snapshot)).Contains(
                    "\"KeyboardSlots\""),
         "G24.2 approved session snapshot contains frozen keyboard slots");
+    // G24.2: an existing G19/G23 JSON file has no KeyboardSlots field.
+    // Missing means all five OFF; it must not corrupt existing mappings.
+    var g242OldNode = System.Text.Json.Nodes.JsonNode.Parse(
+        File.ReadAllText(CapriGestureMappingPreferences.PathFor(
+            g242Root)))!.AsObject();
+    g242OldNode.Remove("KeyboardSlots");
+    File.WriteAllText(CapriGestureMappingPreferences.PathFor(g242Root),
+        g242OldNode.ToJsonString());
+    Verify(CapriGestureMappingPreferences.TryLoad(
+               g242Root, out var g242MissingSlots) &&
+           g242MissingSlots.KeyboardSlotsValid &&
+           g242MissingSlots.KeyboardSlots.All(p => p == "none") &&
+           !g242MissingSlots.RuntimeSupported,
+        "G24.2 legacy files without shortcuts default OFF and block active slot");
+
     var g242PingRoot = Path.Combine(root, "g242-retired-ping-profile");
     var g242PingFile = CapriGestureMappingPreferences.PathFor(g242PingRoot);
     Directory.CreateDirectory(Path.GetDirectoryName(g242PingFile)!);
