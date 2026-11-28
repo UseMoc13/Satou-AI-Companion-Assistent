@@ -688,7 +688,9 @@ public sealed class AvatarForm : Form
         // reloads this flag and key, and revalidates the fresh consent.
         if (!SafeEnvSettings.TrySave(FindProjectRoot(),
                 new Dictionary<string, string> {
-                    ["SATOU_GROQ_CHAT_ENABLED"] = action == "on" ? "true" : "false"
+                    ["SATOU_GROQ_CHAT_ENABLED"] = action == "on" ? "true" : "false",
+                    // Persist the owner-selected route, not cloud authorization.
+                    ["SATOU_CAPRI_PROVIDER_PREFERENCE"] = action == "on" ? "groq" : "local"
                 }, out _))
         {
             ShowSurfaceHint("Gagal menyimpan mode ke .env lokal.");
