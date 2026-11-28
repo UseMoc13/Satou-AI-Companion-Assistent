@@ -203,7 +203,7 @@ class ProviderRoutingRuntimeTests(TestCase):
         ai = SimpleNamespace(
             settings=SimpleNamespace(
                 character_id="capri", capri_chat_route="local",
-                capri_chat_model="qwen3.5:4b-q4_K_M",
+                capri_chat_model="qwen3.5:2b",
             ),
             local=SimpleNamespace(
                 base_url="http://127.0.0.1:11434",
@@ -212,7 +212,7 @@ class ProviderRoutingRuntimeTests(TestCase):
             ),
         )
         self.assertEqual(process_local_only_turn(ai, "Halo!")[0], "Local response")
-        self.assertEqual(calls, ["qwen3.5:4b-q4_K_M"])
+        self.assertEqual(calls, ["qwen3.5:2b"])
 
     def test_legacy_local_only_still_requires_terminal_off(self):
         from satou.core.groq_chat_gateway_h39 import process_local_only_turn
