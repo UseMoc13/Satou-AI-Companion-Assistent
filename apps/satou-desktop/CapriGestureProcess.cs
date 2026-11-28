@@ -452,6 +452,8 @@ internal sealed class CapriGestureProcess
                         : previewMode == "hidden"
                             ? "Preview HIDE, kamera tetap aktif. "
                             : "Preview OFF (tanpa render), kamera tetap aktif. ") +
+                    "Tema " + (preferences.PreviewTheme == "modern_black"
+                        ? "Modern Black" : "Night City") + ". " +
                     (micEnabled ? "Mic Hold=" + effectiveMicPose +
                         " (izin sesi ini). " : "Mic Gesture OFF. ") +
                     "STARTING. F12 / Stop tetap tersedia.";
