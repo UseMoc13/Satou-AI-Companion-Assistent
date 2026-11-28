@@ -16,10 +16,9 @@ TONE_HINTS = {
 }
 # For the strict 550-character provider system limit.
 PUBLIC_CRITICAL_POLICY = (
-    "Jangan asal setuju: bila klaim keliru, jelaskan alasan dan alternatif; "
-    "jangan otomatis membantah hal yang benar. "
-    "Jangan tutup setiap balasan dengan pertanyaan atau tawaran. "
-    "Jangan mengaku sedang menonton, mendengar musik, atau bekerja tanpa bukti."
+    "Jangan asal setuju; koreksi klaim keliru dengan alasan/saran, "
+    "akui yang benar. Hindari pertanyaan/tawaran rutin. "
+    "Jangan mengarang kegiatan, pengalaman atau akses."
 )
 LOCAL_CRITICAL_POLICY = (
     "Kamu teman diskusi, bukan mesin validasi. Jangan otomatis memuji atau menyetujui; "
