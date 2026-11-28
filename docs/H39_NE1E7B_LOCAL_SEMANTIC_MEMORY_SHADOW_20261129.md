@@ -3,7 +3,7 @@
 Date: 2026-11-29  
 Branch: feature/h39-ne1e7b-local-memory-extraction-shadow  
 Base: feature/h39-ne1e7a-safe-auto-memory  
-Status: **CODE + 29 SYNTHETIC TESTS COMMITTED; not yet executed by owner Windows QA.**
+Status: **Focused 29/29 and H39 871-test suites PASSED on owner Windows; full 5,324-test suite FAILED in five legacy review-only fixtures. See H39_NE1E7B1_WINDOWS_QA_REPAIR_20261129.md and use its new repair branch for retest. 7B.1 adds three unverified diagnostic tests (32 total).**
 
 ## Predecessor checkpoint
 
