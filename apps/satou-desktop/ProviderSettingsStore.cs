@@ -109,11 +109,12 @@ internal static class ProviderSettingsStore
             if (lines is null) return false;
             var updates = new Dictionary<string, string>(StringComparer.Ordinal) {
                 ["SATOU_CAPRI_CHAT_ROUTE"] = route,
-                // Saving cloud/auto only ENABLES the ability to ask consent
-                // AFTER restart; it never turns on Groq by itself.
-                ["SATOU_GROQ_CHAT_ENABLED"] =
-                    route is "cloud" or "auto" or "legacy" ? "true" : "false",
             };
+            // Legacy preserves the existing feature gate exactly. Explicit
+            // cloud/auto only lets an owner ASK for fresh consent after restart.
+            if (route != "legacy")
+                updates["SATOU_GROQ_CHAT_ENABLED"] =
+                    route is "cloud" or "auto" ? "true" : "false";
             foreach (var (key, value) in replacements) updates[key] = value;
             foreach (var key in removals) updates[key] = "";
 
