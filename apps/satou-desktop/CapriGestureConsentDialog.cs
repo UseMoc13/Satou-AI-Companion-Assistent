@@ -18,8 +18,11 @@ internal static class CapriGestureConsentPolicy
         string duration = preferences.SessionMinutes == 0
             ? "Manual · sampai STOP / F12"
             : preferences.SessionMinutes + " menit";
-        string selectedTheme = preferences.PreviewTheme == "modern_black"
-            ? "Modern Black" : "Night City";
+        string selectedTheme = preferences.PreviewTheme switch {
+            "modern_black" => "Modern Black",
+            "night_city_dock" => "Night City / Dock",
+            _ => "Night City"
+        };
         string preview = preferences.EffectivePreviewMode switch {
             "shown" => "Tampil / ON · " + selectedTheme,
             "hidden" => "Tersembunyi / HIDE · " + selectedTheme +
