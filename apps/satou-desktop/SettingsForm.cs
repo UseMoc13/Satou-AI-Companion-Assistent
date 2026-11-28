@@ -5042,7 +5042,8 @@ internal sealed class SettingsForm : Form
             BackColor = Surface, ForeColor = Foreground
         };
         panel.Controls.Add(SettingRow("Move cursor",
-            "Scroll tidak menggerakkan cursor; Drag butuh Move cursor aktif.",
+            "Hold + Move cursor dapat menghasilkan drag. Untuk Auto Rearm " +
+            "berulang, Move cursor wajib OFF agar tidak auto-drag.",
             cursor, 85));
 
         // G19.2.5: per-pose independent toggles. Users can select one
@@ -5100,10 +5101,13 @@ internal sealed class SettingsForm : Form
             AutoSize = true, BackColor = Surface, ForeColor = Foreground
         };
         panel.Controls.Add(SettingRow("Auto Rearm · default OFF",
-            "Khusus Click kiri/kanan (Trigger saja), dan Hold kiri/kanan " +
-            "(Hold saja). Tidak berlaku untuk Drag, keyboard, Mic, " +
-            "scroll atau navigasi. Butuh START sesi baru.",
+            "Hanya klik kiri/kanan Trigger-only dan Hold kiri/kanan " +
+            "Hold-only DENGAN Move cursor OFF. Mengulang sambil " +
+            "menggerakkan cursor (auto-drag) sengaja diblokir.",
             autoRearm, 105));
+        var autoRearmStatus = TextLine(
+            "Auto Rearm: periksa pilihan aksi dan Move cursor.", 86);
+        panel.Controls.Add(autoRearmStatus);
         var autoRearmDelay = Timing("Jeda rearm otomatis (ms)",
             "300–5000ms setelah klik selesai atau tombol Hold " +
             "terlepas oleh Max Hold. Durasi Trigger/Hold Start dan " +
@@ -5252,11 +5256,9 @@ internal sealed class SettingsForm : Form
             holdStart.Enabled = !protectedRelease && holdMode.Checked;
             maxHold.Enabled = !protectedRelease && holdMode.Checked;
             repeat.Enabled = !protectedRelease && holdMode.Checked;
-            bool eligibleAutoRearm = enabled.Checked && !cursor.Checked &&
-                ((actionName is ("left_hold" or "right_hold") &&
-                  holdMode.Checked && !triggerMode.Checked) ||
-                 (actionName is ("left_click" or "right_click") &&
-                  triggerMode.Checked && !holdMode.Checked));
+            bool eligibleAutoRearm = CapriGesturePoseMapping.CanAutoRearm(
+                actionName, enabled.Checked, cursor.Checked,
+                triggerMode.Checked, holdMode.Checked);
             if (!eligibleAutoRearm && autoRearm.Checked) {
                 loading = true;
                 try { autoRearm.Checked = false; }
@@ -5265,6 +5267,27 @@ internal sealed class SettingsForm : Form
             autoRearm.Enabled = eligibleAutoRearm;
             autoRearmDelay.Enabled = eligibleAutoRearm && autoRearm.Checked;
             autoRearmMax.Enabled = eligibleAutoRearm && autoRearm.Checked;
+            // G24.6a: explain greyed-out controls at the point of use.
+            // Do not silently permit auto-drag or change saved mappings.
+            autoRearmStatus.ForeColor = eligibleAutoRearm
+                ? Accent : Color.OrangeRed;
+            autoRearmStatus.Text = !enabled.Checked
+                ? "TERKUNCI: Aktifkan pose (Enabled) terlebih dahulu."
+                : cursor.Checked
+                    ? "TERKUNCI: Move cursor masih ON (checkbox di atas). " +
+                      "Matikan 'Izinkan cursor saat pose' untuk Auto Rearm. " +
+                      "Hold + gerak cursor berisiko auto-drag."
+                : !eligibleAutoRearm
+                    ? "TERKUNCI: Pilih klik kiri/kanan dengan Trigger ON + " +
+                      "Hold OFF, atau tahan klik kiri/kanan dengan Trigger " +
+                      "OFF + Hold ON."
+                : autoRearm.Checked
+                    ? "AKTIF: Hold akan dilepas pada Max Hold " +
+                      maxHold.Value + "ms, kemudian tunggu " +
+                      autoRearmDelay.Value + "ms + Hold Start. " +
+                      "Auto Rearm tidak menekan ulang sebelum tombol UP."
+                : "TERSEDIA: Move cursor OFF dan mode aksi sudah benar. " +
+                  "Centang Auto Rearm jika ingin mengulang input yang sama.";
             cooldown.Enabled = !protectedRelease &&
                 (triggerMode.Checked || holdMode.Checked);
 
@@ -5305,6 +5328,7 @@ internal sealed class SettingsForm : Form
         autoRearm.CheckedChanged += (_, _) => RefreshModeControls();
         autoRearmDelay.ValueChanged += (_, _) => RefreshModeControls();
         autoRearmMax.ValueChanged += (_, _) => RefreshModeControls();
+        maxHold.ValueChanged += (_, _) => RefreshModeControls();
         pose.SelectedIndexChanged += (_, _) => {
             Capture();
             ShowSelected();
