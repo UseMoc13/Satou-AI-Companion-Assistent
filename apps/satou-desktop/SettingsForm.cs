@@ -4749,9 +4749,9 @@ internal sealed class SettingsForm : Form
         return page;
     }
 
-    // G19–G22: independent Capri Night City mapping page. Only validated
-    // active mouse/scroll/drag/XBUTTON navigation reaches the NEXT explicitly
-    // consented session; Mic/keyboard and arbitrary tools remain draft-only.
+    // G19–G24: bounded mouse/navigation and five independently configured
+    // keyboard preset slots on NEXT explicitly consented gesture session.
+    // Mic remains separately consented. No arbitrary tools or commands.
     private Panel BuildCapriGestureMapping()
     {
         var page = NewPage("Capri Gesture Mapping");
@@ -4769,8 +4769,9 @@ internal sealed class SettingsForm : Form
             "lama dipertahankan hanya sebagai fallback jika profil mapping " +
             "belum ada. Drag kiri tersedia (Hold-only). " +
             "Forward/Backward = navigasi browser/Explorer (Trigger saja, " +
-            "cursor di jendela aktif). Mic Capri memerlukan Hold-only, " +
-            "cursor OFF, dan persetujuan microphone terpisah; keyboard belum didukung.", 117));
+            "cursor di jendela aktif). Keyboard Slot 1–5 berisi shortcut " +
+            "pilihan yang diatur di bawah, Trigger saja dan cursor OFF. " +
+            "Mic Capri memerlukan izin microphone terpisah.", 133));
         var storedProfile = CapriGestureMappingPreferences.Load(projectRoot);
         var rows = storedProfile.Poses.ToDictionary(row => row.PoseId,
             StringComparer.Ordinal);
@@ -4782,6 +4783,28 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(SettingRow("Aksi untuk pose",
             "Aksi didukung diterapkan pada sesi gesture baru setelah izin.",
             action, 82));
+
+        // G24.2: five independent, OFF-by-default shortcut selectors.
+        // These are fixed preset IDs, not arbitrary text, VK lists, or
+        // commands. They are saved in the same atomic mapping profile.
+        var slotPickers = new CapriMappingPopupChoice[5];
+        for (int slotIndex = 0; slotIndex < 5; slotIndex++) {
+            var savedPreset = storedProfile.KeyboardSlots[slotIndex];
+            int selectedPreset = Array.IndexOf(
+                CapriGestureMappingPreferences.KeyboardPresetIds, savedPreset);
+            slotPickers[slotIndex] = MakeMappingChoice(
+                CapriGestureMappingPreferences.KeyboardPresetNames,
+                Math.Max(0, selectedPreset));
+            panel.Controls.Add(SettingRow(
+                "Keyboard Slot " + (slotIndex + 1).ToString(),
+                "Pilih shortcut untuk slot ini. Nonaktif jika belum diatur.",
+                slotPickers[slotIndex], 80));
+        }
+        panel.Controls.Add(TextLine(
+            "KEYBOARD: Tidak ada tombol otomatis. Pilih pose → Keyboard " +
+            "Slot 1–5, Enabled + Trigger saja, Hold OFF, Move cursor OFF. " +
+            "Setelah Simpan, Stop/Start dan setujui Mulai. " +
+            "Hindari mengetes Ctrl+V pada aplikasi berisi data penting.", 109));
         var enabled = new CheckBox {
             Text = "Aktifkan pose", AutoSize = true,
             BackColor = Surface, ForeColor = Foreground
@@ -4897,7 +4920,9 @@ internal sealed class SettingsForm : Form
                 enabled.Enabled = !protectedRelease;
                 cursor.Enabled = !protectedRelease &&
                     row.ActionId is not
-                        ("scroll_universal" or "scroll_up" or "scroll_down");
+                        ("scroll_universal" or "scroll_up" or "scroll_down") &&
+                    !CapriGestureMappingPreferences.IsKeyboardAction(
+                        row.ActionId);
             }
             finally { loading = false; }
             RefreshModeControls();
@@ -4913,6 +4938,18 @@ internal sealed class SettingsForm : Form
             bool middleTap = actionName == "middle_click";
             bool dragAction = actionName == "drag";
             bool navigation = actionName is ("forward" or "backward");
+            bool keyboardAction = CapriGestureMappingPreferences.IsKeyboardAction(
+                actionName);
+            if (keyboardAction &&
+                (!triggerMode.Checked || holdMode.Checked || cursor.Checked)) {
+                loading = true;
+                try {
+                    triggerMode.Checked = true;
+                    holdMode.Checked = false;
+                    cursor.Checked = false;
+                }
+                finally { loading = false; }
+            }
             if (dragAction && enabled.Checked &&
                 (triggerMode.Checked || !holdMode.Checked || !cursor.Checked)) {
                 // G21.2: a UI selection can only enable an explicit
@@ -4947,14 +4984,15 @@ internal sealed class SettingsForm : Form
                 finally { loading = false; }
             }
             triggerMode.Enabled = !protectedRelease && !dragAction &&
-                !navigation;
+                !navigation && !keyboardAction;
             holdMode.Enabled = !protectedRelease && !middleTap && !dragAction
-                && !navigation;
+                && !navigation && !keyboardAction;
             // Re-enable cursor checkbox when an inactive drag draft
             // is deselected/disabled; do not strand other pose editors.
             cursor.Enabled = !protectedRelease &&
                 actionName is not ("scroll_universal" or "scroll_up" or "scroll_down") &&
-                !navigation && !(dragAction && enabled.Checked);
+                !navigation && !keyboardAction &&
+                !(dragAction && enabled.Checked);
             trigger.Enabled = !protectedRelease && triggerMode.Checked;
             holdStart.Enabled = !protectedRelease && holdMode.Checked;
             maxHold.Enabled = !protectedRelease && holdMode.Checked;
@@ -4969,6 +5007,11 @@ internal sealed class SettingsForm : Form
                 ? "DILINDUNGI · release selalu aktif, mode tidak bisa diubah"
                 : invalid
                     ? "MAPPING TIDAK VALID · centang Trigger atau Hold"
+                    : keyboardAction
+                        ? "KEYBOARD · Slot " +
+                          (CapriGestureMappingPreferences.KeyboardIndex(
+                              actionName) + 1).ToString() +
+                          " · Trigger sekali · tanpa cursor · Open Palm ulang"
                     : middleTap
                         ? "KLIK TENGAH · Trigger menekan roda mouse (bukan scroll)"
                     : navigation && enabled.Checked
@@ -4998,7 +5041,15 @@ internal sealed class SettingsForm : Form
                 ("scroll_universal" or "scroll_up" or "scroll_down");
             bool dragAction = chosen == "drag";
             bool navigation = chosen is ("forward" or "backward");
-            if (scrollAction || navigation) cursor.Checked = false;
+            bool keyboardAction = CapriGestureMappingPreferences.IsKeyboardAction(
+                chosen);
+            if (scrollAction || navigation || keyboardAction)
+                cursor.Checked = false;
+            if (keyboardAction) {
+                triggerMode.Checked = true;
+                holdMode.Checked = false;
+                cursor.Checked = false;
+            }
             if (navigation && enabled.Checked) {
                 triggerMode.Checked = true;
                 holdMode.Checked = false;
@@ -5011,7 +5062,7 @@ internal sealed class SettingsForm : Form
                 cursor.Checked = true;
             }
             cursor.Enabled = !scrollAction && !navigation &&
-                !(dragAction && enabled.Checked) &&
+                !keyboardAction && !(dragAction && enabled.Checked) &&
                 selectedId is not ("neutral_none" or "open_palm");
             RefreshModeControls();
         };
@@ -5026,7 +5077,10 @@ internal sealed class SettingsForm : Form
                     CapriGestureMappingPreferences.CurrentVersion,
                     CapriGestureMappingPreferences.PoseIds
                         .Select(id => rows[id]).ToList()) {
-                        RuntimeEnabled = true
+                        RuntimeEnabled = true,
+                        KeyboardSlots = slotPickers.Select(p =>
+                            CapriGestureMappingPreferences.KeyboardPresetIds[
+                                Math.Max(0, p.SelectedIndex)]).ToList()
                     };
                 var missingMode = profile.Poses.FirstOrDefault(row =>
                     row.Enabled && !row.TriggerEnabled && !row.HoldEnabled);
@@ -5037,7 +5091,9 @@ internal sealed class SettingsForm : Form
                     : !profile.RuntimeSupported
                         ? "Mapping belum tersimpan: periksa aksi/mode. " +
                           "Drag kiri butuh Hold + Move cursor (tanpa Trigger). " +
-                          "Klik tengah dan navigasi hanya Trigger. " +
+                          "Klik tengah, navigasi dan Keyboard Slot 1–5 " +
+                          "hanya Trigger, tanpa cursor. Keyboard slot aktif " +
+                          "harus dipilih shortcut-nya. " +
                           "Push-to-Talk hanya di Gesture Control."
                         : CapriGestureMappingPreferences.Save(projectRoot, profile)
                             ? "MAPPING TERSIMPAN. Berlaku pada sesi gesture " +
@@ -5054,9 +5110,10 @@ internal sealed class SettingsForm : Form
             "Klik tengah = tombol roda mouse (bukan wheel scroll); " +
             "Forward/Backward = XBUTTON browser/Explorer aktif di bawah cursor, " +
             "Trigger saja, perlu Open Palm sebelum aksi baru. " +
-            "Push-to-Talk dikonfigurasi di Gesture Control. Preview " +
-            "kamera menampilkan pose/aksi " +
-            "yang dikenali. F12/STOP selalu melepaskan tombol.", 104));
+            "Keyboard Slot 1–5: preset Trigger sekali, perlu Open Palm " +
+            "untuk pengulangan. Status 'submitted' bukan bukti aplikasi " +
+            "menerima shortcut. Push-to-Talk di Gesture Control. F12/STOP " +
+            "selalu menghentikan gesture.", 127));
         return page;
     }
 
