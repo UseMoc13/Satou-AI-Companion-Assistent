@@ -150,6 +150,9 @@ class Settings:
     companion_auto_capture: bool = _flag("SATOU_COMPANION_AUTO_CAPTURE", False)
     # S13-D2C1: opt-in local *review suggestions*, never auto-save to Memory Library.
     memory_suggest_enabled: bool = _flag("SATOU_MEMORY_SUGGEST_ENABLED", False)
+    # H39-NE1E.7A: OFF by default, auto-promote only fresh explicit user facts.
+    # Requires Memory Suggestions ON and legacy auto-capture OFF.
+    memory_safe_auto_approve_enabled: bool = _flag("SATOU_MEMORY_SAFE_AUTO_APPROVE_ENABLED", False)
     # S13-D2C3A: opt-in, grounded follow-up dialogue; no silent durable writes.
     memory_conversational_enabled: bool = _flag("SATOU_MEMORY_CONVERSATIONAL_ENABLED", False)
     # S13-D2C3B: additional, separate user opt-in; does not apply to legacy capture.
