@@ -27,11 +27,12 @@ CORNERS = ("top_left", "top_right", "bottom_left", "bottom_right")
 MODES = ("shown", "hidden", "off")
 MARGIN = 18
 CHECK_INTERVAL_MS = 1500
-THEME_IDS = ("night_city", "modern_black")
+THEME_IDS = ("night_city", "modern_black", "night_city_dock")
 # Windows DWM uses 0x00BBGGRR COLORREF, not OpenCV's BGR triple.
 DWM_CAPTION_PALETTES = {
     "night_city": (0x1B1015, 0xE2B7FF, 0xF5F1EA),
     "modern_black": (0x141414, 0x666666, 0xF5F5F5),
+    "night_city_dock": (0x211322, 0xE34CBF, 0xF8EAFB),
 }
 
 
