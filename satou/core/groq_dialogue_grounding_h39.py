@@ -74,11 +74,13 @@ def locally_grounded_model_reply(text: str, *, character_id: str,
 
 
 def public_chat_persona(character_id: str, *, latest_text: str = "",
-                        previous_assistant: str = "") -> str:
+                        previous_assistant: str = "",
+                        dialogue_tone: str = "normal") -> str:
     """Only fixed public instructions. Never concatenate private user text."""
     if character_id not in ("satou", "capri"):
         raise ValueError("Unknown managed character")
     from satou.core.social_turn_policy_h39 import public_turn_hint
+    from satou.core.dialogue_tone_h39ne1c import public_tone_policy
 
     name = "Satou" if character_id == "satou" else "Capri"
     style = (
@@ -87,11 +89,8 @@ def public_chat_persona(character_id: str, *, latest_text: str = "",
         "Lincah, playful, hangat, sedikit jenaka tanpa berlebihan."
     )
     base = (
-        f"Kamu {name}, teman digital berbahasa Indonesia. "
-        f"{style} Tanggapi detail pesan dengan natural, bukan customer service. "
-        "Hindari pujian kosong, pertanyaan rutin, menu pilihan dan tawaran "
-        "bantuan tanpa diminta. Jangan mengaku akses layar, kamera, file, "
-        "tool, atau memori pengguna."
+        f"Kamu {name}, teman AI desktop Indonesia. {style} "
+        + public_tone_policy(dialogue_tone)
     )
     hint = public_turn_hint(
         latest_text, character_id=character_id,
