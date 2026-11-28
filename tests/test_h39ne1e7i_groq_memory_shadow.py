@@ -11,6 +11,7 @@ from satou.memory.groq_memory_shadow_h39ne1e7i import (
 )
 from scripts.evaluate_groq_memory_shadow_h39ne1e7i import main, metrics
 from scripts.evaluate_memory_adversarial_h39ne1e7h import ADVERSARIAL_CASES
+from satou.providers.groq_preview_h39 import GroqPreviewError
 
 
 def answer(kind="none", subject=""):
@@ -187,6 +188,102 @@ class GroqMemoryShadowTests(unittest.TestCase):
                 sender=lambda _: answer(),
             )
             self.assertEqual(verdict.reason, "model_abstained")
+
+
+    def test_safe_provider_categories_never_echo_exception_body(self):
+        examples = {
+            "missing_api_key": "provider_missing_api_key",
+            "authentication_failed": "provider_authentication_failed",
+            "model_or_account_forbidden": "provider_permission_denied",
+            "rate_limited": "provider_rate_limited",
+            "request_failed": "provider_request_failed",
+            "network_unavailable": "provider_network_unavailable",
+            "service_unavailable": "provider_service_unavailable",
+            "invalid_response": "provider_invalid_response",
+            "unknown_internal_error": "provider_unavailable",
+        }
+        for category, expected in examples.items():
+            with self.subTest(category=category):
+                def fake(_):
+                    raise GroqPreviewError(category, http_status=429)
+                verdict = propose_fixed_synthetic_with_groq(
+                    "a01", sender=fake, terminal_origin=True,
+                    explicit_synthetic_cloud_consent=True,
+                )
+                self.assertEqual(verdict.reason, expected)
+                self.assertFalse(verdict.proposed)
+                self.assertNotIn("gsk_", repr(verdict))
+
+    def test_provider_failure_on_negative_is_not_correct_negative(self):
+        def unavailable(_):
+            raise GroqPreviewError("missing_api_key")
+        verdict = propose_fixed_synthetic_with_groq(
+            "a01", sender=unavailable, terminal_origin=True,
+            explicit_synthetic_cloud_consent=True,
+        )
+        report = metrics([fixed_case("a01")], [verdict])
+        self.assertEqual(report["correct_negative"], 0)
+        self.assertEqual(report["false_positive"], 0)
+        self.assertEqual(report["unscored"], 1)
+        self.assertEqual(report["provider_failure"], 1)
+        self.assertEqual(report["model_abstained_negative"], 0)
+
+    def test_provider_failure_on_positive_not_a_missed_positive(self):
+        def unavailable(_):
+            raise GroqPreviewError("authentication_failed", http_status=401)
+        verdict = propose_fixed_synthetic_with_groq(
+            "s01", sender=unavailable, terminal_origin=True,
+            explicit_synthetic_cloud_consent=True,
+        )
+        report = metrics([fixed_case("s01")], [verdict])
+        self.assertEqual(report["missed_positive"], 0)
+        self.assertEqual(report["strict_correct"], 0)
+        self.assertEqual(report["unscored"], 1)
+
+    def test_invalid_model_output_unscored_but_valid_abstain_counts(self):
+        failure = validate_synthetic_reply("a01", "Not a JSON object")
+        invalid = metrics([fixed_case("a01")], [failure])
+        self.assertEqual(invalid["unscored"], 1)
+        self.assertEqual(invalid["correct_negative"], 0)
+        abstained = validate_synthetic_reply(
+            "a01", '{"kind":"none","subject":""}',
+        )
+        accepted = metrics([fixed_case("a01")], [abstained])
+        self.assertEqual(accepted["correct_negative"], 1)
+        self.assertEqual(accepted["model_abstained_negative"], 1)
+        self.assertEqual(accepted["gate_held_negative"], 0)
+
+    def test_preflight_held_negative_is_not_claimed_as_groq_success(self):
+        def no_cloud(_):
+            self.fail("blocked synthetic fixture must not contact Groq")
+        blocked = propose_fixed_synthetic_with_groq(
+            "b01", sender=no_cloud, terminal_origin=True,
+            explicit_synthetic_cloud_consent=True,
+        )
+        report = metrics([fixed_case("b01")], [blocked])
+        self.assertEqual(report["correct_negative"], 1)
+        self.assertEqual(report["gate_held_negative"], 1)
+        self.assertEqual(report["model_abstained_negative"], 0)
+
+    def test_live_group_stops_after_one_provider_failure(self):
+        calls = []
+        def missing_key(messages):
+            calls.append(messages)
+            raise GroqPreviewError("missing_api_key")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(main(
+                ["--live-groq", "--consent-fixed-synthetic",
+                 "--group", "embedded_context_neg", "--diagnostics"],
+                sender=missing_key,
+            ), 0)
+        result = output.getvalue()
+        self.assertEqual(len(calls), 1)
+        self.assertIn("provider_missing_api_key", result)
+        self.assertIn("'unscored': 1", result)
+        self.assertIn("'correct_negative': 0", result)
+        self.assertIn("provider_invocations=1", result)
+        self.assertNotIn("Candela", result)
 
 
 if __name__ == "__main__":
