@@ -4636,6 +4636,37 @@ internal sealed class SettingsForm : Form
                 (cursorFeedbackText.Text.Length == 0
                     ? "(kosong)" : cursorFeedbackText.Text);
         panel.Controls.Add(cursorFeedbackSample);
+        var testCursorHint = new Button {
+            Text = "TEST TEXT DI KURSOR · VISUAL SAJA",
+            Width = 280, Height = 36,
+            FlatStyle = FlatStyle.Flat, BackColor = Surface,
+            ForeColor = Foreground
+        };
+        testCursorHint.Click += (_, _) => {
+            // Does not start a camera, consume a quota or simulate an
+            // action in the Python gate. Uses CURRENT unsaved form values.
+            var draft = current with {
+                CursorFeedbackEnabled = cursorFeedbackEnabled.Checked,
+                CursorFeedbackText = cursorFeedbackText.Text.Trim(),
+                CursorFeedbackFontTheme = cursorFeedbackFonts[Math.Clamp(
+                    cursorFeedbackFont.SelectedIndex, 0,
+                    cursorFeedbackFonts.Length - 1)],
+                CursorFeedbackPosition = cursorFeedbackPositions[Math.Clamp(
+                    cursorFeedbackPosition.SelectedIndex, 0,
+                    cursorFeedbackPositions.Length - 1)]
+            };
+            if (CapriGestureCursorFeedback.ShowVisualTest(draft))
+                cursorFeedbackSample.Text =
+                    "PREVIEW VISUAL: indikator tampil tanpa event rate.";
+            else
+                cursorFeedbackSample.Text =
+                    "Preview tidak tersedia: aktifkan ON dan cek teks 1-24 karakter.";
+        };
+        panel.Controls.Add(SettingRow("Uji visual label",
+            "Tampilkan label di dekat kursor selama 1,8 detik TANPA " +
+            "kamera, gesture, atau menghabiskan rate limit. Bukan " +
+            "bukti TRUE_RATE_DENIAL saat sesi berlangsung.",
+            testCursorHint, 106));
         panel.Controls.Add(TextLine(
             "Overlay tidak bisa diklik, tidak merebut fokus atau " +
             "menggerakkan kursor; hilang otomatis. Tersimpan untuk " +
