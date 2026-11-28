@@ -1,0 +1,95 @@
+# C16-G25 — Final QA & Stable Checkpoint (candidate; not released)
+
+**Date:** 2026-11-28, Asia/Jakarta
+**Branch:** `feature/c16-g25-final-qa-stable-checkpoint`
+**Pinned previous baseline:** G24.6c commit `23dcfad8b9ad8956145abb324d3cf11ffc9ccf7f`
+**Source branch:** `feature/c16-g24-6c-hold-first-cursor-motion`
+**Current status:** **RELEASE CANDIDATE / AUTOMATED WINDOWS AND MANUAL ACCEPTANCE PENDING.** Not tagged, merged, or declared stable.
+
+## Owner acceptance received for G24.6c
+
+On this turn, the owner reported **"sudah baik"** for the preceding Hold-first Cursor Motion improvement and asked to continue and save documentation. This is qualitative owner confirmation of the feature behavior, **not** a new `1587/1587` / `989/989` automated Windows log. G24.6c's source and previous documents label those numerals as targets; do not silently upgrade them to actual PASS.
+
+The G24.6c stable candidate preserves:
+- Night City / Modern Black settings, Capri avatar, dock, camera preview hover controls and HIDE/ON/OFF behavior.
+- Index Only (or configured neutral) 150ms rearm, Hold prepress pose jitter tolerance, and custom near-cursor Rearm/Hold/Cooldown/Rate/Handoff feedback.
+- Trigger-only mouse actions, bounded Hold, drag and scroll, Mic Hold/Release, F12/STOP, 5 keyboard slots, and explicit consent for any gesture OS injection.
+- G24.6b optional Left Hold+MoveCursor Auto Drag (OFF for legacy profiles), dual click/drag budgets, max repeats, and release-before-repeat.
+- G24.6c optional `CursorMoveWhileHoldingOnly`: when ON, mouse DOWN must really succeed before pointer moves; legacy JSON defaults OFF.
+
+**Do not rewrite live gate behavior** merely to force a release checklist PASS; report any physical regressions independently.
+
+## G25 scope completed in this branch
+
+1. **Deterministic checkpoint collector:** `scripts/g25_checkpoint_qa.py`
+   - Accepts only the exact G25 branch descended from pinned G24.6c commit. Refuses tracked dirty files but NEVER resets/reverts them. Untracked local backups, assets, .env variants and existing `benchmarks/` files remain untouched.
+   - Uses fixed offline commands (no shell injection, arbitrary document-supplied arguments or web calls) for Python compile, G25 self-tests, focused hold/drag/auto-rearm/feedback/preview/theme/keyboard/mic regressions, curated G9, .NET desktop build, and avatar smoke.
+   - `dotnet build --no-restore` / `dotnet run --no-restore` prevent restore-time network requests; dependencies must already be available locally.
+   - Stops on the first failed stage, never fabricates a PASS based solely on exit code when G9/smoke success markers are missing.
+   - Writes a NEW timestamp-and-nonce folder in `benchmarks/g25-checkpoints/`, containing one local log per stage, `summary.json`, and `README.txt`. It does not overwrite existing evidence, alter source, tag, release, merge, launch webcam, or use OS input.
+   - `summary.json` records commit/branch/target counts and stage statuses only. Full test logs stay LOCAL and may contain file paths; review before choosing whether to share. It never auto-uploads logs or private data.
+   - Even with all tests green, output is `PASS_PENDING_MANUAL`, explicitly `stable_release_approved=false` and `owner_manual_acceptance=PENDING`.
+2. **Checkpoint self-test:** `tests/test_c16_g25_checkpoint_contract.py` (15 synthetic-only assertions) checks fixed scope, clean tracked provenance, branch/ancestor guards, dry-run, no user file overwrites, non-Windows refusal, pass-marker enforcement, and fail-closed result handling. This suite is run separately, **not added to the frozen G9 denominator**.
+3. **QA freeze:** existing curated G9 remains **1587** and existing avatar smoke remains **989**. These are expected results only; expanding the frozen denominator merely to make this checkpoint look newer would invalidate the baseline.
+
+## How to run on the owner's Windows machine
+
+Before checkout, stop the active gesture via F12/STOP and close Capri to avoid native input/device locks. Do not delete untracked files.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g25-final-qa-stable-checkpoint
+
+# Preview the command plan without running any tests:
+python .\scripts\g25_checkpoint_qa.py --dry-run
+
+# Collect safe offline QA evidence and actual result markers:
+python .\scripts\g25_checkpoint_qa.py
+```
+
+If local branch already exists, switch to it normally and `git pull --ff-only`. The checkpoint aborts if tracked working tree modifications are present. In that case preserve those modifications and commit them intentionally or stash using your own review process. **Never execute `git clean` or `git reset --hard` automatically.**
+
+Check the printed evidence folder in `benchmarks/g25-checkpoints/<UTC>-<nonce>/`:
+- `summary.json`: each stage must be `PASS` and final `automated_status=PASS_PENDING_MANUAL`.
+- `g9_offline.log`: actual marker must read `[C16-G9] PASS: total=1587/1587; camera=OFF; cursor_moves=0; cloud=OFF.`
+- `desktop_smoke.log`: actual marker must read `PASS: [AVATAR SMOKE] checks=989 | failures=0`.
+- Build exit code 0, ideally no newly introduced warnings beyond known historical CS0649; zero exit is necessary but warning review is separate.
+- `focused_01.log` through `focused_10.log` and `g25_contract.log` must contain real test passes. This runner does **not** claim physical camera or Windows injection acceptance.
+
+On Windows if `--no-restore` fails from missing local .NET restore assets, treat the checkpoint as **blocked**, not passing; restore dependencies intentionally through your standard offline/approved build process, then run a new evidence collection. Do not silently enable network access in this script.
+
+## Manual native acceptance matrix — REQUIRED before stable label
+
+Do these deliberately with a benign empty Notepad/document and private local camera. Test the configurations the owner actually uses; do not simulate a PASS from synthetic assertions.
+
+| ID | Real-world check | Acceptance |
+|---|---|---|
+| M01 | Explicit START consent and F12 emergency STOP | No OS injection before consent; STOP releases any synthetic LEFT/RIGHT key/button |
+| M02 | Rearm / Horns Hold before pointer motion | Index-only 150ms then Horns; Hold-first ON starts DOWN before movement |
+| M03 | Left Hold + Move cursor after DOWN | Moves while held; no pre-DOWN jump, instant UP after pose loss |
+| M04 | MaxHold + Auto Rearm (ON/OFF) | UP at cap, cursor frozen during delay, no excess repeats; OFF behaves normally |
+| M05 | Rate & cooldown with custom state text | Only actual denied action says Rate Limit; Rearm/Hold do not claim quota exceeded |
+| M06 | Physical pointer handoff, tracking gap and changed pose | No auto-repeat, stuck button or unauthorized focus change |
+| M07 | Camera preview Night City / Modern Black hover & HIDE/OFF | Buttons close cooperatively; HIDE and OFF do not steal pointer/focus |
+| M08 | Mic Hold-to-Talk and keyboard slots 1–5 | Normal capture/release/shortcuts, no inadvertent key hold |
+| M09 | F12 while drag/mic/preview active | Release/cleanup without zombie camera or synthetic inputs |
+| M10 | Settings persistence and restart | Profile/labels/font/theme/Hold-first/Auto-Rearm retained; old JSON defaults remain OFF |
+| M11 | Performance soak with camera preview ON/HIDE | Cursor does not progressively jitter; frame rate and microphone remain usable |
+| M12 | Emergency recovery after minimize/close/app switch | Real device locks and overlay released; explicit new START required |
+
+Record **PASS / FAIL / NOT TESTED** for each, date, device environment and notes **locally**. The owner should confirm manual results explicitly. No script writes a fake manual PASS.
+
+## Conditions before final stable checkpoint
+
+- All G25 automated stages actually PASS on a Windows checkout of the pinned baseline.
+- All M01–M12 native checks either PASS or are explained and accepted as scoped limitations by owner, with no safety-critical FAIL.
+- No stuck Windows mouse button, lost F12, unauthorized camera/mic activation, bypassed rate limit, or silent rearm after lost hand.
+- Clean tracked worktree and a reviewable commit history; preserve private untracked files.
+- Only after owner confirmation, a separate explicit merge/release decision can be made. This milestone does **not** create a Git tag, merge to main, or promise stable release in advance.
+
+## Troubleshooting / handoff
+
+If a stage fails, share the sanitized `summary.json` first. For a targeted failure, review and share ONLY the relevant local stage log if it contains no private paths/tokens; otherwise share a sanitized excerpt with the test method and error. Do not treat old G24 PASS figures as evidence of a fresh G25 run.
+
+Next after owner G25 acceptance: decide whether to freeze/merge/tag a stable release; further feature work remains outside this checkpoint and should use a separate branch.
