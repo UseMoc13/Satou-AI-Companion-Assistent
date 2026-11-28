@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: feature/h39-ne1e7g-nonliteral-review-shadow
 Base: feature/h39-ne1e7f-generalization-necessity-audit
-Status: IMPLEMENTED IN GITHUB; OWNER WINDOWS QA FOR 7G PENDING
+Status: OWNER WINDOWS QA ACCEPTED; FIXED-CORPUS REGRESSION PASSED; INDEPENDENT GENERALIZATION NOT ESTABLISHED
 
 ## 7F Windows evidence accepted
 
@@ -21,6 +21,16 @@ Source: Pasted text(20261128-182509).txt (2,105 lines), owner QA from the 7F bra
 - The prior 25/25 synthetic V3 success did not generalize to these tricky negatives or novel grammar.
 
 **Decision:** 7F passed as a diagnostic benchmark, but neither local Qwen V3 nor deterministic Python-only can safely approve general personal memory automatically on current evidence.
+
+## 7G owner Windows acceptance (Pasted text(20261128-183920).txt)
+
+- Focused 7G 33/33 OK; H39 **1,062 OK (1 skipped)**; full Python **5,515 OK (6 skipped)**.
+- Desktop .NET build succeeded with the inherited CS0649 warning.
+- Fixed 90-example Python baseline 24 false positives, 30/42 strict positives and 12 misses.
+- New 7G deterministic context guard withheld all 24 flagged examples, retaining 30/42 strict positives, yielding 0 false positives on this curated fixed corpus. 24 additional negative holds, **0 additional positive holds**.
+- REAL LOCAL V3 Qwen after 7G: same 30/42 strict positives, same 0 false positives, **0 additional Qwen vetoes** and **0 lost correct positives**. This does NOT mean Qwen became unnecessary for every future natural-language input.
+- Guard code and 24 custom counterexamples were developed together, so this is a regression acceptance, **not an unbiased unseen false-positive evaluation**.
+- H39-NE1E.7H now supplies 60 different adversarial sentences to expose boundary failures without tuning this 7G guard. See docs/H39_NE1E7H_ADVERSARIAL_SAFETY_RECALL_20261129.md. Do not infer production safety from a green fixed-fixture benchmark.
 
 ## 7G objective: avoid obvious fictional/counterfactual memory contamination
 
