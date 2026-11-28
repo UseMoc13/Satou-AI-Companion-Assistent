@@ -3,7 +3,7 @@
 Date: 2026-11-29  
 Branch: `feature/h39-ne1e7a-safe-auto-memory`  
 Base: `feature/h39-ne1e6b-one-shot-qa-fix`  
-Status: **IMPLEMENTED, NOT YET OWNER-QA-ACCEPTED; feature OFF by default.**
+Status: **Windows automated QA ACCEPTED (owner log `Pasted text(20261128-171336).txt`); manual synthetic-profile behavior QA still pending. Feature OFF by default.**
 
 ## Why this milestone is narrow
 
@@ -47,6 +47,17 @@ The legacy `SATOU_COMPANION_AUTO_CAPTURE=true` excludes the new auto-approval br
 - No cloud provider is called for auto-memory, even when Capri's chat provider is Groq. Explicit cloud turns do not trigger auto-approval.
 - Accepted candidate does not need the user's popup confirmation; user can edit/delete through the existing Memory Library. Complex conflicts still require human review.
 
+## Accepted Windows QA evidence (owner, 2026-11-28)
+
+The owner fetched and switched to `feature/h39-ne1e7a-safe-auto-memory` and ran all four prescribed commands. Result summary extracted from `Pasted text(20261128-171336).txt`:
+
+- Focused `test_h39ne1e7a_safe_auto_memory.py`: **25 / 25 OK** (0.613 s).
+- `test_h39*.py`: **842 tests, OK (1 skipped)** (6.118 s).
+- Full `python -m unittest discover -s tests -q`: **5,295 tests, OK (6 skipped)** (59.563 s).
+- `dotnet build apps/satou-desktop/Satou.Desktop.csproj`: **Build succeeded** with **1 existing `CS0649`** warning at `SettingsForm.cs:89`, never-assigned `receiveFacts`.
+
+The CLI echo, intentional `Denied`/argparse errors, virtual camera, TTS and interrupted-avatar messages inside the full-suite output belong to negative-path fixtures. Do not count them as failing tests when all three unittest final summaries say OK. Existing skip counts are unchanged. **This validates automated tests only**: no live human WinForms Memory Correction 6B confirmation or 7A synthetic-profile interactive trial is shown. Leave all optional writes disabled on real profiles until separate review.
+
 ## Windows synthetic QA commands
 
 ```powershell
@@ -58,7 +69,7 @@ python -m unittest discover -s tests -q
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
 ```
 
-Do not claim QA accepted until owner runs these exact commands and shares the results. No .NET source was changed for this phase; build remains a regression check. Manual UI acceptance for 6B is still needed independently.
+Owner automated QA is now accepted as recorded above. Re-run these commands after future modifications or when investigating regressions. No .NET source was changed for this phase; build remains a regression check. Manual UI acceptance for 6B is still needed independently.
 
 ### Recommended manual tests (synthetic data only)
 
