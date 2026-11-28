@@ -13,10 +13,10 @@ from satou.control.gesture_qa_bundle_g9 import (
 class OfflineQATests(unittest.TestCase):
     def test_counts_are_fixed_and_consistent(self):
         actual = sum(n for _, n in OFFLINE_SUITES)
-        self.assertEqual(EXPECTED_TOTAL, 1557,
-                         f"QA runner total differs: EXPECTED_TOTAL={EXPECTED_TOTAL}; expected=1557")
-        self.assertEqual(actual, 1557,
-                         f"QA suite sum differs: actual={actual}; expected=1557")
+        self.assertEqual(EXPECTED_TOTAL, 1587,
+                         f"QA runner total differs: EXPECTED_TOTAL={EXPECTED_TOTAL}; expected=1587")
+        self.assertEqual(actual, 1587,
+                         f"QA suite sum differs: actual={actual}; expected=1587")
         self.assertEqual(EXPECTED_TOTAL, actual)
 
     def test_suite_names_are_unique_exact_python_files(self):
