@@ -3,8 +3,9 @@
 No camera acquisition or desktop action on import. The G14 local runtime
 owns this cursor only AFTER an exact, per-session consent. Uses SendInput
 for bounded left/right/middle clicks, holds and WHEEL/HWHEEL; G22.1 adds
-XBUTTON1/2 only after strict foreground/hover HWND validation. Never
-sends keyboard events, URLs or cloud data. Partial button injection
+XBUTTON1/2 only after strict foreground/hover HWND validation. G24.2
+adds a *separate* strictly preconfigured one-shot keyboard method; never
+arbitrary keyboard sequences, URLs or cloud data. Partial button injection
 attempts UP-only recovery, never another DOWN.
 """
 from __future__ import annotations
@@ -178,6 +179,17 @@ class GestureWindowsCursor(FingerWindowsCursor):
         ))
         return self._api.SendInput(
             len(events), events, ctypes.sizeof(_Input)) == len(events)
+
+    def send_keyboard_shortcut(self, preset) -> bool:
+        """G24.2: one preset only, never a caller-supplied VK/raw key list.
+
+        Called by the existing, consented mapped G19 gate. Does not run
+        automatically on gesture camera startup or allow arbitrary tools.
+        """
+        from satou.control.gesture_keyboard_sendinput_g242 import (
+            send_keyboard_shortcut,
+        )
+        return send_keyboard_shortcut(self, preset)
 
     def _up_only(self) -> bool:
         try:
