@@ -27,6 +27,10 @@ models/
 
 workspace/
 
+# G25 local-only QA logs and evidence (may contain machine paths).
+# Never accidentally stage or upload this untracked test output.
+benchmarks/g25-checkpoints/
+
 # .NET WinForms preview build outputs
 **/bin/
 **/obj/
