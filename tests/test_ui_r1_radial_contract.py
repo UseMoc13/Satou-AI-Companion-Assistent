@@ -12,7 +12,13 @@ class RadialSourceTests(unittest.TestCase):
         cls.radial = (ROOT / "AvatarRadialMenu.cs").read_text(encoding="utf-8")
 
     def test_short_right_chat_and_long_right_radial_are_separate(self):
-        self.assertIn("if (shortClick) OpenChatPanel();", self.avatar)
+        # Accepted Capri UX: short-click opens Quick Input, while Satou
+        # retains ChatPanel. Long right-hold still enters the same radial.
+        mouse_up = self.avatar.split("protected override void OnMouseUp(", 1)[1].split(
+            "protected override void OnMouseCaptureChanged(", 1)[0]
+        self.assertIn("if (shortClick)", mouse_up)
+        self.assertIn('if (packId == "capri-desktop") OpenCapriQuickInput();', mouse_up)
+        self.assertIn("else OpenChatPanel();", mouse_up)
         self.assertIn("rightHeld = true;\n            OpenRadialMenu(rightPressScreen);", self.avatar)
         self.assertIn("if (rightHeld) radialMenu?.Complete(Control.MousePosition);", self.avatar)
 
