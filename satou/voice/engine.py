@@ -2370,21 +2370,31 @@ class VoiceEngine:
         return True
 
     def warmup(self) -> None:
-        """Pay initial load cost at startup rather than after the first recording."""
+        """Warm STT/TTS; avoid irrelevant legacy LLM loads on Capri desktop."""
         if not self.settings.warmup_voice:
             return
-        print("[Satou] Menyiapkan model AI dan STT (cold start)...")
-        start = time.perf_counter()
-        try:
-            stats = self.assistant.local.preload(
-                chat_model_for(self.settings), keep_alive=self.settings.keep_alive,
-                num_ctx=self.settings.num_ctx,
-            )
+        print("[Satou] Menyiapkan STT/TTS (cold start)...")
+        # Capri desktop starts in a local-safe state; typed Groq needs a
+        # fresh owner approval, and local Qwen is loaded on first use.
+        # Preloading chat_model_for here would warm legacy Gemma even when
+        # neither the desktop Cloud route nor its Qwen fallback uses it.
+        capri_desktop = (getattr(self.settings, "character_id", "") == "capri"
+                         and self._visual_feed is not None)
+        if capri_desktop:
             if self.settings.profile:
-                print(f"[Profile] Ollama preload: {time.perf_counter()-start:.2f}s; "
-                      f"load_duration={stats.get('load_duration', 0)/1e9:.2f}s")
-        except Exception as exc:
-            print(f"[Satou] Preload Ollama dilewati: {exc}")
+                print("[Profile] Ollama preload: skipped (Capri desktop; lazy local Qwen)")
+        else:
+            start = time.perf_counter()
+            try:
+                stats = self.assistant.local.preload(
+                    chat_model_for(self.settings), keep_alive=self.settings.keep_alive,
+                    num_ctx=self.settings.num_ctx,
+                )
+                if self.settings.profile:
+                    print(f"[Profile] Ollama preload: {time.perf_counter()-start:.2f}s; "
+                          f"load_duration={stats.get('load_duration', 0)/1e9:.2f}s")
+            except Exception as exc:
+                print(f"[Satou] Preload Ollama dilewati: {exc}")
         try:
             from faster_whisper import WhisperModel
             start = time.perf_counter()
