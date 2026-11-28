@@ -1414,6 +1414,51 @@ try
     Verify(edge.X == 1710 && edge.Y == 800,
            "window clamped to working area after DPI/size changes");
 
+    // H39-NE1B2: synthetic provider secrets are entered only through
+    // explicit local Settings, never through chat/model or cloud transport.
+    var providerRoot = Path.Combine(root, "synthetic-provider-qa");
+    Directory.CreateDirectory(providerRoot);
+    File.WriteAllText(Path.Combine(providerRoot, ".env"),
+        "GROQ_API_KEY=gsk_synthetic_only_000000000\\n" +
+        "SATOU_GROQ_CHAT_ENABLED=false\\n" +
+        "UNRELATED_SECRET=keep_unchanged\\n");
+    var providerPresent = ProviderSettingsStore.Presence(providerRoot);
+    Verify(providerPresent["GROQ_API_KEY"] &&
+           !providerPresent["GEMINI_API_KEY"] &&
+           !providerPresent["SUPERAPI_API_KEY"],
+        "provider status exposes key presence but not key text");
+    Verify(ProviderSettingsStore.Route(providerRoot) == "legacy",
+        "provider route preserves old legacy default");
+    Verify(ProviderSettingsStore.TrySave(providerRoot, "auto",
+        new Dictionary<string, string> {
+            ["TAVILY_API_KEY"] = "tvly_synthetic_only_123456",
+            ["SERPAPI_KEY"] = "serp_synthetic_only_123456",
+        }, Array.Empty<string>(), out _, searchProvider: "tavily"),
+        "owner can save synthetic Tavily/SerpAPI keys and automatic Capri mode");
+    var providerUpdated = File.ReadAllText(Path.Combine(providerRoot, ".env"));
+    Verify(providerUpdated.Contains("UNRELATED_SECRET=keep_unchanged") &&
+           providerUpdated.Contains("GROQ_API_KEY=gsk_synthetic_only_000000000") &&
+           providerUpdated.Contains("SATOU_CAPRI_CHAT_ROUTE=auto") &&
+           providerUpdated.Contains("SATOU_GROQ_CHAT_ENABLED=true") &&
+           providerUpdated.Contains("SATOU_SEARCH_PROVIDER=tavily"),
+        "provider save preserves unrelated key and enables only future consent");
+    Verify(!ProviderSettingsStore.TrySave(providerRoot, "auto",
+        new Dictionary<string, string> {
+            ["GEMINI_API_KEY"] = "injection\\nOTHER_SECRET=value",
+        }, Array.Empty<string>(), out _),
+        "API key newline injection is rejected before writing");
+    Verify(File.ReadAllText(Path.Combine(providerRoot, ".env")) == providerUpdated,
+        "rejected provider key does not mutate .env");
+    Verify(ProviderSettingsStore.TrySave(providerRoot, "local",
+        new Dictionary<string, string>(),
+        new[] { "GROQ_API_KEY" }, out _),
+        "owner can revoke synthetic Groq key and select local mode");
+    Verify(!ProviderSettingsStore.Presence(providerRoot)["GROQ_API_KEY"] &&
+           ProviderSettingsStore.Route(providerRoot) == "local" &&
+           File.ReadAllText(Path.Combine(providerRoot, ".env"))
+               .Contains("SATOU_GROQ_CHAT_ENABLED=false"),
+        "local route blocks future Groq activation after restart");
+
     // S11-C2: .env editing is strictly allowlisted and must never leak keys.
     var secretEnv = "GEMINI_API_KEY=private_dummy_secret\nSATOU_MODEL_CHAT=qwen3.5:2b\n";
     File.WriteAllText(Path.Combine(root, ".env"), secretEnv);
