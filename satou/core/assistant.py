@@ -757,6 +757,39 @@ class Assistant:
             if getattr(self.settings, "profile", False):
                 print("[H39-NE1E.1] memory shadow skipped (invalid diagnostics)")
 
+    def _observe_direct_recall_shadow(self, prompt, backend, source):
+        """Observe local direct-recall source disagreements WITHOUT rewriting.
+
+        Unlike _observe_memory_shadow, this audit looks across the existing
+        user legacy and SHARED curated stores, but ONLY for known direct
+        recall patterns after a successful local direct-memory answer.
+        No private data is retained on its result or printed to logs.
+        """
+        if (backend == "cloud" or source != "companion-memory"
+                or getattr(self.settings, "memory_shadow_enabled", False) is not True
+                or getattr(self.settings, "character_id", "") not in {"satou", "capri"}
+                or not getattr(self.settings, "companion_enabled", True)
+                or not getattr(self.settings, "companion_memory", True)):
+            return
+        try:
+            from satou.memory.direct_recall_shadow_h39ne1e4 import (
+                observe_direct_recall_sources,
+            )
+            report = observe_direct_recall_sources(
+                prompt, self.settings.character_id, self.memory,
+                getattr(self, "_structured_store", None),
+            )
+            if report is None:
+                return
+            self._direct_memory_shadow_last = report
+            if getattr(self.settings, "profile", False):
+                print(report.safe_log())
+        except (sqlite3.Error, OSError, ValueError, TypeError,
+                OverflowError, RecursionError):
+            # Diagnostics never prevent an existing direct-memory answer.
+            if getattr(self.settings, "profile", False):
+                print("[H39-NE1E.4] direct memory shadow skipped (unavailable)")
+
     def _identity_reply(self, prompt):
         from satou.core.character_session import identity_reply
         return identity_reply(
@@ -918,6 +951,7 @@ class Assistant:
             direct = self._direct_reply(prompt)
             if direct is not None:
                 answer, source = direct
+                self._observe_direct_recall_shadow(prompt, backend, source)
                 self.history += [
                     {'role': 'user', 'content': prompt},
                     {'role': 'assistant', 'content': answer},
@@ -1078,12 +1112,13 @@ class Assistant:
         if prompt == text.strip():
             direct = self._direct_reply(prompt)
             if direct is not None:
-                quick_answer, _ = direct
+                quick_answer, direct_source = direct
                 if cancel is not None and cancel.is_set():
                     return
                 yield quick_answer
                 if cancel is not None and cancel.is_set():
                     return
+                self._observe_direct_recall_shadow(prompt, backend, direct_source)
                 # Preserve the pre-D2D1 call shape when tracking is disabled.
                 # This matters to existing voice integrations and their mocks.
                 if (topic_eligible and getattr(self.settings,
