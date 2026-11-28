@@ -29,6 +29,7 @@ MAX_GUI_RESULT_CHARS = 4000
 _REQUEST_ID = re.compile(r"^chat-[A-Za-z0-9_-]{1,40}$")
 _SWITCH_ID = re.compile(r"^switch-[A-Za-z0-9_-]{1,40}$")
 _MIC_ID = re.compile(r"^mic-[A-Za-z0-9_-]{1,40}$")
+_GROQ_ID = re.compile(r"^groq-[a-f0-9]{32}$")
 _CONFIRM_ID = re.compile(r"^confirm-[a-f0-9]{32}$")
 _CHARACTERS = frozenset({"satou", "capri"})
 
@@ -67,6 +68,10 @@ class _VoiceConfirmationPrompt(str):
     """Do not evict a pending human-review invitation under visual traffic."""
 
 
+class _GroqControlAck(str):
+    """Cloud consent acknowledgement cannot be evicted by display traffic."""
+
+
 class _VisualQueue(queue.Queue):
     def put_latest(self, item):
         # Queue's mutex also protects the consumer's get(). Preserve FIFO
@@ -76,7 +81,7 @@ class _VisualQueue(queue.Queue):
                 index = next((i for i, old in enumerate(self.queue)
                               if old is not None and
                                  not isinstance(old, (_CharacterAck, _VoiceControlAck,
-                                                      _VoiceConfirmationPrompt))), None)
+                                                      _VoiceConfirmationPrompt, _GroqControlAck))), None)
                 if index is None:
                     return False
                 del self.queue[index]
@@ -123,6 +128,31 @@ def validate_gui_voice_control(line: str) -> tuple[str, str] | None:
             body["payload"]["character"] != "capri"):
         return None
     return body["request_id"], "toggle"
+
+
+def validate_gui_groq_control(line: str) -> tuple[str, str, bool] | None:
+    """Strict owner-desktop toggle format; not a tool or chat command."""
+    if type(line) is not str or len(line.encode("utf-8")) > 512:
+        return None
+    try:
+        body = json.loads(line)
+    except (ValueError, TypeError):
+        return None
+    if (type(body) is not dict
+            or set(body) != {"version", "type", "request_id", "payload"}
+            or type(body["version"]) is not int or body["version"] != 1
+            or body["type"] != "groq.control"
+            or type(body["request_id"]) is not str
+            or _GROQ_ID.fullmatch(body["request_id"]) is None
+            or type(body["payload"]) is not dict
+            or set(body["payload"]) != {"action", "character", "confirmed"}
+            or body["payload"]["action"] not in ("on", "off", "status")
+            or body["payload"]["character"] != "capri"
+            or type(body["payload"]["confirmed"]) is not bool
+            or (body["payload"]["action"] == "on"
+                and body["payload"]["confirmed"] is not True)):
+        return None
+    return body["request_id"], body["payload"]["action"], body["payload"]["confirmed"]
 
 
 def validate_gui_voice_confirmation(line: str):
@@ -243,6 +273,7 @@ class VisualVoiceFeed:
         self._worker = threading.Thread(target=self._write_loop, daemon=True)
         self._on_chat = None
         self._on_voice_control = None
+        self._on_groq_control = None
         self._on_gesture_session = None
         self._on_gesture_mic_signal = None
         self._on_voice_confirmation = None
@@ -275,6 +306,8 @@ class VisualVoiceFeed:
             print("[Satou] Voice terminal tetap berjalan tanpa avatar.")
             return None
         env = os.environ.copy()
+        # Secrets stay in the Python owner, never the desktop child.
+        env.pop("GROQ_API_KEY", None)
         env["SATOU_VISUAL_EVENTS_STDIN"] = "1"
         env["SATOU_COMPANION_ENABLED"] = "true" if companion_enabled else "false"
         env["SATOU_ASSISTANT_ENABLED"] = "true" if assistant_enabled else "false"
@@ -307,6 +340,10 @@ class VisualVoiceFeed:
     def bind_chat_callback(self, callback) -> None:
         """Callback only enqueues text in VoiceEngine's authoritative event loop."""
         self._on_chat = callback
+
+    def bind_groq_control_callback(self, callback) -> None:
+        """The managed reader queues; only VoiceEngine may decide."""
+        self._on_groq_control = callback
 
     def bind_voice_control_callback(self, callback) -> None:
         """Queue an authorized GUI mic toggle; never touch sounddevice here."""
@@ -561,6 +598,15 @@ class VisualVoiceFeed:
                         except Exception:
                             pass
                         continue
+                groq_callback = getattr(self, "_on_groq_control", None)
+                if groq_callback is not None:
+                    requested = validate_gui_groq_control(line)
+                    if requested is not None:
+                        try:
+                            groq_callback(*requested)
+                        except Exception:
+                            pass
+                        continue
                 voice_callback = getattr(self, "_on_voice_control", None)
                 if voice_callback is not None:
                     request = validate_gui_voice_control(line)
@@ -756,6 +802,36 @@ class VisualVoiceFeed:
             "request_id": "gesture-mic-state",
             "payload": {"state": state},
         }, separators=(",", ":"))))
+
+    def publish_groq_control_result(self, request_id: str, *, active: bool,
+                                    reason: str) -> bool:
+        """Non-evictable consent receipt; no tokens, user text or model data."""
+        reasons = {"enabled", "disabled", "already_off", "busy",
+                   "not_allowed", "not_configured", "unavailable",
+                   "status", "error"}
+        if (self._closed or self._process.poll() is not None
+                or type(request_id) is not str or _GROQ_ID.fullmatch(request_id) is None
+                or type(active) is not bool or reason not in reasons):
+            return False
+        packet = _GroqControlAck(json.dumps({
+            "version": 1, "type": "groq.control.result",
+            "request_id": request_id,
+            "payload": {"active": active, "reason": reason},
+        }, separators=(",", ":")))
+        return (self._messages.put_latest(packet) is True
+                if isinstance(self._messages, _VisualQueue) else False)
+
+    def publish_chat_backend(self, request_id: str, backend: str) -> None:
+        """Fixed display-only label, not user/model-generated metadata."""
+        label = ("groq" if backend == "groq" else "qwen"
+                 if backend.startswith(("qwen-", "local-")) else "local")
+        if (type(request_id) is not str or _REQUEST_ID.fullmatch(request_id) is None
+                or self._closed or self._process.poll() is not None):
+            return
+        self._enqueue(json.dumps({
+            "version": 1, "type": "chat.backend", "request_id": request_id,
+            "payload": {"provider": label},
+        }, separators=(",", ":")))
 
     def publish_voice_ready(self) -> None:
         """The GUI mic is disabled until the F9 keyboard listener is active."""
