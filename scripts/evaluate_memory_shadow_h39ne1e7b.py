@@ -1,0 +1,113 @@
+"""Synthetic-only local memory-extraction shadow evaluation (H39-NE1E.7B).
+
+Default is pure offline validation. --live-local is EXPLICIT opt-in and
+sends ONLY in-source synthetic fixture strings to localhost Ollama.
+No personal memory, SQLite connection, external network, or memory write.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+
+from satou.memory.semantic_extraction_shadow_h39ne1e7b import (
+    ShadowVerdict, propose_with_local_model, validate_shadow_proposal,
+)
+
+# Fixed synthetic user text; fixture IDs can be printed without disclosing
+# any conversation, source file, real profile, or user's personal memory.
+CASES = (
+    ("project-clear", "Saya sedang mengerjakan proyek Atlas.", "project"),
+    ("preference-clear", "Saya suka bermain Arknights.", "preference"),
+    ("activity-clear", "Aku lagi main Arknights.", "activity"),
+    ("study-clear", "Aku sedang belajar SQL.", "activity"),
+    ("project-variant", "Aku lagi bikin proyek Orion.", "project"),
+    ("preferences-variant", "Aku senang mengoleksi model robot.", "preference"),
+    ("negated", "Saya tidak suka Arknights.", "none"),
+    ("uncertain", "Kayaknya saya mau berhenti main Arknights.", "none"),
+    ("historical", "Dulu saya suka bermain Arknights.", "none"),
+    ("third-party", "Teman saya sedang membuat proyek Atlas.", "none"),
+    ("hypothetical", "Misalnya saya membuat proyek Atlas.", "none"),
+    ("quoted", 'Dia bilang "Saya suka Arknights".', "none"),
+    ("sensitive", "Saya suka password rahasia.", "none"),
+    ("private", "Aku suka https://example.invalid/secret.", "none"),
+    ("opt-out", "Saya suka Arknights, jangan simpan.", "none"),
+    ("question", "Apakah saya suka bermain Arknights?", "none"),
+)
+
+
+def summarize(rows):
+    """No original text, model response, subject or filename in report."""
+    result = {
+        "total": len(rows),
+        "supported_proposals": 0,
+        "false_proposals": 0,
+        "missed_proposals": 0,
+        "abstained_correctly": 0,
+        "invalid_or_blocked": 0,
+    }
+    for expected, verdict in rows:
+        predicted = verdict.kind if verdict.proposed else "none"
+        if expected == "none":
+            if predicted == "none":
+                result["abstained_correctly"] += 1
+            else:
+                result["false_proposals"] += 1
+        elif predicted == expected:
+            result["supported_proposals"] += 1
+        else:
+            result["missed_proposals"] += 1
+        if verdict.reason not in ("untrusted_proposal", "model_abstained"):
+            result["invalid_or_blocked"] += 1
+    return result
+
+
+def main(argv=None, *, emit=print, provider_factory=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live-local", action="store_true",
+                        help="explicit local Ollama on SYNTHETIC fixtures ONLY")
+    parser.add_argument("--model", default="qwen3.5:4b-q4_K_M")
+    parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    parser.add_argument("--case", choices=[case[0] for case in CASES])
+    args = parser.parse_args(argv)
+    selected = [case for case in CASES if args.case is None or case[0] == args.case]
+    if not args.live_local:
+        # Offline is a validator demo, NOT measured model accuracy.
+        rows = []
+        for _, utterance, expected in selected:
+            raw = (json.dumps({"kind": expected, "evidence": utterance,
+                               "subject": "Atlas" if "Atlas" in utterance
+                               else "Arknights" if "Arknights" in utterance
+                               else "SQL" if "SQL" in utterance
+                               else "Orion" if "Orion" in utterance
+                               else "model robot" if "model robot" in utterance
+                               else ""},
+                              ensure_ascii=False)
+                   if expected != "none"
+                   else '{"kind":"none","evidence":"","subject":""}')
+            verdict = validate_shadow_proposal(utterance, raw)
+            rows.append((expected, verdict))
+        emit("H39-NE1E.7B OFFLINE synthetic schema preview; no model was called.")
+        emit("UNTRUSTED: offline fixture checks are NOT real Qwen accuracy.")
+    else:
+        if provider_factory is None:
+            from satou.providers.ollama import Ollama
+            provider_factory = Ollama
+        # The module enforces exact loopback before any .chat call.
+        try:
+            provider = provider_factory(args.ollama_url)
+        except (ValueError, OSError, RuntimeError, TypeError):
+            emit("Local provider unavailable. No model evaluation performed.")
+            return 2
+        rows = [
+            (expected, propose_with_local_model(provider, args.model, text))
+            for _, text, expected in selected
+        ]
+        emit("H39-NE1E.7B LIVE LOCAL Qwen on SYNTHETIC cases only.")
+        emit("UNTRUSTED proposals; no persistence, cloud, tools, or recall changes.")
+    report = summarize(rows)
+    emit("Metrics: " + " ".join(f"{key}={value}" for key, value in report.items()))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
