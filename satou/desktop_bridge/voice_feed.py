@@ -466,6 +466,28 @@ class VisualVoiceFeed:
             return False
         return self._messages.put_latest(_CharacterAck(packet))
 
+    def bind_correction_callback(self, callback):
+        """Only current managed desktop feed may request local review."""
+        self._on_correction = callback
+
+    def publish_correction_result(self, ident, character, action, ok, message, profile=None):
+        from satou.memory.correction_gui_h39ne1e6b import REQUEST_ID, _ALLOWED
+        if (self._closed or self._process.poll() is not None
+                or type(ident) is not str or not REQUEST_ID.fullmatch(ident)
+                or character not in _CHARACTERS or action not in _ALLOWED
+                or type(ok) is not bool or type(message) is not str):
+            return False
+        payload = {"character": character, "action": action,
+                   "ok": ok, "message": message[:160],
+                   "profile": profile if ok and type(profile) is dict else {}}
+        line = json.dumps({
+            "version": 1, "type": "correction.result",
+            "request_id": ident, "payload": payload,
+        }, ensure_ascii=False, separators=(",", ":"))
+        if len(line.encode("utf-8")) > 38000:
+            return False
+        return self._messages.put_latest(_CharacterAck(line))
+
     def bind_library_callback(self, callback):
         self._on_library = callback
 
@@ -662,6 +684,16 @@ class VisualVoiceFeed:
                     if perception:
                         try:
                             perception_callback(*perception)
+                        except Exception:
+                            pass
+                        continue
+                correction_callback = getattr(self, "_on_correction", None)
+                if correction_callback is not None:
+                    from satou.memory.correction_gui_h39ne1e6b import validate_correction_request
+                    correction = validate_correction_request(line)
+                    if correction is not None:
+                        try:
+                            correction_callback(*correction)
                         except Exception:
                             pass
                         continue
