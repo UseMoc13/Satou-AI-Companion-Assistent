@@ -5093,6 +5093,30 @@ internal sealed class SettingsForm : Form
             "Jeda aksi 20–2000; batas rate mouse tetap berlaku.", 20, 2000, 10);
         var repeat = Timing("Repeat (ms)",
             "Untuk scroll yang disetujui nanti (150–2000).", 150, 2000);
+        panel.Controls.Add(TextLine(
+            "AUTO REARM // POSE SAMA · OPSIONAL", 34, true));
+        var autoRearm = new CheckBox {
+            Text = "Izinkan pengulangan otomatis setelah aksi selesai",
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground
+        };
+        panel.Controls.Add(SettingRow("Auto Rearm · default OFF",
+            "Khusus Click kiri/kanan (Trigger saja), dan Hold kiri/kanan " +
+            "(Hold saja). Tidak berlaku untuk Drag, keyboard, Mic, " +
+            "scroll atau navigasi. Butuh START sesi baru.",
+            autoRearm, 105));
+        var autoRearmDelay = Timing("Jeda rearm otomatis (ms)",
+            "300–5000ms setelah klik selesai atau tombol Hold " +
+            "terlepas oleh Max Hold. Durasi Trigger/Hold Start dan " +
+            "cooldown tetap berlaku.", 300, 5000, 50);
+        var autoRearmMax = Timing("Batas pengulangan otomatis",
+            "1–5 pengulangan tambahan sesudah aksi pertama, bukan " +
+            "total aksi. Untuk mengulang lagi setelah batas, " +
+            "lakukan rearm normal 150ms.", 1, 5, 1);
+        panel.Controls.Add(TextLine(
+            "SAFETY: Auto Rearm tidak memulai gesture tanpa rearm awal. " +
+            "Hanya berlaku selama pose yang sama terus dikenali, dan " +
+            "tidak dapat bypass F12/STOP, kehilangan tangan, takeover " +
+            "mouse, Max Hold, cooldown atau rate limit.", 96));
         var preview = TextLine("KONFIGURASI · SESI BERIKUTNYA",
                                65, true);
         preview.ForeColor = Accent;
@@ -5114,7 +5138,10 @@ internal sealed class SettingsForm : Form
                 HoldStartMs = (int)holdStart.Value,
                 MaxHoldMs = (int)maxHold.Value,
                 CooldownMs = (int)cooldown.Value,
-                RepeatMs = (int)repeat.Value
+                RepeatMs = (int)repeat.Value,
+                AutoRearmEnabled = autoRearm.Checked,
+                AutoRearmDelayMs = (int)autoRearmDelay.Value,
+                AutoRearmMaxRepeats = (int)autoRearmMax.Value
             };
         }
         void ShowSelected()
@@ -5138,6 +5165,9 @@ internal sealed class SettingsForm : Form
                 maxHold.Value = row.MaxHoldMs;
                 cooldown.Value = row.CooldownMs;
                 repeat.Value = row.RepeatMs;
+                autoRearm.Checked = row.AutoRearmEnabled;
+                autoRearmDelay.Value = row.AutoRearmDelayMs;
+                autoRearmMax.Value = row.AutoRearmMaxRepeats;
                 bool protectedRelease = selectedId is
                     ("neutral_none" or "open_palm");
                 action.Enabled = !protectedRelease &&
@@ -5222,6 +5252,19 @@ internal sealed class SettingsForm : Form
             holdStart.Enabled = !protectedRelease && holdMode.Checked;
             maxHold.Enabled = !protectedRelease && holdMode.Checked;
             repeat.Enabled = !protectedRelease && holdMode.Checked;
+            bool eligibleAutoRearm = enabled.Checked && !cursor.Checked &&
+                ((actionName is ("left_hold" or "right_hold") &&
+                  holdMode.Checked && !triggerMode.Checked) ||
+                 (actionName is ("left_click" or "right_click") &&
+                  triggerMode.Checked && !holdMode.Checked));
+            if (!eligibleAutoRearm && autoRearm.Checked) {
+                loading = true;
+                try { autoRearm.Checked = false; }
+                finally { loading = false; }
+            }
+            autoRearm.Enabled = eligibleAutoRearm;
+            autoRearmDelay.Enabled = eligibleAutoRearm && autoRearm.Checked;
+            autoRearmMax.Enabled = eligibleAutoRearm && autoRearm.Checked;
             cooldown.Enabled = !protectedRelease &&
                 (triggerMode.Checked || holdMode.Checked);
 
@@ -5249,11 +5292,19 @@ internal sealed class SettingsForm : Form
                           : triggerMode.Checked ? "Trigger saja"
                           : holdMode.Checked ? "Hold saja"
                           : "Nonaktif") +
+                      (autoRearm.Checked
+                          ? " · AUTO REARM +" + autoRearmMax.Value +
+                            " tiap " + autoRearmDelay.Value + "ms"
+                          : "") +
                       " · digunakan setelah Start berizin";
         }
         triggerMode.CheckedChanged += (_, _) => RefreshModeControls();
         holdMode.CheckedChanged += (_, _) => RefreshModeControls();
         enabled.CheckedChanged += (_, _) => RefreshModeControls();
+        cursor.CheckedChanged += (_, _) => RefreshModeControls();
+        autoRearm.CheckedChanged += (_, _) => RefreshModeControls();
+        autoRearmDelay.ValueChanged += (_, _) => RefreshModeControls();
+        autoRearmMax.ValueChanged += (_, _) => RefreshModeControls();
         pose.SelectedIndexChanged += (_, _) => {
             Capture();
             ShowSelected();
