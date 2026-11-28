@@ -3,7 +3,7 @@
 Date: 2026-11-28  
 Branch: `feature/h39-ne1e6b-one-shot-qa-fix` (QA fix based on `feature/h39-ne1e6b-desktop-memory-correction-ui`)  
 Base: `feature/h39-ne1e6a-trusted-terminal-correction-ledger`  
-Status: **Original NE1E.6B Windows QA found one contradictory test; fail-closed QA hotfix committed. Re-test and interactive UI review required.**
+Status: **Windows automated QA ACCEPTED on 2026-11-28 (post-hotfix); manual WinForms interaction review on synthetic profile remains pending.**
 
 ## Incoming QA / accepted checkpoint
 
@@ -14,7 +14,7 @@ From the owner Windows QA in `Pasted text(20261128-161715).txt`:
 - Entire Python **5,236 tests, 6 skipped, OK**.
 - .NET desktop build **succeeded** with one unrelated warning `CS0649` (`SettingsForm.receiveFacts` was never assigned).
 
-The original NE1E.6B Windows run executed **32 focused / 815 H39 / 5,268 full Python** with one shared failing test. The hotfix now has **34 focused**, target **817 H39** (1 skipped) and **5,270 full Python** (6 skipped), pending Windows re-test.
+The original NE1E.6B Windows run executed **32 focused / 815 H39 / 5,268 full Python** with one shared failing test. The owner hotfix re-test `Pasted text(20261128-163902).txt` VERIFIED **34/34 focused OK; 817 H39 OK (1 skipped); 5,270 full Python OK (6 skipped); .NET desktop build succeeded (one pre-existing `CS0649` warning)**. No other unit-test failures remain in that run. The visible UI behavior has not yet been manually accepted.
 
 ## Implementation scope
 
@@ -52,7 +52,7 @@ Settings UI never opens SQLite or creates a second voice/cloud pipeline; all req
 ```powershell
 # From repo root
 # git fetch origin
-# git switch --track origin/feature/h39-ne1e6b-desktop-memory-correction-ui
+# git switch --track origin/feature/h39-ne1e6b-one-shot-qa-fix
 python -m unittest discover -s tests -p "test_h39ne1e6b_desktop_correction_ui.py" -v
 python -m unittest discover -s tests -p "test_h39*.py" -v
 python -m unittest discover -s tests -q
@@ -81,7 +81,7 @@ Owner run `Pasted text(20261128-163437).txt` on the original NE1E.6B branch:
 
 Root cause: the test first opened preview A, then preview B, then tried to confirm **stale A** and expected B to remain valid. The owner-side `DesktopCorrectionController.handle` deliberately consumes **any** pending approval immediately before it validates token and challenge. Thus the rejected stale A attempt ALSO revokes B. This is consistent with the existing `test_wrong_token_consumes_pending`, and makes retries require a newly reviewed challenge.
 
-Fix branch: `feature/h39-ne1e6b-one-shot-qa-fix`. **No production controller, memory store, UI or cloud code changed**. The contradictory test is updated to assert fail-closed behavior; two positive/recovery tests ensure B works if A was not attempted and a fresh C can be approved after the invalid attempt. There are now **34 focused tests**, making the expected H39 total **817** and full Python total **5,270** (plus existing skips). These are not yet owner-Windows-verified.
+Fix branch: `feature/h39-ne1e6b-one-shot-qa-fix`. **No production controller, memory store, UI or cloud code changed**. The contradictory test is updated to assert fail-closed behavior; two positive/recovery tests ensure B works if A was not attempted and a fresh C can be approved after the invalid attempt. There are now **34 focused tests**, with **817 H39** (1 skipped) and **5,270 full Python** (6 skipped). All of these counts were VERIFIED by the owner Windows run `Pasted text(20261128-163902).txt`.
 
 **Do not weaken production logic to make a test green**. An invalid/stale challenge must not leave another challenge valid. A manual UI test is still required on a synthetic profile; a .NET build alone does not verify WinForms interaction.
 
