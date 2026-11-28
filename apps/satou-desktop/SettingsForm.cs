@@ -4353,11 +4353,14 @@ internal sealed class SettingsForm : Form
             "setelah konfirmasi pengguna, untuk teks Capri Chat/Quick Input. " +
             "Voice, Gesture, tools, memori dan layar tetap lokal.", 75));
 
+        var preferredRoute = SafeEnvSettings.Read(projectRoot)
+            .GetValueOrDefault("SATOU_CAPRI_PROVIDER_PREFERENCE", "local");
         cloudRoutePicker = MakeChoice(new[] {
             "Local · Qwen (Ollama)", "Cloud · Groq (opt-in)"
-        }, readCloudActive?.Invoke() == true ? 1 : 0);
+        }, readCloudActive?.Invoke() == true ? 1 :
+            (preferredRoute == "groq" ? 1 : 0));
         panel.Controls.Add(SettingRow("Model Chat Capri",
-            "Pilih mode lalu tekan Terapkan. Memilih dropdown saja tidak mengirim data ke cloud.",
+            "Pilihan terakhir diingat setelah restart, tetapi Groq tetap tidak aktif sampai kamu tekan Terapkan dan setujui peringatannya.",
             cloudRoutePicker, 95));
         cloudRouteStatus = TextLine("Mode aktif: " +
             (readCloudActive?.Invoke() == true ? "GROQ cloud" :
@@ -4377,8 +4380,8 @@ internal sealed class SettingsForm : Form
         applyRoute.Enabled = requestCloudRoute != null;
         panel.Controls.Add(applyRoute);
         panel.Controls.Add(TextLine(
-            "Cloud tidak aktif otomatis dari .env. Konfirmasi di Settings " +
-            "diperlukan setiap sesi Capri. Jangan mengirim teks pribadi ke cloud. " +
+            "Preferensi model disimpan, bukan izin cloud. Saat restart, " +
+            "Groq tetap OFF sampai konfirmasi baru di Settings. Jangan mengirim teks pribadi ke cloud. " +
             "Tombol switch tidak lagi ada di Chat.", 80));
 
         panel.Controls.Add(TextLine("API KEYS // TERSENSOR", 38, true));
