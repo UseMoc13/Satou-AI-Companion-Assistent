@@ -1,5 +1,10 @@
 # Satou AI Assistant & Companion
 
+## H39-NE1B — Explicit Groq Chat for managed Capri (2026-11-28)
+
+**Feature branch:** `feature/h39-ne1b-capri-desktop-groq-optin`. Adds a Capri Chat and All Chat **LOCAL / GROQ ON** control with a second No-default privacy confirmation; Python-authoritative cloud routing for **typed** Capri Chat/Quick Input only; Qwen local fallback after OFF, privacy denials, and provider failures; fixed provider status; owner-bound validated IPC and per-session revocation preventing stale cloud response/history after cancellation. The Groq API key is no longer passed to the desktop GUI process. This feature does **not** send voice, file/screen/camera, memory or tool data to cloud, and is OFF unless both local config and user confirmation permit it. Windows build, NE1B tests, full regression, real Groq and native UI acceptance are **PENDING**. Prerequisite NE1A repair owner Windows QA: UI-R 73/73, C16-G16 5/5, H21 4,998 tests / 6 skipped / 0 failed. See [NE1B docs](docs/H39_NE1B_CAPRI_DESKTOP_GROQ_OPTIN_20261128.md) for consent and tests.
+
+
 ## H39-NE1A Windows QA follow-up — regression contract repair (2026-11-28)
 
 **Repair branch:** `feature/h39-ne1a-windows-regression-contract-repair`. Owner's Windows NE1A run: 20/20 focused PASS, H35 81/81 PASS, Gesture G9 1587/1587 PASS, .NET build PASS (existing CS0649), avatar smoke 989/989 PASS; UI-R 73 with 2 outdated source assertion failures, H21 full 4,998 with 3 failures/6 skipped (the same 2 UI + 1 G16 source assertion). Three test-only assertions now match Capri Quick Input/Satou Chat and human-clicked gesture+Mic START consent; source checks match expected code, **new branch Windows retest PENDING**. Groq desktop remains disabled/terminal-only. [Repair & rerun instructions](docs/H39_NE1A_WINDOWS_REGRESSION_REPAIR_20261128.md).
