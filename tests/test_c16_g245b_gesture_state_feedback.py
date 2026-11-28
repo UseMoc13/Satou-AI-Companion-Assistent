@@ -10,6 +10,12 @@ class GestureStateFeedbackTests(unittest.TestCase):
         self.assertEqual(KINDS, (
             "clear", "rearm", "hold", "cooldown", "rate", "handoff"))
 
+    def test_timed_same_pose_auto_rearm_is_rearm_not_rate(self):
+        self.assertEqual(state_for_decision(
+            "mapped_auto_rearm_wait", "hold"), "rearm")
+        self.assertEqual(state_for_decision(
+            "mapped_auto_rearm_wait", "click"), "rearm")
+
     def test_horns_click_requires_neutral(self):
         self.assertEqual(state_for_decision(
             "mapped_requires_neutral", "click"), "rearm")
