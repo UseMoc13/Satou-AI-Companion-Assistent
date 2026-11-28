@@ -5,7 +5,39 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
-## Current Gesture feature: C16-G24.5 Night City / Dock + Cursor Feedback
+## Current Gesture feature: C16-G24.5a Hover Preview / Cursor Rate Feedback
+
+**Branch:** `feature/c16-g24-5a-rate-hint-hover-preview-controls`.
+The owner verified G24.5 native Windows automated acceptance:
+**49/49** theme tests, **1414/1414** gesture curated regression,
+.NET build SUCCESS (legacy CS0649), **952/952** avatar smoke PASS.
+The camera preview displayed the new Night City / Dock style.
+
+**New G24.5a changes (committed, new Windows QA pending):**
+The OWNED local camera preview removes the native Windows title bar
+when the verified HighGUI HWND and mouse callback support borderless
+controls, replacing it with three in-frame hover-only buttons:
+minimize, maximize/restore and cooperative close. Header drag remains
+nonblocking; fallback keeps the native titlebar if Win32 modification
+is unsupported. HIDE/OFF do not paint or register hover callbacks.
+
+Gesture Control now has a **TEST TEXT DI KURSOR · VISUAL SAJA** button to
+preview the customized local cursor label without camera or gesture
+actions. A real `Cooldown` popup still requires a verified
+`TRUE_RATE_DENIAL` event from `MappedGestureGate`; displayed
+`Rate C30/5s...` is merely configured quota, whereas `Gate=rearm`
+or `physical_displacement` is not an action rate rejection.
+
+**New QA targets (NOT yet Windows PASS):** hover **29/29**,
+full G9 **1443/1443**, desktop build success, smoke **953/953**,
+then live hover/button/drag/F12/input safety and true rate-denial
+visual checks. Run `powershell -ExecutionPolicy Bypass -File .\scripts\g24_5a_windows_acceptance.ps1`.
+[Full G24.5a diagnosis and QA](docs/C16-G24-5a-rate-hint-hover-preview.md).
+G25 remains Final QA & Stable Checkpoint once verified.
+
+---
+
+## Historical G24.5 details — Night City / Dock + Cursor Feedback
 
 **Branch:** `feature/c16-g24-5-dock-theme-cursor-feedback`, based on the
 Windows-verified G24.4a mapping-fixture branch. G24.4a owner confirms:
