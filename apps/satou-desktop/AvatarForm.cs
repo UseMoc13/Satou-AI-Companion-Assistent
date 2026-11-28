@@ -124,6 +124,7 @@ public sealed class AvatarForm : Form
     private bool voiceReady;
     private string? pendingGroqRequestId;
     private string? pendingGroqAction;
+    private bool groqModeActive;
     private long pendingGroqRequestedAt;
     private string? pendingMicRequestId;
     private long pendingMicRequestedAt;
@@ -411,8 +412,7 @@ public sealed class AvatarForm : Form
             OpenChoiceTool, researchProvider, SendResearch,
             assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
             SendToolRequest, SendToolDecision,
-            StartCapriGestureFromPalette,
-            managedPack == null ? null : RequestGroqToggle);
+            StartCapriGestureFromPalette);
         chatPanel.CapriAnswerChanged += OnCapriAnswerChanged;
         chatPanel.ApplyCapriNightCityTheme(dockPrefs.Theme);
         capriHoverTimer.Tick += (_, _) => TickCapriHover();
@@ -647,14 +647,20 @@ public sealed class AvatarForm : Form
 
     private bool RequestGroqToggle(string action)
     {
-        // Only the managed local Capri Chat button may request the toggle.
-        // Typed slash text, model responses and tool commands never call this.
+        // Only the managed Settings AI Models Apply button invokes this.
+        // Typed slash text, model output and tool commands never call it.
         if (managedPack != "capri-desktop" || characterName != "Capri" ||
             closing || pendingCharacterSwitch != null ||
             pendingGroqRequestId != null || action is not ("on" or "off"))
             return false;
         if (action == "on")
         {
+            var keys = ApiKeyEnvStore.ReadConfigured(FindProjectRoot());
+            if (!keys.TryGetValue("GROQ_API_KEY", out bool configured) || !configured)
+            {
+                ShowSurfaceHint("Simpan GROQ_API_KEY di Settings > AI Models dahulu.");
+                return false;
+            }
             if (!voiceReady || voicePhase != "idle" ||
                 chatPanel?.CanSwitchCharacter != true ||
                 pendingStudioRequest != null || gestureProcess.IsRunning)
@@ -669,12 +675,22 @@ public sealed class AvatarForm : Form
                 "semua data pribadi tersaring. Jangan ketik rahasia atau data sensitif.\n\n" +
                 "Memori, file, layar, kamera, tool, dan audio tidak dikirim. " +
                 "Fitur ini hanya berlaku untuk sesi karakter Capri saat ini.\n\n" +
-                "Tombol GROQ ON dapat menonaktifkan pengiriman berikutnya. " +
+                "Pilih Local di Settings untuk menghentikan pengiriman berikutnya. " +
                 "Permintaan yang sudah terkirim tidak dapat ditarik kembali.";
             if (MessageBox.Show(this, warning, "Izinkan Groq untuk Chat Capri?",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                     MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return false;
+        }
+        // Preference alone NEVER authorizes cloud. The Python owner
+        // reloads this flag and key, and revalidates the fresh consent.
+        if (!SafeEnvSettings.TrySave(FindProjectRoot(),
+                new Dictionary<string, string> {
+                    ["SATOU_GROQ_CHAT_ENABLED"] = action == "on" ? "true" : "false"
+                }, out _))
+        {
+            ShowSurfaceHint("Gagal menyimpan mode ke .env lokal.");
+            return false;
         }
         string ident = "groq-" + Guid.NewGuid().ToString("N");
         string packet = JsonSerializer.Serialize(new {
@@ -686,9 +702,10 @@ public sealed class AvatarForm : Form
         pendingGroqRequestedAt = Environment.TickCount64;
         if (!WriteGuiPacket(packet, 512))
         {
-            pendingGroqRequestId = null;
-            pendingGroqAction = null;
-            ShowSurfaceHint("Kontrol Groq tidak terhubung. Cloud tetap OFF.");
+            // A partially written request has unknown owner status; leave
+            // chat locked, never silently restore local-only interactions.
+            ShowSurfaceHint("Backend tidak dapat dikonfirmasi. Chat dikunci; " +
+                            "restart Capri untuk kembali ke mode LOCAL.");
             return false;
         }
         return true;
@@ -4159,7 +4176,10 @@ public sealed class AvatarForm : Form
                 () => closing || packId != "capri-desktop"
                     ? "Audit G15 hanya tersedia saat Capri aktif."
                     : gestureProcess.DiagnoseG15Parity(FindProjectRoot()),
-                onGestureInputDiagnostic: () => gestureProcess.InputDiagnostic
+                onGestureInputDiagnostic: () => gestureProcess.InputDiagnostic,
+                onCloudRoute: managedPack == "capri-desktop"
+                    ? RequestGroqToggle : null,
+                onCloudActive: () => groqModeActive
             );
             // A topmost Settings HWND (owned by the dock) must not obscure
             // Capri's sprite after activation. Avoid Activate/BringToFront on
@@ -4223,6 +4243,7 @@ public sealed class AvatarForm : Form
                 capriAnswerBox = null;
                 capriComposerDraft = null;
                 capriHasLastAnswer = false;
+                groqModeActive = false;
                 pendingGroqRequestId = null;
                 pendingGroqAction = null;
                 capriLastAnswer = "";
@@ -4960,7 +4981,9 @@ public sealed class AvatarForm : Form
                                 managedPack != "capri-desktop") return;
                             pendingGroqRequestId = null;
                             pendingGroqAction = null;
+                            groqModeActive = active;
                             chatPanel?.ApplyGroqStatus(active);
+                            settingsPanel?.ApplyCloudRouteResult(active, reason);
                             ShowSurfaceHint(reason switch {
                                 "enabled" => "Groq ON — hanya chat teks; Mic dan tools tetap lokal.",
                                 "disabled" => "Groq OFF — berikutnya memakai AI lokal.",
