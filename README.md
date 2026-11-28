@@ -5,6 +5,40 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## C16-G25 — Final QA & Stable Checkpoint (candidate)
+
+**Current working branch:** `feature/c16-g25-final-qa-stable-checkpoint`.
+Owner reports G24.6c Hold-first cursor behavior **works well** and
+requested continuation plus documentation. That confirms their
+experience, **not yet** G25 native automated or 12-step manual QA.
+
+New G25 checkpoint tooling is committed without modifying the
+gesture/mouse/mic runtime: `scripts/g25_checkpoint_qa.py`
+checks exact Git ancestry, refuses dirty tracked files without
+touching untracked backups, and runs safe fixed syntax, 15-test
+checkpoint-contract, targeted Hold/Auto Drag/Auto Rearm,
+cursor feedback, camera preview, keyboard and Mic regression tests,
+then the **frozen** G9 total **1587** and smoke total **989**.
+It collects local per-stage logs and a sanitized `summary.json`
+under `benchmarks/g25-checkpoints/`. The 15 contract assertions are
+intentionally separate from G9, keeping the last user feature
+baseline unchanged. Output can only be `PASS_PENDING_MANUAL`.
+
+On Windows (after closing Capri/F12 Stop):
+```powershell
+git fetch origin
+git switch --track origin/feature/c16-g25-final-qa-stable-checkpoint
+python .\scripts\g25_checkpoint_qa.py --dry-run
+python .\scripts\g25_checkpoint_qa.py
+```
+The G25 collector never runs the real camera or injects mouse input.
+Actual native F12, Hold-then-Move, Auto Drag, Mic, preview ON/HIDE/OFF
+and pointer takeover still require the owner's manual checklist.
+**No stable tag or merge is created automatically.**
+[Full G25 documentation and QA](docs/C16-G25-final-qa-stable-checkpoint.md).
+
+---
+
 ## Current Gesture improvement: C16-G24.6c Hold-first cursor movement
 
 **Branch:** `feature/c16-g24-6c-hold-first-cursor-motion`, based on
