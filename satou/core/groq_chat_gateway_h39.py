@@ -74,11 +74,13 @@ def _persona(ai, *, latest_text: str = "",
              previous_assistant: str = "") -> str:
     # Public-only prompt; explicit A/B/C selection does not read local memory.
     from satou.core.groq_personality_ab_h39 import persona_for
+    from satou.core.dialogue_tone_h39ne1c import tone_from_settings
+    character_id = getattr(ai.settings, "character_id", "")
     return persona_for(
-        state(ai).personality_variant,
-        getattr(ai.settings, "character_id", ""),
+        state(ai).personality_variant, character_id,
         latest_text=latest_text,
         previous_assistant=previous_assistant,
+        dialogue_tone=tone_from_settings(ai.settings, character_id),
     )
 
 
@@ -222,10 +224,11 @@ def _bounded_messages(ai, text: str) -> list[dict]:
     from satou.core.groq_personality_ab_h39 import compose_cloud_messages
     # Only this opt-in Groq session is visible, never local Assistant.history
     # or saved SQLite memory. C may retain up to 3 same-consent cloud pairs.
+    from satou.core.dialogue_tone_h39ne1c import tone_from_settings
+    character_id = getattr(ai.settings, "character_id", "")
     return compose_cloud_messages(
-        session.personality_variant,
-        getattr(ai.settings, "character_id", ""),
-        text, session.history,
+        session.personality_variant, character_id, text, session.history,
+        dialogue_tone=tone_from_settings(ai.settings, character_id),
     )
 
 
@@ -242,8 +245,11 @@ def _local_fallback(ai, text: str) -> str:
         fixed_device_grounding_hint, needs_device_grounding,
         review_qwen_device_claims,
     )
+    from satou.core.dialogue_tone_h39ne1c import tone_from_settings
+    character_id = getattr(ai.settings, "character_id", "")
     public_persona = persona_for(
-        CURRENT, getattr(ai.settings, "character_id", ""), latest_text=text,
+        CURRENT, character_id, latest_text=text,
+        dialogue_tone=tone_from_settings(ai.settings, character_id),
     )
     current = state(ai)
     current.last_qwen_grounding_flags = ()
