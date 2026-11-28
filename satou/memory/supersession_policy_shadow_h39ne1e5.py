@@ -108,7 +108,11 @@ def _aware(value: str, *, optional: bool = False) -> datetime | None:
 def _check_claim(claim: MemoryClaimFixture) -> _Evidence:
     if type(claim) is not MemoryClaimFixture:
         raise ValueError("Invalid synthetic memory claim")
-    if (not _ID.fullmatch(claim.ref) or not _VERSION.fullmatch(claim.version)
+    if (type(claim.ref) is not str or type(claim.version) is not str
+            or type(claim.source) is not str or type(claim.owner) is not str
+            or type(claim.scope) is not str or type(claim.character) is not str
+            or type(claim.category) is not str
+            or not _ID.fullmatch(claim.ref) or not _VERSION.fullmatch(claim.version)
             or claim.source not in _SOURCE or claim.owner != "user"
             or claim.scope != "shared" or claim.character != ""
             or claim.category not in _CATEGORY):
@@ -132,7 +136,10 @@ def _check_claim(claim: MemoryClaimFixture) -> _Evidence:
 def _check_approval(approval: SyntheticCorrectionApproval) -> tuple[datetime, datetime, datetime | None]:
     if type(approval) is not SyntheticCorrectionApproval:
         raise ValueError("Invalid synthetic approval")
-    if (not _ID.fullmatch(approval.old_ref)
+    if (any(type(item) is not str for item in (
+            approval.old_ref, approval.old_version,
+            approval.new_ref, approval.new_version))
+            or not _ID.fullmatch(approval.old_ref)
             or not _VERSION.fullmatch(approval.old_version)
             or not _ID.fullmatch(approval.new_ref)
             or not _VERSION.fullmatch(approval.new_version)
@@ -140,6 +147,7 @@ def _check_approval(approval: SyntheticCorrectionApproval) -> tuple[datetime, da
             or type(approval.subject) is not str
             or not 4 <= len(approval.subject) <= 60
             or approval.subject != approval.subject.strip()
+            or type(approval.category) is not str
             or approval.category not in _CATEGORY
             or approval.actor != "user"
             or approval.origin != "synthetic_trusted_ui_fixture"
