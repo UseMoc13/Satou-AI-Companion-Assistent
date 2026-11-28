@@ -32,6 +32,15 @@ internal sealed record CapriGesturePoseMapping(
     public bool AutoRearmEnabled { get; init; } = false;
     public int AutoRearmDelayMs { get; init; } = 800;
     public int AutoRearmMaxRepeats { get; init; } = 2;
+    // G24.6c: input must already own a held LEFT/RIGHT button before
+    // movement is permitted. OFF for every legacy saved JSON row.
+    public bool CursorMoveWhileHoldingOnly { get; init; } = false;
+
+    internal static bool CanMoveOnlyWhileHolding(
+        string? action, bool enabled, bool moveCursor,
+        bool trigger, bool hold) =>
+        enabled && moveCursor && hold && !trigger &&
+        action is ("left_hold" or "right_hold" or "drag");
 
     // G24.6b: exact shared UI/save eligibility. Left Hold with
     // MoveCursor ON is an EXPLICIT opt-in auto-drag action; it must
@@ -59,6 +68,8 @@ internal sealed record CapriGesturePoseMapping(
         RepeatMs is >= 150 and <= 2000 &&
         AutoRearmDelayMs is >= 300 and <= 5000 &&
         AutoRearmMaxRepeats is >= 1 and <= 5 &&
+        (!CursorMoveWhileHoldingOnly || CanMoveOnlyWhileHolding(
+            ActionId, Enabled, MoveCursor, TriggerEnabled, HoldEnabled)) &&
         (!AutoRearmEnabled || CanAutoRearm(
             ActionId, Enabled, MoveCursor, TriggerEnabled, HoldEnabled)) &&
         // An enabled draft must have at least one mode selected. When
