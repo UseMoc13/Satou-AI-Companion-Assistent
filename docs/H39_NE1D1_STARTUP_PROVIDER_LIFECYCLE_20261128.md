@@ -38,3 +38,22 @@ dotnet build apps/satou-desktop/Satou.Desktop.csproj
 Manual test: launch **Capri desktop** with performance logs, compare cold-start timings and verify Ollama legacy preload reports `skipped`. Verify Whisper/STT/TTS and Mic still function. In AI Models choose Groq and approve; only then cloud typed chat becomes active. Close app/restart; the picker should **remember Groq**, status must show Local/inactive and require a fresh Apply + explicit confirmation. Select Local and restart; picker should show Local. Confirm Qwen local fallback works, and no Gemma preload in Capri desktop. Run Satou desktop and terminal routes to confirm no regression.
 
 **State:** Implemented and committed to GitHub, not yet verified by owner Windows tests. Do not mark final acceptance without them.
+
+## Owner acceptance follow-up — actual Groq/Qwen switching
+
+Owner ran the new 4 startup tests: **all PASS**. The larger H39 suite showed **one obsolete source-string assertion failure** in `test_h39ne1b2_settings_provider_route.py::test_cloud_provider_not_automatically_selected_from_env`; the test expected the former exact `readCloudActive?.Invoke() == true ? 1 : 0`, while the new UI intentionally remembers the last preferred route. This test now checks the new preference-aware expression **and** the separate fresh consent safeguard; it was not simply removed.
+
+Owner additionally reported: starts Local, selects Groq, then sees an Ollama response while Groq appears selected and selects Groq again. Audited `groq_chat_gateway_h39.py::process_typed_turn`: consented Groq session can produce a local Qwen response for **privacy policy**, **rate-limit cooldown**, or **API failure**. The session's `active` flag is intentionally unchanged on ordinary local fallback; switching the dropdown again does not undo a 30/60 second cooldown. The previous chat title `CAPRI // QWEN` was ambiguous and led to perceived automatic provider switching.
+
+Additional changes: the header now says `CAPRI // GROQ · QWEN FALLBACK` when Groq is selected/approved but that reply came from Qwen; the Settings picker no longer reverts its saved preference on rejected/no-op control callbacks. A new offline test checks the fallback/authorization distinction. This explains the observed behavior, **but the exact fallback trigger for the owner's conversation is not determinable from the provided unittest transcript**. A runtime backend reason diagnostic (without user text) could be added if repetition persists.
+
+Critical: **Starting Local after restart remains intentional** under fresh cloud permission. Saved Groq is a UI preference only. Do not auto-enable cloud by reusing stored approval. There is no evidence in the supplied log proving actual live provider response sequence, only unit-test output.
+
+### Follow-up QA
+```powershell
+git pull --ff-only
+python -m unittest discover -s tests -p "test_h39ne1d1*.py" -v
+python -m unittest discover -s tests -p "test_h39*.py" -v
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+```
+Then check real answer header, distinguish selected/consented Groq route from per-turn Qwen fallback. The first app launch remains Local pending fresh consent. Do not mark full Windows acceptance until retested.
