@@ -96,7 +96,7 @@ internal sealed record CapriGestureMappingPreferences(
              (row.ActionId != "drag" ||
               (!row.TriggerEnabled && row.HoldEnabled && row.MoveCursor)) &&
              (row.ActionId != "capri_status_ping" ||
-              (row.TriggerEnabled && !row.HoldEnabled && !row.MoveCursor)));
+              (row.TriggerEnabled && !row.HoldEnabled && !row.MoveCursor))));
 
     // G21.3: ID order is STABLE, preserving all older v1 saved pose names
     // and index positions. Four new patterns are appended, never inserted
