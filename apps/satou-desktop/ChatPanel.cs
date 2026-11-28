@@ -71,8 +71,6 @@ internal sealed class ChatPanel : Form
     private readonly TableLayoutPanel capriHeader;
     private readonly Label capriHeaderTitle;
     private readonly Button capriAllModeButton;
-    private readonly Button capriGroqButton;
-    private readonly Func<string, bool>? requestGroqToggle;
     private bool groqActive;
     private string lastChatBackend = "local";
     private readonly TableLayoutPanel capriNavigation;
@@ -150,15 +148,13 @@ internal sealed class ChatPanel : Form
         Func<string, string, string, bool> submitResearch, string toolCatalog,
         Func<string, string, Dictionary<string, string>, bool> submitTool,
         Func<string, string, bool, bool> submitToolDecision,
-        Action? openGestureControl = null,
-        Func<string, bool>? requestGroqToggle = null)
+        Action? openGestureControl = null)
     {
         projectRoot = root;
         this.characterName = characterName;
         preferences = ChatPreferences.Load(root);
         openSettings = settings;
         openLocalGestureControl = openGestureControl;
-        this.requestGroqToggle = requestGroqToggle;
         submitChat = submit;
         this.openChoiceTool = openChoiceTool;
         this.researchProvider = researchProvider;
@@ -258,11 +254,10 @@ internal sealed class ChatPanel : Form
         // Capri-only Night City compact header: no legacy Show All,
         // Settings, old pagination chrome or extra controls.
         capriHeader = new TableLayoutPanel {
-            Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1,
+            Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1,
             Padding = new Padding(8, 4, 4, 4), Margin = Padding.Empty
         };
         capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 84));
         capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
         capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 30));
         capriHeader.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -273,23 +268,14 @@ internal sealed class ChatPanel : Form
             AccessibleName = "Mode panel Capri"
         };
         capriHeader.Controls.Add(capriHeaderTitle, 0, 0);
-        capriGroqButton = MakeButton("LOCAL",
-            "Groq OFF — klik untuk memilih secara eksplisit",
-            (_, _) => {
-                if (IsCapriPanel && requestGroqToggle != null)
-                    requestGroqToggle(groqActive ? "off" : "on");
-            }, icon: false);
-        capriGroqButton.Margin = new Padding(1);
-        capriGroqButton.AccessibleName = "Mode Groq Capri lokal";
-        capriHeader.Controls.Add(capriGroqButton, 1, 0);
         capriAllModeButton = MakeButton("Semua",
             "Tampilkan semua jawaban Capri",
             (_, _) => ToggleCapriAllAnswers(), icon: false);
         capriAllModeButton.Margin = new Padding(2, 1, 2, 1);
         capriAllModeButton.Visible = false;
-        capriHeader.Controls.Add(capriAllModeButton, 2, 0);
+        capriHeader.Controls.Add(capriAllModeButton, 1, 0);
         capriHeader.Controls.Add(MakeButton("×", "Tutup panel Capri",
-            (_, _) => CloseChat()), 3, 0);
+            (_, _) => CloseChat()), 2, 0);
         Point chromeDragStart = Point.Empty, chromeWindowStart = Point.Empty;
         capriHeaderTitle.MouseDown += (_, e) => {
             if (e.Button != MouseButtons.Left) return;
@@ -811,22 +797,6 @@ internal sealed class ChatPanel : Form
 
     private void RefreshGroqChrome()
     {
-        // OFF remains reachable in both Chat and read-only All Chat.
-        capriGroqButton.Visible = IsCapriPanel && requestGroqToggle != null;
-        capriGroqButton.Enabled = !characterSwitchPending
-            && requestGroqToggle != null;
-        capriGroqButton.Text = groqActive ? "GROQ ON" :
-            lastChatBackend == "qwen" ? "QWEN" : "LOCAL";
-        string provider = lastChatBackend switch {
-            "groq" => "Groq cloud", "qwen" => "Qwen lokal (fallback)",
-            _ => "AI lokal"
-        };
-        capriGroqButton.AccessibleName = groqActive
-            ? "Groq aktif, klik untuk OFF" : "Groq nonaktif, klik untuk mengaktifkan";
-        hints.SetToolTip(capriGroqButton,
-            (groqActive ? "Groq aktif untuk teks yang diketik. " :
-                          "Groq OFF, teks diproses lokal. ") +
-            "Balasan terakhir: " + provider + ". Mic dan tools tetap lokal.");
         if (IsCapriPanel && !capriHistoryView)
             capriHeaderTitle.Text = groqActive
                 ? lastChatBackend == "qwen" ? "CAPRI // QWEN" : "CAPRI // GROQ"
