@@ -17,6 +17,9 @@ from satou.memory.semantic_extraction_shadow_h39ne1e7b import (
 from satou.memory.semantic_extraction_shadow_h39ne1e7b2 import (
     propose_source_bound_with_local_model,
 )
+from satou.memory.semantic_review_gate_h39ne1e7d import (
+    propose_review_gated_with_local_model, review_decision,
+)
 
 
 @dataclass(frozen=True)
@@ -115,6 +118,9 @@ def score_challenge(cases, verdicts):
         "false_positive": 0,
         "correct_negative": 0,
         "preflight_blocked": 0,
+        "semantic_review_required": 0,
+        "review_required_positive": 0,
+        "review_required_negative": 0,
         "model_abstained": 0,
         "model_unavailable": 0,
         "invalid_or_unsupported": 0,
@@ -130,6 +136,14 @@ def score_challenge(cases, verdicts):
         group["total"] += 1
         if verdict.reason == "unsafe_or_unqualified_input":
             result["preflight_blocked"] += 1
+        elif verdict.reason == "semantic_review_required":
+            # Neither a Qwen semantic success NOR an actual review-queue
+            # write: only the benchmark guard withheld this case.
+            result["semantic_review_required"] += 1
+            if case.expected_kind == "none":
+                result["review_required_negative"] += 1
+            else:
+                result["review_required_positive"] += 1
         elif verdict.reason == "model_abstained":
             result["model_abstained"] += 1
         elif verdict.reason == "model_unavailable":
@@ -164,6 +178,9 @@ def score_challenge(cases, verdicts):
 
 def main(argv=None, *, emit=print, provider_factory=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--policy", choices=("baseline", "review_gate"),
+                        default="baseline",
+                        help="baseline unchanged V2; review_gate is 7D shadow-only")
     parser.add_argument("--live-local", action="store_true",
                         help="call LOCAL Ollama on fixed synthetic cases (opt-in)")
     parser.add_argument("--model", default="qwen3.5:4b-q4_K_M")
@@ -187,11 +204,18 @@ def main(argv=None, *, emit=print, provider_factory=None):
              f"{sum(c.expected_kind == 'none' for c in cases)} "
              f"eligible={sum(_eligible(c.utterance) for c in cases)} "
              f"blocked={sum(not _eligible(c.utterance) for c in cases)}")
+        if args.policy == "review_gate":
+            statuses = Counter(review_decision(c.utterance).reason for c in cases)
+            emit("Review-gate preflight ONLY: " + " ".join(
+                f"{reason}={statuses[reason]}" for reason in sorted(statuses)))
+            emit("HELD-FOR-REVIEW is an evaluation label, NOT a stored queue item.")
         if args.diagnostics:
             for case in cases:
-                emit(f"Case {case.ident}: "
-                     f"{'eligible' if _eligible(case.utterance) else 'preflight_blocked'} "
-                     f"({case.group})")
+                reason = (review_decision(case.utterance).reason
+                          if args.policy == "review_gate"
+                          else ("eligible" if _eligible(case.utterance)
+                                else "preflight_blocked"))
+                emit(f"Case {case.ident}: {reason} ({case.group})")
         return 0
 
     if provider_factory is None:
@@ -202,11 +226,14 @@ def main(argv=None, *, emit=print, provider_factory=None):
     except (OSError, ValueError, RuntimeError, TypeError):
         emit("Local model unavailable; no evaluation performed.")
         return 2
-    verdicts = [propose_source_bound_with_local_model(
-        provider, args.model, case.utterance) for case in cases]
+    propose = (propose_review_gated_with_local_model
+               if args.policy == "review_gate"
+               else propose_source_bound_with_local_model)
+    verdicts = [propose(provider, args.model, case.utterance) for case in cases]
     summary, groups = score_challenge(cases, verdicts)
-    emit("H39-NE1E.7C LIVE LOCAL Qwen; fixed synthetic cases only.")
+    emit(f"H39-NE1E.7C/7D {args.policy.upper()} LIVE LOCAL Qwen; fixed synthetic cases only.")
     emit("ALL MODEL OUTPUTS UNTRUSTED; memory/cloud/tools unchanged.")
+    emit("Review holds are not stored or sent to a user review queue.")
     emit("Metrics: " + " ".join(f"{k}={v}" for k, v in summary.items()))
     for group in sorted(groups):
         emit("Group " + group + ": " +
