@@ -1,3 +1,15 @@
+## C16-G24.6a — Auto Rearm locked reason + 2 test repairs (2026-11-28 WIB)
+
+**Active branch:** `feature/c16-g24-6a-auto-rearm-lock-explanation-and-test-fix`, from G24.6. [Owner screenshot/log diagnosis, code and Windows retest](C16-G24-6a-auto-rearm-locked-UI-regression-repair.md).
+
+**OWNER SCREENSHOT ACTUAL:** `Tahan klik kiri`, Trigger OFF, Hold ON, but `Izinkan cursor saat pose` (Move Cursor) checked; therefore Auto Rearm, delay and max repeats are disabled by design to avoid automatically repeating drag-like mouse holds. This is NOT a quota gate issue or UI bug. **Safe immediate fix:** uncheck Move cursor for that pose, then enable Auto Rearm. New UI clearly states this lock reason at the checkbox and shows how MaxHold 15000ms affects when another hold can begin. Same centralized `CanAutoRearm` predicate drives both Settings and validation. Never auto-enable repeating when MoveCursor ON.
+
+**OWNER WINDOWS G24.6 FAILS:** synthetic `test_c16_g246_same_pose_auto_rearm.py` **24 run/2 FAIL**, with `tracking_gap` vs expected rearm and paused vs expected holding. BOTH tests simulated >700ms missing camera frames (975ms, 750ms and 1100ms). Real G14 `MAX_FRAME_GAP_MS=700` correctly fails closed and releases held input. **No production 700ms safety adjustment**. G24.6a fixes synthetic timestamps to remain <=700ms, adds three explicit left-hold locked/gap-release tests, and one desktop eligibility smoke check.
+
+**CODE COMMITTED, new Windows QA PENDING:** focused Auto Rearm target **27/27**, G24.5b feedback **37/37**, G24.5c Hold stability **22/22**, full G9 **1529/1529**, .NET build SUCCESS, desktop smoke **978/978**. Run `powershell -ExecutionPolicy Bypass -File .\scripts\g24_6a_windows_acceptance.ps1` then physical Click/Hold on Notepad with and without Move cursor. Existing Mic/F12/STOP, quota, preview, hand-loss/pose-release safety unchanged. Do not auto-merge; preserve untracked files/backups. G25 still pending Windows acceptance.
+
+---
+
 ## C16-G24.6 — Same-pose Auto Rearm with bounded repeats (2026-11-28 WIB)
 
 **Working branch:** `feature/c16-g24-6-optin-same-pose-auto-rearm` based on G24.5c. [Full contract, examples, Windows QA](C16-G24-6-optin-same-pose-auto-rearm.md).
