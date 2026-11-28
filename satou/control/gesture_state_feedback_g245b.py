@@ -13,6 +13,7 @@ _RATE = frozenset(("mapped_action_rate_limit", "mapped_drag_rate_limit",
 _REARM = frozenset(("mapped_requires_neutral", "mapped_requires_new_neutral",
                     "mapped_navigation_rearm", "mapped_trigger_first"))
 _HOLD = frozenset(("mapped_pose_dwell", "mapped_action_dwell",
+                   "mapped_pose_blip_guard",
                    "mapped_keyboard_dwell", "mapped_hover_settle",
                    "mapped_scroll_dwell", "mapped_scroll_idle"))
 _HANDOFF = frozenset(("external_pointer_handoff",
