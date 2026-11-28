@@ -27,6 +27,54 @@ internal sealed partial class SettingsForm
             "persetujuan terpisah. Default Groq OFF. Izin dapat dicabut / memori " +
             "dapat dihapus. Status berbagi saja tidak berarti data sudah dikirim.", 88));
 
+        var cloudEnabled = new CheckBox {
+            Width = 548, Height = 45,
+            Text = "Izinkan konteks memori yang DISETUJUI ke Groq (global OFF default)",
+            Checked = initialValues["SATOU_GROQ_MEMORY_CONTEXT_ENABLED"] == "true",
+            BackColor = Background, ForeColor = Foreground,
+        };
+        panel.Controls.Add(cloudEnabled);
+        panel.Controls.Add(TextLine(
+            "Untuk mengaktifkan, selain tombol ini setiap memori harus " +
+            "diizinkan secara terpisah. Mengaktifkan perlu RESTART Capri. " +
+            "Menonaktifkan menghentikan penggunaan pada permintaan berikutnya; " +
+            "data yang telah terkirim tidak bisa ditarik dari Groq.", 90));
+        var saveCloudScope = MakeButton("Simpan izin konteks global", (_, _) => {
+            bool enabled = cloudEnabled.Checked;
+            if (enabled && MessageBox.Show(this,
+                "Jika diterapkan setelah restart, konteks memori yang secara " +
+                "terpisah ditandai IZIN GROQ dapat dikirim pada tiap chat cloud.\n" +
+                "Teks akan diproses oleh Groq. Tidak ada jaminan filter otomatis " +
+                "mampu mengenali semua informasi pribadi.\n\n" +
+                "Aktifkan pengaturan ini? Default tetap OFF.",
+                "Izin Global Memori Groq",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                cloudEnabled.Checked = false;
+                return;
+            }
+            if (SafeEnvSettings.TrySave(projectRoot,
+                new Dictionary<string, string> {
+                    ["SATOU_GROQ_MEMORY_CONTEXT_ENABLED"] =
+                        enabled ? "true" : "false"
+                }, out var error))
+            {
+                initialValues["SATOU_GROQ_MEMORY_CONTEXT_ENABLED"] =
+                    enabled ? "true" : "false";
+                if (!enabled)
+                    requestCloudRoute?.Invoke("off");
+                MessageBox.Show(this,
+                    enabled ? "Pengaturan tersimpan. RESTART Capri untuk mengaktifkan." :
+                              "Penggunaan konteks dinonaktifkan. Mode Groq juga diminta OFF.",
+                    "Capri Memory", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else
+                MessageBox.Show(this, error, "Tidak bisa menyimpan",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        });
+        panel.Controls.Add(saveCloudScope);
+
         var status = TextLine("Muat daftar terlebih dahulu.", 68);
         panel.Controls.Add(status);
         var kind = new ComboBox {
