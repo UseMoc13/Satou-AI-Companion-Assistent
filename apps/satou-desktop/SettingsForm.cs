@@ -1459,6 +1459,14 @@ internal sealed class SettingsForm : Form
             if (id != awaiting) return;
             awaiting = null;
             busy = false;
+            if (!page.Visible && expectedAction is "prepare" or "revoke_prepare")
+            {
+                ClearChallenge();
+                expectedAction = null;
+                status.Text = "Review sudah ditutup. Muat ulang bila diperlukan.";
+                Buttons();
+                return;
+            }
             try
             {
                 if (result.GetProperty("character").GetString() != Character() ||
@@ -1616,6 +1624,10 @@ internal sealed class SettingsForm : Form
         page.VisibleChanged += (_, _) => {
             if (!page.Visible)
             {
+                // Best-effort server cancellation. A delayed prepare response
+                // is also discarded above, and owner tokens expire at 60s.
+                if (mode.Length != 0 && !busy && !Disposing && !IsDisposed)
+                    Submit("cancel");
                 ClearChallenge();
                 comparison.Clear();
                 Buttons();
