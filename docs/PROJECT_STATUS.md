@@ -1,3 +1,15 @@
+## C16-G24.5b — Gesture State Feedback for noninput Horns (2026-11-28 WIB)
+
+**Active branch:** `feature/c16-g24-5b-gesture-state-cursor-feedback` from `feature/c16-g24-5a1-hover-hitbox-init-fix`. [Full design, owner video interpretation and Windows retest](C16-G24-5b-gesture-state-feedback.md).
+
+**Owner baseline ACTUALLY PASSED:** G24.5a1 hover 29/29, theme 49/49, preview 43/43, keyboard 36/36, G9 offline 1443/1443, .NET build SUCCESS (historical CS0649), avatar smoke 953/953. Owner video showed Horns=Click often in gate REARM / DWELL, not a proven rate denial; index_only moves pointer. New request is aesthetic state text when gesture cannot input, **NOT relaxing rate limits**.
+
+**G24.5b code committed; Windows regression NOT YET RUN:** new pure gate-state cue module maps actual `MappedGestureGate.tick` reasons into `rearm`, `hold`, `cooldown`, `rate`, `handoff`, `clear` with bounded fixed-token output. Desktop WinForms existing click-through adaptive overlay now shows matching custom text and hides on clear/STOP. Existing custom `Cooldown` value remains unchanged; new defaults `Rearm`, `Hold...`, `Rate Limit`, `Handoff`. Font, ON/OFF, Auto/side and Settings visual-only test selector remain. Data migration in memory only. **No changes** to real gate/quotas/mouse/keyboard/mic/F12/consent/window ownership.
+
+**NEW test targets, PENDING:** G24.5b state **35/35**, full G9 **1478/1478** (1443+35), .NET build SUCCESS, desktop smoke **965/965** (953+12). Run `powershell -ExecutionPolicy Bypass -File .\scripts\g24_5b_windows_acceptance.ps1` on new branch. Then perform physical Horns rearm vs rate vs dwell, customized labels, Show/Hide/Off preview and cursor performance checks; G25 Final QA & Stable Checkpoint remains blocked until owner acceptance. Do not auto-merge; protect untracked assets.
+
+---
+
 ## C16-G24.5a1 — Hover hitbox initialization repair (2026-11-28 WIB)
 
 **Newest branch:** `feature/c16-g24-5a1-hover-hitbox-init-fix`. [Exact owner failure and safe fix](C16-G24-5a1-hover-hitbox-failure-repair.md). Owner's G24.5a Windows log: theme 49/49, preview 43/43, keyboard 36/36 PASS, but new hover suite **26/29 PASS, 3 FAIL** (`test_minimize_dispatch_only_after_mouseup`, `test_maximize_dispatch_only_owned`, `test_close_only_requests_normal_owner_loop_stop`). Script stopped immediately: new G9 1443, .NET build and 953 smoke not run.
