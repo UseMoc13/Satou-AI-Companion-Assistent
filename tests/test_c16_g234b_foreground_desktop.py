@@ -215,6 +215,50 @@ class ForegroundDesktopAuditTests(unittest.TestCase):
         self.assertIn("No camera, mouse movement or Win32 calls.",
                       output.getvalue())
 
+    def test_main_unknown_input_desktop_never_injects(self):
+        api = FakeWindows()
+        output = io.StringIO()
+        module = "satou.control.gesture_win32_foreground_desktop_g234b"
+        with (patch(module + ".sys.platform", "win32"),
+              patch(module + ".sys.stdin",
+                    SimpleNamespace(isatty=lambda: True)),
+              patch("builtins.input", return_value=CONSENT),
+              patch(module + "._native_api", return_value=api),
+              patch(module + ".bind_context_api", return_value=object()),
+              patch(module + "._sleep_cancelable", return_value=True),
+              patch(module + ".settle_foreground", return_value=(55, "stable")),
+              patch(module + ".read_input_desktop",
+                    return_value=("unknown", "present")),
+              patch(module + ".run_stage",
+                    side_effect=AssertionError("never inject")),
+              redirect_stdout(output)):
+            self.assertEqual(main(["--probe"]), 1)
+        self.assertIn("input_desktop=unknown", output.getvalue())
+        self.assertEqual(api.set_calls + api.send_calls, 0)
+
+    def test_main_detects_focus_change_before_second_move(self):
+        api = FakeWindows()
+        output = io.StringIO()
+        module = "satou.control.gesture_win32_foreground_desktop_g234b"
+        evidence = StageEvidence("readback_ok", "none", "full", "full",
+                                 "target", "target")
+        with (patch(module + ".sys.platform", "win32"),
+              patch(module + ".sys.stdin",
+                    SimpleNamespace(isatty=lambda: True)),
+              patch("builtins.input", return_value=CONSENT),
+              patch(module + "._native_api", return_value=api),
+              patch(module + ".bind_context_api", return_value=object()),
+              patch(module + "._sleep_cancelable", return_value=True),
+              patch(module + ".settle_foreground", return_value=(55, "stable")),
+              patch(module + ".read_input_desktop",
+                    return_value=("same", "present")),
+              patch(module + "._foreground", side_effect=(55, 99)),
+              patch(module + ".run_stage", return_value=evidence) as move,
+              redirect_stdout(output)):
+            self.assertEqual(main(["--probe"]), 1)
+            self.assertEqual(move.call_count, 1)
+        self.assertIn("foreground changed before stage", output.getvalue())
+
     def test_exact_manual_consent_is_unique(self):
         self.assertEqual(CONSENT, "UJI FINAL G23.4B")
 
