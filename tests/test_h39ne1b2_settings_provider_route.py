@@ -167,7 +167,9 @@ class ProviderSettingsSourceContracts(unittest.TestCase):
         self.assertIn('refresh_groq_owner_settings(', self.engine)
 
     def test_cloud_provider_not_automatically_selected_from_env(self):
-        self.assertIn('readCloudActive?.Invoke() == true ? 1 : 0', self.settings)
+        self.assertIn('readCloudActive?.Invoke() == true ? 1 :', self.settings)
+        self.assertIn('preferredRoute == "groq" ? 1 : 0', self.settings)
+        self.assertIn('Groq tetap OFF sampai konfirmasi baru', self.settings)
         self.assertIn("Groq bisa langsung diterapkan lewat pilihan model", self.settings)
         self.assertIn("Simpan API Keys", self.settings)
 
