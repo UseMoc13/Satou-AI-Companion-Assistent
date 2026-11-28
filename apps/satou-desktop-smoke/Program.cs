@@ -5154,6 +5154,12 @@ try
                "[C16-G224] mapped_cooldown") is null,
         "G24.5 only verified rate-limit status may trigger the visual-only overlay");
 
+    Verify(!CapriGestureCursorFeedback.ShowVisualTest(
+               gestureDefaults with { CursorFeedbackEnabled = false }) &&
+           !CapriGestureCursorFeedback.ShowVisualTest(
+               gestureDefaults with { CursorFeedbackText = "<unsafe>" }),
+        "G24.5a visual-only cursor test refuses disabled and unsafe labels without creating a window");
+
     // G19.2.4: UI display feed must survive one malformed JSON line.
     // All checks use synthetic strings, never user chats or microphone.
     bool packetAccepted = VisualVoicePacketGuard.TryParse(
