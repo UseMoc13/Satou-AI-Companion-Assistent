@@ -93,8 +93,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\g24_1_windows_acceptance.ps1
 ```
 
 Targets, NOT yet owner-confirmed:
-- New `test_c16_g241_capri_local_action.py`: **24/24**
-- G9 allowlisted offline gesture: **1310/1310** (+24 from 1286)
+- New `test_c16_g241_capri_local_action.py`: **26/26**
+- G9 allowlisted offline gesture: **1312/1312** (+26 from 1286)
 - Voice bridge: **9/9**
 - .NET `Satou.Desktop` build: PASS (pre-existing CS0649 allowed)
 - Avatar smoke: **914/914** (+6 native parser/mapping checks from 908)
