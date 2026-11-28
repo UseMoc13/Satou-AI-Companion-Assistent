@@ -112,7 +112,7 @@ internal static class SafeEnvSettings
                 => value is "1" or "3" or "7",
             "SATOU_TOPIC_CATEGORIES" => TopicCategoriesValid(value),
             "SATOU_INITIATIVE_MODE" => value is "off" or "gentle" or "balanced",
-            "SATOU_DIALOGUE_TONE_SATOU" or "SATOU_DIALOGUE_TONE_CAPRI"\n                => value is "formal" or "normal" or "santai" or "playful" or "sarkastis",\n            "SATOU_LANGUAGE" => value is "id" or "en",
+            "SATOU_DIALOGUE_TONE_SATOU" or "SATOU_DIALOGUE_TONE_CAPRI"\n                => value is "formal" or "normal" or "santai" or "tegas" or "playful" or "sarkastis",\n            "SATOU_LANGUAGE" => value is "id" or "en",
             "SATOU_STT_LANGUAGE_MODE" => value is "fixed" or "auto",
             "SATOU_SUPERTONIC_VOICE" => value is "F1" or "F2" or "F3" or "F4" or "F5",
             "SATOU_SUPERTONIC_LANGUAGE" => value is "auto" or "id" or "en" or "na",
