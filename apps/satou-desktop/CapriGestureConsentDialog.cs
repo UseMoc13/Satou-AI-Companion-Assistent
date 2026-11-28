@@ -18,9 +18,15 @@ internal static class CapriGestureConsentPolicy
         string duration = preferences.SessionMinutes == 0
             ? "Manual · sampai STOP / F12"
             : preferences.SessionMinutes + " menit";
-        string preview = preferences.PreviewEnabled
-            ? "Tampil"
-            : "Tersembunyi (kamera tetap aktif)";
+        string selectedTheme = preferences.PreviewTheme == "modern_black"
+            ? "Modern Black" : "Night City";
+        string preview = preferences.EffectivePreviewMode switch {
+            "shown" => "Tampil / ON · " + selectedTheme,
+            "hidden" => "Tersembunyi / HIDE · " + selectedTheme +
+                        " (kamera tetap aktif)",
+            _ => "Tersembunyi / OFF · " + selectedTheme +
+                 " (kamera tetap aktif)"
+        };
         string mic = preferences.HoldToTalkEnabled
             ? "AKTIF · pose " + preferences.HoldToTalkPose +
               " · tahan = rekam, lepas = kirim"
