@@ -312,6 +312,19 @@ class KeyboardSlotsTests(unittest.TestCase):
         self.assertEqual(gate.keyboards, 1)
         self.assertTrue(all(x is None for x in cursor.moves))
 
+    def test_all_five_configured_slots_dispatch_one_preset(self):
+        for slot in range(1, 6):
+            with self.subTest(slot=slot):
+                gate, cursor, owner, lease = make_gate(slot, "enter")
+                for ts in (0, 100, 200):
+                    frame(gate, owner, lease, "open_palm", ts)
+                frame(gate, owner, lease, "shaka", 300)
+                result = frame(gate, owner, lease, "shaka", 610)
+                self.assertEqual(result.reason,
+                                 f"mapped_keyboard_slot_{slot}")
+                self.assertEqual(cursor.keyboard_actions, ["enter"])
+                self.assertEqual(gate.keyboards, 1)
+
     def test_keyboard_f12_cannot_dispatch(self):
         gate, cursor, owner, lease = make_gate()
         for ts in (0, 100, 200):
