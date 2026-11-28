@@ -1415,7 +1415,10 @@ class Assistant:
                           topic_eligible=False, allow_auto=False) -> None:
         if backend != 'cloud' and not self._no_memory_requested(prompt):
             self._maybe_capture_fact(prompt)
-        self._maybe_suggest_memory(prompt, backend=backend, allow_auto=allow_auto)
+        if allow_auto:
+            self._maybe_suggest_memory(prompt, backend=backend, allow_auto=True)
+        else:
+            self._maybe_suggest_memory(prompt, backend=backend)
         if not self._no_memory_requested(prompt):
             self.history += [
                 {'role': 'user', 'content': prompt},
