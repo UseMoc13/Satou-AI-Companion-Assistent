@@ -152,6 +152,30 @@ class MoveEvidenceTests(unittest.TestCase):
         self.assertEqual(evidence.delayed, "origin")
         self.assertEqual(api.set_calls, 1)
 
+    def test_setcursorpos_reads_error_before_cursor_readback(self):
+        api = FakeWindows(set_mode="failure")
+        calls = []
+        def error_immediately():
+            calls.append(api.cursor_reads)
+            return 5
+        evidence = run_stage(
+            api, "SetCursorPos", wait=no_sleep, read_error=error_immediately)
+        self.assertEqual(calls, [2])  # only origin and pre-move takeover
+        self.assertEqual(evidence.error, "access_denied")
+
+    def test_sendinput_denial_captures_error_before_readback(self):
+        api = FakeWindows(send_mode="failure")
+        calls = []
+        def error_immediately():
+            calls.append((api.send_calls, api.cursor_reads))
+            return 87
+        evidence = run_stage(
+            api, "SendInput", wait=no_sleep, read_error=error_immediately)
+        self.assertEqual(calls, [(1, 2)])
+        self.assertEqual(evidence.status, "send_failed")
+        self.assertEqual(evidence.error, "invalid_parameter")
+        self.assertEqual(api.set_calls, 0)
+
     def test_sendinput_success_but_cursor_stuck(self):
         api = FakeWindows(send_mode="ignored")
         evidence = run_stage(api, "SendInput", wait=no_sleep)
