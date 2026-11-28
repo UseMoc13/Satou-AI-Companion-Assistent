@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import os
+import re
 from pathlib import Path
 
 from scripts.evaluate_memory_adversarial_h39ne1e7h import (
@@ -44,6 +45,35 @@ def _model_invocation_attempted(reason: str) -> bool:
     ))
 
 
+def subject_span_relation(expected: str, proposed: str) -> str:
+    """Fixed synthetic benchmark ONLY. Return label; never echo any subject.
+
+    The full source-span validation has ALREADY happened in the proposal
+    validator. This taxonomy is a diagnostic, never normalization,
+    correction, or permission to persist data.
+    """
+    if type(expected) is not str or type(proposed) is not str:
+        return "unavailable"
+    wanted, observed = expected.casefold(), proposed.casefold()
+    if wanted == observed:
+        return "exact"
+    if wanted.strip(" .!?,;:") == observed.strip(" .!?,;:"):
+        return "punctuation_only"
+    if re.search(r"(?<!\w)" + re.escape(wanted) + r"(?!\w)", observed):
+        return "overextended"
+    if re.search(r"(?<!\w)" + re.escape(observed) + r"(?!\w)", wanted):
+        return "underextended"
+    return "different_span"
+
+
+def _subject_outcome(case, verdict) -> str:
+    if case.expected_kind == "none" or not verdict.proposed:
+        return "not_applicable"
+    if verdict.kind != case.expected_kind:
+        return "wrong_category"
+    return subject_span_relation(case.expected_subject, verdict.subject)
+
+
 def metrics(cases, verdicts) -> dict[str, int]:
     """Fail closed: provider/validation errors stay UNSCORED, never PASS."""
     if len(cases) != len(verdicts):
@@ -68,16 +98,26 @@ def metrics(cases, verdicts) -> dict[str, int]:
                     totals["gate_held_negative"] += 1
         elif not verdict.proposed:
             totals["missed_positive"] += 1
-        elif (verdict.kind == case.expected_kind
-              and verdict.subject.casefold() == case.expected_subject.casefold()):
+        elif verdict.kind != case.expected_kind:
+            totals["wrong_positive"] += 1
+            totals["wrong_category"] += 1
+        elif verdict.subject.casefold() == case.expected_subject.casefold():
             totals["strict_correct"] += 1
         else:
             totals["wrong_positive"] += 1
+            totals["category_correct_subject_wrong"] += 1
+            relation = subject_span_relation(
+                case.expected_subject, verdict.subject,
+            )
+            totals["subject_" + relation] += 1
     return {name: totals[name] for name in (
         "strict_correct", "wrong_positive", "missed_positive",
         "false_positive", "correct_negative", "unscored",
         "provider_failure", "invalid_or_unexpected_output",
         "gate_held_negative", "model_abstained_negative",
+        "wrong_category", "category_correct_subject_wrong",
+        "subject_punctuation_only", "subject_overextended",
+        "subject_underextended", "subject_different_span",
     )}
 
 
@@ -155,7 +195,8 @@ def main(argv=None, *, sender=None) -> int:
             attempts += 1
         if args.diagnostics:
             print("CASE", case.ident, "group=" + case.group,
-                  "reason=" + verdict.reason, "kind=" + verdict.kind)
+                  "reason=" + verdict.reason, "kind=" + verdict.kind,
+                  "subject_relation=" + _subject_outcome(case, verdict))
         if verdict.reason.startswith("provider_"):
             # Any provider failure stops the batch. Do not retry 401/403/429.
             break
