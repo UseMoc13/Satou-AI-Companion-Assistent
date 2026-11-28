@@ -1,4 +1,5 @@
 """H39-NE1E.7J.3: synthetic SQLite ledger privacy and lifecycle contract."""
+from contextlib import closing
 from dataclasses import replace
 import inspect
 from pathlib import Path
@@ -293,7 +294,7 @@ class SyntheticConsentLedgerTests(unittest.TestCase):
         self.assertEqual(counts["tombstones"], 1)
         with self.assertRaises(PermissionError):
             self.ledger.get(saved.record_id)
-        with sqlite3.connect(self.path) as connection:
+        with closing(sqlite3.connect(self.path)) as connection:
             self.assertEqual(
                 connection.execute(
                     "SELECT count(*) FROM j3_consent_records"
@@ -344,7 +345,7 @@ class SyntheticConsentLedgerTests(unittest.TestCase):
         self.assertEqual(self.ledger.counts()["active"], 1)
 
     def test_no_existing_managed_memory_tables_created(self):
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db:
             tables = {
                 row[0] for row in db.execute(
                     "SELECT name FROM sqlite_master WHERE type='table'"
@@ -413,6 +414,17 @@ class SyntheticConsentLedgerTests(unittest.TestCase):
                  input_fn=lambda _: "TOLAK", emit=lines.append), 0,
         )
         self.assertIn("REJECTED: no DB", "\n".join(lines))
+
+    def test_direct_schema_probe_does_not_lock_temp_db_for_cleanup(self):
+        # sqlite3.Connection.__exit__ commits/rolls back but DOES NOT close.
+        # Explicit closing is needed on Windows (WinError 32 on temp cleanup).
+        with closing(sqlite3.connect(self.path)) as db:
+            names = [row[0] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )]
+        self.assertIn("j3_consent_records", names)
+        self.path.unlink()  # Raises PermissionError on Windows if still open.
+        self.assertFalse(self.path.exists())
 
     def test_ledger_source_contains_no_cloud_or_production_data_access(self):
         import satou.memory.synthetic_consent_ledger_h39ne1e7j3 as mod
