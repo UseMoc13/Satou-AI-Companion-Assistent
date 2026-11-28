@@ -94,6 +94,10 @@ class CapriLocalActionTests(unittest.TestCase):
         arm(edge)
         check(edge, "shaka", 200)
         check(edge, "shaka", 500)
+        # Simulate ordinary live camera frames so a long gap cannot
+        # silently preserve earlier authorization.
+        check(edge, "shaka", 950)
+        check(edge, "shaka", 1350)
         check(edge, "open_palm", 1700)
         check(edge, "open_palm", 1850)
         check(edge, "shaka", 1900)
@@ -154,7 +158,11 @@ class CapriLocalActionTests(unittest.TestCase):
     def test_session_cap_is_enforced(self):
         edge = CapriLocalActionEdge()
         for i in range(MAX_ACTIONS + 1):
-            base = i * 2300
+            base = i * 1700
+            if i:
+                # Heartbeat frames keep a simulated active camera session
+                # under the strict 700ms no-tracking-gap policy.
+                check(edge, "shaka", base - 700)
             arm(edge, base)
             self.assertIsNone(check(edge, "shaka", base + 200))
             event = check(edge, "shaka", base + 500)
