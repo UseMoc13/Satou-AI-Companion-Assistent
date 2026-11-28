@@ -79,6 +79,8 @@ internal sealed class SettingsForm : Form
     private Action<string, JsonElement>? receiveMemory;
     private readonly Func<Dictionary<string, object>, string?>? requestLibrary;
     private Action<string, JsonElement>? receiveLibrary;
+    private readonly Func<Dictionary<string, object>, string?>? requestCorrection;
+    private Action<string, JsonElement>? receiveCorrection;
     private readonly Func<Dictionary<string, object>, string?>? requestSuggestions;
     private Action<string, JsonElement>? receiveSuggestions;
     private readonly Func<Dictionary<string, object>, string?>? requestPerception;
@@ -90,6 +92,7 @@ internal sealed class SettingsForm : Form
 
     public void ApplyFactsResult(string id, JsonElement payload) => receiveFacts?.Invoke(id, payload);
     public void ApplyLibraryResult(string id, JsonElement payload) => receiveLibrary?.Invoke(id, payload);
+    public void ApplyCorrectionResult(string id, JsonElement payload) => receiveCorrection?.Invoke(id, payload);
     public void ApplySuggestionsResult(string id, JsonElement payload) => receiveSuggestions?.Invoke(id, payload);
     public void ApplyPerceptionResult(string id, JsonElement payload) => receivePerception?.Invoke(id, payload);
     public void ApplyMemoryResult(string id, JsonElement payload) => receiveMemory?.Invoke(id, payload);
@@ -360,7 +363,8 @@ internal sealed class SettingsForm : Form
                         Func<string>? onDiagnoseG15Parity = null,
                         Func<string>? onGestureInputDiagnostic = null,
                         Func<string, bool>? onCloudRoute = null,
-                        Func<bool>? onCloudActive = null)
+                        Func<bool>? onCloudActive = null,
+                        Func<Dictionary<string, object>, string?>? onCorrection = null)
     {
         projectRoot = root;
         requestCloudRoute = onCloudRoute;
@@ -389,6 +393,7 @@ internal sealed class SettingsForm : Form
         requestPersonality = onPersonality;
         requestMemory = onMemory;
         requestLibrary = onLibrary;
+        requestCorrection = onCorrection;
         requestFacts = onFacts;
         requestSuggestions = onSuggestions;
         requestPerception = onPerception;
@@ -1537,6 +1542,7 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "Memori ini hanya memengaruhi jawaban lokal yang relevan. Isi catatan diperlakukan sebagai data, bukan instruksi komputer. Catatan lama dari perintah /remember-fact tetap terpisah dan tidak dimigrasikan. Penghapusan tidak menghapus backup maupun log lama.",
             120));
+        AddMemoryCorrectionSection(panel);
         RefreshButtons();
         // Historical companion_facts remain readable by runtime migration,
         // but their old editor is retired from the primary Settings UI.
@@ -1544,6 +1550,268 @@ internal sealed class SettingsForm : Form
         return page;
     }
 
+    // H39-NE1E.6B — UI is a human-operated requester; Python VoiceEngine
+    // remains the only SQLite owner. No model/chat/voice command can invoke
+    // this page or reuse its one-shot confirmation token.
+    private void AddMemoryCorrectionSection(FlowLayoutPanel panel)
+    {
+        if (requestCorrection == null) return;
+        panel.Controls.Add(TextLine("MEMORY CORRECTION · REVIEW ONLY", 42, true));
+        panel.Controls.Add(TextLine(
+            "Bandingkan fakta pengguna lama dengan Shared Memory Library. " +
+            "Konfirmasi hanya mencatat keputusan di histori lokal; tidak mengubah " +
+            "memori sumber ataupun jawaban AI. Khusus saat voice idle.", 106));
+        var status = TextLine("Muat pasangan dan histori untuk mulai.", 60);
+        panel.Controls.Add(status);
+        var oldList = new ListBox { Width = 540, Height = 120,
+            BackColor = Surface, ForeColor = Foreground, IntegralHeight = false,
+            Font = new Font("Segoe UI", 9.3f) };
+        var newerList = new ListBox { Width = 540, Height = 120,
+            BackColor = Surface, ForeColor = Foreground, IntegralHeight = false,
+            Font = new Font("Segoe UI", 9.3f) };
+        DarkNative(oldList);
+        DarkNative(newerList);
+        panel.Controls.Add(TextLine("Fakta lama · pilih satu", 28, true));
+        panel.Controls.Add(oldList);
+        panel.Controls.Add(TextLine("Curated shared · pilih satu", 28, true));
+        panel.Controls.Add(newerList);
+        var subject = new TextBox { Width = 540, MaxLength = 60,
+            BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle };
+        DarkNative(subject);
+        panel.Controls.Add(TextLine("Subjek PERSIS sama pada kedua catatan (contoh: Orion East)", 48, true));
+        panel.Controls.Add(subject);
+        var history = new ListBox { Width = 540, Height = 116,
+            BackColor = Surface, ForeColor = Foreground, IntegralHeight = false,
+            Font = new Font("Segoe UI", 9.0f) };
+        DarkNative(history);
+        panel.Controls.Add(TextLine("Histori keputusan lokal · aktif / dibatalkan", 32, true));
+        panel.Controls.Add(history);
+        var oldIds = new List<int>();
+        var newIds = new List<int>();
+        var historyReceipts = new List<string>();
+        var historyActive = new List<bool>();
+        bool busy = false;
+        string? pending = null;
+        Button? refresh = null, compare = null, showHistory = null, undo = null;
+        string SelectedCharacter() => getPack() == "capri-desktop" ? "capri" : "satou";
+        void Refresh()
+        {
+            oldList.Enabled = !busy;
+            newerList.Enabled = !busy;
+            subject.Enabled = !busy;
+            history.Enabled = !busy;
+            if (refresh != null) refresh.Enabled = !busy;
+            if (showHistory != null) showHistory.Enabled = !busy;
+            if (compare != null) compare.Enabled = !busy && oldList.SelectedIndex >= 0 &&
+                newerList.SelectedIndex >= 0 && subject.Text.Trim().Length >= 4;
+            if (undo != null) undo.Enabled = !busy && history.SelectedIndex >= 0 &&
+                history.SelectedIndex < historyActive.Count && historyActive[history.SelectedIndex];
+        }
+        void Submit(string action, Dictionary<string, object>? values = null)
+        {
+            if (busy || requestCorrection == null) return;
+            var data = new Dictionary<string, object> {
+                ["character"] = SelectedCharacter(), ["action"] = action
+            };
+            if (values != null)
+                foreach (var item in values) data[item.Key] = item.Value;
+            string? ident = requestCorrection(data);
+            if (ident == null) { status.Text = "Runtime belum idle atau belum siap."; return; }
+            busy = true;
+            pending = ident;
+            status.Text = "Memeriksa di proses Python lokal...";
+            Refresh();
+        }
+        oldList.SelectedIndexChanged += (_, _) => Refresh();
+        newerList.SelectedIndexChanged += (_, _) => Refresh();
+        history.SelectedIndexChanged += (_, _) => Refresh();
+        subject.TextChanged += (_, _) => Refresh();
+        void CancelToken(string token)
+        {
+            if (requestCorrection == null) return;
+            Submit("cancel", new Dictionary<string, object> { ["token"] = token });
+        }
+        receiveCorrection = (ident, payload) =>
+        {
+            if (pending != ident) return;
+            busy = false;
+            pending = null;
+            try
+            {
+                if (payload.GetProperty("character").GetString() != SelectedCharacter())
+                    throw new FormatException("Character mismatch");
+                if (!payload.GetProperty("ok").GetBoolean())
+                {
+                    status.Text = payload.GetProperty("message").GetString() ?? "Ditolak oleh runtime.";
+                    Refresh();
+                    return;
+                }
+                var profile = payload.GetProperty("profile");
+                var stage = profile.GetProperty("stage").GetString();
+                if (stage == "list")
+                {
+                    oldIds.Clear(); newIds.Clear(); oldList.Items.Clear(); newerList.Items.Clear();
+                    var old = profile.GetProperty("legacy");
+                    var curated = profile.GetProperty("curated");
+                    if (old.GetArrayLength() > 20 || curated.GetArrayLength() > 24)
+                        throw new FormatException("Too many rows");
+                    foreach (var item in old.EnumerateArray())
+                    {
+                        int id = item.GetProperty("id").GetInt32();
+                        string value = item.GetProperty("value").GetString() ?? "";
+                        if (id < 1 || value.Length > 150) throw new FormatException("Legacy row");
+                        oldIds.Add(id);
+                        oldList.Items.Add("#" + id + " · " + item.GetProperty("category").GetString() + " · " + value);
+                    }
+                    foreach (var item in curated.EnumerateArray())
+                    {
+                        int id = item.GetProperty("id").GetInt32();
+                        string title = item.GetProperty("title").GetString() ?? "";
+                        if (id < 1 || title.Length > 60) throw new FormatException("Curated row");
+                        newIds.Add(id);
+                        newerList.Items.Add("#" + id + " · " + item.GetProperty("category").GetString() + " · " + title);
+                    }
+                    status.Text = $"Dimuat {oldIds.Count} fakta lama dan {newIds.Count} catatan shared.";
+                }
+                else if (stage == "history")
+                {
+                    history.Items.Clear(); historyReceipts.Clear(); historyActive.Clear();
+                    var rows = profile.GetProperty("items");
+                    if (rows.GetArrayLength() > 20) throw new FormatException("Too many events");
+                    foreach (var item in rows.EnumerateArray())
+                    {
+                        string receipt = item.GetProperty("receipt").GetString() ?? "";
+                        if (receipt.Length != 32 || !receipt.All(Uri.IsHexDigit))
+                            throw new FormatException("Invalid receipt");
+                        bool active = item.GetProperty("state").GetString() == "active_preview_only";
+                        historyReceipts.Add(receipt);
+                        historyActive.Add(active);
+                        history.Items.Add((active ? "ACTIVE " : "HISTORY ") +
+                            item.GetProperty("kind").GetString() + " · " +
+                            receipt[..8] + " · " + item.GetProperty("category").GetString());
+                    }
+                    status.Text = "Histori lokal diperbarui. Pilih keputusan ACTIVE untuk mencabut.";
+                }
+                else if (stage == "review")
+                {
+                    string token = profile.GetProperty("token").GetString() ?? "";
+                    string challenge = profile.GetProperty("challenge").GetString() ?? "";
+                    string operation = profile.GetProperty("operation").GetString() ?? "";
+                    if (token.Length != 32 || !token.All(Uri.IsHexDigit) ||
+                        (operation == "confirm" && !challenge.StartsWith("CONFIRM ", StringComparison.Ordinal)) ||
+                        (operation == "revoke" && !challenge.StartsWith("REVOKE ", StringComparison.Ordinal)) ||
+                        operation is not ("confirm" or "revoke"))
+                        throw new FormatException("Invalid review challenge");
+                    if (!Visible)
+                    {
+                        CancelToken(token);
+                    }
+                    else
+                    {
+                        string details = operation == "confirm"
+                            ? "FAKTA LAMA: " + profile.GetProperty("legacy_value").GetString() +
+                              "\r\n\r\nCURATED: " + profile.GetProperty("curated_title").GetString() +
+                              " — " + profile.GetProperty("curated_content").GetString()
+                            : "Cabut keputusan koreksi " +
+                              profile.GetProperty("receipt").GetString() + "?";
+                        if (AskMemoryCorrectionConfirmation(details, challenge))
+                            Submit(operation, new Dictionary<string, object> {
+                                ["token"] = token, ["challenge"] = challenge
+                            });
+                        else
+                            CancelToken(token);
+                    }
+                }
+                else if (stage == "recorded")
+                {
+                    status.Text = "Keputusan lokal tercatat (" +
+                        profile.GetProperty("kind").GetString() +
+                        "). Sumber asli dan jawaban AI tidak berubah. Muat ulang histori.";
+                    history.Items.Clear(); historyReceipts.Clear(); historyActive.Clear();
+                }
+                else if (stage == "cancelled")
+                    status.Text = "Dibatalkan. Tidak ada keputusan baru.";
+                else
+                    throw new FormatException("Unknown correction stage");
+            }
+            catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException
+                                       or FormatException or OverflowException or ArgumentException)
+            {
+                status.Text = "Respons koreksi tidak valid; muat ulang daftar.";
+                oldList.Items.Clear(); newerList.Items.Clear(); history.Items.Clear();
+                oldIds.Clear(); newIds.Clear(); historyReceipts.Clear(); historyActive.Clear();
+            }
+            Refresh();
+        };
+        refresh = MakeButton("Muat pasangan", (_, _) => Submit("list"));
+        compare = MakeButton("Bandingkan & tinjau koreksi", (_, _) => {
+            int a = oldList.SelectedIndex, b = newerList.SelectedIndex;
+            if (a < 0 || b < 0 || a >= oldIds.Count || b >= newIds.Count) return;
+            Submit("preview", new Dictionary<string, object> {
+                ["legacy_id"] = oldIds[a], ["curated_id"] = newIds[b],
+                ["subject"] = subject.Text.Trim()
+            });
+        });
+        showHistory = MakeButton("Muat histori keputusan", (_, _) => Submit("history"));
+        undo = MakeButton("Cabut keputusan aktif", (_, _) => {
+            int i = history.SelectedIndex;
+            if (i < 0 || i >= historyReceipts.Count || !historyActive[i]) return;
+            Submit("prepare_revoke", new Dictionary<string, object> {
+                ["receipt"] = historyReceipts[i]
+            });
+        });
+        panel.Controls.Add(refresh);
+        panel.Controls.Add(compare);
+        panel.Controls.Add(showHistory);
+        panel.Controls.Add(undo);
+        panel.Controls.Add(TextLine(
+            "Persetujuan harus diketik pada dialog lokal baru. Keluar/Cancel " +
+            "menghapus tantangan yang menunggu; kedaluwarsa otomatis dalam 120 detik. " +
+            "Histori ledger bukan bukti bahwa suatu fakta benar.", 102));
+        Refresh();
+    }
+
+    private bool AskMemoryCorrectionConfirmation(string details, string challenge)
+    {
+        using var dialog = new Form {
+            Text = "Satou · Review Memory Correction",
+            Width = 590, Height = 390, StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false,
+            BackColor = Background, ForeColor = Foreground
+        };
+        var description = new TextBox {
+            ReadOnly = true, Multiline = true, WordWrap = true,
+            ScrollBars = ScrollBars.Vertical, Left = 20, Top = 18,
+            Width = 530, Height = 170, BackColor = Surface,
+            ForeColor = Foreground, Text = details
+        };
+        var instruction = new Label {
+            Left = 20, Top = 205, Width = 530, Height = 45,
+            ForeColor = Foreground,
+            Text = "Ini hanya menyimpan keputusan lokal. Ketik persis: " + challenge
+        };
+        var typed = new TextBox {
+            Left = 20, Top = 258, Width = 530, MaxLength = 60,
+            BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+        var approve = new Button {
+            Text = "Catat keputusan", Left = 270, Top = 300, Width = 140,
+            DialogResult = DialogResult.OK, Enabled = false
+        };
+        var cancel = new Button {
+            Text = "Batal", Left = 420, Top = 300, Width = 130,
+            DialogResult = DialogResult.Cancel
+        };
+        typed.TextChanged += (_, _) => approve.Enabled =
+            string.Equals(typed.Text, challenge, StringComparison.Ordinal);
+        dialog.AcceptButton = approve;
+        dialog.CancelButton = cancel;
+        dialog.Controls.AddRange(new Control[] { description, instruction, typed, approve, cancel });
+        return dialog.ShowDialog(this) == DialogResult.OK && typed.Text == challenge;
+    }
     private Panel BuildMemory()
     {
         var page = NewPage("Memory");
