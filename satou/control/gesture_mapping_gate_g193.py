@@ -284,6 +284,16 @@ class MappedGestureGate(ThreeGestureGate):
 
     def action_hint(self, reason: str, now_ms: int) -> str:
         """Accurate fixed-vocabulary GUI hint, never a permission bypass."""
+        if reason == "mapped_auto_rearm_wait":
+            active = self.mapping.for_pose(self.pose)
+            if (active is not None and active.auto_rearm_enabled and
+                    self._same_pose_repeat_anchor is not None):
+                left = max(0, active.auto_rearm_delay_ms -
+                           (now_ms - self._same_pose_repeat_anchor))
+                return (f"AUTO REARM {left}ms / " +
+                        f"{self._same_pose_repeat_count}/" +
+                        f"{active.auto_rearm_max_repeats} ulang")
+            return "AUTO REARM: waiting for original pose"
         if reason in ("mapped_requires_neutral", "mapped_requires_new_neutral",
                       "mapped_navigation_rearm"):
             extra = self._extra_rearm_label()
