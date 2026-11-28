@@ -1,3 +1,13 @@
+## G25 — Checkpoint contract mock repair (2026-11-28 WIB)
+
+**Owner's first Windows run:** checkout G25 succeeded; Python syntax **PASS**; `g25_contract` **FAIL**; no focused gesture, G9, .NET build, or smoke stages reached. Evidence preserved locally at `benchmarks/g25-checkpoints/20261128T093110Z-821aa4d77d` (not uploaded). `-DryRun` was only a plan preview.
+
+**Reproduced root cause and committed fix on the SAME G25 branch:** the synthetic `git_fakes()` fixture incorrectly expected **3 args** for `git merge-base --is-ancestor`, whereas real code correctly sends **4**: `merge-base --is-ancestor <pinned-base-SHA> HEAD`. Four self-tests failed in a local reproduction; after matching exact four arguments with pinned SHA, **15/15 checkpoint-contract tests PASS in a local non-Windows reproduction**. The real Git ancestry guard and runtime gesture/F12/mic behavior are unchanged. PowerShell `-DryRun` output also corrected to **no tests or evidence collected**.
+
+**USER WINDOWS RETEST PENDING (do not claim G25 PASS):** on existing branch run `git pull --ff-only`, then `python -m unittest discover -s tests -p "test_c16_g25_checkpoint_contract.py" -v`, then `powershell -ExecutionPolicy Bypass -File .\scripts\g25_windows_checkpoint.ps1`. Frozen targets remain **G9 1587/1587**, smoke **989/989**, 12 manual native acceptance checks. Never delete untracked backups or merge/tag automatically. Full account in [G25 documentation](C16-G25-final-qa-stable-checkpoint.md).
+
+---
+
 ## C16-G25 — Final QA & Stable Checkpoint candidate (2026-11-28 WIB)
 
 **Active branch:** `feature/c16-g25-final-qa-stable-checkpoint`, pinned on G24.6c commit `23dcfad8b9ad8956145abb324d3cf11ffc9ccf7f`. [Full checkpoint controls and manual native acceptance matrix](C16-G25-final-qa-stable-checkpoint.md).
