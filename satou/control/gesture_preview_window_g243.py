@@ -17,6 +17,10 @@ from ctypes import wintypes
 import os
 import sys
 
+from satou.control.gesture_preview_hover_g245a import (
+    PreviewHoverChrome, hit_button,
+)
+
 SIZE_PIXELS = {
     "tiny": (240, 180),
     "small": (320, 240),
@@ -101,6 +105,8 @@ class _Win32WindowGuard:
         self.dwm = None
         self._topmost = False
         self._last_xy = None
+        self._original_style = None
+        self._drag_anchor = None
         if sys.platform != "win32" or type(title) is not str:
             return
         try:
@@ -120,6 +126,15 @@ class _Win32WindowGuard:
             api.IsWindowVisible.restype = wintypes.BOOL
             api.IsIconic.argtypes = [wintypes.HWND]
             api.IsIconic.restype = wintypes.BOOL
+            api.IsZoomed.argtypes = [wintypes.HWND]
+            api.IsZoomed.restype = wintypes.BOOL
+            api.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+            api.GetCursorPos.restype = wintypes.BOOL
+            api.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+            api.GetWindowLongW.restype = ctypes.c_long
+            api.SetWindowLongW.argtypes = [
+                wintypes.HWND, ctypes.c_int, ctypes.c_long]
+            api.SetWindowLongW.restype = ctypes.c_long
             api.GetWindowThreadProcessId.argtypes = [
                 wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
             api.GetWindowThreadProcessId.restype = wintypes.DWORD
@@ -162,6 +177,132 @@ class _Win32WindowGuard:
                 hwnd, ctypes.byref(pid)):
             return None
         return hwnd if pid.value == os.getpid() else None
+
+    def hide_native_caption(self) -> bool:
+        """Remove only our own HighGUI WS_CAPTION, preserving resize border.
+
+        A failed Win32 style mutation is never considered success. The
+        ordinary native title bar stays available when this cannot work.
+        """
+        try:
+            hwnd = self._preview_hwnd()
+            if not hwnd or not self.api:
+                return False
+            ctypes.set_last_error(0)
+            style = self.api.GetWindowLongW(hwnd, -16)  # GWL_STYLE
+            if style == 0 and ctypes.get_last_error() != 0:
+                return False
+            if not (style & 0x00C00000):  # WS_CAPTION
+                return self._original_style is not None
+            # Keep WS_THICKFRAME for ordinary edge-resizing; do not
+            # remove TopMost/permission or alter any parent Capri HWND.
+            new_style = style & ~0x00C00000
+            ctypes.set_last_error(0)
+            previous = self.api.SetWindowLongW(hwnd, -16, new_style)
+            if previous == 0 and ctypes.get_last_error() != 0:
+                return False
+            # SWP_FRAMECHANGED | NOSIZE | NOMOVE | NOZORDER | NOACTIVATE.
+            if not self.api.SetWindowPos(
+                    hwnd, wintypes.HWND(0), 0, 0, 0, 0,
+                    0x0020 | 0x0001 | 0x0002 | 0x0004 | 0x0010):
+                self.api.SetWindowLongW(hwnd, -16, style)
+                return False
+            self._original_style = style
+            return True
+        except (OSError, AttributeError, TypeError, ValueError):
+            return False
+
+    def restore_native_caption(self) -> bool:
+        try:
+            hwnd = self._preview_hwnd()
+            if not hwnd or not self.api or self._original_style is None:
+                return False
+            style = self._original_style
+            self.api.SetWindowLongW(hwnd, -16, style)
+            self.api.SetWindowPos(
+                hwnd, wintypes.HWND(0), 0, 0, 0, 0,
+                0x0020 | 0x0001 | 0x0002 | 0x0004 | 0x0010)
+            self._original_style = None
+            return True
+        except (OSError, AttributeError, TypeError, ValueError):
+            return False
+
+    def cursor_over(self) -> bool:
+        """Poll for exit from the preview; never alter/read mouse input."""
+        try:
+            hwnd = self._preview_hwnd()
+            if not hwnd or self.api.IsIconic(hwnd):
+                return False
+            p = wintypes.POINT()
+            rect = wintypes.RECT()
+            return bool(
+                self.api.GetCursorPos(ctypes.byref(p)) and
+                self.api.GetWindowRect(hwnd, ctypes.byref(rect)) and
+                rect.left <= p.x < rect.right and
+                rect.top <= p.y < rect.bottom)
+        except (OSError, AttributeError, TypeError, ValueError):
+            return False
+
+    def is_maximized(self) -> bool:
+        try:
+            hwnd = self._preview_hwnd()
+            return bool(hwnd and self.api.IsZoomed(hwnd))
+        except (OSError, AttributeError, TypeError, ValueError):
+            return False
+
+    def window_command(self, command: str) -> bool:
+        """Only minimize/maximize the owned preview; never target avatar."""
+        if command not in ("minimize", "maximize"):
+            return False
+        try:
+            hwnd = self._preview_hwnd()
+            if not hwnd:
+                return False
+            # SW_MINIMIZE=6, SW_MAXIMIZE=3, SW_RESTORE=9.
+            mode = (6 if command == "minimize" else
+                    9 if self.is_maximized() else 3)
+            self.api.ShowWindow(hwnd, mode)
+            return True
+        except (OSError, AttributeError, TypeError, ValueError):
+            return False
+
+    def start_drag(self) -> None:
+        """Non-blocking drag from custom HUD header; no cursor injection."""
+        self._drag_anchor = None
+        try:
+            hwnd = self._preview_hwnd()
+            if not hwnd or self.is_maximized():
+                return
+            mouse = wintypes.POINT()
+            rect = wintypes.RECT()
+            if (self.api.GetCursorPos(ctypes.byref(mouse)) and
+                    self.api.GetWindowRect(hwnd, ctypes.byref(rect))):
+                self._drag_anchor = (mouse.x, mouse.y,
+                                     rect.left, rect.top)
+        except (OSError, AttributeError, TypeError, ValueError):
+            return
+
+    def update_drag(self) -> None:
+        if self._drag_anchor is None:
+            return
+        try:
+            hwnd = self._preview_hwnd()
+            mouse = wintypes.POINT()
+            if not hwnd or not self.api.GetCursorPos(ctypes.byref(mouse)):
+                return
+            old_x, old_y, x, y = self._drag_anchor
+            new_x = x + mouse.x - old_x
+            new_y = y + mouse.y - old_y
+            # SWP_NOSIZE | NOZORDER | NOACTIVATE, own HWND only.
+            if self.api.SetWindowPos(
+                    hwnd, wintypes.HWND(0), new_x, new_y, 0, 0,
+                    0x0001 | 0x0004 | 0x0010):
+                self._last_xy = (new_x, new_y)
+        except (OSError, AttributeError, TypeError, ValueError):
+            return
+
+    def stop_drag(self) -> None:
+        self._drag_anchor = None
 
     def apply_caption(self, theme) -> bool:
         """Style own preview titlebar on Windows 11 where DWM supports it.
@@ -329,6 +470,49 @@ class PreviewWindow:
         self.created = False
         self.failed = False
         self._last_guard = None
+        self._chrome = None
+        self._chrome_enabled = False
+        self._close_requested = False
+
+    def _on_mouse(self, event, x, y, flags=0, userdata=None):
+        if self._chrome is None:
+            return
+        self._chrome.on_mouse(event, x, y, flags, userdata)
+        if event == 1 and 0 <= y <= 32 and hit_button(
+                self._chrome.width, self._chrome.height, x, y) is None:
+            self.guard.start_drag()
+        elif event == 0:
+            self.guard.update_drag()
+        elif event == 4:
+            self.guard.stop_drag()
+
+    def draw_hover_controls(self, cv2, frame):
+        if self.mode != "shown" or not self._chrome_enabled:
+            return frame
+        try:
+            return self._chrome.draw(
+                cv2, frame, pointer_over=self.guard.cursor_over())
+        except Exception:
+            # Optional overlay is never permitted to stop camera/input.
+            return frame
+
+    def apply_hover_action(self) -> bool:
+        """Apply queued button intent on owner thread after HighGUI pump.
+
+        Returns True only for an intentional CLOSE that must terminate the
+        gesture owner loop through its normal release/finally safety path.
+        """
+        if not self._chrome_enabled or self._chrome is None:
+            return False
+        action = self._chrome.take_action()
+        if action == "close":
+            self._close_requested = True
+        elif action in ("minimize", "maximize"):
+            try:
+                self.guard.window_command(action)
+            except Exception:
+                pass
+        return self._close_requested
 
     def prepare(self, cv2) -> bool:
         if self.mode == "off" or self.created or self.failed:
@@ -353,6 +537,24 @@ class PreviewWindow:
                     self.guard.apply_caption(self.theme)
                 except (OSError, AttributeError, TypeError, ValueError):
                     pass
+                # Only replace native controls after a real HighGUI mouse
+                # callback is installed; failed setup retains old titlebar.
+                if (hasattr(cv2, "setMouseCallback") and
+                        hasattr(self.guard, "hide_native_caption")):
+                    try:
+                        self._chrome = PreviewHoverChrome()
+                        cv2.setMouseCallback(self.title, self._on_mouse)
+                        if self.guard.hide_native_caption():
+                            self._chrome_enabled = True
+                        else:
+                            self._chrome = None
+                    except Exception:
+                        try:
+                            self.guard.restore_native_caption()
+                        except Exception:
+                            pass
+                        self._chrome = None
+                        self._chrome_enabled = False
             if self.mode == "hidden":
                 if not self.guard.hide():
                     if hasattr(cv2, "destroyWindow"):
@@ -376,6 +578,8 @@ class PreviewWindow:
                 type(now_ms) is not int or now_ms < 0 or
                 (self._last_guard is not None and
                  now_ms - self._last_guard < CHECK_INTERVAL_MS)):
+            return
+        if self._chrome_enabled and self.guard.is_maximized():
             return
         if self._last_guard is not None and not self.topmost:
             # Initial placement only for ordinary preview windows.
