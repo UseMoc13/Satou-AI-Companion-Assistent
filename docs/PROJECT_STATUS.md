@@ -1,3 +1,9 @@
+## Latest status — C16-G25 Windows + owner manual QA ACCEPTED (2026-11-28 WIB)
+
+**Tested branch:** `feature/c16-g25-final-qa-stable-checkpoint` @ `2a4986b653ae3f6cef9345154929cf5dbe5d7f7a` (G24.6c baseline `23dcfad8b9ad8956145abb324d3cf11ffc9ccf7f`). Owner provided Windows checkpoint `20261128T093558Z-8a97a76884`: **all 15/15 automated stages PASS**, G25 checkpoint contract **15/15**, G9 offline **1587/1587**, desktop avatar smoke **989 checks / 0 failures**, and .NET build **PASS**. Owner independently reports **M01–M12 manual native checks 12/12 PASS**. Gesture Control C16-G25 **QA accepted**; **stable release/merge/tag remains pending a separate explicit decision**. Earlier PENDING notes below are historical. Offline-generated `summary.json` is preserved with its original `PASS_PENDING_MANUAL` and `native_camera_and_input_tested=false`; the later owner manual result is documented separately. See [G25 final QA document](C16-G25-final-qa-stable-checkpoint.md). Do not disturb untracked files or private logs.
+
+---
+
 ## G25 — Checkpoint contract mock repair (2026-11-28 WIB)
 
 **Owner's first Windows run:** checkout G25 succeeded; Python syntax **PASS**; `g25_contract` **FAIL**; no focused gesture, G9, .NET build, or smoke stages reached. Evidence preserved locally at `benchmarks/g25-checkpoints/20261128T093110Z-821aa4d77d` (not uploaded). `-DryRun` was only a plan preview.
