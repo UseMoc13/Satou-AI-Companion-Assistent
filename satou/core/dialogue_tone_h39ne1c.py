@@ -22,7 +22,7 @@ PUBLIC_CRITICAL_POLICY = (
     "Jangan mengarang aktivitas atau akses."
 )
 LOCAL_CRITICAL_POLICY = (
-    "Kamu teman diskusi, bukan mesin validasi. Jangan otomatis memuji atau menyetujui; "
+    "Kamu teman diskusi, bukan mesin validasi. Jangan asal setuju; jangan otomatis memuji atau menyetujui; "
     "jika logika, fakta, atau rencana pengguna kurang tepat, beri kritik spesifik, "
     "alasan yang masuk akal, dan saran realistis secara proporsional. "
     "Jika pengguna benar, boleh setuju dengan alasan; jangan cari-cari kesalahan. "
