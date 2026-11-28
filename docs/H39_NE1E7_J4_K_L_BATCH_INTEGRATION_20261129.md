@@ -10,7 +10,7 @@ This batch implements a **safe, narrow, real-user MANUAL memory path**, rather t
 
 1. User manually types a short `preference`, `project`, or `activity` fact in **Capri Settings → Capri Memory**. This is not a Groq suggestion, STT transcript, screen, file or Satou memory.
 2. The native WinForms client asks the managed VoiceEngine to **prepare** a decision. Only an active Capri, matching managed GUI pipe, idle engine (no active response/worker) and strict request-schema pass.
-3. Python issues a random single-use challenge with a 120-second expiry. The native popup displays exact type and subject; user must type the matching challenge and confirm.
+3. Python issues a random one-time challenge with a 120-second expiry. The native popup shows exact type and subject; user now clicks Konfirmasi or Batal (no code entry). Python still validates the internal challenge.
 4. Local Python stores an approved record in a **separate** `data_dir/capri_manual_context.db` SQLite file. No modifications to legacy `satou.db`, shared managed memory, or historical chat.
 5. Each fact's Groq permission is **separate**, default OFF and independently re-confirmed. Revocation, revision checks, deletion and tombstone support are included. User cannot grant permission through a model response.
 6. A **second global opt-in**, `SATOU_GROQ_MEMORY_CONTEXT_ENABLED=true`, must be enabled in the Settings UI and requires restarting Capri before first activation; default OFF. Disabling this switch removes the consent on the next outbound request because Python re-reads the current local `.env`.
@@ -49,7 +49,7 @@ This invokes all Python tests once, an offline synthetic Groq benchmark, then a 
 
 **One final owner Windows acceptance, not one acceptance per tiny milestone:**
 1. Open **Settings → Capri Memory** while Capri active, voice IDLE.
-2. Add a harmless **synthetic** fact `Rainfall`, select `project`, confirm challenge; verify it appears as LOCAL and still has no cloud permission.
+2. Add a harmless **synthetic** fact `Rainfall`, select `project`, click Konfirmasi; verify it appears as LOCAL and still has no cloud permission.
 3. Enable Groq memory context global flag only if intentionally testing that behavior; restart. Until then, no memory may enter Groq.
 4. In the new UI, explicitly share `Rainfall` as a separate decision. Test ONE Groq typed-chat message (non-sensitive text) and inspect that normal model behavior works; never paste the API key. Restore setting to OFF and confirm no subsequent memory context appears. A production release needs independent outbound payload inspection rather than trusting UI alone.
 5. Revoke and delete the synthetic memory; verify after restart and fresh list. Confirm Satou memory, tools, mic, gesture and avatar behavior are unchanged.
@@ -64,3 +64,37 @@ A negative case false positive still must NEVER auto-persist a memory. Any provi
 We now have a real, narrow **manual local memory** feature and an explicitly consented cloud-context path. **Automatic semantic extraction from real conversation is not deployed**; there is no safe justification to promote the observed Groq 7H candidate error rate without an explicit human review UX for actual turns and a separate privacy origin audit.
 
 Closing the whole *natural-language automatic memory* roadmap requires independent owner acceptance of actual UI/IPC, provider/cloud prompt redaction, held-out Groq quality, and a deliberate go/no-go on auto-extraction. If quality fails, declare **NO-GO for automatic memory** and retain the safe manual feature. Do not claim full automation is finished from the synthetic shadow alone.
+
+
+## Owner acceptance and 7K.2 cloud privacy hardening (2026-11-29)
+
+Owner Windows log establishes the two-button native Capri Memory flow:
+- prepare_add review -> confirm recorded -> list accepted.
+- prepare_delete review -> confirm recorded -> list accepted.
+- Desktop build successful; the prior CS0649 receiveFacts warning was non-fatal.
+
+This accepts native LOCAL add/delete only. Per-fact Groq share/revoke and provider
+outbound payload are NOT yet user-accepted. The Groq global memory setting stays
+OFF by default.
+
+7K.2 hardens the cloud boundary:
+- A dedicated SQLite read-only reader (mode=ro, query_only=ON) replaces
+  instantiation of the writable memory controller in cloud retrieval. It never
+  creates a database or a table, nor reads Satou/shared/tool memories.
+- Wrong database, missing table, deleted fact, corrupt data, unsupported
+  category, or invalid subject fails closed.
+- A changed per-fact or global permission clears old Groq conversation history
+  before the NEXT cloud payload is assembled. This prevents previous model
+  replies echoing a revoked memory from being re-sent.
+- A second consent check before transport remains. Already-sent requests
+  cannot be recalled, and heuristic sensitive-text filters are imperfect.
+- Groq startup messaging now acknowledges explicitly consented memory sharing.
+- Fourteen synthetic-only mocked-provider and SQLite safety regressions are
+  added in tests/test_h39ne1e7k2_readonly_cloud_privacy.py. NO live Groq
+  requests, real-user memory exports, or cloud authorization occur in tests.
+
+Pending: inspect latest focused CI, then one Windows acceptance for the
+per-fact share/revoke buttons using harmless synthetic data WITH global
+Groq memory OFF. Manual memory is distinct from automatic extraction,
+which remains NO-GO until independently safe extraction accuracy and
+trusted real-conversation review are demonstrated.
