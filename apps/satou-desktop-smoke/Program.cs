@@ -4961,9 +4961,9 @@ try
     // consent, microphone, input access, or arbitrary user text.
     Verify(CapriGesturePreferences.Default.PreviewTheme == "night_city" &&
            CapriGesturePreferences.PreviewThemes.SequenceEqual(new[] {
-               "night_city", "modern_black"
+               "night_city", "modern_black", "night_city_dock"
            }),
-        "G24.4 exactly two preview themes, Night City default");
+        "G24.5 three preview themes, original Night City default");
     Verify((gestureDefaults with {
                PreviewTheme = "night_city"
            }).Valid &&
@@ -5053,6 +5053,106 @@ try
                    PreviewEnabled = false, PreviewMode = "off"
                }).Contains("Tersembunyi / OFF"),
         "G24.4 consent popup distinguishes two skins and ON/HIDE/OFF");
+
+    // G24.5: click-through cursor rate-hint is presentation ONLY.
+    Verify(gestureDefaults.CursorFeedbackEnabled &&
+           gestureDefaults.CursorFeedbackText == "Cooldown" &&
+           gestureDefaults.CursorFeedbackFontTheme == "night_city" &&
+           gestureDefaults.CursorFeedbackPosition == "auto",
+        "G24.5 safe cursor hint defaults without new gesture permission");
+    Verify((gestureDefaults with {
+               PreviewTheme = "night_city_dock"
+           }).Valid &&
+           CapriGestureConsentPolicy.SessionSummary(gestureDefaults with {
+               PreviewTheme = "night_city_dock"
+           }).Contains("Night City / Dock"),
+        "G24.5 third dock preview theme in preferences and consent");
+    Verify(CapriGesturePreferences.ValidCursorFeedbackText("Cooldown") &&
+           CapriGesturePreferences.ValidCursorFeedbackText("Tunggu 10s!") &&
+           CapriGesturePreferences.ValidCursorFeedbackText("Rate-limit_1") &&
+           !CapriGesturePreferences.ValidCursorFeedbackText("") &&
+           !CapriGesturePreferences.ValidCursorFeedbackText(" hi") &&
+           !CapriGesturePreferences.ValidCursorFeedbackText(new string('X', 25)) &&
+           !CapriGesturePreferences.ValidCursorFeedbackText("<script>") &&
+           !CapriGesturePreferences.ValidCursorFeedbackText("hi\\nworld"),
+        "G24.5 custom label bounded, printable and not script-like");
+    Verify(CapriGesturePreferences.CursorFeedbackFonts.All(f =>
+               (gestureDefaults with { CursorFeedbackFontTheme = f }).Valid) &&
+           !(gestureDefaults with {
+               CursorFeedbackFontTheme = "inject"
+           }).Valid,
+        "G24.5 four allowlisted font themes");
+    Verify(CapriGesturePreferences.CursorFeedbackPositions.All(p =>
+               (gestureDefaults with { CursorFeedbackPosition = p }).Valid) &&
+           !(gestureDefaults with {
+               CursorFeedbackPosition = "fullscreen"
+           }).Valid,
+        "G24.5 five bounded cursor hint placements with auto as default");
+    var g245Root = Path.Combine(root, "g245-cursor-label");
+    var g245Prefs = gestureDefaults with {
+        PreviewTheme = "night_city_dock",
+        CursorFeedbackEnabled = true, CursorFeedbackText = "Rate Terbatas",
+        CursorFeedbackFontTheme = "terminal",
+        CursorFeedbackPosition = "left",
+        PreviewMode = "off", PreviewEnabled = false,
+        HoldToTalkEnabled = true, HoldToTalkPose = "pinky_only"
+    };
+    Verify(CapriGesturePreferences.Save(g245Root, g245Prefs) &&
+           CapriGesturePreferences.Load(g245Root) == g245Prefs,
+        "G24.5 cursor text/font/position and dock theme persist independently of preview off");
+    var g245Legacy = System.Text.Json.Nodes.JsonNode.Parse(
+        File.ReadAllText(CapriGesturePreferences.PathFor(g245Root)))!.AsObject();
+    foreach (string key in new[] {
+        "CursorFeedbackEnabled", "CursorFeedbackText",
+        "CursorFeedbackFontTheme", "CursorFeedbackPosition"
+    }) g245Legacy.Remove(key);
+    File.WriteAllText(CapriGesturePreferences.PathFor(g245Root),
+        g245Legacy.ToJsonString());
+    var g245Migrated = CapriGesturePreferences.Load(g245Root);
+    Verify(g245Migrated.Valid &&
+           g245Migrated.CursorFeedbackEnabled &&
+           g245Migrated.CursorFeedbackText == "Cooldown" &&
+           g245Migrated.CursorFeedbackPosition == "auto" &&
+           g245Migrated.CursorFeedbackFontTheme == "night_city" &&
+           g245Migrated.PreviewTheme == "night_city_dock" &&
+           g245Migrated.HoldToTalkEnabled,
+        "G24.5 old JSON migrates in memory without losing dock theme and Mic preferences");
+    Verify(!File.ReadAllText(CapriGesturePreferences.PathFor(g245Root))
+               .Contains("CursorFeedbackText") &&
+           !CapriGesturePreferences.Save(g245Root,
+               g245Prefs with { CursorFeedbackText = "<unsafe>" }),
+        "G24.5 legacy source unchanged by Load and invalid label not saved");
+    var g245Work = new Rectangle(0, 0, 600, 400);
+    var g245Size = new Size(130, 33);
+    var g245Top = CapriGestureCursorFeedback.ChoosePosition(
+        new Point(300, 200), g245Size, g245Work, "auto");
+    var g245Bottom = CapriGestureCursorFeedback.ChoosePosition(
+        new Point(300, 15), g245Size, g245Work, "auto");
+    Verify(g245Top.Y < 200 && g245Bottom.Y > 15 &&
+           g245Work.Contains(new Rectangle(g245Top, g245Size)) &&
+           g245Work.Contains(new Rectangle(g245Bottom, g245Size)),
+        "G24.5 adaptive placement starts above and falls below at top edge");
+    var g245Left = CapriGestureCursorFeedback.ChoosePosition(
+        new Point(500, 200), g245Size, g245Work, "left");
+    var g245Right = CapriGestureCursorFeedback.ChoosePosition(
+        new Point(25, 200), g245Size, g245Work, "right");
+    Verify(g245Left.X < 500 && g245Right.X > 25,
+        "G24.5 explicit left/right placement honors preferred side");
+    var g245Negative = new Rectangle(-1920, 0, 1920, 1080);
+    var g245Edge = CapriGestureCursorFeedback.ChoosePosition(
+        new Point(-1916, 5), g245Size, g245Negative, "auto");
+    Verify(g245Negative.Contains(new Rectangle(g245Edge, g245Size)),
+        "G24.5 multi-monitor negative-coordinate feedback never escapes bounds");
+    Verify((gestureDefaults with {
+               CursorFeedbackEnabled = false,
+               CursorFeedbackText = "Cooldown"
+           }).Valid &&
+           CapriGestureProcess.ParseRateDenialStatus(
+               "[C16-G224] TRUE_RATE_DENIAL mapped_scroll_rate_limit ACTIVE QUOTA C 0/12@10s D 0/4@30s S 100/100@60s")
+               is string trueRate && trueRate.Contains("BLOCKED SCROLL") &&
+           CapriGestureProcess.ParseRateDenialStatus(
+               "[C16-G224] mapped_cooldown") is null,
+        "G24.5 only verified rate-limit status may trigger the visual-only overlay");
 
     // G19.2.4: UI display feed must survive one malformed JSON line.
     // All checks use synthetic strings, never user chats or microphone.
