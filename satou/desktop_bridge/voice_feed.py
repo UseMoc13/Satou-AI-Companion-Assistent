@@ -282,6 +282,7 @@ class VisualVoiceFeed:
         self._on_personality = None
         self._on_memory = None
         self._on_library = None
+        self._on_correction = None
         self._on_suggestions = None
         self._on_perception = None
         self._on_facts = None
@@ -463,6 +464,28 @@ class VisualVoiceFeed:
             "request_id": ident, "payload": payload,
         }, ensure_ascii=False, separators=(",", ":"))
         if len(packet.encode("utf-8")) > 12000:
+            return False
+        return self._messages.put_latest(_CharacterAck(packet))
+
+    def bind_correction_callback(self, callback):
+        # Managed child only ENQUEUES; VoiceEngine owns all policy and writes.
+        self._on_correction = callback
+
+    def publish_correction_result(self, ident, character, ok, message, profile=None):
+        from satou.memory.desktop_correction_h39ne1e6b import _REQUEST, _CHARACTERS
+        if (self._closed or self._process.poll() is not None
+                or type(ident) is not str or _REQUEST.fullmatch(ident) is None
+                or character not in _CHARACTERS or type(ok) is not bool
+                or type(message) is not str):
+            return False
+        payload = {"character": character, "ok": ok, "message": message[:160]}
+        if profile is not None:
+            payload["profile"] = profile
+        packet = json.dumps({
+            "version": 1, "type": "correction.result", "request_id": ident,
+            "payload": payload,
+        }, ensure_ascii=False, separators=(",", ":"))
+        if len(packet.encode("utf-8")) > 48000:
             return False
         return self._messages.put_latest(_CharacterAck(packet))
 
@@ -662,6 +685,16 @@ class VisualVoiceFeed:
                     if perception:
                         try:
                             perception_callback(*perception)
+                        except Exception:
+                            pass
+                        continue
+                correction_callback = getattr(self, "_on_correction", None)
+                if correction_callback is not None:
+                    from satou.memory.desktop_correction_h39ne1e6b import validate_correction_request
+                    correction = validate_correction_request(line)
+                    if correction is not None:
+                        try:
+                            correction_callback(*correction)
                         except Exception:
                             pass
                         continue
