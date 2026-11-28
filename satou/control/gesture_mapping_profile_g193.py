@@ -5,9 +5,9 @@ The parent Capri GUI validates its saved v1 mapping and passes a bounded
 Base64(JSON) snapshot after an explicit G15 consent. Editing Settings after
 START cannot mutate an active session.
 
-Only existing G14 mouse/cursor/scroll and G22.1 strictly scoped XBUTTON
-navigation primitives are eligible. Mic, keyboard, shell, arbitrary window
-control, URL operations and arbitrary commands stay BLOCKED.
+G14 mouse/scroll, G22 XBUTTON and five strictly configured G24.2
+keyboard shortcut slots are eligible. Mic, arbitrary keyboard text,
+shell, windows, URLs and arbitrary commands stay BLOCKED.
 """
 from __future__ import annotations
 
@@ -16,6 +16,9 @@ import binascii
 from dataclasses import dataclass
 import json
 from types import MappingProxyType
+from satou.control.gesture_keyboard_slots_g242 import (
+    KEYBOARD_ACTIONS, DEFAULT_SLOTS, valid_slots, keyboard_slot_index,
+)
 
 # G21.3: keep the exact old 13 IDs as a legacy subset and append only
 # four new distinct poses. A 13-row v1 snapshot is upgraded in memory,
@@ -36,12 +39,14 @@ ALL_ACTION_IDS = frozenset((
     "capri_mic_hold", "keyboard_slot_1", "keyboard_slot_2",
     "keyboard_slot_3", "keyboard_slot_4", "keyboard_slot_5",
 ))
-# Explicit bounded G14 mouse/scroll and G22.1 guarded XBUTTON navigation.
-# Unsupported enabled Mic/keyboard/action rows block START before camera.
+# G24.2 allows only five configured one-shot shortcut slots.
+# Unconfigured active slots and all Mic/arbitrary actions block START.
 SUPPORTED_RUNTIME_ACTIONS = frozenset((
     "none", "cursor_move", "pause_release", "left_click", "right_click",
     "left_hold", "right_hold", "drag", "scroll_universal", "scroll_up", "scroll_down",
     "middle_click", "forward", "backward",
+    "keyboard_slot_1", "keyboard_slot_2", "keyboard_slot_3",
+    "keyboard_slot_4", "keyboard_slot_5",
 ))
 ROW_KEYS = frozenset((
     "PoseId", "ActionId", "Enabled", "TriggerMs", "HoldStartMs",
@@ -71,6 +76,7 @@ class MappingSnapshot:
     # A MappingProxyType instance is used at construction so no per-frame
     # reader can mutate or swap the active session's pose table.
     rules: object
+    keyboard_slots: tuple[str, ...] = DEFAULT_SLOTS
 
     def for_pose(self, pose: str) -> PoseRule | None:
         return self.rules.get(pose)
@@ -122,6 +128,9 @@ def _parse_row(obj) -> PoseRule | None:
             # Hold or move the cursor; unknown foreground is blocked live.
             or (enabled and action in ("forward", "backward")
                 and (not trigger or hold or move))
+            # G24.2 keyboard slots are trigger-only and cursor-free.
+            or (enabled and action in KEYBOARD_ACTIONS and
+                (not trigger or hold or move))
             # G21.2 Drag is a LEFT-DOWN + bounded pointer motion +
             # LEFT-UP. It is NEVER a Trigger click and must move cursor.
             # Disabled legacy drafts remain editable without auto-grants.
@@ -156,14 +165,19 @@ def parse_mapping_snapshot(encoded: str) -> MappingSnapshot | None:
             return None
         document = json.loads(raw.decode("utf-8"),
                               object_pairs_hook=_unique_pairs)
-        if (type(document) is not dict or set(document) != {
-                "SchemaVersion", "Poses", "RuntimeEnabled"}
+        if (type(document) is not dict or
+                set(document) not in (
+                    {"SchemaVersion", "Poses", "RuntimeEnabled"},
+                    {"SchemaVersion", "Poses", "RuntimeEnabled", "KeyboardSlots"})
                 or type(document["SchemaVersion"]) is not int
                 or document["SchemaVersion"] != 1
                 or document["RuntimeEnabled"] is not True
                 or type(document["Poses"]) is not list
                 or len(document["Poses"]) not in (
                     len(POSE_IDS), len(LEGACY_POSE_IDS))):
+            return None
+        slots = document.get("KeyboardSlots", list(DEFAULT_SLOTS))
+        if not valid_slots(slots):
             return None
         if sum(type(row) is dict and row.get("Enabled") is True and
                row.get("ActionId") == "capri_mic_hold"
@@ -172,6 +186,11 @@ def parse_mapping_snapshot(encoded: str) -> MappingSnapshot | None:
         rows = [_parse_row(item) for item in document["Poses"]]
         if any(row is None for row in rows):
             return None
+        for row in rows:
+            index = keyboard_slot_index(row.action)
+            if (index is not None and row.enabled and
+                    slots[index] == "none"):
+                return None
         rules = {row.pose: row for row in rows}
         ids = set(rules)
         if len(rules) != len(rows) or ids not in (
@@ -184,7 +203,7 @@ def parse_mapping_snapshot(encoded: str) -> MappingSnapshot | None:
                 rules[pose] = PoseRule(
                     pose, "none", False, True, False, False,
                     300, 400, 3000, 500, 350)
-        return MappingSnapshot(MappingProxyType(rules))
+        return MappingSnapshot(MappingProxyType(rules), tuple(slots))
     except (ValueError, TypeError, UnicodeError, binascii.Error,
             json.JSONDecodeError):
         return None
