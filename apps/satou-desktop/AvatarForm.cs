@@ -123,6 +123,8 @@ public sealed class AvatarForm : Form
     private string voicePhase = "idle";
     private bool voiceReady;
     private string? pendingGroqRequestId;
+    private string? pendingGroqAction;
+    private long pendingGroqRequestedAt;
     private string? pendingMicRequestId;
     private long pendingMicRequestedAt;
     // When clicking the toolbar Mic starts recording, keep its elapsed timer
@@ -680,9 +682,12 @@ public sealed class AvatarForm : Form
             payload = new { action, character = "capri", confirmed = action == "on" }
         });
         pendingGroqRequestId = ident;
+        pendingGroqAction = action;
+        pendingGroqRequestedAt = Environment.TickCount64;
         if (!WriteGuiPacket(packet, 512))
         {
             pendingGroqRequestId = null;
+            pendingGroqAction = null;
             ShowSurfaceHint("Kontrol Groq tidak terhubung. Cloud tetap OFF.");
             return false;
         }
@@ -824,6 +829,33 @@ public sealed class AvatarForm : Form
 
     private void TickCapriHover()
     {
+        if (pendingGroqRequestId != null &&
+            Environment.TickCount64 - pendingGroqRequestedAt > 10000)
+        {
+            // An ON ack may have been lost although the owner enabled Groq.
+            // Block chat until a verified OFF ack; never assume local-only.
+            if (pendingGroqAction == "on")
+            {
+                string ident = "groq-" + Guid.NewGuid().ToString("N");
+                pendingGroqRequestId = ident;
+                pendingGroqAction = "off";
+                pendingGroqRequestedAt = Environment.TickCount64;
+                chatPanel?.ApplyGroqStatus(false);
+                WriteGuiPacket(JsonSerializer.Serialize(new {
+                    version = 1, type = "groq.control", request_id = ident,
+                    payload = new { action = "off", character = "capri",
+                                    confirmed = false }
+                }), 512);
+                ShowSurfaceHint("Groq ON belum terkonfirmasi; meminta OFF. " +
+                                "Chat tetap terkunci sampai ACK diterima.");
+            }
+            else
+            {
+                pendingGroqRequestedAt = Environment.TickCount64;
+                ShowSurfaceHint("Status Groq belum terkonfirmasi. " +
+                                "Tutup dan jalankan ulang Capri jika tetap terkunci.");
+            }
+        }
         RefreshGestureMicListeningBubble();
         FollowCapriVoiceConfirmation();
         if (pendingMicRequestId != null &&
@@ -4192,6 +4224,7 @@ public sealed class AvatarForm : Form
                 capriComposerDraft = null;
                 capriHasLastAnswer = false;
                 pendingGroqRequestId = null;
+                pendingGroqAction = null;
                 capriLastAnswer = "";
                 capriLastAnswerFinal = false;
                 capriLastAnswerError = false;
@@ -4316,7 +4349,9 @@ public sealed class AvatarForm : Form
 
     private bool SendTypedChat(string requestId, string question)
     {
-        if (pendingCharacterSwitch != null || pendingStudioRequest != null) return false;
+        // Never submit any text while GUI cloud consent/opt-out ACK is unknown.
+        if (pendingCharacterSwitch != null || pendingStudioRequest != null ||
+            pendingGroqRequestId != null) return false;
         return WriteGuiPacket(JsonSerializer.Serialize(new {
             version = 1, type = ChatPanel.IsCatalogCommand(question) ? "tools.catalog" : "chat.submit",
             request_id = requestId,
@@ -4924,6 +4959,7 @@ public sealed class AvatarForm : Form
                             if (pendingGroqRequestId != ident || closing ||
                                 managedPack != "capri-desktop") return;
                             pendingGroqRequestId = null;
+                            pendingGroqAction = null;
                             chatPanel?.ApplyGroqStatus(active);
                             ShowSurfaceHint(reason switch {
                                 "enabled" => "Groq ON — hanya chat teks; Mic dan tools tetap lokal.",
