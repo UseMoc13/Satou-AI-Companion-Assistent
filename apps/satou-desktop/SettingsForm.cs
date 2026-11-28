@@ -4562,6 +4562,23 @@ internal sealed class SettingsForm : Form
             "HIDE menyimpan jendela HighGUI tanpa menggambar frame; " +
             "OFF tidak membuat jendela. Kamera dan gesture tetap aktif " +
             "setelah izin sesi. F12/STOP selalu berlaku.", previewMode, 122));
+        // G24.4: two local presentation-only themes. A theme change
+        // never opens a camera or modifies any gesture action/mic consent.
+        var previewThemeIds = CapriGesturePreferences.PreviewThemes;
+        var previewTheme = MakeChoice(new[] {
+            "Night City · neon cyan / violet / cyberpunk",
+            "Modern Black · hitam minimalis / monochrome"
+        }, Math.Max(0, Array.IndexOf(
+            previewThemeIds, current.PreviewTheme)));
+        panel.Controls.Add(SettingRow("Tema Camera Preview",
+            "Mengubah frame kamera, label LIVE/F12, status pose/aksi " +
+            "dan warna judul Windows (jika didukung). Tidak mengubah " +
+            "tema avatar atau tampilan Settings lain.", previewTheme, 115));
+        panel.Controls.Add(TextLine(
+            "NIGHT CITY: bingkai neon, indikator cyan dan panel HUD. " +
+            "MODERN BLACK: graphite, putih netral dan layout minimal. " +
+            "Keduanya mempertahankan skeleton, deadzone dan status " +
+            "gesture. Tema berlaku setelah Stop/Start.", 108));
         var previewSize = MakeChoice(new[] {
             "Sangat kecil · 240×180", "Kecil · 320×240",
             "Sedang · 480×360", "Besar · 640×480"
@@ -4676,6 +4693,8 @@ internal sealed class SettingsForm : Form
                 previewPosition.SelectedIndex, 0,
                 CapriGesturePreferences.PreviewPositions.Length - 1)],
             PreviewTopMost = previewTopMost.Checked,
+            PreviewTheme = previewThemeIds[Math.Clamp(
+                previewTheme.SelectedIndex, 0, previewThemeIds.Length - 1)],
             HoldToTalkEnabled = micHoldEnabled.Checked,
             HoldToTalkPose = micPoseChoices[Math.Clamp(
                 micPoseSelect.SelectedIndex, 0, micPoseChoices.Length - 1)]
