@@ -1,9 +1,9 @@
 # H39-NE1E.6B — Local Desktop Memory Correction UI
 
 Date: 2026-11-28  
-Branch: `feature/h39-ne1e6b-desktop-memory-correction-ui`  
+Branch: `feature/h39-ne1e6b-one-shot-qa-fix` (QA fix based on `feature/h39-ne1e6b-desktop-memory-correction-ui`)  
 Base: `feature/h39-ne1e6a-trusted-terminal-correction-ledger`  
-Status: **Implementation committed; OWNER Windows QA and interactive UI review required**.
+Status: **Original NE1E.6B Windows QA found one contradictory test; fail-closed QA hotfix committed. Re-test and interactive UI review required.**
 
 ## Incoming QA / accepted checkpoint
 
@@ -14,7 +14,7 @@ From the owner Windows QA in `Pasted text(20261128-161715).txt`:
 - Entire Python **5,236 tests, 6 skipped, OK**.
 - .NET desktop build **succeeded** with one unrelated warning `CS0649` (`SettingsForm.receiveFacts` was never assigned).
 
-Expected regression targets after adding NE1E.6B's 32 Python tests, if the rest of the repo is unchanged: **H39 815 tests (1 skipped)**, **all Python 5,268 tests (6 skipped)**. This milestone's targets are not yet verified in Windows.
+The original NE1E.6B Windows run executed **32 focused / 815 H39 / 5,268 full Python** with one shared failing test. The hotfix now has **34 focused**, target **817 H39** (1 skipped) and **5,270 full Python** (6 skipped), pending Windows re-test.
 
 ## Implementation scope
 
@@ -40,7 +40,7 @@ Settings UI never opens SQLite or creates a second voice/cloud pipeline; all req
 ## Added and updated files
 
 - New `satou/memory/desktop_correction_h39ne1e6b.py`: strict closed-schema message validation, bounded list, one-shot token/TTL/session, confirm and revoke ledger operations.
-- New `tests/test_h39ne1e6b_desktop_correction_ui.py`: 32 synthetic tests for scope, exact preview, token replay, wrong or expired challenge, source modification, history and rollback.
+- New `tests/test_h39ne1e6b_desktop_correction_ui.py`: 34 synthetic tests for scope, exact preview, token replay, wrong or expired challenge, source modification, history and rollback.
 - Updated `satou/desktop_bridge/voice_feed.py`: new correction callback, validated ingress and compact local result.
 - Updated `satou/cli.py`: wire only the managed voice owner event queue.
 - Updated `satou/voice/engine.py`: idle-only owner handling and invalidation on character switch or quit.
