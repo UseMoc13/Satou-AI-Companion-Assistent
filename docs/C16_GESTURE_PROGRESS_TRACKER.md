@@ -1,3 +1,13 @@
+## C16-G24.4 — FINAL FEATURE MILESTONE: Night City and Modern Black Preview (2026-11-28)
+
+**Branch:** `feature/c16-g24-4-preview-night-city-modern-black` from G24.3. [G24.4 source/QA/Windows checklist](C16-G24-4-preview-night-city-modern-black.md). User reports G24.3 preview/gesture satisfactory; new G24.4 themes are implemented but OWNER WINDOWS ACCEPTANCE **PENDING**. Added actual color-distinct camera HUDs, 2-theme settings selector, allowlisted G20 child args, legacy preference migration, best-effort owned-window DWM dark chrome, preserved camera/gesture inference for HIDE/OFF, and retained G24.2 keyboard/G23 Mic.
+
+**Synthetic regression targets (not observed PASS):** new G24.4 46; G24.3 43; G24.2 36; G9 1411; VoiceBridge 9; .NET desktop build SUCCESS; avatar smoke 939. Read `scripts/g24_4_windows_acceptance.ps1`. Document native observations before marking owner-accepted; no checkpoint branch yet.
+
+**Approved roadmap closure:** **G24.4 Preview Themes → G25 Final QA & Stable Gesture Checkpoint → resume non-gesture Capri/Satou features.** User confirms G23 Hold-to-Talk Hold/Release and hand-loss end are already sufficient, so no expanded Mic milestone; G23.4c universal pointer issue closed without root-cause claim. Historic G17–G25 entries below retained as evidence, not newly required features.
+
+---
+
 ## C16-G23.1 — Mic owner-scoped protocol + bounded replay ledger (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Active feature branch:** `feature/c16-g23-1-owner-scoped-mic-protocol` from **owner-verified G23.0** `checkpoint/c16-g23-0-owner-windows-verified-20261127`. [G23.1 PRE-CODE BACKUP](C16_G231_PRECODE_OWNER_PROTOCOL_BACKUP_20261127.md) was committed first; [complete G23.1 QA and architecture](C16_G231_MIC_OWNER_PROTOCOL_QA_20261127.md).
