@@ -103,6 +103,19 @@ internal sealed class CapriGestureProcess
         }
     }
 
+    // G24.5b fixed, cosmetic status protocol only. No user text, frame,
+    // coordinates or authority comes from the Python stdout line.
+    internal static string? ParseGestureStateFeedback(string? line) =>
+        line switch {
+            "[C16-G245B] state=clear" => "clear",
+            "[C16-G245B] state=rearm" => "rearm",
+            "[C16-G245B] state=hold" => "hold",
+            "[C16-G245B] state=cooldown" => "cooldown",
+            "[C16-G245B] state=rate" => "rate",
+            "[C16-G245B] state=handoff" => "handoff",
+            _ => null
+        };
+
     internal static string? ParseHandoffDiagnostic(string? line)
     {
         const string prefix = "[C16-G23Z] ";
@@ -696,6 +709,20 @@ internal sealed class CapriGestureProcess
                                 : mappingSession
                                     ? "ACTIVE · MAPPING G24 mouse/keyboard (F12 / STOP)"
                                     : "ACTIVE · Gesture G15 siap (F12 / STOP)";
+                    continue;
+                }
+                // G24.5b: visual-only noninput feedback, exact six-token
+                // contract. The parent must still own the active mapping
+                // session. No stdout-derived text or input control.
+                string? cue = ParseGestureStateFeedback(line);
+                if (cue != null)
+                {
+                    CapriGestureCursorFeedback? feedback = null;
+                    lock (sync)
+                        if (ReferenceEquals(current, process) &&
+                            mappingSession && !stopSent)
+                            feedback = cursorFeedback;
+                    feedback?.NotifyState(cue);
                     continue;
                 }
                 // G23.3w: bounded, fixed-schema input gate snapshot. This
