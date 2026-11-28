@@ -5786,6 +5786,28 @@ try
         "G23.3x input diagnostic is independent from long camera status " +
         "and never starts a new session");
 
+    // G23.3z native C# protocol acceptance: only bounded fixed labels
+    // reach the Settings status. These tests never launch Python/camera.
+    Verify(CapriGestureProcess.ParseHandoffDiagnostic(
+        "[C16-G23Z] cause=physical_button clip=full count=1") ==
+        Environment.NewLine +
+        "HANDOFF | Cause=physical_button Clip=full Count=1",
+        "G23.3z displays strict physical button handoff status");
+    Verify(CapriGestureProcess.ParseHandoffDiagnostic(
+        "[C16-G23Z] cause=output_constrained clip=restricted count=28") ==
+        Environment.NewLine +
+        "HANDOFF | Cause=output_constrained Clip=restricted Count=28",
+        "G23.3z displays clip state without Windows coordinates");
+    Verify(CapriGestureProcess.ParseHandoffDiagnostic(
+        "[C16-G23Z] cause=private-window clip=full count=1") == null,
+        "G23.3z rejects untrusted window names");
+    Verify(CapriGestureProcess.ParseHandoffDiagnostic(
+        "[C16-G23Z] cause=physical_button clip=unknown count=1 extra=1") == null,
+        "G23.3z rejects extra stdout fields");
+    Verify(CapriGestureProcess.ParseHandoffDiagnostic(
+        "[C16-G23Z] cause=gate_handoff clip=full count=1000000") == null,
+        "G23.3z rejects oversized handoff counters");
+
     // C16-G15.1: do not confuse visual asset packs with managed voice
     // identity. Preview Capri must use the existing Night City Chat/All Chat.
     Verify(CapriPreviewIdentityPolicy.CharacterForPack("capri-desktop") == "Capri" &&
