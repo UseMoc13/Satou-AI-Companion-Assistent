@@ -12,6 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json
 
+from satou.providers.groq_preview_h39 import GroqPreviewError
+
 from satou.memory.nonliteral_review_shadow_h39ne1e7g import nonliteral_review_decision
 from satou.memory.semantic_extraction_shadow_h39ne1e7b import (
     _full_subject_span, _unique_keys,
@@ -19,6 +21,21 @@ from satou.memory.semantic_extraction_shadow_h39ne1e7b import (
 
 _KINDS = frozenset(("none", "project", "preference", "activity"))
 _MAX_ANSWER = 640
+
+# Only these stable error categories can leave the provider boundary.
+# Never display exception text, HTTP response bodies or request headers.
+_PROVIDER_ERROR_REASONS = {
+    "missing_api_key": "provider_missing_api_key",
+    "authentication_failed": "provider_authentication_failed",
+    "model_or_account_forbidden": "provider_permission_denied",
+    "rate_limited": "provider_rate_limited",
+    "request_failed": "provider_request_failed",
+    "network_unavailable": "provider_network_unavailable",
+    "service_unavailable": "provider_service_unavailable",
+    "unexpected_status": "provider_unexpected_status",
+    "invalid_response": "provider_invalid_response",
+    "response_too_large": "provider_response_too_large",
+}
 _SYSTEM = (
     "Audit MEMORI SINTETIS. "
     "Ekstrak SATU fakta autobiografis sekarang yang eksplisit: project "
@@ -122,8 +139,19 @@ def propose_fixed_synthetic_with_groq(
         sender = groq_chat
     try:
         response = sender(messages)
+    except GroqPreviewError as exc:
+        # Groq reports stable categories, sometimes with sensitive exception
+        # chains. Return only a closed allowlist of public reason labels.
+        return GroqMemoryShadowVerdict(
+            _PROVIDER_ERROR_REASONS.get(exc.category, "provider_unavailable")
+        )
+    except PermissionError:
+        return GroqMemoryShadowVerdict("provider_privacy_denied")
+    except ValueError:
+        # Invalid outbound request shape, not a semantic model abstention.
+        return GroqMemoryShadowVerdict("provider_request_rejected")
     except Exception:
-        # Provider errors may include request or credential data; never echo.
+        # Do not expose provider-specific exception text or credentials.
         return GroqMemoryShadowVerdict("provider_unavailable")
     if (type(response) is not dict
             or not set(response).issubset({"answer", "model", "total_tokens"})
