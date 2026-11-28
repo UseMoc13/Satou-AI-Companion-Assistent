@@ -99,6 +99,10 @@ def interpret_signal(relation, winsta_access, desktop, focus) -> str:
 def bounded_line(ours, theirs, relation, our_elev, target_elev,
                  winsta, desktop, focus):
     """Return only seven fixed result categories; never raw handles/SIDs."""
+    values = (ours, theirs, relation, our_elev, target_elev,
+              winsta, desktop, focus)
+    if any(type(value) is not str for value in values):
+        return None
     if (ours not in _LEVELS or theirs not in _LEVELS or
             relation not in _RELATIONS or our_elev not in _FLAGS or
             target_elev not in _FLAGS or winsta not in _RIGHTS or
@@ -127,6 +131,8 @@ def bind_security_api(user32):
     user32.OpenWindowStationW.restype = wintypes.HANDLE
     user32.CloseWindowStation.argtypes = [wintypes.HANDLE]
     user32.CloseWindowStation.restype = wintypes.BOOL
+    user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+    user32.GetAsyncKeyState.restype = ctypes.c_short
 
     kernel.OpenProcess.argtypes = [
         wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
@@ -244,7 +250,11 @@ def _station_write_access(user32) -> str:
         return "unknown"
     finally:
         if handle:
-            user32.CloseWindowStation(handle)
+            try:
+                user32.CloseWindowStation(handle)
+            except (OSError, AttributeError, TypeError, ValueError,
+                    ctypes.ArgumentError):
+                pass
 
 
 def read_snapshot(user32, kernel, adv, anchor, *, desktop_reader=read_input_desktop):
