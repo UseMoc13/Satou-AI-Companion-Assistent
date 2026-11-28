@@ -350,6 +350,7 @@ internal sealed partial class SettingsForm
             Program.LogDesktopLifecycle("caprimem_review_modal_shown");
             dialog.BringToFront();
             dialog.Activate();
+            cancel.Focus(); // Initial Enter/Space fails closed; user clicks Konfirmasi deliberately.
         };
         DialogResult result = dialog.ShowDialog(this);
         // Only a real, visible native button action may pass the short-lived
