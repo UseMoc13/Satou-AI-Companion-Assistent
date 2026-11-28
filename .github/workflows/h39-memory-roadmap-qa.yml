@@ -55,7 +55,7 @@ jobs:
 
   final:
     name: Final Python and desktop automated checks (Windows)
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.final_qa == true }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.final_qa == true) || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/h39-ne1e7-roadmap-closure')) }}
     runs-on: windows-latest
     timeout-minutes: 45
     env:
