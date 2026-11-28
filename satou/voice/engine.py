@@ -991,6 +991,11 @@ class VoiceEngine:
                 feed.publish_result(request_id, "Model belum dapat menjawab: " +
                                     type(exc).__name__, error=True)
         finally:
+            # Only an in-flight Groq/Capri typed turn may be cancelled by
+            # Groq OFF; never retain a stale marker into later F9 voice or
+            # Workspace work.
+            if getattr(self, "_desktop_groq_turn", None) == request_id:
+                self._desktop_groq_turn = None
             self.events.put(("done", cancel))
 
     def _process_gui_research(self, request_id, question, cancel, feed):
