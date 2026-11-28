@@ -20,7 +20,9 @@ internal static class SafeEnvSettings
             ["SATOU_ASSISTANT_ENABLED"] = "true",
             ["SATOU_COMPANION_ENABLED"] = "true",
             // Cloud still needs explicit owner click and Python acceptance.
-            ["SATOU_GROQ_CHAT_ENABLED"] = "false",\n            ["SATOU_DIALOGUE_TONE_SATOU"] = "normal",\n            ["SATOU_DIALOGUE_TONE_CAPRI"] = "normal",
+            ["SATOU_GROQ_CHAT_ENABLED"] = "false",
+            ["SATOU_DIALOGUE_TONE_SATOU"] = "normal",
+            ["SATOU_DIALOGUE_TONE_CAPRI"] = "normal",
             ["SATOU_MODEL_CHAT"] = "qwen3.5:4b-q4_K_M",
             ["SATOU_MODEL_CHAT_SATOU"] = "",
             ["SATOU_MODEL_CHAT_CAPRI"] = "",
