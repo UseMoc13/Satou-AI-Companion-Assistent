@@ -96,7 +96,8 @@ class IndonesianChallengeTests(unittest.TestCase):
         ids = {case.ident for case in CHALLENGES}
         for name in ("two-projects", "two-games", "comparison",
                      "speculation", "correction", "historical",
-                     "opt-out", "meta-memory", "future-project"):
+                     "opt-out", "meta-memory", "future-project",
+                     "sarcasm"):
             self.assertIn(name, ids)
 
     def test_score_all_perfect_mocked_labels(self):
@@ -283,6 +284,19 @@ class IndonesianChallengeTests(unittest.TestCase):
         self.assertEqual(messages[-1], {"role": "user", "content": case.utterance})
         self.assertEqual(len(messages), 2)
         self.assertNotIn("tools", kwargs)
+
+    def test_live_fake_never_uses_sqlite_or_nonlocal_http(self):
+        case = next(c for c in CHALLENGES if c.ident == "project-vega")
+        fake = FakeLocal(responses={
+            case.utterance: answer("project", "Vega")})
+        with patch("sqlite3.connect", side_effect=AssertionError("db read/write")), \
+             patch("urllib.request.urlopen", side_effect=AssertionError("unexpected HTTP")):
+            lines = []
+            self.assertEqual(main(["--live-local", "--case", case.ident],
+                                  emit=lines.append,
+                                  provider_factory=lambda _: fake), 0)
+        self.assertEqual(len(fake.calls), 1)
+        self.assertIn("strict_correct=1", "\n".join(lines))
 
     def test_no_sqlite_connect_or_http_in_offline(self):
         with patch("sqlite3.connect", side_effect=AssertionError("database")), \
