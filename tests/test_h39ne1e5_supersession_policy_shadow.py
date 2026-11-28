@@ -307,6 +307,22 @@ class SupersessionPolicyShadowTests(unittest.TestCase):
             "needs_explicit_confirmation",
         )
 
+    def test_malformed_record_reference_types_fail_closed(self):
+        for ref in (None, 5, [], {}):
+            with self.subTest(ref=ref), self.assertRaises(ValueError):
+                self.preview(claims=[replace(self.old, ref=ref), self.new])
+
+    def test_malformed_confirmation_reference_types_fail_closed(self):
+        for ref in (None, 5, [], {}):
+            with self.subTest(ref=ref), self.assertRaises(ValueError):
+                self.preview(approvals=[replace(self.approval, old_ref=ref)])
+
+    def test_invalid_category_type_rejected_before_lookup(self):
+        with self.assertRaises(ValueError):
+            self.preview(claims=[replace(self.old, category=[]), self.new])
+        with self.assertRaises(ValueError):
+            self.preview(approvals=[replace(self.approval, category=[])])
+
     def test_bare_text_cannot_be_used_as_a_confirmation(self):
         with self.assertRaises(ValueError):
             self.preview(approvals=["Aku setuju ganti memori."])
