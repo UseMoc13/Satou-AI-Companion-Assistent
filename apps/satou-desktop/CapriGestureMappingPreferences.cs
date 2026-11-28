@@ -42,6 +42,10 @@ internal sealed record CapriGesturePoseMapping(
         // An enabled draft must have at least one mode selected. When
         // disabled, both can be unchecked while the user is editing.
         (!Enabled || TriggerEnabled || HoldEnabled) &&
+        // G24.1: only a trigger-only Capri status ping is eligible.
+        // Never borrow mouse, keyboard, microphone or cursor permission.
+        (!Enabled || ActionId != "capri_status_ping" ||
+         (TriggerEnabled && !HoldEnabled && !MoveCursor)) &&
         // G22.1: navigation is a single XBUTTON tap, never hold/drag.
         (!Enabled || ActionId is not ("forward" or "backward") ||
          (TriggerEnabled && !HoldEnabled && !MoveCursor)) &&
@@ -74,7 +78,7 @@ internal sealed record CapriGestureMappingPreferences(
         "none", "cursor_move", "pause_release", "left_click",
         "right_click", "left_hold", "right_hold", "drag", "middle_click",
         "scroll_universal", "scroll_up", "scroll_down",
-        "forward", "backward"
+        "forward", "backward", "capri_status_ping"
     };
 
     public bool RuntimeEnabled { get; init; } = false;
@@ -90,7 +94,9 @@ internal sealed record CapriGestureMappingPreferences(
              // ACTIVE drag on the trusted G20.2 session when explicitly
              // Hold-only with pointer movement. Python verifies again.
              (row.ActionId != "drag" ||
-              (!row.TriggerEnabled && row.HoldEnabled && row.MoveCursor))));
+              (!row.TriggerEnabled && row.HoldEnabled && row.MoveCursor))) &&
+             (row.ActionId != "capri_status_ping" ||
+              (row.TriggerEnabled && !row.HoldEnabled && !row.MoveCursor)));
 
     // G21.3: ID order is STABLE, preserving all older v1 saved pose names
     // and index positions. Four new patterns are appended, never inserted
@@ -127,7 +133,7 @@ internal sealed record CapriGestureMappingPreferences(
         "drag", "scroll_universal", "scroll_up", "scroll_down",
         "middle_click", "forward", "backward",
         "keyboard_slot_1", "keyboard_slot_2", "keyboard_slot_3",
-        "keyboard_slot_4", "keyboard_slot_5"
+        "keyboard_slot_4", "keyboard_slot_5", "capri_status_ping"
     };
 
     internal static readonly string[] ActionNames = {
@@ -136,7 +142,8 @@ internal sealed record CapriGestureMappingPreferences(
         "Drag kiri", "Scroll 4 arah", "Scroll ke atas", "Scroll ke bawah",
         "Klik tengah (roda)", "Forward", "Backward",
         "Keyboard slot 1", "Keyboard slot 2", "Keyboard slot 3",
-        "Keyboard slot 4", "Keyboard slot 5"
+        "Keyboard slot 4", "Keyboard slot 5",
+        "Ping Capri · aksi lokal, tanpa mouse"
     };
 
     internal static CapriGestureMappingPreferences Default =>
