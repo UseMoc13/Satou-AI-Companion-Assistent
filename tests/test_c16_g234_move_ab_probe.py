@@ -71,10 +71,10 @@ class MovementABOfflineTests(unittest.TestCase):
 
     def test_unknown_flag_never_loads_native_api(self):
         output = io.StringIO()
-        with patch(
+        with (patch(
                 "satou.control.gesture_win32_move_ab_g234._native_api",
-                side_effect=AssertionError("native API must not load")), \\
-             redirect_stdout(output):
+                side_effect=AssertionError("native API must not load")),
+              redirect_stdout(output)):
             self.assertEqual(main([]), 2)
         self.assertIn("No Win32 calls", output.getvalue())
 
