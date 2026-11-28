@@ -13,6 +13,7 @@ import unittest
 from satou.core.assistant import Assistant
 from satou.memory.character_context import CharacterContext
 from satou.memory.store import MemoryStore
+from satou.memory.suggestions import MemorySuggestions
 from satou.memory.structured_memory import StructuredMemory
 
 
@@ -100,6 +101,16 @@ class MemoryArchitectureAuditTests(unittest.TestCase):
                 self.ai._model_turn_context("Apa ingatanmu tentang proyekku?", "cloud"),
                 ([], [], "", False),
             )
+
+    def test_pending_review_is_not_a_retrievable_fact(self):
+        proposals = MemorySuggestions(self.legacy.path)
+        ident = proposals.enqueue("capri", "Aku suka teh melati.")
+        self.assertIsInstance(ident, int)
+        self.assertTrue(proposals.pending("capri"))
+        self.assertEqual(self.ai._memory_context("Apa kesukaan teh melatiku?"), [])
+        self.assertEqual(self.ai._structured_context("Teh melati", "chat"), [])
+        # A draft only becomes user-curated memory after explicit review.
+        self.assertEqual(self.curated.list_entries("shared", "capri"), [])
 
     def test_memory_context_is_not_automatically_a_fact_write(self):
         self.legacy.remember_fact("user", "likes", "Hollow Knight")
