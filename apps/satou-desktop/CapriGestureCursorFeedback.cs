@@ -48,6 +48,9 @@ internal sealed class CapriGestureCursorFeedback : Form
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         TopMost = true;
+        // WinForms implements Opacity with a layered HWND; combined with
+        // WS_EX_TRANSPARENT this makes the entire visual cue hit-test inert.
+        Opacity = 0.94;
         BackColor = panel;
         ForeColor = textColor;
         DoubleBuffered = true;
