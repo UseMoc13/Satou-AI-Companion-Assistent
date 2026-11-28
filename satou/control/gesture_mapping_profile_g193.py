@@ -53,6 +53,7 @@ ROW_KEYS = frozenset((
     "MaxHoldMs", "CooldownMs", "RepeatMs", "MoveCursor",
     "TriggerEnabled", "HoldEnabled",
     "AutoRearmEnabled", "AutoRearmDelayMs", "AutoRearmMaxRepeats",
+    "CursorMoveWhileHoldingOnly",
 ))
 MAX_SNAPSHOT_BYTES = 16384
 
@@ -73,6 +74,7 @@ class PoseRule:
     auto_rearm_enabled: bool = False
     auto_rearm_delay_ms: int = 800
     auto_rearm_max_repeats: int = 2
+    cursor_move_while_holding_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -116,6 +118,12 @@ def _parse_row(obj) -> PoseRule | None:
     auto_enabled = obj.get("AutoRearmEnabled", False)
     auto_delay = obj.get("AutoRearmDelayMs", 800)
     auto_max = obj.get("AutoRearmMaxRepeats", 2)
+    # G24.6c: default FALSE preserves legacy pre-Hold cursor motion.
+    # True explicitly disables cursor movement until LEFT/RIGHT DOWN
+    # succeeded and the actual OS button is still held.
+    hold_motion_only = obj.get("CursorMoveWhileHoldingOnly", False)
+    hold_motion_supported = (enabled and move and hold and not trigger
+                             and action in ("left_hold", "right_hold", "drag"))
     # No implicit repeat of any older mapping: missing field = OFF.
     # G24.6b deliberate owner opt-in: left_hold + cursor movement is
     # drag-like. It has an independent drag-rate budget in the runtime.
@@ -128,10 +136,12 @@ def _parse_row(obj) -> PoseRule | None:
     if (type(pose) is not str or pose not in POSE_IDS
             or type(action) is not str or action not in ALL_ACTION_IDS
             or any(type(x) is not bool for x in (
-                enabled, trigger, hold, move, auto_enabled))
+                enabled, trigger, hold, move, auto_enabled,
+                hold_motion_only))
             or not _bounded_int(auto_delay, 300, 5000)
             or not _bounded_int(auto_max, 1, 5)
             or (auto_enabled and (not enabled or not auto_supported))
+            or (hold_motion_only and not hold_motion_supported)
             or not _bounded_int(tm, 20, 1500)
             or not _bounded_int(hm, 20, 1500)
             or not _bounded_int(mh, 500, 15000)
@@ -165,7 +175,8 @@ def _parse_row(obj) -> PoseRule | None:
         return None
     return PoseRule(pose, action, enabled, trigger, hold,
                     move, tm, hm, mh, cd, rm,
-                    auto_enabled, auto_delay, auto_max)
+                    auto_enabled, auto_delay, auto_max,
+                    hold_motion_only)
 
 
 def parse_mapping_snapshot(encoded: str) -> MappingSnapshot | None:
