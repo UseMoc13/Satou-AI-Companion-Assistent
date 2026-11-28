@@ -9,7 +9,8 @@ import unittest
 
 from satou.control.gesture_preview_window_g243 import (
     SIZE_PIXELS, CORNERS, MODES, CHECK_INTERVAL_MS,
-    PreviewWindow, intersects, layout_candidates, valid_parent_pid,
+    PreviewWindow, _Win32WindowGuard, intersects,
+    layout_candidates, valid_parent_pid,
 )
 from satou.control.gesture_tuning_g15 import GestureTuning, parse_capri_args
 from satou.control.gesture_preview_pacing_g194 import PreviewPacer
@@ -54,6 +55,39 @@ class FakeGuard:
     def guard(self, position, size, topmost):
         self.calls.append((position, size, topmost))
         return topmost
+
+
+class FakeNativePreviewAPI:
+    def __init__(self):
+        self.events = []
+        self.rect = (100, 100, 440, 395)
+        self.fail_next = False
+
+    def GetWindowRect(self, hwnd, out):
+        from ctypes import POINTER, cast
+        from ctypes import wintypes
+        rect = cast(out, POINTER(wintypes.RECT)).contents
+        rect.left, rect.top, rect.right, rect.bottom = self.rect
+        return 1
+
+    def SetWindowPos(self, hwnd, insert_after, x, y, width, height, flags):
+        self.events.append((hwnd, insert_after.value, x, y, flags))
+        if self.fail_next:
+            self.fail_next = False
+            return 0
+        w = self.rect[2] - self.rect[0]
+        h = self.rect[3] - self.rect[1]
+        self.rect = (x, y, x + w, y + h)
+        return 1
+
+
+def fake_native_guard(parent_windows):
+    native = _Win32WindowGuard("owned", 112233)
+    native.api = FakeNativePreviewAPI()
+    native._preview_hwnd = lambda: 55
+    native.work_area = lambda: (0, 0, 1920, 1040)
+    native.parent_windows = lambda: parent_windows
+    return native
 
 
 class G243PreviewWindowTests(unittest.TestCase):
@@ -292,6 +326,54 @@ class G243PreviewWindowTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 GestureTuning(**kwargs)
+
+    def test_native_topmost_only_our_preview_hwnd(self):
+        native = fake_native_guard([(0, 0, 250, 250)])
+        self.assertTrue(native.guard(
+            "top_right", (320, 240), True))
+        self.assertEqual(len(native.api.events), 1)
+        self.assertEqual(native.api.events[0][0], 55)
+        self.assertEqual(native.api.events[0][1], -1)
+        self.assertTrue(native.api.events[0][4] & 0x0010)
+
+    def test_native_never_promotes_when_capri_not_inspectable(self):
+        native = fake_native_guard(None)
+        self.assertFalse(native.guard(
+            "top_right", (320, 240), True))
+        self.assertEqual(native.api.events[0][1], -2)
+
+    def test_native_avoids_capri_rect_before_topmost(self):
+        native = fake_native_guard([(1500, 0, 1920, 600)])
+        self.assertTrue(native.guard(
+            "top_right", (320, 240), True))
+        self.assertLess(native.api.events[0][2], 1500)
+
+    def test_native_all_corners_blocked_demotes(self):
+        native = fake_native_guard([(0, 0, 1920, 1040)])
+        self.assertFalse(native.guard(
+            "top_right", (320, 240), True))
+        self.assertEqual(native.api.events[0][1], -2)
+
+    def test_native_disabled_topmost_stays_normal(self):
+        native = fake_native_guard([])
+        self.assertFalse(native.guard(
+            "top_right", (320, 240), False))
+        self.assertEqual(native.api.events[0][1], -2)
+
+    def test_native_no_repeated_window_movement_after_layout(self):
+        native = fake_native_guard([])
+        self.assertTrue(native.guard(
+            "top_right", (320, 240), True))
+        self.assertTrue(native.guard(
+            "top_right", (320, 240), True))
+        self.assertEqual(len(native.api.events), 1)
+
+    def test_native_failed_move_does_not_claim_topmost(self):
+        native = fake_native_guard([])
+        native.api.fail_next = True
+        self.assertFalse(native.guard(
+            "top_right", (320, 240), True))
+        self.assertEqual(len(native.api.events), 1)
 
     def test_invalid_new_flag_count_rejected(self):
         self.assertIsNone(parse_capri_args(new_args()[:-1]))
