@@ -6,6 +6,27 @@
 **Source branch:** `feature/c16-g24-6c-hold-first-cursor-motion`
 **Current status:** **RELEASE CANDIDATE / AUTOMATED WINDOWS AND MANUAL ACCEPTANCE PENDING.** Not tagged, merged, or declared stable.
 
+## G25 fixture repair — checkpoint contract failed on first owner run
+
+**Reported Windows evidence:** owner successfully checked out G25, `python_syntax: PASS` and `g25_contract: FAIL` on the **first** automated run. Evidence folder was `benchmarks/g25-checkpoints/20261128T093110Z-821aa4d77d/`. No focused gesture, G9, .NET build, or smoke stages were reached in that run. The `-DryRun` plan printed previously was only a command preview, not a verified build.
+
+**Reproduced root cause in isolated local synthetic tests:** the Git provenance fixture in `tests/test_c16_g25_checkpoint_contract.py` mocked `git merge-base --is-ancestor` as a three-argument call, but `read_provenance()` actually calls the correct four-argument `git merge-base --is-ancestor <G24.6c SHA> HEAD`. Four mock-backed tests failed with `AssertionError: Unexpected git call`, unrelated to gesture or Windows device input. The patch now matches the complete four-argument call, enforcing the exact pinned `BASE_COMMIT` and `HEAD`; the real ancestry check is **unchanged**. Reproduction after patch: **15/15 checkpoint contract tests PASS locally** (non-Windows synthetic environment). **Owner Windows retest still required** to confirm exactly the same outcome there.
+
+Additionally, `scripts/g25_windows_checkpoint.ps1 -DryRun` no longer claims `Automated evidence collected`; a successful dry-run correctly reports **no tests or evidence were produced**. This is a wording correction, not an input/camera behavior change. No user files, `.env` backups, untracked assets, live mapping, or prior checkpoint evidence were modified; only the current G25 Git branch received two small file commits.
+
+**Safe retest on the existing G25 branch** (no new branch or `--track` needed):
+
+```powershell
+git status --short --branch
+git pull --ff-only
+python -m unittest discover -s tests -p "test_c16_g25_checkpoint_contract.py" -v
+powershell -ExecutionPolicy Bypass -File .\scripts\g25_windows_checkpoint.ps1
+```
+
+If the focused contract fails again on Windows, review **only** `g25_contract.log` from the newest evidence directory, or send a sanitized traceback. Leave the prior failed evidence folder intact. The expected G9 1587/1587, avatar smoke 989/989, and 12 manual real-device cases remain **PENDING**, not silently promoted to PASS.
+
+---
+
 ## Owner acceptance received for G24.6c
 
 On this turn, the owner reported **"sudah baik"** for the preceding Hold-first Cursor Motion improvement and asked to continue and save documentation. This is qualitative owner confirmation of the feature behavior, **not** a new `1587/1587` / `989/989` automated Windows log. G24.6c's source and previous documents label those numerals as targets; do not silently upgrade them to actual PASS.
