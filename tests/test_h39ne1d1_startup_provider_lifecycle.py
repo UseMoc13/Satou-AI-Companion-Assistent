@@ -70,3 +70,13 @@ class StartupProviderLifecycleTests(TestCase):
              patch("builtins.print"):
             engine.warmup()
         engine.assistant.local.preload.assert_called_once()
+
+    def test_qwen_fallback_does_not_implicitly_revoke_groq_consent(self):
+        chat = (ROOT / "apps/satou-desktop/ChatPanel.cs").read_text(encoding="utf-8")
+        owner = (ROOT / "satou/core/groq_chat_gateway_h39.py").read_text(encoding="utf-8")
+        self.assertIn('CAPRI // GROQ · QWEN FALLBACK', chat)
+        self.assertIn('lastChatBackend == "qwen"', chat)
+        self.assertIn('return _local_fallback(ai, text), "qwen-local-cooldown"', owner)
+        self.assertIn('return _local_fallback(ai, text), "qwen-local-privacy"', owner)
+        self.assertIn('current.cooldown_until = clock + (', owner)
+        self.assertIn('reason is ("enabled" or "disabled" or "already_off")', self.settings)
