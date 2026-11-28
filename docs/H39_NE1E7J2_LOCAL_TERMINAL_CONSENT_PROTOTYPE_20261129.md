@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: `feature/h39-ne1e7j2-terminal-consent-prototype`
 Base: `feature/h39-ne1e7j1-review-required-shadow`
-Status: CODE + TESTS COMMITTED, WINDOWS OWNER QA PENDING, NOT PRODUCTION
+Status: OWNER WINDOWS FOCUSED QA PASSED (24/24) AND TERMINAL UX ACCEPTED; NOT PRODUCTION
 
 ## Owner Windows checkpoint — J1
 
@@ -79,6 +79,12 @@ python -m scripts.demo_local_memory_confirmation_h39ne1e7j2 --case a01 --interac
 Try `TOLAK`. Output only shows synthetic fake text; NO actual private input is allowed.
 
 The demo does NOT verify whether Groq is reachable or whether ZDR is enabled. There is no production memory sharing or saving in this milestone.
+
+## Owner Windows acceptance — 2026-11-29
+
+The owner confirmed **24/24 tests PASS** and successfully exercised the J2 interactive terminal path on fixed synthetic n01: `UBAH` subject to `Rainfall`, `SIMPAN` locally, deny Groq sharing by Enter, then `HAPUS`. Final counters `pending=0 local_confirmed=0 groq_share_opted_in=0 tombstones=1 database_writes=0 cloud_requests=0`. This is scoped terminal-demo acceptance only. No real Capri memories, cloud requests, or production database writes occurred.
+
+The next completed code milestone is J3, documented in `docs/H39_NE1E7J3_SYNTHETIC_SQLITE_CONSENT_LEDGER_20261129.md`. It adds an isolated **fixed-synthetic SQLite test ledger**, not production memory storage.
 
 ## Remaining gates (7J.3 → 7K)
 
