@@ -5,6 +5,7 @@ outbound history invalidation using only synthetic Rainfall/Paper Harbor.
 """
 from __future__ import annotations
 
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
@@ -120,20 +121,20 @@ class CapriReadOnlyPermissionClosureTests(unittest.TestCase):
 
     def test_wrong_name_cannot_be_queried(self):
         foreign = self.path.parent / "satou.db"
-        with sqlite3.connect(foreign) as conn:
+        with closing(sqlite3.connect(foreign)) as conn:
             conn.execute("CREATE TABLE capri_manual_facts(kind TEXT,subject TEXT)")
         self.assertEqual(read_cloud_subjects_read_only(foreign), [])
         self.assertEqual(foreign.stat().st_size > 0, True)
 
     def test_missing_table_refuses_to_create_or_migrate(self):
         self.path.unlink()
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn:
             conn.execute("CREATE TABLE unrelated_data(key TEXT)")
         with self.assertRaises(sqlite3.OperationalError):
             read_cloud_subjects_read_only(self.path)
         self.assertEqual(approved_capri_context(
             self.ai, global_permission=True), "")
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn:
             tables = {row[0] for row in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )}
