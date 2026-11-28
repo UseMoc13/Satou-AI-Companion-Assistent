@@ -1,3 +1,15 @@
+## C16-G24.5a — Native preview hover controls + cursor hint visual test (2026-11-28 WIB)
+
+**Working branch:** `feature/c16-g24-5a-rate-hint-hover-preview-controls`, from Windows-verified G24.5. [Full design, diagnosis and retest checklist](C16-G24-5a-rate-hint-hover-preview.md).
+
+**ACTUAL OWNER G24.5 WINDOWS RESULTS:** theme **49/49 PASS**, preview **43/43 PASS**, keyboard **36/36 PASS**, G9 **1414/1414 PASS**, .NET build SUCCESS (legacy CS0649), smoke **952/952 PASS**. Native camera Night City/Dock screenshot confirms theme; cursor label **not seen**, but screenshots show `Gate=rearm`, `Map=off`, `HANDOFF physical_displacement` and the selected `Rate C30/5s D6/30s S100/60s`. Selected quotas are **not** actual denial. The real `MappedGestureGate` is the source; only `mapped_*_rate_limit` leads to verified `TRUE_RATE_DENIAL` and cursor toast. Do not mislabel dwell/rearm/physical handoff as rate limit.
+
+**G24.5a COMMITTED / Windows NEW QA PENDING:** Added no-camera Settings button **TEST TEXT DI KURSOR · VISUAL SAJA** for current custom text/font/location without consuming an action quota. Camera preview ON now removes native Windows titlebar **only on verified OWN Python HWND** after installing a HighGUI mouse callback; hover draws 3 small custom buttons (min/max-restore/close). Close uses normal owner-loop stop and release; native styling failure retains original titlebar. Header drag remains nonblocking; HIDE/OFF stay camera-only/no painting. No rate-budget, gesture mapper, Mic or keyboard injection changes.
+
+**NEW TARGETS, NOT YET PASS:** hover suite **29/29**, G9 **1443/1443**, build SUCCESS, avatar smoke **953/953**; then physical hover/maximize/minimize/close/F12 and preview ON/HIDE/OFF/overlay true denial tests. Run `powershell -ExecutionPolicy Bypass -File .\scripts\g24_5a_windows_acceptance.ps1`; keep untracked files and no auto-merge. G25 Final QA/Stable Checkpoint after owner acceptance.
+
+---
+
 ## C16-G24.5 — Night City Dock preview and cursor rate-limit text (2026-11-28)
 
 **New branch:** `feature/c16-g24-5-dock-theme-cursor-feedback` (base `feature/c16-g24-4a-mapping-runtime-fixture-fix`). [Source, contract, manual QA](C16-G24-5-dock-cursor-feedback.md).
