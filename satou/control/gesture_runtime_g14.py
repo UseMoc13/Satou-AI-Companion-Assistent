@@ -1076,7 +1076,9 @@ def main(argv=None) -> int:
     if tuning is not None:
         duration = ("manual_stop" if tuning.session_minutes == 0 else
                     str(tuning.session_minutes) + "min")
-        preview = tuning.preview_mode
+        preview = ("off" if (tuning.preview_mode == "shown" and
+                             not tuning.preview_enabled)
+                   else tuning.preview_mode)
         print(f"[C16-G194] session duration={duration} preview={preview} "
               "F12=STOP camera_failure=STOP cloud=OFF", flush=True)
     if mapping is not None:
