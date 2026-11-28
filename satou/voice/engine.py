@@ -908,14 +908,18 @@ class VoiceEngine:
         """
         try:
             from satou.core.groq_chat_gateway_h39 import (
-                state as groq_state, process_typed_turn,
+                state as groq_state, process_typed_turn, process_local_only_turn,
             )
             # Cloud is exclusively for explicit GUI-typed Capri text after
             # an owner-confirmed toggle. Voice, tools and research stay local.
+            session = groq_state(self.assistant)
             if (self.settings.character_id == "capri"
-                    and groq_state(self.assistant).active):
-                answer, backend = process_typed_turn(
-                    self.assistant, text, cancel=cancel)
+                    and (session.active or session.local_only)):
+                answer, backend = (
+                    process_typed_turn(self.assistant, text, cancel=cancel)
+                    if session.active else
+                    process_local_only_turn(self.assistant, text)
+                )
                 if cancel.is_set() or backend == "cancelled":
                     feed.publish_result(request_id, "Balasan dibatalkan.", error=True)
                     return
