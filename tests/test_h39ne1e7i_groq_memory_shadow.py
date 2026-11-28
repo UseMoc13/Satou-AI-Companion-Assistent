@@ -318,7 +318,7 @@ class GroqMemoryShadowTests(unittest.TestCase):
             local_file = Path(directory) / ".env"
             local_file.write_text(
                 "GROQ_API_KEY=" + synthetic_key +
-                "\\nDO_NOT_IMPORT_OTHER_SECRET=synthetic_other_dummy\\n",
+                "\nDO_NOT_IMPORT_OTHER_SECRET=synthetic_other_dummy\n",
                 encoding="utf-8",
             )
             with patch.dict(os.environ, {}, clear=True):
@@ -351,7 +351,7 @@ class GroqMemoryShadowTests(unittest.TestCase):
                 self.assertEqual(
                     _bootstrap_local_groq_key(local_file), "not_configured",
                 )
-                local_file.write_text("GROQ_API_KEY=\\n", encoding="utf-8")
+                local_file.write_text("GROQ_API_KEY=\n", encoding="utf-8")
                 self.assertEqual(
                     _bootstrap_local_groq_key(local_file), "not_configured",
                 )
