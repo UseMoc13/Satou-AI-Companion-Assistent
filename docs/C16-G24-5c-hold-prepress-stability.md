@@ -47,7 +47,7 @@ these should be bypassed.
 - after the original pose resumes, it must be **consistently recognized
   for another 90ms** before any Hold DOWN. HoldStartMs remains in force.
   A further blip resets this 90ms reconfirmation window.
-- fourth blip, longer mismatches, disabled pose, action switching,
+- fourth blip, post-MaxHold lockout, longer mismatches, disabled pose, action switching,
   no-hand/Open Palm, failed input checks and all normal safety gates
   have their previous fail-closed effects.
 
@@ -71,14 +71,14 @@ JSON stay intact. This change requires **no migration or new Settings**.
   pre-DOWN Hold-only tolerance and post-blip confirmation.
 - `satou/control/gesture_state_feedback_g245b.py` — visual state for
   protected classifier blip.
-- `tests/test_c16_g245c_hold_prepress_stability.py` — **21 new tests**:
+- `tests/test_c16_g245c_hold_prepress_stability.py` — **22 new tests**:
   Horns/ILY repeated small blips, first-frame reconfirm, long/fourth
   mismatch, index rearm, hand loss, Open Palm, another enabled action,
   real Hold release on shape switch, F12, physical buttons, MaxHoldMs,
-  one RIGHT DOWN, trigger-only legacy rule, and left hold parity.
+  one RIGHT DOWN, max-hold lockout, trigger-only legacy rule, and left hold parity.
 - `tests/test_c16_g245b_gesture_state_feedback.py` — **one new
   visual projection test**: now **36**, previously 35.
-- Curated total: **1500** (1478 +21+1). Desktop smoke still **965**.
+- Curated total: **1501** (1478 +22+1). Desktop smoke still **965**.
 
 ### Owner Windows commands
 
@@ -98,9 +98,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\g24_5c_windows_acceptance.ps1
 
 If local branch already exists, use `git switch feature/c16-g24-5c-hold-prepress-stability` followed by `git pull --ff-only`, not `--track`. Do NOT hard-reset/clean the user's untracked assets or backups.
 
-**New targets (NOT yet PASS):** hold-stability **21/21**, state
+**New targets (NOT yet PASS):** hold-stability **22/22**, state
 feedback **36/36**, existing legacy blip **19/19**, complete curated
-**1500/1500**, .NET compile SUCCESS, smoke **965/965**.
+**1501/1501**, .NET compile SUCCESS, smoke **965/965**.
 Run all before live input. The PowerShell script invokes only synthetic
 unit tests and does **not** turn on the webcam or control any apps.
 
