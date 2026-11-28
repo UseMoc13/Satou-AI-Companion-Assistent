@@ -55,6 +55,7 @@ class LiveQuestionTests(unittest.TestCase):
             data_dir=self.root, enable_cloud=False,
             memory_suggest_enabled=True, memory_conversational_enabled=True,
             memory_auto_save_enabled=True, companion_auto_capture=False,
+            memory_safe_auto_approve_enabled=False,
             initiative_mode="off",  # Isolate fixed game followup from user .env.
             companion_memory=False, conversation_log=False,
             knowledge_enabled=False, profile=False), "satou")
