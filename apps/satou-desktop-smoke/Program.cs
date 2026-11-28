@@ -5038,6 +5038,22 @@ try
            }).Valid,
         "G24.4 theme independent from size, location and TopMost");
 
+    Verify(CapriGestureConsentPolicy.SessionSummary(
+               gestureDefaults with {
+                   PreviewTheme = "modern_black", PreviewMode = "shown"
+               }).Contains("Modern Black") &&
+           CapriGestureConsentPolicy.SessionSummary(
+               gestureDefaults with {
+                   PreviewTheme = "night_city",
+                   PreviewEnabled = false, PreviewMode = "hidden"
+               }).Contains("Tersembunyi / HIDE") &&
+           CapriGestureConsentPolicy.SessionSummary(
+               gestureDefaults with {
+                   PreviewTheme = "night_city",
+                   PreviewEnabled = false, PreviewMode = "off"
+               }).Contains("Tersembunyi / OFF"),
+        "G24.4 consent popup distinguishes two skins and ON/HIDE/OFF");
+
     // G19.2.4: UI display feed must survive one malformed JSON line.
     // All checks use synthetic strings, never user chats or microphone.
     bool packetAccepted = VisualVoicePacketGuard.TryParse(
