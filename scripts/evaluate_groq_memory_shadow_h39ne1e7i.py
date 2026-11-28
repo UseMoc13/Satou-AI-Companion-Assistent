@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import os
+from pathlib import Path
 
 from scripts.evaluate_memory_adversarial_h39ne1e7h import (
     ADVERSARIAL_CASES, GROUPS, selected_cases,
@@ -79,6 +81,35 @@ def metrics(cases, verdicts) -> dict[str, int]:
     )}
 
 
+
+def _bootstrap_local_groq_key(env_path: Path | None = None) -> str:
+    """Read only GROQ_API_KEY from project .env; never print/return its value.
+
+    Called only after BOTH live-Groq and fixed-synthetic-consent flags pass.
+    An existing process key takes precedence. Does not import other .env
+    secrets, perform HTTP, or inspect any personal memory/database.
+    """
+    if os.environ.get("GROQ_API_KEY", "").strip():
+        return "process_environment"
+    path = (Path(__file__).resolve().parents[1] / ".env"
+            if env_path is None else env_path)
+    if not path.is_file():
+        return "not_configured"
+    try:
+        from dotenv import dotenv_values
+    except ImportError:
+        return "python_dotenv_unavailable"
+    try:
+        key = dotenv_values(path).get("GROQ_API_KEY")
+    except (OSError, UnicodeError, ValueError):
+        return "local_env_unreadable"
+    if type(key) is not str or not key.startswith("gsk_") or len(key) < 16:
+        return "not_configured"
+    # This one value is needed by the unchanged provider, not other .env data.
+    os.environ["GROQ_API_KEY"] = key
+    return "local_env_loaded"
+
+
 def main(argv=None, *, sender=None) -> int:
     parser = argparse.ArgumentParser(description="7I synthetic-only Groq memory shadow")
     parser.add_argument("--live-groq", action="store_true")
@@ -104,6 +135,11 @@ def main(argv=None, *, sender=None) -> int:
     if not args.live_groq:
         print("CLOUD_CALLS=0; Groq semantic quality NOT measured")
         return 0
+    # Only after BOTH opt-ins and explicit case selection: local config may
+    # already contain the key used by Capri desktop. Never echo its value.
+    # Injected test senders don't need an API key and never inspect .env.
+    if sender is None:
+        print("GROQ_KEY_SOURCE=" + _bootstrap_local_groq_key())
     results = []
     attempts = 0
     for case in cases:
