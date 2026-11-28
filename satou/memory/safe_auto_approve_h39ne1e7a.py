@@ -16,7 +16,6 @@ import re
 from satou.memory.suggestions import MemorySuggestions, extract_suggestion
 
 
-
 def _has_existing_legacy_subject(
     store: MemorySuggestions, category: str, content: str,
 ) -> bool:
@@ -38,7 +37,7 @@ def _has_existing_legacy_subject(
     subject = " ".join(content[len(prefix):-1].split())
     if len(subject) < 3:
         return True
-    exact_subject = re.compile(r"(?<!\\w)" + re.escape(subject) + r"(?!\\w)", re.I)
+    exact_subject = re.compile(r"(?<!\w)" + re.escape(subject) + r"(?!\w)", re.I)
     with store.connect() as db:
         exists = db.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' "
