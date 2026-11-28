@@ -4428,7 +4428,8 @@ internal sealed class SettingsForm : Form
             "not_allowed" => "Tidak diubah: hanya Capri Companion terkelola.",
             _ => active ? "Mode aktif: GROQ cloud" : "Mode aktif: LOCAL"
         };
-        cloudRoutePicker?.SelectedIndex = active ? 1 : 0;
+        if (cloudRoutePicker != null)
+            cloudRoutePicker.SelectedIndex = active ? 1 : 0;
     }
 
     private Panel BuildModes()
