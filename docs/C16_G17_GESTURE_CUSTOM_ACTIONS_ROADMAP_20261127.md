@@ -1,3 +1,33 @@
+## Owner-final Gesture scope update — 2026-11-28 (supersedes outstanding feature proposals)
+
+The old G17–G25 table below is retained as the ORIGINAL development
+specification; its unimplemented optional items are **not** release blockers
+after the owner's G24.3 physical satisfaction report.
+
+**Only two final items:**
+- **G24.4 — Camera Preview Theme:** Night City + Modern Black selector,
+  full local HUD skins, camera/skeleton/deadzone, fixed F12/status labels
+  and best-effort dark titlebar, with the existing preview sizes, corner
+  placement, ON/HIDE/OFF and Capri-avoiding TopMost. Implemented in
+  `feature/c16-g24-4-preview-night-city-modern-black`; OWNER Windows
+  build/theme visual acceptance not yet recorded.
+- **G25 — Final QA & Stable Checkpoint:** owner approved full Windows
+  regression and native live input/preview/Mic/keyboard acceptance,
+  synchronize docs, preserve safe recovery checkpoint, no auto-merge.
+
+The owner considers existing gesture Hold-to-Talk **Hold/Release**, with
+release on hand disappearance, sufficient. No further Mic feature
+milestone; keep current ownership protections. Do **not** re-open generic
+Discord/Steam/Ollama pointer injection research without specific evidence.
+No live preview editing, custom arbitrary mappings, profile clones or
+new gesture action research in the final release scope. The older G25
+matrix remains a historical source for *QA*, not a demand to add features.
+
+Full implementation and acceptance checklist:
+[C16-G24-4-preview-night-city-modern-black.md](C16-G24-4-preview-night-city-modern-black.md).
+
+---
+
 # C16-G17–G25 — Capri Gesture Reliability, Slash Popup & Custom Action Mapping Roadmap
 
 **Date:** 2026-11-27 (WIB)  
