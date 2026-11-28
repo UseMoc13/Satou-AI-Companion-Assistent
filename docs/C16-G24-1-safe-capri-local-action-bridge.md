@@ -141,3 +141,43 @@ Targets, NOT yet owner-confirmed:
   bypass, no raw app titles from camera/AI, no privilege escalation.
 - Preserve all G23.4c unresolved audit evidence as a separate closed
   investigation; no false claims about UIPI or universal pointer.
+
+## Owner acceptance: CS1026 build fix (2026-11-28)
+
+Owner first acceptance log: `Pasted text(20261128-040052).txt`.
+Observed, not inferred:
+- New G24.1 Python synthetic suite **26/26 PASS**.
+- Offline G9 gesture QA **1312/1312 PASS**.
+- Voice bridge **9/9 PASS**.
+- Native C# build **FAILED** with `CS1026: ) expected` at
+  `apps/satou-desktop/CapriGestureMappingPreferences.cs:99:76`.
+- `Start-Capri-Full.cmd` could not launch after the same failed build.
+- User also briefly ran `.\\Start-Capri-Full.cmd,` with an accidental
+  trailing comma; the comma is a PowerShell syntax typo and unrelated
+  to the C# build error. Re-running without the comma reached the same
+  C# CS1026 problem.
+
+Fix commit `8e0fa5f30c856071da684373d345adcb28ab5d8f` adds the single
+missing closing parenthesis at the end of the `Poses.All(...)`
+runtime-supported predicate. It does NOT loosen mapping validation or
+modify input permissions.
+
+The following are **not yet rerun/verified** after this fix:
+- `dotnet build apps/satou-desktop/Satou.Desktop.csproj`
+- Native smoke expected **914/914**
+- Startup and physical Capri ping acceptance.
+
+For an owner already on the branch:
+
+```powershell
+git pull --ff-only
+dotnet build .\\apps\\satou-desktop\\Satou.Desktop.csproj
+powershell -ExecutionPolicy Bypass -File .\\scripts\\g24_1_windows_acceptance.ps1
+.\\Start-Capri-Full.cmd
+```
+
+If another compile failure appears, stop at that exact reported line
+and patch the code, not the security policy. The full offline G9,
+desktop build, native smoke and manual physical gesture sequence
+remain separate acceptance gates.
+
