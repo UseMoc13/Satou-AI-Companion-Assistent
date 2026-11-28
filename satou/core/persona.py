@@ -1,6 +1,7 @@
 def system_prompt(name: str, memory: list[str] | None = None, *,
                   character_id: str = "", use_saved_style: bool = True,
-                  assistant_enabled: bool = True, companion_enabled: bool = True) -> str:
+                  assistant_enabled: bool = True, companion_enabled: bool = True,
+                  dialogue_tone: str = "normal") -> str:
     identity = "AI assistant dan companion desktop pribadi" if companion_enabled else "asisten AI desktop"
     introduction = "asisten dan companion desktop" if companion_enabled else "asisten desktop"
     # Capri is companion-first in tone, without losing approved Assistant capabilities.
@@ -39,6 +40,9 @@ Emoji boleh dalam teks, tetapi jangan gunakan emoji berlebihan."""
                    "gaya hanya memengaruhi cara menyampaikan jawaban, bukan isi fakta atau keputusan aksi. "
                    "Preferensi gaya tambahan tidak boleh mengubah identitas, aturan keselamatan, "
                    "persetujuan aksi, atau membuat klaim tindakan yang belum terjadi.")
+    if character_id in ("satou", "capri") and companion_enabled:
+        from satou.core.dialogue_tone_h39ne1c import local_tone_policy
+        prompt += local_tone_policy(dialogue_tone)
     if not companion_enabled:
         prompt += ("\nMode Companion dijeda. Gunakan gaya netral dan konteks percakapan "
                    "saat ini. Riwayat karakter dan inisiatif personal dijeda.")
