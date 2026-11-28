@@ -16,6 +16,49 @@ void Verify(bool valid, string label)
     if (verbose) Console.WriteLine("OK: " + label);
 }
 
+// H39-NE1B2: synthetic-only .env API key save/read/clear checks.
+// Never read the real root .env, log key bytes or contact any provider.
+string keysSandbox = Path.Combine(Path.GetTempPath(),
+    "satou-keys-test-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(keysSandbox);
+try
+{
+    string sandboxEnv = Path.Combine(keysSandbox, ".env");
+    File.WriteAllText(sandboxEnv, "KEEP_UNRELATED=untouched\\n# keep comment\\n");
+    Verify(!ApiKeyEnvStore.ReadConfigured(keysSandbox)["GROQ_API_KEY"],
+        "Groq credential is unset by default; only configured status is exposed");
+    var sampleKey = "gsk_" + new string('x', 28);
+    Verify(ApiKeyEnvStore.TrySave(keysSandbox,
+        new Dictionary<string, string> {
+            ["GROQ_API_KEY"] = sampleKey, ["TAVILY_API_KEY"] = "tvly-synthetic-123456"
+        }, out _) && ApiKeyEnvStore.ReadConfigured(keysSandbox)["GROQ_API_KEY"] &&
+        ApiKeyEnvStore.ReadConfigured(keysSandbox)["TAVILY_API_KEY"],
+        "masked provider credentials save to the private local env file");
+    Verify(File.ReadAllText(sandboxEnv).Contains("KEEP_UNRELATED=untouched") &&
+        File.ReadAllText(sandboxEnv).Contains("# keep comment"),
+        "API key save preserves unrelated env values and comments");
+    Verify(!ApiKeyEnvStore.TrySave(keysSandbox,
+        new Dictionary<string, string> { ["GROQ_API_KEY"] = "injected\\nBAD=true" },
+        out _) &&
+        ApiKeyEnvStore.ReadConfigured(keysSandbox)["GROQ_API_KEY"],
+        "invalid or multiline keys cannot replace a saved credential");
+    Verify(ApiKeyEnvStore.TrySave(keysSandbox,
+        new Dictionary<string, string> { ["GROQ_API_KEY"] = "" }, out _) &&
+        !ApiKeyEnvStore.ReadConfigured(keysSandbox)["GROQ_API_KEY"] &&
+        ApiKeyEnvStore.ReadConfigured(keysSandbox)["TAVILY_API_KEY"],
+        "explicit key deletion leaves other provider secrets intact");
+    Verify(SafeEnvSettings.TrySave(keysSandbox,
+        new Dictionary<string, string> {
+            ["SATOU_GROQ_CHAT_ENABLED"] = "true"
+        }, out _) && SafeEnvSettings.Read(keysSandbox)["SATOU_GROQ_CHAT_ENABLED"] == "true" &&
+        ApiKeyEnvStore.ReadConfigured(keysSandbox)["TAVILY_API_KEY"],
+        "mode preference saves independently from credentials; no cloud request");
+}
+finally
+{
+    Directory.Delete(keysSandbox, recursive: true);
+}
+
 // S15 C6.9: only Capri can repair topmost above Settings/Chat.
 // Explicit radial/category menus still get interaction priority; Satou
 // preserves its old Settings/Chat presentation behavior.
