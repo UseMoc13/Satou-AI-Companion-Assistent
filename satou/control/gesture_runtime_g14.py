@@ -173,11 +173,15 @@ def run_g14(*, control, lease, approved: bool = False,
     from satou.control.gesture_preview_window_g243 import (
         PreviewWindow, valid_parent_pid,
     )
+    # G24.4 renderer is PURELY a presentation path used on paint_due.
+    # HIDE/OFF must not import/render any image styling work per frame.
+    from satou.control.gesture_preview_themes_g244 import render_preview
     preview_window = (
         PreviewWindow(
             WINDOW_TITLE, preview_mode, tuning.preview_size,
             tuning.preview_position, tuning.preview_topmost,
-            valid_parent_pid(os.environ.get("SATOU_GESTURE_CAPRI_PID", "")))
+            valid_parent_pid(os.environ.get("SATOU_GESTURE_CAPRI_PID", "")),
+            theme=tuning.preview_theme)
         if tuning is not None else None)
     preview_attempted = False
     # Explicitly timed G15 sessions use the TIME limit, not the old
@@ -836,87 +840,28 @@ def run_g14(*, control, lease, approved: bool = False,
                                         if tuning else 100,
                                         tuning.thumb_deadzone_height_percent
                                         if tuning else 100)
-                            cv2.putText(
-                                flipped, ("G19.3 MAPPING - F12 STOP"
-                                         if mapping is not None else
-                                         "G14.4 DESKTOP - F12 STOP"),
-                                (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .55,
-                                (0, 255, 255), 2)
-                            cv2.putText(
-                                flipped, ("MAPPED MOUSE/KEYBOARD | F12 STOP"
-                                         if mapping is not None else
-                                         "FIST 4-WAY SCROLL | THUMB+INDEX LEFT | PEACE RIGHT"),
-                                (12, 55), cv2.FONT_HERSHEY_SIMPLEX, .50,
-                                (0, 255, 0), 1)
-                            cv2.putText(
-                                flipped, ("OPEN PALM RELEASE | CURSOR REARM 150ms"
-                                         if mapping is not None else
-                                         "OPEN PALM PAUSE | OTHER POSES CURSOR ONLY"),
-                                (12, 80), cv2.FONT_HERSHEY_SIMPLEX, .48,
-                                (255, 255, 255), 1)
-                            cv2.putText(
-                                flipped, f"State: {state} / {pose_label}",
-                                (12, 108), cv2.FONT_HERSHEY_SIMPLEX, .48,
-                                (255, 255, 255), 1)
-                            if gate is not None:
-                                cv2.putText(
-                                    flipped, f"Speed {speed} | Cursor L{gate.cursor_landmark} | Moves {gate.moves} "
-                                    f"L {gate.left_clicks} R {gate.right_clicks} "
-                                    f"Scroll {gate.scrolls}",
-                                    (12, 138), cv2.FONT_HERSHEY_SIMPLEX, .43,
-                                    (0, 255, 255), 1)
-                                cv2.putText(
-                                    flipped, pattern.preview_text(),
-                                    (12, 164), cv2.FONT_HERSHEY_SIMPLEX, .46,
-                                    (0, 255, 0), 1)
-                                if mapping is not None:
-                                    # Fixed vocabulary only; never print frame
-                                    # landmarks, user files or cursor locations.
-                                    active_rule = mapping.for_pose(pose_label)
-                                    action_name = (
-                                        active_rule.action if (
-                                            active_rule is not None and
-                                            active_rule.enabled) else "disabled")
-                                    cv2.putText(
-                                        flipped, "MAPPING " + pose_label +
-                                        " => " + action_name,
-                                        (12, 215), cv2.FONT_HERSHEY_SIMPLEX,
-                                        .45, (0, 240, 240), 1)
-                                else:
-                                    cv2.putText(
-                                        flipped, "G14.4 HOLD: " +
-                                        (gate.hold_button or "OFF"),
-                                        (12, 215), cv2.FONT_HERSHEY_SIMPLEX,
-                                        .44, (0, 240, 240), 1)
-                                if mapping is not None:
-                                    cv2.putText(
-                                        flipped,
-                                        gate.live_rate_status(ts, pose_label, state),
-                                        (12, 240), cv2.FONT_HERSHEY_SIMPLEX,
-                                        .45, (0, 240, 240), 1)
-                                    cv2.putText(
-                                        flipped, gate.live_rate_summary(ts),
-                                        (12, 263), cv2.FONT_HERSHEY_SIMPLEX,
-                                        .42, (0, 220, 220), 1)
-                                    hint = gate.action_hint(state, ts)
-                                    if hint:
-                                        cv2.putText(
-                                            flipped, hint,
-                                            (12, 286),
-                                            cv2.FONT_HERSHEY_SIMPLEX, .43,
-                                            (0, 255, 255), 1)
-                                if hand is not None:
-                                    cv2.putText(
-                                        flipped,
-                                        ("THUMB DEADZONE: INSIDE = FOLDED"
-                                         if thumb_inside_palm(
-                                            hand, tuning.thumb_deadzone_percent
-                                            if tuning else 100,
-                                            tuning.thumb_deadzone_height_percent
-                                            if tuning else 100) else
-                                         "THUMB DEADZONE: OUTSIDE"),
-                                        (12, 190), cv2.FONT_HERSHEY_SIMPLEX,
-                                        .42, (225, 135, 50), 1)
+                            # G24.4: keep the skeleton/deadzone overlay
+                            # on the LOCAL frame, but replace the obsolete
+                            # 15-line raw diagnostics with either Night City
+                            # or Modern Black themed HUD. HIDE/OFF never
+                            # enters this branch or allocates a HUD canvas.
+                            active_action = "cursor"
+                            if mapping is not None:
+                                active_rule = mapping.for_pose(pose_label)
+                                active_action = (
+                                    active_rule.action if (
+                                        active_rule is not None and
+                                        active_rule.enabled) else "disabled")
+                            elif gate is not None:
+                                active_action = gate.hold_button or "cursor"
+                            rate_summary = (
+                                gate.live_rate_summary(ts)
+                                if gate is not None and mapping is not None
+                                else "")
+                            live_hint = (
+                                gate.action_hint(state, ts)
+                                if gate is not None and mapping is not None
+                                else "OPEN PALM RELEASE / REARM")
                             try:
                                 if preview_window is not None and not preview_attempted:
                                     preview_attempted = True
@@ -926,7 +871,37 @@ def run_g14(*, control, lease, approved: bool = False,
                                             print("[C16-G23O] preview_hidden",
                                                   flush=True)
                                 if not preview_suspended:
-                                    cv2.imshow(WINDOW_TITLE, flipped)
+                                    if tuning is not None:
+                                        preview_frame = render_preview(
+                                            cv2, flipped,
+                                            theme=tuning.preview_theme,
+                                            size=tuning.preview_size,
+                                            pose=pose_label,
+                                            state=state,
+                                            action=active_action,
+                                            mapping_active=mapping is not None,
+                                            cursor_landmark=(
+                                                gate.cursor_landmark
+                                                if gate is not None else
+                                                tuning.cursor_landmark),
+                                            moves=gate.moves if gate else 0,
+                                            left_clicks=(
+                                                gate.left_clicks if gate else 0),
+                                            right_clicks=(
+                                                gate.right_clicks if gate else 0),
+                                            scrolls=gate.scrolls if gate else 0,
+                                            rate=rate_summary,
+                                            hint=live_hint)
+                                    else:
+                                        # Historical direct G14 runs retain
+                                        # the raw diagnostic preview path.
+                                        preview_frame = flipped
+                                        cv2.putText(
+                                            preview_frame,
+                                            "G14.4 DESKTOP | F12 STOP",
+                                            (12, 28), cv2.FONT_HERSHEY_SIMPLEX,
+                                            .55, (0, 255, 255), 2)
+                                    cv2.imshow(WINDOW_TITLE, preview_frame)
                                     window_created = True
                                     if preview_window is not None:
                                         # Does not move or promote avatar HWND;
@@ -1057,7 +1032,7 @@ def main(argv=None) -> int:
     capri_mode = bool(args and args[0] in
                       ("--capri-gesture-g15", "--capri-gesture-g20"))
     if (capri_mode and len(args) in (
-            12, 13, 14, 15, 16, 17, 20, 21, 23, 27)
+            12, 13, 14, 15, 16, 17, 20, 21, 23, 27, 28)
             and args[-2] == "--mapping-g193"):
         raw_args = args[:-2]
         # A mapping snapshot can never authorize microphone operation.
