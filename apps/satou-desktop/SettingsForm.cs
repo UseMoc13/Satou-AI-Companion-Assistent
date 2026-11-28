@@ -5042,8 +5042,9 @@ internal sealed class SettingsForm : Form
             BackColor = Surface, ForeColor = Foreground
         };
         panel.Controls.Add(SettingRow("Move cursor",
-            "Hold + Move cursor dapat menghasilkan drag. Untuk Auto Rearm " +
-            "berulang, Move cursor wajib OFF agar tidak auto-drag.",
+            "Hold kiri + Move cursor ON = drag sambil menahan klik. " +
+            "Auto Rearm boleh diaktifkan secara eksplisit untuk Left Hold; " +
+            "tombol harus UP sebelum siklus drag berikutnya.",
             cursor, 85));
 
         // G19.2.5: per-pose independent toggles. Users can select one
@@ -5101,9 +5102,10 @@ internal sealed class SettingsForm : Form
             AutoSize = true, BackColor = Surface, ForeColor = Foreground
         };
         panel.Controls.Add(SettingRow("Auto Rearm · default OFF",
-            "Hanya klik kiri/kanan Trigger-only dan Hold kiri/kanan " +
-            "Hold-only DENGAN Move cursor OFF. Mengulang sambil " +
-            "menggerakkan cursor (auto-drag) sengaja diblokir.",
+            "Click kiri/kanan Trigger-only (cursor OFF), Hold kanan " +
+            "(cursor OFF), atau Hold kiri (cursor ON/OFF). " +
+            "Hold kiri + cursor ON merupakan AUTO-DRAG eksplisit. " +
+            "Aksi Drag terpisah, Mic, keyboard dan scroll tidak didukung.",
             autoRearm, 105));
         var autoRearmStatus = TextLine(
             "Auto Rearm: periksa pilihan aksi dan Move cursor.", 86);
@@ -5117,10 +5119,11 @@ internal sealed class SettingsForm : Form
             "total aksi. Untuk mengulang lagi setelah batas, " +
             "lakukan rearm normal 150ms.", 1, 5, 1);
         panel.Controls.Add(TextLine(
-            "SAFETY: Auto Rearm tidak memulai gesture tanpa rearm awal. " +
-            "Hanya berlaku selama pose yang sama terus dikenali, dan " +
-            "tidak dapat bypass F12/STOP, kehilangan tangan, takeover " +
-            "mouse, Max Hold, cooldown atau rate limit.", 96));
+            "AUTO-DRAG: jika Left Hold + Move cursor ON dipilih, " +
+            "pergerakan hanya diteruskan saat tombol sedang tertahan. " +
+            "Setelah Max Hold: LEFT UP → jeda rearm → Hold Start " +
+            "→ LEFT DOWN lagi. Maksimal sesuai jumlah ulang. " +
+            "F12/STOP, hand loss, handoff dan batas klik/drag tetap berlaku.", 105));
         var preview = TextLine("KONFIGURASI · SESI BERIKUTNYA",
                                65, true);
         preview.ForeColor = Accent;
@@ -5267,27 +5270,38 @@ internal sealed class SettingsForm : Form
             autoRearm.Enabled = eligibleAutoRearm;
             autoRearmDelay.Enabled = eligibleAutoRearm && autoRearm.Checked;
             autoRearmMax.Enabled = eligibleAutoRearm && autoRearm.Checked;
-            // G24.6a: explain greyed-out controls at the point of use.
-            // Do not silently permit auto-drag or change saved mappings.
+            // G24.6b: explicit drag-like left Hold is newly eligible.
+            // Other cursor-moving actions still refuse Auto Rearm.
             autoRearmStatus.ForeColor = eligibleAutoRearm
                 ? Accent : Color.OrangeRed;
             autoRearmStatus.Text = !enabled.Checked
                 ? "TERKUNCI: Aktifkan pose (Enabled) terlebih dahulu."
-                : cursor.Checked
-                    ? "TERKUNCI: Move cursor masih ON (checkbox di atas). " +
-                      "Matikan 'Izinkan cursor saat pose' untuk Auto Rearm. " +
-                      "Hold + gerak cursor berisiko auto-drag."
+                : cursor.Checked && !eligibleAutoRearm
+                    ? "TERKUNCI: hanya LEFT HOLD (Trigger OFF, Hold ON) " +
+                      "yang boleh Auto Rearm dengan Move cursor ON. " +
+                      "Aksi lain memerlukan Move cursor OFF."
                 : !eligibleAutoRearm
                     ? "TERKUNCI: Pilih klik kiri/kanan dengan Trigger ON + " +
                       "Hold OFF, atau tahan klik kiri/kanan dengan Trigger " +
                       "OFF + Hold ON."
+                : autoRearm.Checked &&
+                  actionName == "left_hold" && cursor.Checked
+                    ? "AUTO-DRAG AKTIF: LEFT DOWN + gerak cursor, " +
+                      "LEFT UP pada Max Hold " + maxHold.Value +
+                      "ms, lalu jeda " + autoRearmDelay.Value +
+                      "ms + Hold Start. Saat jeda, cursor dibekukan; " +
+                      "batas kuota drag juga berlaku."
                 : autoRearm.Checked
-                    ? "AKTIF: Hold akan dilepas pada Max Hold " +
+                    ? "AKTIF: Hold dilepas pada Max Hold " +
                       maxHold.Value + "ms, kemudian tunggu " +
                       autoRearmDelay.Value + "ms + Hold Start. " +
-                      "Auto Rearm tidak menekan ulang sebelum tombol UP."
-                : "TERSEDIA: Move cursor OFF dan mode aksi sudah benar. " +
-                  "Centang Auto Rearm jika ingin mengulang input yang sama.";
+                      "Tidak ada DOWN ulang sebelum UP."
+                : cursor.Checked && actionName == "left_hold"
+                    ? "TERSEDIA · AUTO-DRAG KIRI OPSIONAL: " +
+                      "Centang Auto Rearm untuk mengulang tahan klik " +
+                      "kiri sambil bergerak (hanya setelah LEFT UP)."
+                : "TERSEDIA: mode aksi sudah benar. Centang Auto " +
+                  "Rearm untuk pengulangan gesture yang sama.";
             cooldown.Enabled = !protectedRelease &&
                 (triggerMode.Checked || holdMode.Checked);
 
@@ -5390,7 +5404,8 @@ internal sealed class SettingsForm : Form
                       "Centang salah satu atau keduanya."
                     : !profile.RuntimeSupported
                         ? "Mapping belum tersimpan: periksa aksi/mode. " +
-                          "Drag kiri butuh Hold + Move cursor (tanpa Trigger). " +
+                          "Auto-drag hanya Left Hold + Move cursor ON + " +
+                          "Trigger OFF; Drag biasa butuh Hold + Move cursor. " +
                           "Klik tengah, navigasi dan Keyboard Slot 1–5 " +
                           "hanya Trigger, tanpa cursor. Keyboard slot aktif " +
                           "harus dipilih shortcut-nya. " +
