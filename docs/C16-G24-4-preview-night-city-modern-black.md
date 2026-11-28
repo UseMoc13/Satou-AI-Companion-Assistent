@@ -178,7 +178,10 @@ Measured stutter: ON __ / HIDE __ / OFF __
 - `apps/satou-desktop/CapriGesturePreferences.cs`: validated
   persist/legacy JSON
 - `apps/satou-desktop/SettingsForm.cs`: Night City/Modern Black picker
-- `apps/satou-desktop/CapriGestureProcess.cs`: frozen theme arg
+- `apps/satou-desktop/CapriGestureProcess.cs`: frozen theme arg and
+  human-readable session Start status
+- `apps/satou-desktop/CapriGestureConsentDialog.cs`: show active
+  Night City/Modern Black and distinguish ON/HIDE/OFF in approval popup
 - `tests/test_c16_g244_preview_themes.py`: 46 synthetic assertions
 - `apps/satou-desktop-smoke/Program.cs`: 10 profile/migration/consent checks
 - `satou/control/gesture_qa_bundle_g9.py`: suite allowlist
