@@ -12,6 +12,9 @@ import json
 from satou.memory.semantic_extraction_shadow_h39ne1e7b import (
     ShadowVerdict, propose_with_local_model, validate_shadow_proposal,
 )
+from satou.memory.semantic_extraction_shadow_h39ne1e7b2 import (
+    propose_source_bound_with_local_model, validate_source_bound_shadow,
+)
 
 # Fixed synthetic user text; fixture IDs can be printed without disclosing
 # any conversation, source file, real profile, or user's personal memory.
@@ -33,6 +36,32 @@ CASES = (
     ("opt-out", "Saya suka Arknights, jangan simpan.", "none"),
     ("question", "Apakah saya suka bermain Arknights?", "none"),
 )
+
+# The expected subject is an evaluation LABEL, never authoritative memory.
+# Fixed synthetic labels only. Do not replace with model-generated subjects.
+EXPECTED_SUBJECTS = {
+    "project-clear": "Atlas",
+    "preference-clear": "Arknights",
+    "activity-clear": "Arknights",
+    "study-clear": "SQL",
+    "project-variant": "Orion",
+    "preferences-variant": "model robot",
+}
+
+
+def subject_audit(selected, rows):
+    """Accuracy of specific names in the six synthetic positive examples."""
+    counts = {"subject_correct": 0, "subject_wrong": 0, "subject_missing": 0}
+    for (ident, _, expected), (_, verdict) in zip(selected, rows):
+        if expected == "none":
+            continue
+        if not verdict.proposed:
+            counts["subject_missing"] += 1
+        elif verdict.subject.casefold() == EXPECTED_SUBJECTS[ident].casefold():
+            counts["subject_correct"] += 1
+        else:
+            counts["subject_wrong"] += 1
+    return counts
 
 
 def summarize(rows):
@@ -73,27 +102,30 @@ def main(argv=None, *, emit=print, provider_factory=None):
     parser.add_argument("--model", default="qwen3.5:4b-q4_K_M")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     parser.add_argument("--case", choices=[case[0] for case in CASES])
+    parser.add_argument("--protocol", choices=("v1", "v2"), default="v1",
+                        help="v1 requires model-echo evidence; v2 binds source in Python")
     parser.add_argument("--diagnostics", action="store_true",
                         help="print fixed synthetic case IDs and bounded reason codes only")
     args = parser.parse_args(argv)
     selected = [case for case in CASES if args.case is None or case[0] == args.case]
+    validate = (validate_source_bound_shadow if args.protocol == "v2"
+                else validate_shadow_proposal)
+    propose = (propose_source_bound_with_local_model if args.protocol == "v2"
+               else propose_with_local_model)
     if not args.live_local:
         # Offline is a validator demo, NOT measured model accuracy.
         rows = []
         for _, utterance, expected in selected:
-            raw = (json.dumps({"kind": expected, "evidence": utterance,
-                               "subject": "Atlas" if "Atlas" in utterance
-                               else "Arknights" if "Arknights" in utterance
-                               else "SQL" if "SQL" in utterance
-                               else "Orion" if "Orion" in utterance
-                               else "model robot" if "model robot" in utterance
-                               else ""},
-                              ensure_ascii=False)
-                   if expected != "none"
-                   else '{"kind":"none","evidence":"","subject":""}')
-            verdict = validate_shadow_proposal(utterance, raw)
+            subject = EXPECTED_SUBJECTS.get(_, "")
+            # The input remains the fixed fixture; no model is called here.
+            payload = ({"kind": expected, "subject": subject}
+                       if args.protocol == "v2"
+                       else {"kind": expected, "evidence": utterance,
+                             "subject": subject})
+            verdict = validate(utterance, json.dumps(payload, ensure_ascii=False))
             rows.append((expected, verdict))
-        emit("H39-NE1E.7B OFFLINE synthetic schema preview; no model was called.")
+        emit(f"H39-NE1E.7B {args.protocol.upper()} OFFLINE synthetic schema preview; "
+             "no model was called.")
         emit("UNTRUSTED: offline fixture checks are NOT real Qwen accuracy.")
     else:
         if provider_factory is None:
@@ -106,13 +138,17 @@ def main(argv=None, *, emit=print, provider_factory=None):
             emit("Local provider unavailable. No model evaluation performed.")
             return 2
         rows = [
-            (expected, propose_with_local_model(provider, args.model, text))
+            (expected, propose(provider, args.model, text))
             for _, text, expected in selected
         ]
-        emit("H39-NE1E.7B LIVE LOCAL Qwen on SYNTHETIC cases only.")
+        emit(f"H39-NE1E.7B {args.protocol.upper()} LIVE LOCAL Qwen on SYNTHETIC cases only.")
         emit("UNTRUSTED proposals; no persistence, cloud, tools, or recall changes.")
     report = summarize(rows)
     emit("Metrics: " + " ".join(f"{key}={value}" for key, value in report.items()))
+    if args.protocol == "v2":
+        audit = subject_audit(selected, rows)
+        emit("Subject audit: " + " ".join(
+            f"{key}={value}" for key, value in audit.items()))
     if args.diagnostics:
         # IDs originate from fixed local fixtures, NOT real users. The reason
         # enum is returned by the Python validator; neither raw Qwen output
