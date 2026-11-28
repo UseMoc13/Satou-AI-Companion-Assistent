@@ -93,8 +93,7 @@ internal sealed class CapriGestureCursorFeedback : Form
                 if (!pulse.Enabled) pulse.Start();
             }));
         }
-        catch (InvalidOperationException) { /* GUI shutting down */ }
-        catch (ObjectDisposedException) { /* GUI shutting down */ }
+        catch (InvalidOperationException) { /* includes disposed form */ }
     }
 
     internal void RequestHide()
@@ -109,7 +108,6 @@ internal sealed class CapriGestureCursorFeedback : Form
             }));
         }
         catch (InvalidOperationException) { }
-        catch (ObjectDisposedException) { }
     }
 
     internal void RequestDispose()
@@ -124,7 +122,6 @@ internal sealed class CapriGestureCursorFeedback : Form
             }));
         }
         catch (InvalidOperationException) { }
-        catch (ObjectDisposedException) { }
     }
 
     private void OnPulse()
