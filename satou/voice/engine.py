@@ -1347,6 +1347,74 @@ class VoiceEngine:
                 if data["action"] == "list" else
                 "Persepsi terpilih telah ditolak.", profile)
 
+    def _handle_desktop_correction(self, payload):
+        """Owner-only, idle, one-shot Memory Library correction review.
+
+        This is a *local GUI* operation, never an AI tool, voice command,
+        cloud request or automatic update to the real memory retrieval path.
+        """
+        if not isinstance(payload, tuple) or len(payload) != 3:
+            return
+        ident, data, feed = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        import json
+        import sqlite3
+        from satou.memory.desktop_correction_h39ne1e6b import (
+            validate_correction_request, DesktopCorrectionController,
+        )
+        from satou.memory.trusted_correction_h39ne1e6a import LocalCorrectionLedger
+        try:
+            valid = validate_correction_request(json.dumps({
+                "version": 1, "type": "correction.request",
+                "request_id": ident, "payload": data,
+            }, ensure_ascii=False))
+        except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError):
+            return
+        current = getattr(self.settings, "character_id", "")
+        if (valid is None or current not in {"satou", "capri"}
+                or data["character"] != current):
+            return
+
+        def respond(ok, message, profile=None):
+            try:
+                feed.publish_correction_result(ident, current, ok, message, profile)
+            except Exception:
+                pass
+
+        # Cancellation can invalidate a pending human challenge even during
+        # a voice interruption. It never touches SQLite.
+        if data["action"] == "cancel":
+            controller = getattr(self, "_desktop_correction_ui", None)
+            if controller is not None:
+                controller.clear()
+            respond(True, "Ulasan dibatalkan.", {"stage": "cancelled"})
+            return
+        if (self.phase != VoicePhase.IDLE or self._terminal_editing
+                or self._pending_transcript is not None or self._pending_correction is not None
+                or (self._worker is not None and self._worker.is_alive())
+                or (self._confirmation_worker is not None and
+                    self._confirmation_worker.is_alive())):
+            controller = getattr(self, "_desktop_correction_ui", None)
+            if controller is not None:
+                controller.clear()
+            respond(False, "Selesaikan respons terlebih dahulu atau tekan ESC.")
+            return
+        try:
+            controller = getattr(self, "_desktop_correction_ui", None)
+            if controller is None:
+                controller = DesktopCorrectionController(
+                    LocalCorrectionLedger(self.assistant.memory.path))
+                self._desktop_correction_ui = controller
+            profile = controller.handle(data, character=current)
+        except (ValueError, TypeError, KeyError, sqlite3.Error, OSError):
+            controller = getattr(self, "_desktop_correction_ui", None)
+            if controller is not None:
+                controller.clear()
+            respond(False, "Ulasan ditolak atau catatan berubah. Muat ulang.")
+            return
+        respond(True, "Data lokal diperbarui.", profile)
+
     def _handle_library(self, payload):
         if not isinstance(payload, tuple) or len(payload) != 3:
             return
@@ -2059,6 +2127,9 @@ class VoiceEngine:
         if action == "perception_request":
             self._handle_perception(payload)
             return True
+        if action == "correction_request":
+            self._handle_desktop_correction(payload)
+            return True
         if action == "library_request":
             self._handle_library(payload)
             return True
@@ -2072,11 +2143,17 @@ class VoiceEngine:
             self._handle_studio(payload)
             return True
         if action == "character_switch":
+            controller = getattr(self, "_desktop_correction_ui", None)
+            if controller is not None:
+                controller.clear()
             if getattr(self, "_workspace_changes", None):
                 self._workspace_changes.clear()
             self._handle_character_switch(payload)
             return True
         if action == "quit":
+            controller = getattr(self, "_desktop_correction_ui", None)
+            if controller is not None:
+                controller.clear()
             owned_at_quit = self._cancel_gesture_owned()
             self._confirmation_prompt_started = None
             self._stop_confirmation_audio()
