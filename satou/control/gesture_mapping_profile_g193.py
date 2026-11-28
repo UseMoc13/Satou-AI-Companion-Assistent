@@ -117,8 +117,12 @@ def _parse_row(obj) -> PoseRule | None:
     auto_delay = obj.get("AutoRearmDelayMs", 800)
     auto_max = obj.get("AutoRearmMaxRepeats", 2)
     # No implicit repeat of any older mapping: missing field = OFF.
+    # G24.6b deliberate owner opt-in: left_hold + cursor movement is
+    # drag-like. It has an independent drag-rate budget in the runtime.
+    # Right Hold + movement and arbitrary Drag auto-repeats stay blocked.
     auto_supported = (action in ("left_hold", "right_hold")
-                      and hold and not trigger and not move) or (
+                      and hold and not trigger
+                      and (not move or action == "left_hold")) or (
                           action in ("left_click", "right_click")
                           and trigger and not hold and not move)
     if (type(pose) is not str or pose not in POSE_IDS
