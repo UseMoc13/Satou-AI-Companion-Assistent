@@ -787,16 +787,21 @@ class Assistant:
         character_id = getattr(self.settings, "character_id", "")
         assistant_enabled = getattr(self.settings, "assistant_enabled", True)
         companion_enabled = getattr(self.settings, "companion_enabled", True)
+        from satou.core.dialogue_tone_h39ne1c import tone_from_settings
+        tone = tone_from_settings(self.settings, character_id)
         if self._social_runtime_active(prompt, backend):
             from satou.core.personality_runtime import companion_first_prompt
             return companion_first_prompt(
                 self.settings.name, context, character_id=character_id,
+                dialogue_tone=tone,
             )
         if not (assistant_enabled and companion_enabled):
             return system_prompt(self.settings.name, context, character_id=character_id,
-                                 assistant_enabled=assistant_enabled, companion_enabled=companion_enabled)
+                                 assistant_enabled=assistant_enabled, companion_enabled=companion_enabled,
+                                 dialogue_tone=tone)
         if character_id:
-            return system_prompt(self.settings.name, context, character_id=character_id)
+            return system_prompt(self.settings.name, context, character_id=character_id,
+                                 dialogue_tone=tone)
         return system_prompt(self.settings.name, context)
 
     def _direct_reply(self, prompt) -> tuple[str, str] | None:
