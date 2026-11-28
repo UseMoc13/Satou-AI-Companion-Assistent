@@ -42,6 +42,8 @@ internal sealed class CapriGestureProcess
     private string externalAppDiagnostic = "";
     private string liveGateStatus = "";
     private string lastHandoffStatus = "";
+    private string lastLocalActionStatus = "";
+    private int localActionCount;
     private long lastGatePulseTicks;
     private long lastRateDenialTicks;
     private long startedAtTicks;
@@ -86,11 +88,13 @@ internal sealed class CapriGestureProcess
                     return "INPUT · Sesi gesture tidak aktif";
                 if (liveGateStatus.Length == 0 || lastGatePulseTicks == 0)
                     return "INPUT · Menunggu data pose dan gate (1,5 detik)" +
-                           lastHandoffStatus;
+                           lastHandoffStatus + lastLocalActionStatus;
                 if (Stopwatch.GetElapsedTime(lastGatePulseTicks).TotalSeconds > 5)
                     return "INPUT · Tidak ada keputusan gate baru (>5 detik)" +
-                           externalAppDiagnostic + lastHandoffStatus;
-                return "INPUT LIVE" + liveGateStatus + lastHandoffStatus;
+                           externalAppDiagnostic + lastHandoffStatus +
+                           lastLocalActionStatus;
+                return "INPUT LIVE" + liveGateStatus +
+                       lastHandoffStatus + lastLocalActionStatus;
             }
         }
     }
@@ -110,6 +114,11 @@ internal sealed class CapriGestureProcess
                match.Groups[2].Value + " Count=" +
                match.Groups[3].Value;
     }
+
+    // G24.1 fixed, local-only action signal. This parser is NOT a
+    // general command router and cannot accept args from Python stdout.
+    internal static bool IsLocalGesturePing(string? line) =>
+        line is "[C16-G24] action=capri_status_ping";
 
     internal bool IsRunning
     {
@@ -392,6 +401,8 @@ internal sealed class CapriGestureProcess
                 externalAppDiagnostic = "";
                 liveGateStatus = "";
                 lastHandoffStatus = "";
+                lastLocalActionStatus = "";
+                localActionCount = 0;
                 lastRateDenialStatus = "";
                 lastRateDenialTicks = 0;
                 stopSent = false;
@@ -558,6 +569,29 @@ internal sealed class CapriGestureProcess
         {
             while (await process.StandardOutput.ReadLineAsync() is { } line)
             {
+                // G24.1: a fixed one-shot Capri-local UI acknowledgement
+                // from the already consented, mapped child. Never forward
+                // arbitrary stdout into a command, OS, voice, or chat API.
+                if (IsLocalGesturePing(line))
+                {
+                    lock (sync)
+                    {
+                        if (ReferenceEquals(current, process) &&
+                            activeSessionId is not null &&
+                            mappingSession && !stopSent &&
+                            localActionCount < 12)
+                        {
+                            localActionCount++;
+                            lastLocalActionStatus =
+                                Environment.NewLine +
+                                "CAPRI | Ping gesture diterima (" +
+                                localActionCount.ToString(
+                                    System.Globalization.CultureInfo.InvariantCulture) +
+                                "/12)";
+                        }
+                    }
+                    continue;
+                }
                 // Only exact, local G17.2 stage tokens are allowed. Any
                 // startup wait is visible (with elapsed seconds) without
                 // dumping arbitrary Python stdout or private camera data.
@@ -852,6 +886,8 @@ internal sealed class CapriGestureProcess
                     externalAppDiagnostic = "";
                     liveGateStatus = "";
                     lastHandoffStatus = "";
+                    lastLocalActionStatus = "";
+                    localActionCount = 0;
                     lastGatePulseTicks = 0;
                     lastRateDenialStatus = "";
                     lastRateDenialTicks = 0;
