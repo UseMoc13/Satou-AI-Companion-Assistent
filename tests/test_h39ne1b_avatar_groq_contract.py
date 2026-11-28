@@ -27,8 +27,8 @@ class GroqDesktopPresentationContracts(unittest.TestCase):
         self.assertIn('onCloudRoute: managedPack == "capri-desktop"', self.avatar)
 
     def test_real_yes_no_warning_is_separate_from_button_press(self):
-        self.assertIn('MessageBoxButtons.YesNo, MessageBoxIcon.Warning,', self.avatar)
-        self.assertIn('MessageBoxDefaultButton.Button2', self.avatar)
+        self.assertIn('MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning,', self.avatar)
+        self.assertIn('MessageBoxDefaultButton.Button3', self.avatar)
         self.assertIn('Jangan ketik rahasia atau data sensitif.', self.avatar)
         self.assertIn('confirmed = action == "on"', self.avatar)
         self.assertIn('pendingGroqRequestId = ident;', self.avatar)
