@@ -21,7 +21,7 @@ class GroqDesktopPresentationContracts(unittest.TestCase):
     def test_groq_button_only_on_managed_capri_chat(self):
         self.assertIn('capriGroqButton = MakeButton("LOCAL"', self.chat)
         self.assertIn('requestGroqToggle(groqActive ? "off" : "on")', self.chat)
-        self.assertIn('capriGroqButton.Visible = IsCapriPanel && !capriHistoryView', self.chat)
+        self.assertIn('capriGroqButton.Visible = IsCapriPanel && requestGroqToggle != null', self.chat)
         self.assertIn("managedPack == null ? null : RequestGroqToggle", self.avatar)
 
     def test_real_yes_no_warning_is_separate_from_button_press(self):
