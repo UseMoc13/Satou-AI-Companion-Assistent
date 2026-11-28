@@ -122,6 +122,7 @@ public sealed class AvatarForm : Form
     private bool connected;
     private string voicePhase = "idle";
     private bool voiceReady;
+    private string? pendingGroqRequestId;
     private string? pendingMicRequestId;
     private long pendingMicRequestedAt;
     // When clicking the toolbar Mic starts recording, keep its elapsed timer
@@ -408,7 +409,7 @@ public sealed class AvatarForm : Form
             OpenChoiceTool, researchProvider, SendResearch,
             assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
             SendToolRequest, SendToolDecision,
-            StartCapriGestureFromPalette);
+            StartCapriGestureFromPalette, RequestGroqToggle);
         chatPanel.CapriAnswerChanged += OnCapriAnswerChanged;
         chatPanel.ApplyCapriNightCityTheme(dockPrefs.Theme);
         capriHoverTimer.Tick += (_, _) => TickCapriHover();
@@ -639,6 +640,52 @@ public sealed class AvatarForm : Form
             capriAnswerBox is { Visible: true } ? capriAnswerBox.Bounds
                                                 : Rectangle.Empty,
             dock is { Visible: true } ? dock.Bounds : Rectangle.Empty);
+    }
+
+    private bool RequestGroqToggle(string action)
+    {
+        // Only the managed local Capri Chat button may request the toggle.
+        // Typed slash text, model responses and tool commands never call this.
+        if (managedPack != "capri-desktop" || characterName != "Capri" ||
+            closing || pendingCharacterSwitch != null ||
+            pendingGroqRequestId != null || action is not ("on" or "off"))
+            return false;
+        if (action == "on")
+        {
+            if (!voiceReady || voicePhase != "idle" ||
+                chatPanel?.CanSwitchCharacter != true ||
+                pendingStudioRequest != null || gestureProcess.IsRunning)
+            {
+                ShowSurfaceHint("Selesaikan sesi Mic, chat, gesture, atau persetujuan dahulu.");
+                return false;
+            }
+            var warning =
+                "Aktifkan Groq untuk teks yang kamu ketik di Capri Chat/Quick Input?\n\n" +
+                "Pesan yang lolos Privacy Gateway akan dikirim ke penyedia Groq " +
+                "dan diproses di cloud. Penyaring otomatis tidak menjamin " +
+                "semua data pribadi tersaring. Jangan ketik rahasia atau data sensitif.\n\n" +
+                "Memori, file, layar, kamera, tool, dan audio tidak dikirim. " +
+                "Fitur ini hanya berlaku untuk sesi karakter Capri saat ini.\n\n" +
+                "Tombol GROQ ON dapat menonaktifkan pengiriman berikutnya. " +
+                "Permintaan yang sudah terkirim tidak dapat ditarik kembali.";
+            if (MessageBox.Show(this, warning, "Izinkan Groq untuk Chat Capri?",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return false;
+        }
+        string ident = "groq-" + Guid.NewGuid().ToString("N");
+        string packet = JsonSerializer.Serialize(new {
+            version = 1, type = "groq.control", request_id = ident,
+            payload = new { action, character = "capri", confirmed = action == "on" }
+        });
+        pendingGroqRequestId = ident;
+        if (!WriteGuiPacket(packet, 512))
+        {
+            pendingGroqRequestId = null;
+            ShowSurfaceHint("Kontrol Groq tidak terhubung. Cloud tetap OFF.");
+            return false;
+        }
+        return true;
     }
 
     private bool SendCapriVoiceConfirmation(string action, string text)
@@ -4143,6 +4190,7 @@ public sealed class AvatarForm : Form
                 capriAnswerBox = null;
                 capriComposerDraft = null;
                 capriHasLastAnswer = false;
+                pendingGroqRequestId = null;
                 capriLastAnswer = "";
                 capriLastAnswerFinal = false;
                 capriLastAnswerError = false;
@@ -4733,8 +4781,9 @@ public sealed class AvatarForm : Form
 
     private void StartVoicePhaseFeed()
     {
-        // One-way status-only stdin, supplied by explicit --voice --avatar.
-        // This GUI cannot send AI, tool, mic, or permission commands upstream.
+        // Bounded managed IPC, supplied by explicit --voice --avatar.
+        // Groq control is a distinct human-confirmed UI packet; Python owns
+        // all API keys, per-text privacy decisions, audio and tool privileges.
         status = "Connected to voice state feed";
         try {
             // WinExe can lack Console.Out even when redirected by Python.
@@ -4850,6 +4899,59 @@ public sealed class AvatarForm : Form
                             else if (packetType == "memory.result") settingsPanel?.ApplyMemoryResult(ident, result);
                             else if (packetType == "persona.result") settingsPanel?.ApplyPersonalityResult(ident, result);
                             else settingsPanel?.ApplyStudioResult(ident, result);
+                        }));
+                    continue;
+                }
+                if (packetType == "groq.control.result")
+                {
+                    if (!root.TryGetProperty("request_id", out var groqIdent) ||
+                        groqIdent.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("active", out var activeValue) ||
+                        activeValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+                        !payload.TryGetProperty("reason", out var groqReason) ||
+                        groqReason.ValueKind != JsonValueKind.String ||
+                        groqReason.GetString() is not (
+                            "enabled" or "disabled" or "already_off" or "busy" or
+                            "not_allowed" or "not_configured" or "unavailable" or
+                            "status" or "error"))
+                        continue;
+                    string ident = groqIdent.GetString() ?? "";
+                    bool active = activeValue.GetBoolean();
+                    string reason = groqReason.GetString() ?? "";
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => {
+                            if (pendingGroqRequestId != ident || closing ||
+                                managedPack != "capri-desktop") return;
+                            pendingGroqRequestId = null;
+                            chatPanel?.ApplyGroqStatus(active);
+                            ShowSurfaceHint(reason switch {
+                                "enabled" => "Groq ON — hanya chat teks; Mic dan tools tetap lokal.",
+                                "disabled" => "Groq OFF — berikutnya memakai AI lokal.",
+                                "already_off" => "Groq sudah OFF.",
+                                "busy" => "Groq tidak diaktifkan: sesi sedang sibuk.",
+                                "not_configured" => "Groq belum dikonfigurasi. Periksa flag dan API key di Python.",
+                                "not_allowed" => "Groq ditolak: hanya Capri Companion terkelola.",
+                                _ => "Kontrol Groq gagal; mode lama dipertahankan."
+                            });
+                        }));
+                    continue;
+                }
+                if (packetType == "chat.backend")
+                {
+                    if (!root.TryGetProperty("request_id", out var backendId) ||
+                        backendId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("provider", out var providerValue) ||
+                        providerValue.ValueKind != JsonValueKind.String ||
+                        providerValue.GetString() is not ("groq" or "qwen" or "local"))
+                        continue;
+                    string requestId = backendId.GetString() ?? "";
+                    string provider = providerValue.GetString() ?? "";
+                    if (requestId.Length > 45 || !requestId.StartsWith("chat-", StringComparison.Ordinal))
+                        continue;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => {
+                            if (!closing && !IsDisposed)
+                                chatPanel?.ApplyGroqReplyBackend(requestId, provider);
                         }));
                     continue;
                 }
