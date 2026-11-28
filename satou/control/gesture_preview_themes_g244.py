@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from satou.control.gesture_preview_window_g243 import SIZE_PIXELS
 
-THEMES = ("night_city", "modern_black")
+THEMES = ("night_city", "modern_black", "night_city_dock")
 
 # Colors are BGR OpenCV pixel triples. Each theme intentionally uses
 # a different contrast system, not just different theme labels.
@@ -27,6 +27,16 @@ PALETTES = {
         "muted": (186, 169, 149),
         "live": (124, 228, 103),
         "stop": (190, 144, 246),
+    },
+    "night_city_dock": {
+        "back": (20, 11, 19),
+        "panel": (37, 14, 42),
+        "edge": (169, 59, 232),
+        "accent": (192, 46, 245),
+        "text": (244, 232, 249),
+        "muted": (201, 144, 206),
+        "live": (240, 221, 75),
+        "stop": (240, 206, 240),
     },
     "modern_black": {
         "back": (13, 13, 13),
@@ -139,7 +149,7 @@ def render_preview(
     cv2.line(canvas, (0, foot_y), (width - 1, foot_y),
              palette["edge"], 1)
     # Two visual languages: cyberpunk edge/corner glyphs versus minimal rule.
-    if theme == "night_city":
+    if theme in ("night_city", "night_city_dock"):
         unit = 11 if compact else 17
         for x, y, sx, sy in ((5, 5, 1, 1), (width-6, 5, -1, 1),
                              (5, height-6, 1, -1),
@@ -150,6 +160,26 @@ def render_preview(
                      palette["accent"], 1)
         _fill(cv2, canvas, (0, header - 3), (max(32, width // 4), header),
               palette["edge"])
+        if theme == "night_city_dock":
+            # Screenshot-inspired magenta/cyan dock lip and cutouts.
+            _fill(cv2, canvas, (width // 7, 1),
+                  (width * 4 // 7, 4), palette["accent"])
+            _fill(cv2, canvas, (width * 5 // 7, 1),
+                  (width - 12, 4), palette["edge"])
+            for i in range(3):
+                x = 8 + i * (5 if compact else 8)
+                _fill(cv2, canvas, (x, 9),
+                      (x + 2, 11), palette["live"])
+            for i in range(4):
+                x = width - 9 - i * (8 if compact else 12)
+                cv2.line(canvas, (x, header - 3),
+                         (x - 4, header), palette["accent"], 1)
+            cv2.rectangle(canvas, (5, foot_y + 5),
+                          (width - 6, height - 6),
+                          palette["edge"], 1)
+            _fill(cv2, canvas, (5, height - 4),
+                  (max(12, width // 5), height - 2),
+                  palette["accent"])
     else:
         _fill(cv2, canvas, (0, 0), (width-1, 2), palette["edge"])
     title_scale = .37 if tiny else .47 if compact else .63 if size == "medium" else .74
@@ -157,6 +187,7 @@ def render_preview(
     sub_scale = .34 if compact else .42 if size == "medium" else .49
     pad = 13 if tiny else 17 if compact else 22 if size == "medium" else 26
     title = ("CAPRI  /  NIGHT CITY" if theme == "night_city"
+             else "CAPRI  /  NIGHT CITY DOCK" if theme == "night_city_dock"
              else "CAPRI  /  MODERN BLACK")
     _text(cv2, canvas, title, pad, header - (12 if tiny else 14),
           title_scale, palette["text"], width - pad - (65 if compact else 96),
