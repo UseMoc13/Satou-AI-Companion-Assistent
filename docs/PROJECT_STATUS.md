@@ -1,3 +1,15 @@
+## C16-G24.6b — Opt-in Left Hold + Move Cursor Auto-Drag (2026-11-28 WIB)
+
+**Active branch:** `feature/c16-g24-6b-optin-left-auto-drag` based on G24.6a. [Full semantics, restrictions, test suite and manual Windows QA](C16-G24-6b-left-auto-drag.md).
+
+**Owner requirement clarified:** while LEFT mouse button is held, move cursor to drag; at existing MaxHold release, then after adjustable Auto Rearm delay and normal Hold Start repeat **LEFT DOWN + bounded pointer movement** at most the selected count. This is intentional auto-drag and must be opt-in. The earlier G24.6a UI lock was deliberate and has now been relaxed ONLY for **Left Hold, Trigger OFF, Hold ON, Move cursor ON, Auto Rearm ON**. Right Hold+cursor, separate action `drag`, Trigger+Hold, keyboard/Mic/scroll/nav retain Auto Rearm prohibition. Legacy saved JSON still defaults Auto Rearm OFF. Settings shows **AUTO-DRAG AKTIF** and requires new explicit consented session after Save.
+
+**Safety implementation:** G24.6b counts every auto-drag LEFT DOWN against BOTH click quota and drag quota; pointer moves only while left button is held during repeated cycles, never in between. MaxHold LEFT UP must occur BEFORE another movement frame; no repeat until successful release, full configured delay and HoldStart. Hand loss, Open Palm, pose switch, F12/STOP, physical pointer takeover and >700ms tracking gaps cancel/release instantly. Quota denial cancels queue and requires normal neutral rearm; no automatic restart after refill. Old regular drag and left hold Auto Rearm OFF unchanged.
+
+**CODE AND TESTS COMMITTED; WINDOWS ACCEPTANCE PENDING:** 28 new synthetic auto-drag tests, previous 27 Auto Rearm regression updated without skip, 4 desktop smoke assertions; G9 offline **1557/1557 TARGET**, .NET build SUCCESS target, avatar smoke **982/982 TARGET**. Run `powershell -ExecutionPolicy Bypass -File .\scripts\g24_6b_windows_acceptance.ps1`; then check physical LEFT DOWN/movement/LEFT UP, time gate, count and stop safety. No auto-merge, G25 stable checkpoint only after owner approval. Preserve untracked files.
+
+---
+
 ## C16-G24.6a — Auto Rearm locked reason + 2 test repairs (2026-11-28 WIB)
 
 **Active branch:** `feature/c16-g24-6a-auto-rearm-lock-explanation-and-test-fix`, from G24.6. [Owner screenshot/log diagnosis, code and Windows retest](C16-G24-6a-auto-rearm-locked-UI-regression-repair.md).
