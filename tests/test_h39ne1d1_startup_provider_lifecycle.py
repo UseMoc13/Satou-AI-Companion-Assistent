@@ -26,13 +26,13 @@ class StartupProviderLifecycleTests(TestCase):
         self.assertIn('["SATOU_CAPRI_PROVIDER_PREFERENCE"] = action == "on" ? "groq" : "local"', self.avatar)
         self.assertIn('["SATOU_GROQ_CHAT_ENABLED"] = action == "on" ? "true" : "false"', self.avatar)
         self.assertIn('explicit_confirmation=confirmed', (ROOT / "satou/voice/engine.py").read_text(encoding="utf-8"))
-        self.assertIn('MessageBoxDefaultButton.Button2', self.avatar)
+        self.assertIn('MessageBoxDefaultButton.Button3', self.avatar)
 
     def test_dropdown_can_show_preference_while_cloud_stays_inactive(self):
         self.assertIn('SafeEnvSettings.Read(projectRoot)', self.settings)
         self.assertIn('preferredRoute == "groq" ? 1 : 0', self.settings)
         self.assertIn('readCloudActive?.Invoke() == true ? 1 :', self.settings)
-        self.assertIn('Groq tetap OFF sampai konfirmasi baru', self.settings)
+        self.assertIn('Tanpa itu, Groq tetap OFF sampai konfirmasi baru', self.settings)
         self.assertIn('requestCloudRoute(action)', self.settings)
 
     def test_capri_desktop_does_not_preload_legacy_chat_model(self):
@@ -80,3 +80,15 @@ class StartupProviderLifecycleTests(TestCase):
         self.assertIn('return _local_fallback(ai, text), "qwen-local-privacy"', owner)
         self.assertIn('current.cooldown_until = clock + (', owner)
         self.assertIn('reason is ("enabled" or "disabled" or "already_off")', self.settings)
+
+    def test_remembered_approval_is_explicit_revocable_and_owner_ack_bounded(self):
+        self.assertIn('["SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"] = "false"', self.env)
+        self.assertIn('or "SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"', self.env)
+        self.assertIn('rememberGroqOnCurrentApply = consent == DialogResult.Yes;', self.avatar)
+        self.assertIn('rememberedGroqResumeAttempted = true;', self.avatar)
+        self.assertIn('TryResumeRememberedGroq();', self.avatar)
+        self.assertIn('action == "on" && rememberGroqOnCurrentApply ? "true" : "false"', self.avatar)
+        self.assertIn('pendingGroqRequestId = ident;', self.avatar)
+        self.assertIn('MessageBoxButtons.YesNoCancel', self.avatar)
+        self.assertIn('MessageBoxDefaultButton.Button3', self.avatar)
+        self.assertIn('if (pendingGroqRequestId != ident || closing', self.avatar)
