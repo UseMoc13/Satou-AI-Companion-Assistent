@@ -10,7 +10,8 @@ ACTIVE_MODES = frozenset(("click", "scroll", "drag", "hold",
                           "keyboard", "nav", "move"))
 _RATE = frozenset(("mapped_action_rate_limit", "mapped_drag_rate_limit",
                    "mapped_scroll_rate_limit"))
-_REARM = frozenset(("mapped_requires_neutral", "mapped_requires_new_neutral",
+_REARM = frozenset(("mapped_auto_rearm_wait",
+                    "mapped_requires_neutral", "mapped_requires_new_neutral",
                     "mapped_navigation_rearm", "mapped_trigger_first"))
 _HOLD = frozenset(("mapped_pose_dwell", "mapped_action_dwell",
                    "mapped_pose_blip_guard",
