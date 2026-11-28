@@ -5,6 +5,32 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## G25 contract QA repair (2026-11-28)
+
+The owner's first G25 Windows attempt completed `python_syntax`
+but stopped at `g25_contract`; the subsequent gesture, G9, build
+and desktop smoke tests **were not run**. Investigation reproduced
+four contract-test failures from a single mock bug: the test expected
+only three arguments for `git merge-base --is-ancestor` while the
+actual safe provenance guard passes **the pinned base SHA and HEAD**
+(four arguments). The fixture now matches the real call exactly;
+**15/15 contract tests pass in local non-Windows reproduction**.
+The original Git safety check, gesture runtime and camera policy
+remain unchanged. A `-DryRun` now correctly says **no QA evidence
+collected** rather than implying full acceptance.
+
+On the existing `feature/c16-g25-final-qa-stable-checkpoint` branch,
+run `git pull --ff-only`, then:
+```powershell
+python -m unittest discover -s tests -p "test_c16_g25_checkpoint_contract.py" -v
+powershell -ExecutionPolicy Bypass -File .\scripts\g25_windows_checkpoint.ps1
+```
+**Windows G25 acceptance is still PENDING**. No merge or release tag.
+[Root-cause, reproduction and checkpoint notes]
+(docs/C16-G25-final-qa-stable-checkpoint.md).
+
+---
+
 ## C16-G25 — Final QA & Stable Checkpoint (candidate)
 
 **Current working branch:** `feature/c16-g25-final-qa-stable-checkpoint`.
