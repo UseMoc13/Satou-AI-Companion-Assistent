@@ -69,6 +69,22 @@ dotnet build apps/satou-desktop/Satou.Desktop.csproj
 - Voice recording, tool activity and assistant response processing must block correction writes. Chat or model-generated `CONFIRM` must never create decisions.
 - .NET build warning CS0649 is previously observed unrelated legacy code, not a pass/fail for the new UI.
 
+## 2026-11-28 Windows QA finding and fail-closed test correction
+
+Owner run `Pasted text(20261128-163437).txt` on the original NE1E.6B branch:
+
+- Focused: **32 executed, 1 error** (`test_preview_new_selection_invalidates_old`).
+- H39: **815 executed, 1 error, 1 skipped**.
+- All Python: **5,268 executed, 1 error, 6 skipped**.
+- .NET desktop: **build succeeded** with existing `CS0649` warning on `SettingsForm.receiveFacts`.
+- All three Python errors are the **same failing test**, not three independent defects.
+
+Root cause: the test first opened preview A, then preview B, then tried to confirm **stale A** and expected B to remain valid. The owner-side `DesktopCorrectionController.handle` deliberately consumes **any** pending approval immediately before it validates token and challenge. Thus the rejected stale A attempt ALSO revokes B. This is consistent with the existing `test_wrong_token_consumes_pending`, and makes retries require a newly reviewed challenge.
+
+Fix branch: `feature/h39-ne1e6b-one-shot-qa-fix`. **No production controller, memory store, UI or cloud code changed**. The contradictory test is updated to assert fail-closed behavior; two positive/recovery tests ensure B works if A was not attempted and a fresh C can be approved after the invalid attempt. There are now **34 focused tests**, making the expected H39 total **817** and full Python total **5,270** (plus existing skips). These are not yet owner-Windows-verified.
+
+**Do not weaken production logic to make a test green**. An invalid/stale challenge must not leave another challenge valid. A manual UI test is still required on a synthetic profile; a .NET build alone does not verify WinForms interaction.
+
 ## Risks and follow-up (NE1E.6C)
 
 The first desktop interface lives inside the existing Memory Library page to avoid a second navigation lifecycle. Once owner QA approves behavior, consider a separate top-level Memory Correction page and an OS-trusted identity boundary, plus monotonic source revisions and user-controlled export/deletion. Deliberately do NOT change actual direct-recall precedence until that later milestone has robust provenance tests and explicit opt-in.
