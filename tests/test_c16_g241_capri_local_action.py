@@ -12,6 +12,7 @@ from satou.control.gesture_capri_action_edge_g241 import (
 from satou.control.gesture_mapping_profile_g193 import PoseRule
 from test_c16_g193_mapping_runtime_optin import document, encode, profile
 from satou.control.gesture_mapping_profile_g193 import parse_mapping_snapshot
+from satou.control.gesture_live_gate_pulse_g233w import gate_pulse
 from satou.control.exclusive_modes_c16 import ControlMode, ExclusiveControl
 from satou.control.gesture_mapping_gate_g193 import MappedGestureGate
 from satou.control.gesture_tuning_g15 import GestureTuning
@@ -202,6 +203,28 @@ class CapriLocalActionTests(unittest.TestCase):
         self.assertEqual(cursor.left_clicks, 0)
         self.assertEqual(cursor.right_clicks, 0)
         self.assertEqual(cursor.scroll_directions, [])
+
+    def test_camera_gap_cannot_reuse_previous_palm_authorization(self):
+        edge = CapriLocalActionEdge()
+        arm(edge, 0)
+        self.assertIsNone(check(edge, "shaka", 1000))
+        self.assertIsNone(check(edge, "shaka", 1300))
+        self.assertEqual(edge.count, 0)
+
+    def test_live_status_reports_real_local_pose_not_fake_no_hand(self):
+        mapping = profile(shaka={
+            "ActionId": "capri_status_ping", "Enabled": True,
+            "TriggerEnabled": True, "HoldEnabled": False,
+            "MoveCursor": False,
+        })
+        pulse = gate_pulse(
+            "neutral_none", "no_hand_no_interaction", "paused", False,
+            False, 0, mapping, observed_pose="shaka",
+            local_suppressed=True)
+        self.assertEqual(
+            pulse,
+            "[C16-G23W] pose=shaka mode=local gate=local ready=0 "
+            "rearm=0 moves=0")
 
     def test_fixed_output_never_includes_camera_or_file_data(self):
         edge = CapriLocalActionEdge()
