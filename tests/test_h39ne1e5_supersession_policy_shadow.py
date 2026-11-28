@@ -57,6 +57,20 @@ class SupersessionPolicyShadowTests(unittest.TestCase):
             as_of=as_of,
         )
 
+    def test_mixed_case_subject_is_valid_even_when_evidence_casefolds(self):
+        old = replace(self.old, subject="ATLAS")
+        new = replace(self.new, subject="atlas", title="atlas")
+        approval = replace(self.approval, subject="AtLaS")
+        self.assertEqual(
+            self.preview(claims=[old, new], approvals=[approval]).status,
+            "confirmed_supersession_preview",
+        )
+
+    def test_casefold_phrase_still_rejects_prefix_collision(self):
+        old = replace(self.old, content="Proyek AtlasII masih dikerjakan.")
+        with self.assertRaises(ValueError):
+            self.preview(claims=[old, self.new])
+
     def test_unconfirmed_contradiction_cannot_choose_newer_edit(self):
         self.assertEqual(self.preview().status, "needs_explicit_confirmation")
         self.assertEqual(
