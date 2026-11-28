@@ -334,6 +334,14 @@ class MappedGestureGate(ThreeGestureGate):
             return "HOLD LIMIT: release + OPEN PALM to rearm"
         return ""
 
+    @staticmethod
+    def _is_auto_drag(rule) -> bool:
+        # Only an explicitly saved left Hold-only + MoveCursor mapping.
+        # Never infer permission from finger positions or current HWND.
+        return (rule.auto_rearm_enabled and rule.enabled and
+                rule.action == "left_hold" and rule.move_cursor and
+                rule.hold and not rule.trigger)
+
     def _same_pose_repeat_gate(self, rule, ts: int):
         """Opt-in same-pose rearm only AFTER an input succeeded or Hold ended.
 
@@ -361,6 +369,14 @@ class MappedGestureGate(ThreeGestureGate):
             self.pose_authorized = False
             self._same_pose_repeat_anchor = None
             return "mapped_action_rate_limit"
+        # Repeated left-held movement also consumes the independent Drag
+        # rolling quota. Never turn a rejected repeat into a future
+        # automatic action after quota refill.
+        if (self._is_auto_drag(rule) and
+                not self._drag_budget.available(ts)):
+            self.pose_authorized = False
+            self._same_pose_repeat_anchor = None
+            return "mapped_drag_rate_limit"
         # Still the EXACT original pose, only after the fresh button UP
         # (for Hold) or the previous click has completed. Never rearm
         # after unsafe no-hand, manual takeover, or another enabled action.
@@ -707,8 +723,29 @@ class MappedGestureGate(ThreeGestureGate):
                 self.pose_authorized = False  # no cursor movement until re-arm
                 return self._result("paused", "drag_safety_limit")
 
-            # Mouse buttons: do not send DOWN while a hover is moving.
-            if rule.move_cursor:
+            # G24.6b: for explicit auto-drag, check MaxHold BEFORE the
+            # next movement. A due release must not move even one frame
+            # while still holding the old LEFT DOWN.
+            auto_drag = self._is_auto_drag(rule)
+            if (auto_drag and self.hold_button is not None and
+                    self.hold_since is not None and
+                    timestamp_ms - self.hold_since >=
+                    min(rule.max_hold_ms, MAX_HOLD_MS)):
+                if not self._release():
+                    return self._halt("drag_release_failed")
+                self._hold_lockout = True
+                self._same_pose_repeat_anchor = timestamp_ms
+                self._reset_motion()
+                return self._result("paused", "hold_safety_limit")
+
+            # During the auto-drag cooldown/rearm/next HoldStart there
+            # must be no pointer injection from the old pose. Movement
+            # resumes only AFTER a fresh successful LEFT DOWN. Initial
+            # prepress cursor positioning retains existing behavior.
+            auto_drag_waiting = (auto_drag and self.hold_button is None
+                                 and (self._hold_lockout or
+                                      self._same_pose_repeat_count > 0))
+            if rule.move_cursor and not auto_drag_waiting:
                 point = _safe_point(hand, self.cursor_landmark)
                 if point is None:
                     return self._pause_release("neutral_none", timestamp_ms)
@@ -868,7 +905,7 @@ class MappedGestureGate(ThreeGestureGate):
                 # G21.2 drag starts are rate-limited independently of
                 # ordinary clicks. A refill must NOT auto-press until
                 # a new neutral/open-palm authorization.
-                if rule.action == "drag" and not self._drag_budget.available(
+                if (rule.action == "drag" or auto_drag) and not self._drag_budget.available(
                         timestamp_ms):
                     self.pose_authorized = False
                     return self._result("paused", "mapped_drag_rate_limit")
@@ -894,7 +931,7 @@ class MappedGestureGate(ThreeGestureGate):
                 self.last_action_ts = timestamp_ms
                 if not self._button_budget.record(timestamp_ms):
                     return self._halt("button_budget_desync")
-                if rule.action == "drag":
+                if rule.action == "drag" or auto_drag:
                     if not self._drag_budget.record(timestamp_ms):
                         return self._halt("drag_budget_desync")
                     self.drags += 1
