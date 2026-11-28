@@ -9,6 +9,7 @@ import ctypes
 import os
 import unittest
 from ctypes import wintypes
+from dataclasses import fields
 
 from satou.control.gesture_preview_themes_g244 import (
     THEMES, PALETTES, MAX_LABEL_CHARS, safe_label, render_preview,
@@ -287,6 +288,9 @@ class G244ThemeTests(unittest.TestCase):
     def test_legacy_theme_default_is_night_city(self):
         self.assertEqual(GestureTuning().preview_theme, "night_city")
         self.assertEqual(PreviewWindow("owned").theme, "night_city")
+        tuning_fields = [item.name for item in fields(GestureTuning)]
+        self.assertEqual(tuning_fields[-1], "preview_theme")
+        self.assertEqual(tuning_fields.index("cursor_landmark"), 16)
 
     def test_legacy_25_args_keep_default_theme(self):
         old = parse_capri_args(new_args())
