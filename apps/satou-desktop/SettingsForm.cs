@@ -1656,10 +1656,10 @@ internal sealed class SettingsForm : Form
             "Mode sarkastis bukan izin menghina. Restart aplikasi setelah menyimpan.", 86));
         string ToneKey() => character.SelectedIndex == 1
             ? "SATOU_DIALOGUE_TONE_CAPRI" : "SATOU_DIALOGUE_TONE_SATOU";
-        var toneModes = new[] { "formal", "normal", "santai", "playful", "sarkastis" };
+        var toneModes = new[] { "formal", "normal", "santai", "tegas", "playful", "sarkastis" };
         var toneLabels = new[] {
             "Sopan / Formal", "Normal / Natural", "Santai / Akrab",
-            "Jahil / Playful", "Sarkastis ringan / Dry humor"
+            "Tegas / Kritis", "Jahil / Playful", "Sarkastis ringan / Dry humor"
         };
         int ToneIndex() => Math.Max(0, Array.IndexOf(toneModes, initialValues[ToneKey()]));
         var toneSelect = MakeChoice(toneLabels, ToneIndex());
