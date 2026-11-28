@@ -1,4 +1,4 @@
-# H39-NE1C — Natural Dialogue, Honest Criticism and Five Conversation Tones
+# H39-NE1C — Natural Dialogue, Honest Criticism and Six Conversation Tones
 
 **Date:** 2026-11-28 WIB. **Branch:** `feature/h39-ne1c-natural-dialogue-tone-critical-feedback`.
 **Base:** `feature/h39-ne1b2-settings-provider-keys-route`. Owner supplied Windows evidence for this base: focused NE1B2 22/22, combined NE1B 61/61, H39 606 total (1 skipped), H21 full deep 5,059 (6 skipped, 0 failures), Gesture G9 offline 1,587/1,587, .NET 10 build successful with old CS0649 warning, avatar smoke 995/995. Screenshot/chat text and startup log were supplied by the owner.
@@ -18,6 +18,7 @@ Actual user dialogue showed repeated "halo" turning into "Apa kabarmu?" loops, "
 | **Sopan / Formal** (`formal`) | Professional, clear, structured without excessive deference |
 | **Normal / Natural** (`normal`, default) | Everyday conversational Indonesian, relaxed and direct |
 | **Santai / Akrab** (`santai`) | Casual conversational voice and light slang |
+| **Tegas / Kritis** (`tegas`) | Direct, reasoned feedback without sarcasm or personal attacks |
 | **Jahil / Playful** (`playful`) | Light friendly teasing; situational humor, not personal attacks |
 | **Sarkastis ringan / Dry humor** (`sarkastis`) | Occasional dry wit, non-derogatory irony; avoid vulnerable, sad or serious situations |
 
