@@ -659,14 +659,25 @@ class Assistant:
             self.memory.log("user", prompt)
             self.memory.log("assistant", answer)
 
-    def _maybe_suggest_memory(self, prompt, *, backend="local"):
+    def _maybe_suggest_memory(self, prompt, *, backend="local", allow_auto=False):
         if (not getattr(self.settings, "companion_enabled", True)
                 or backend == "cloud" or self._no_memory_requested(prompt)
                 or not getattr(self.settings, "memory_suggest_enabled", False)
                 or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
             return
         try:
-            self._memory_suggestions().enqueue(self.settings.character_id, prompt)
+            store = self._memory_suggestions()
+            fresh_id = store.enqueue(self.settings.character_id, prompt)
+            # Only NEW candidates from completed, ordinary local user turns.
+            # Model output, existing queue items, tools and cloud have no path.
+            if (fresh_id is not None and allow_auto
+                    and getattr(self.settings, "memory_safe_auto_approve_enabled", False)
+                    and getattr(self.settings, "companion_auto_capture", False) is False):
+                from satou.memory.safe_auto_approve_h39ne1e7a import (
+                    approve_fresh_explicit_user_fact,
+                )
+                approve_fresh_explicit_user_fact(
+                    store, self.settings.character_id, prompt, fresh_id)
         except (OSError, ValueError, sqlite3.Error):
             if getattr(self.settings, "profile", False):
                 print("[Satou] Memory suggestion unavailable; no memory added.")
@@ -924,6 +935,12 @@ class Assistant:
         if not prompt:
             raise ValueError('Pesan kosong')
         topic_eligible = backend == "chat" and prompt == text.strip()
+        auto_memory_kwargs = (
+            {"allow_auto": True}
+            if (topic_eligible and getattr(
+                self.settings, "memory_safe_auto_approve_enabled", False))
+            else {}
+        )
         private_turn = self._no_memory_requested(prompt)
         self._abort_conversational_on_override(text, prompt, backend)
         # Only ordinary local requests, never explicit !fast / !cloud overrides.
@@ -960,7 +977,7 @@ class Assistant:
                     {'role': 'assistant', 'content': answer},
                 ]
                 self.history = self.history[-24:]
-                self._maybe_suggest_memory(prompt, backend=backend)
+                self._maybe_suggest_memory(prompt, backend=backend, **auto_memory_kwargs)
                 self._persist_turn(prompt, answer, backend=backend,
                                    topic_eligible=topic_eligible)
                 if self.settings.conversation_log and not self._no_memory_requested(prompt):
@@ -1023,7 +1040,7 @@ class Assistant:
             self._game_conversation.commit_question(draft)
         if backend != 'cloud' and not self._no_memory_requested(prompt):
             self._maybe_capture_fact(prompt)
-        self._maybe_suggest_memory(prompt, backend=backend)
+        self._maybe_suggest_memory(prompt, backend=backend, **auto_memory_kwargs)
         self.history += [{'role':'user','content':prompt},{'role':'assistant','content':answer}]
         self.history = self.history[-24:]
         self._persist_turn(prompt, answer, backend=backend,
@@ -1047,6 +1064,12 @@ class Assistant:
         if not prompt:
             raise ValueError("Pesan kosong")
         topic_eligible = backend == "chat" and prompt == text.strip()
+        auto_memory_kwargs = (
+            {"allow_auto": True}
+            if (topic_eligible and getattr(
+                self.settings, "memory_safe_auto_approve_enabled", False))
+            else {}
+        )
         private_turn = self._no_memory_requested(prompt)
         if cancel is not None and cancel.is_set():
             return
@@ -1127,9 +1150,9 @@ class Assistant:
                 if (topic_eligible and getattr(self.settings,
                                                "topic_tracking_enabled", False)):
                     self._save_stream_turn(prompt, quick_answer, backend=backend,
-                                           topic_eligible=True)
+                                           topic_eligible=True, **auto_memory_kwargs)
                 else:
-                    self._save_stream_turn(prompt, quick_answer, backend=backend)
+                    self._save_stream_turn(prompt, quick_answer, backend=backend, **auto_memory_kwargs)
                 return
 
         from satou.voice.response_budget import (
@@ -1255,10 +1278,10 @@ class Assistant:
         if backend == 'cloud':
             self._save_stream_turn(prompt, answer, backend='cloud')
         elif topic_eligible and getattr(self.settings, "topic_tracking_enabled", False):
-            self._save_stream_turn(prompt, answer, topic_eligible=True)
+            self._save_stream_turn(prompt, answer, topic_eligible=True, **auto_memory_kwargs)
         else:
             # Existing call contract for opt-out/default voice behavior.
-            self._save_stream_turn(prompt, answer)
+            self._save_stream_turn(prompt, answer, **auto_memory_kwargs)
         self._initiative_complete(prompt, backend, topic_eligible, initiative_plan)
 
     def reply_with_web(self, question: str, results, *, cancel=None) -> str:
@@ -1389,10 +1412,10 @@ class Assistant:
             self.memory.remember_fact(fact.owner, fact.key, fact.value)
 
     def _save_stream_turn(self, prompt: str, answer: str, *, backend='local',
-                          topic_eligible=False) -> None:
+                          topic_eligible=False, allow_auto=False) -> None:
         if backend != 'cloud' and not self._no_memory_requested(prompt):
             self._maybe_capture_fact(prompt)
-        self._maybe_suggest_memory(prompt, backend=backend)
+        self._maybe_suggest_memory(prompt, backend=backend, allow_auto=allow_auto)
         if not self._no_memory_requested(prompt):
             self.history += [
                 {'role': 'user', 'content': prompt},
