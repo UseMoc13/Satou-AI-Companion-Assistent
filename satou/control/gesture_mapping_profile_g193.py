@@ -35,13 +35,14 @@ ALL_ACTION_IDS = frozenset((
     "scroll_down", "middle_click", "forward", "backward",
     "capri_mic_hold", "keyboard_slot_1", "keyboard_slot_2",
     "keyboard_slot_3", "keyboard_slot_4", "keyboard_slot_5",
+    "capri_status_ping",
 ))
 # Explicit bounded G14 mouse/scroll and G22.1 guarded XBUTTON navigation.
 # Unsupported enabled Mic/keyboard/action rows block START before camera.
 SUPPORTED_RUNTIME_ACTIONS = frozenset((
     "none", "cursor_move", "pause_release", "left_click", "right_click",
     "left_hold", "right_hold", "drag", "scroll_universal", "scroll_up", "scroll_down",
-    "middle_click", "forward", "backward",
+    "middle_click", "forward", "backward", "capri_status_ping",
 ))
 ROW_KEYS = frozenset((
     "PoseId", "ActionId", "Enabled", "TriggerMs", "HoldStartMs",
@@ -118,6 +119,10 @@ def _parse_row(obj) -> PoseRule | None:
             # and NOT scroll_wheel. Unsupported hold must fail before START.
             or (enabled and action == "middle_click"
                 and (not trigger or hold))
+            # G24.1 local-only bridge: never share a pose with a mouse
+            # movement or held mouse button; parent owns the result.
+            or (enabled and action == "capri_status_ping"
+                and (not trigger or hold or move))
             # G22 navigation is one-shot mouse side-button only. Never
             # Hold or move the cursor; unknown foreground is blocked live.
             or (enabled and action in ("forward", "backward")
