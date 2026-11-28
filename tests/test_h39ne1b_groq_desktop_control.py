@@ -222,7 +222,7 @@ class DesktopWiringSourceTests(unittest.TestCase):
 
     def test_voice_and_tools_are_not_automatically_routed_to_groq(self):
         src = (Path(__file__).resolve().parents[1] / "satou/voice/engine.py").read_text()
-        self.assertIn('if (self.settings.character_id == "capri"', src)
+        self.assertIn('if (getattr(self.settings, "character_id", "") == "capri"', src)
         self.assertIn('and (session.active or session.local_only))', src)
         self.assertIn('process_local_only_turn(self.assistant, text)', src)
         self.assertIn('self.assistant.reply_stream(text, cancel=cancel)', src)
