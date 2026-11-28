@@ -250,6 +250,44 @@ class LocalMemoryShadowTests(unittest.TestCase):
         self.assertIn("none", {case[2] for case in CASES})
         self.assertIn("project", {case[2] for case in CASES})
 
+    def test_diagnostics_report_only_synthetic_id_and_reason(self):
+        messages = []
+        provider = FakeLocal()
+        self.assertEqual(main(
+            ["--live-local", "--case", "project-clear", "--diagnostics"],
+            emit=messages.append, provider_factory=lambda _: provider,
+        ), 0)
+        report = "\n".join(messages)
+        self.assertIn("Case project-clear: untrusted_proposal (project)", report)
+        self.assertIn("Reason counts: untrusted_proposal=1", report)
+        self.assertNotIn("Saya sedang", report)
+        self.assertNotIn("Atlas", report)
+
+    def test_diagnostics_classify_provider_failure_without_leaking_error(self):
+        class Offline(FakeLocal):
+            def chat(self, *args, **kwargs):
+                raise RuntimeError("Secret traceback: Atlas API password")
+        messages = []
+        self.assertEqual(main(
+            ["--live-local", "--case", "project-clear", "--diagnostics"],
+            emit=messages.append, provider_factory=lambda _: Offline(),
+        ), 0)
+        report = "\n".join(messages)
+        self.assertIn("Case project-clear: model_unavailable (none)", report)
+        self.assertIn("model_unavailable=1", report)
+        self.assertNotIn("Secret", report)
+        self.assertNotIn("password", report)
+        self.assertNotIn("Atlas", report)
+
+    def test_diagnostics_do_not_override_default_offline_policy(self):
+        messages = []
+        self.assertEqual(main(
+            ["--diagnostics"], emit=messages.append,
+            provider_factory=lambda _: 1 / 0,
+        ), 0)
+        self.assertIn("OFFLINE", "\n".join(messages))
+        self.assertNotIn("Aku suka", "\n".join(messages))
+
     def test_validator_never_connects_to_database(self):
         with patch("sqlite3.connect", side_effect=AssertionError("db touched")), \
              patch("urllib.request.urlopen", side_effect=AssertionError("network")):
