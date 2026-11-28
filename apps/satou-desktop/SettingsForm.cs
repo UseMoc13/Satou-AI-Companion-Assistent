@@ -4518,8 +4518,10 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "RATE LIMIT // Hitungan dan periode tersimpan. " +
             "Perubahan HANYA berlaku setelah Simpan + STOP + Mulai sesi baru. " +
-            "Lihat ACTIVE QUOTA di preview untuk nilai yang benar-benar dipakai.",
-            72));
+            "Rate C/D/S di status adalah BATAS KONFIGURASI, bukan error. " +
+            "Overlay Cooldown hanya dipicu oleh BLOCKED sesungguhnya dari gate. " +
+            "Gate=rearm atau physical_displacement bukan rate limit.",
+            96));
         var smooth = MakeChoice(new[] { "Smooth", "Balanced", "Responsive" },
             current.Smoothing == "smooth" ? 0 :
             current.Smoothing == "responsive" ? 2 : 1);
