@@ -285,6 +285,16 @@ def run_g14(*, control, lease, approved: bool = False,
                                     "native_move_fallback_capable",
                                     False) is True):
                         cursor.allow_restricted_move_fallback = True
+                    # G24.1: only the native, human-approved Capri session
+                    # may create a separate LOCAL UI action observer.
+                    # A synthetic/mocked G14 call can never emit a parent
+                    # action signal or turn mouse input into tool authority.
+                    from satou.control.gesture_capri_action_edge_g241 import (
+                        CapriLocalActionEdge, is_local_action_rule,
+                    )
+                    capri_action_edge = (
+                        CapriLocalActionEdge() if
+                        cross_app_enabled and mapping is not None else None)
                     external_mouse_handoff = False
                     current_foreground = (cursor.foreground_identity()
                         if cross_app_enabled and callable(
@@ -637,9 +647,17 @@ def run_g14(*, control, lease, approved: bool = False,
                             from satou.control.gesture_handoff_gate_g233p import (
                                 allow_gate_pose_during_handoff,
                             )
-                            safe_pause = not allow_gate_pose_during_handoff(
-                                exact_mic_pose, mic_selected=mic_is_selected,
-                                rearm_pending=neutral_rearm_after_handoff)
+                            local_rule = (mapping.for_pose(exact_mic_pose)
+                                          if mapping is not None else None)
+                            local_action_pose = (
+                                capri_action_edge is not None and
+                                is_local_action_rule(local_rule) and
+                                not mic_is_selected)
+                            safe_pause = (
+                                local_action_pose or
+                                not allow_gate_pose_during_handoff(
+                                    exact_mic_pose, mic_selected=mic_is_selected,
+                                    rearm_pending=neutral_rearm_after_handoff))
                             # Physical click may begin during frame inference
                             # after the outer loop's earlier button check.
                             # Never inject or terminate on that frame:
@@ -664,6 +682,24 @@ def run_g14(*, control, lease, approved: bool = False,
                                 0.0, (time.perf_counter() - infer_start) * 1000)
                             state = decision.reason
                             pose_label = decision.pose
+                            # Independent G24 local-action lane never routes
+                            # a pointer, click, keyboard, tool or mic event.
+                            # The mapped mouse gate receives NO HAND on this
+                            # action pose to release and freeze all OS input.
+                            # F12 and physical takeover are checked again.
+                            if capri_action_edge is not None:
+                                local_event = capri_action_edge.observe(
+                                    exact_mic_pose, local_rule, ts,
+                                    consented=(not neutral_rearm_after_handoff
+                                               and not mic_is_selected),
+                                    f12=cursor.f12_pressed(),
+                                    buttons_held=cursor.buttons_pressed(),
+                                    tracking_ok=(hand is not None))
+                                if local_event is not None:
+                                    _require_gesture(control, lease)
+                                    if (stop_requested is None or
+                                            not stop_requested.is_set()):
+                                        print(local_event, flush=True)
                             # G23.3w: one sampled, fixed local policy
                             # decision. ACTIVE does not imply that a pose
                             # is mapped, armed, or accepted by Windows.
