@@ -9,6 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import re
 from time import monotonic
+from threading import RLock
+
+# Owner control and worker completion must not interleave session-history writes.
+_GROQ_SESSION_LOCK = RLock()
 
 from satou.providers.groq_preview_h39 import GroqPreviewError
 
@@ -131,19 +135,20 @@ def start(ai) -> str:
     if not key.startswith("gsk_") or len(key) < 16:
         raise ValueError("GROQ_API_KEY belum tersedia atau formatnya tidak sesuai.")
     active = state(ai)
+    with _GROQ_SESSION_LOCK:
     active.session_epoch += 1
-    active.active = True
-    active.local_only = False
-    active.history.clear()
-    active.cooldown_until = 0.0
-    active.last_failure = ""
-    active.last_social_flags = ()
-    active.personality_variant = "current"
-    active.last_total_tokens = None
-    _clear_session_qa(active)
-    _clear_intent_shadow(active)
-    _clear_public_concept(active)
-    _clear_qwen_grounding_qa(active)
+        active.active = True
+        active.local_only = False
+        active.history.clear()
+        active.cooldown_until = 0.0
+        active.last_failure = ""
+        active.last_social_flags = ()
+        active.personality_variant = "current"
+        active.last_total_tokens = None
+        _clear_session_qa(active)
+        _clear_intent_shadow(active)
+        _clear_public_concept(active)
+        _clear_qwen_grounding_qa(active)
     return "Groq chat aktif untuk teks yang kamu ketik; tidak mengirim memori/layar/file."
 
 
@@ -151,19 +156,20 @@ def stop(ai) -> str:
     current = state(ai)
     # After an opt-in Groq session, turning cloud off means Qwen-only for
     # this process, not silently falling back to legacy gemma3:4b.
+    with _GROQ_SESSION_LOCK:
     current.local_only = current.active or current.local_only
-    current.session_epoch += 1
-    current.active = False
-    current.history.clear()
-    current.cooldown_until = 0.0
-    current.last_failure = ""
-    current.last_social_flags = ()
-    current.personality_variant = "current"
-    current.last_total_tokens = None
-    _clear_session_qa(current)
-    _clear_intent_shadow(current)
-    _clear_public_concept(current)
-    _clear_qwen_grounding_qa(current)
+        current.session_epoch += 1
+        current.active = False
+        current.history.clear()
+        current.cooldown_until = 0.0
+        current.last_failure = ""
+        current.last_social_flags = ()
+        current.personality_variant = "current"
+        current.last_total_tokens = None
+        _clear_session_qa(current)
+        _clear_intent_shadow(current)
+        _clear_public_concept(current)
+        _clear_qwen_grounding_qa(current)
     return ("Groq nonaktif; Qwen3.5 4B lokal aktif untuk sesi ini."
             if current.local_only else "Groq nonaktif; jalur lama tetap aktif.")
 
@@ -171,19 +177,20 @@ def stop(ai) -> str:
 def reset(ai) -> str:
     """Explicitly restore legacy routing; no cloud data survives."""
     current = state(ai)
+    with _GROQ_SESSION_LOCK:
     current.session_epoch += 1
-    current.active = False
-    current.local_only = False
-    current.history.clear()
-    current.cooldown_until = 0.0
-    current.last_failure = ""
-    current.last_social_flags = ()
-    current.personality_variant = "current"
-    current.last_total_tokens = None
-    _clear_session_qa(current)
-    _clear_intent_shadow(current)
-    _clear_public_concept(current)
-    _clear_qwen_grounding_qa(current)
+        current.active = False
+        current.local_only = False
+        current.history.clear()
+        current.cooldown_until = 0.0
+        current.last_failure = ""
+        current.last_social_flags = ()
+        current.personality_variant = "current"
+        current.last_total_tokens = None
+        _clear_session_qa(current)
+        _clear_intent_shadow(current)
+        _clear_public_concept(current)
+        _clear_qwen_grounding_qa(current)
     return "Routing kembali ke konfigurasi lama; riwayat cloud dibersihkan."
 
 
@@ -375,43 +382,44 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         if type(reply) is not str or not reply.strip():
             raise GroqPreviewError("invalid_response")
     except GroqPreviewError as exc:
+        with _GROQ_SESSION_LOCK:
+            if (not current.active or current.session_epoch != epoch
+                    or (cancel is not None and cancel.is_set())):
+                return "", "cancelled"
+            current.last_failure = exc.category
+            # Revocation and cooldown/history updates are serialized.
+            current.history.clear()
+            current.cooldown_until = clock + (
+                60 if exc.category == "rate_limited" else 30
+            )
+        return _local_fallback(ai, text), "qwen-local-" + exc.category
+    # OFF and worker completion serialize all cloud history updates.
+    # A request already sent cannot be revoked from Groq.
+    with _GROQ_SESSION_LOCK:
         if (not current.active or current.session_epoch != epoch
                 or (cancel is not None and cancel.is_set())):
             return "", "cancelled"
-        current.last_failure = exc.category
-        # Mark cooldown and discard remote-only context to avoid stale
-        # continuity and accidental re-upload of local fallback answers.
-        current.history.clear()
-        current.cooldown_until = clock + (
-            60 if exc.category == "rate_limited" else 30
+        from satou.evaluation.groq_conversation_quality_h39 import audit_social_turn
+        current.last_social_flags = audit_social_turn(
+            text, reply, character_id=getattr(ai.settings, "character_id", ""),
         )
-        return _local_fallback(ai, text), "qwen-local-" + exc.category
-    # An OFF/character-switch or ESC during HTTP cannot unsend a request
-    # already sent, but must never resurrect its cloud history or display it.
-    if (not current.active or current.session_epoch != epoch
-            or (cancel is not None and cancel.is_set())):
-        return "", "cancelled"
-    from satou.evaluation.groq_conversation_quality_h39 import audit_social_turn
-    current.last_social_flags = audit_social_turn(
-        text, reply, character_id=getattr(ai.settings, "character_id", ""),
-    )
-    current.qa_reviewed_turns += 1
-    for flag in current.last_social_flags:
-        current.qa_flag_counts[flag] = current.qa_flag_counts.get(flag, 0) + 1
-    current.history.extend([{"role": "user", "content": text},
-                            {"role": "assistant", "content": reply[:550]}])
-    from satou.core.groq_personality_ab_h39 import history_message_cap
-    current.history = current.history[-history_message_cap(
-        current.personality_variant
-    ):]
-    token_value = result.get("total_tokens")
-    current.last_total_tokens = (
-        token_value if type(token_value) is int and token_value >= 0 else None
-    )
-    if current.last_total_tokens is not None:
-        current.qa_known_token_turns += 1
-        current.qa_token_sum += current.last_total_tokens
-    current.last_failure = ""
+        current.qa_reviewed_turns += 1
+        for flag in current.last_social_flags:
+            current.qa_flag_counts[flag] = current.qa_flag_counts.get(flag, 0) + 1
+        current.history.extend([{"role": "user", "content": text},
+                                {"role": "assistant", "content": reply[:550]}])
+        from satou.core.groq_personality_ab_h39 import history_message_cap
+        current.history = current.history[-history_message_cap(
+            current.personality_variant
+        ):]
+        token_value = result.get("total_tokens")
+        current.last_total_tokens = (
+            token_value if type(token_value) is int and token_value >= 0 else None
+        )
+        if current.last_total_tokens is not None:
+            current.qa_known_token_turns += 1
+            current.qa_token_sum += current.last_total_tokens
+        current.last_failure = ""
     return reply, "groq"
 
 
