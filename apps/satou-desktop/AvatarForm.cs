@@ -4171,6 +4171,7 @@ public sealed class AvatarForm : Form
                 managedPack == null ? null : RequestFacts,
                 managedPack == null ? null : RequestSuggestions,
                 managedPack == null ? null : RequestPerception,
+                managedPack == null ? null : RequestCorrection,
                 () => gesturePreferences,
                 value => {
                     if (!CapriGesturePreferences.Save(FindProjectRoot(), value))
@@ -4386,6 +4387,7 @@ public sealed class AvatarForm : Form
     private string? RequestMemory(Dictionary<string, object> payload) => RequestProfile("memory", payload);
 
     private string? RequestLibrary(Dictionary<string, object> payload) => RequestProfile("library", payload);
+    private string? RequestCorrection(Dictionary<string, object> payload) => RequestProfile("correction", payload);
 
     private string? RequestFacts(Dictionary<string, object> payload) => RequestProfile("facts", payload);
 
@@ -4400,7 +4402,7 @@ public sealed class AvatarForm : Form
         var id = kind + "-" + Guid.NewGuid().ToString("N");
         if (!WriteGuiPacket(JsonSerializer.Serialize(new {
             version = 1, type = kind + ".request", request_id = id, payload
-        }), kind is "library" or "suggestions" ? 4096 : 2048)) return null;
+        }), kind is "library" or "suggestions" or "correction" ? 4096 : 2048)) return null;
         pendingStudioRequest = id;
         return id;
     }
@@ -4915,6 +4917,8 @@ public sealed class AvatarForm : Form
                        line.StartsWith("{\"version\":1,\"type\":\"facts.result\",",
                           StringComparison.Ordinal) ||
                        line.StartsWith("{\"version\":1,\"type\":\"suggestions.result\",",
+                          StringComparison.Ordinal) ||
+                       line.StartsWith("{\"version\":1,\"type\":\"correction.result\",",
                           StringComparison.Ordinal)))) continue;
                 if (!VisualVoicePacketGuard.TryParse(line, out var parsed))
                 {
@@ -4976,7 +4980,7 @@ public sealed class AvatarForm : Form
                         }));
                     continue;
                 }
-                if (packetType is "studio.result" or "persona.result" or "memory.result" or "library.result" or "facts.result" or "suggestions.result" or "perception.result")
+                if (packetType is "studio.result" or "persona.result" or "memory.result" or "library.result" or "facts.result" or "suggestions.result" or "perception.result" or "correction.result")
                 {
                     if (!root.TryGetProperty("request_id", out var studioId) ||
                         studioId.ValueKind != JsonValueKind.String) continue;
@@ -4988,6 +4992,7 @@ public sealed class AvatarForm : Form
                             pendingStudioRequest = null;
                             if (packetType == "facts.result") settingsPanel?.ApplyFactsResult(ident, result);
                             else if (packetType == "library.result") settingsPanel?.ApplyLibraryResult(ident, result);
+                            else if (packetType == "correction.result") settingsPanel?.ApplyCorrectionResult(ident, result);
                             else if (packetType == "suggestions.result") settingsPanel?.ApplySuggestionsResult(ident, result);
                             else if (packetType == "perception.result") settingsPanel?.ApplyPerceptionResult(ident, result);
                             else if (packetType == "memory.result") settingsPanel?.ApplyMemoryResult(ident, result);
