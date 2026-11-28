@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: feature/h39-ne1e7e-classifier-python-subject-shadow
 Base: feature/h39-ne1e7d-semantic-review-gate-shadow
-Status: CODE COMMITTED; WINDOWS QA / LIVE LOCAL MODEL QUALITY PENDING
+Status: OWNER WINDOWS QA ACCEPTED; 25/25 ORIGINAL SYNTHETIC POSITIVES LIVE LOCAL; GENERALIZATION PENDING IN 7F
 
 ## 7D owner QA accepted (Pasted text(20261128-180420).txt)
 
@@ -16,6 +16,15 @@ Status: CODE COMMITTED; WINDOWS QA / LIVE LOCAL MODEL QUALITY PENDING
 - 7D complex_pos: 5/11 strict correct, 2 wrong subjects, 4 unsupported subjects. 7D gate does not change Qwen's source extraction on eligible complex positives.
 - 7D offline 60 synthetic challenge: 25 eligible positives, 17 held negatives, 18 preflight-blocked negatives. Model calls occur only with explicit --live-local.
 - NOTE: this log did NOT include a live model run for simple_pos (14 cases). Do not infer its result.
+
+## Accepted 7E Windows results (Pasted text(20261128-181527).txt)
+
+- Focused V3: **32/32 OK**; 7D regression: **30/30 OK**.
+- H39 tests **996 OK (1 skipped)**; full Python **5,449 OK (6 skipped)**.
+- Desktop .NET build succeeded; inherited CS0649 warning.
+- LIVE LOCAL Qwen V3 strict_correct: **11/11** complex positive + **14/14** simple positive, totaling **25/25** original positive synthetic fixtures.
+- Review gate held **17/17** original ambiguous negatives before model calls, and 18 original preflight negatives were blocked earlier; these results do NOT measure Qwen's ability to reject ambiguous otherwise-eligible assertions.
+- Because the Python template already selects both class and subject, V3's perfect original score does not establish that model inference is necessary. H39-NE1E.7F adds 66 new examples and direct Python-only vs V3 Hybrid comparisons, with deliberately exposed semantic traps. See docs/H39_NE1E7F_GENERALIZATION_NECESSITY_AUDIT_20261129.md.
 
 ## Problem and 7E approach
 
