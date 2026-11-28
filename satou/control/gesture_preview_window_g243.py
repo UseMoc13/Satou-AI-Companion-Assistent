@@ -191,8 +191,24 @@ class _Win32WindowGuard:
                 return False
             # Do not interpret 'no access to Capri windows' as permission
             # for TopMost. An unknown parent geometry cannot be bypassed.
-            placement = layout_candidates(
-                area, size, preferred, occupied=parents or ())
+            placement = None
+            if self._last_xy is not None and parents is not None:
+                # Respect the user's live preview dragging/position:
+                # do not pull it back to the initial preferred corner
+                # every 1.5s. Only relocate when it overlaps Capri.
+                current = wintypes.RECT()
+                if self.api.GetWindowRect(hwnd, ctypes.byref(current)):
+                    current_rect = (
+                        current.left, current.top,
+                        current.right, current.bottom)
+                    if (current.right > current.left and
+                            current.bottom > current.top and
+                            not any(intersects(current_rect, p)
+                                    for p in parents)):
+                        placement = (current.left, current.top, True)
+            if placement is None:
+                placement = layout_candidates(
+                    area, size, preferred, occupied=parents or ())
             if placement is None:
                 return False
             x, y, no_overlap = placement
