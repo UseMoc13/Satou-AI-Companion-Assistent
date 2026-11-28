@@ -27,6 +27,11 @@ internal sealed record CapriGesturePoseMapping(
     // deserialized, without changing or resetting any saved pose/action.
     public bool TriggerEnabled { get; init; } = true;
     public bool HoldEnabled { get; init; } = false;
+    // G24.6: optional, per-pose, one-session frozen repeat permission.
+    // Missing legacy JSON always defaults OFF, never grants repeats.
+    public bool AutoRearmEnabled { get; init; } = false;
+    public int AutoRearmDelayMs { get; init; } = 800;
+    public int AutoRearmMaxRepeats { get; init; } = 2;
 
     internal bool Valid =>
         PoseId != null && ActionId != null &&
@@ -39,6 +44,14 @@ internal sealed record CapriGesturePoseMapping(
         MaxHoldMs is >= 500 and <= 15000 &&
         CooldownMs is >= 20 and <= 2000 &&
         RepeatMs is >= 150 and <= 2000 &&
+        AutoRearmDelayMs is >= 300 and <= 5000 &&
+        AutoRearmMaxRepeats is >= 1 and <= 5 &&
+        (!AutoRearmEnabled ||
+            (Enabled && !MoveCursor &&
+             ((ActionId is ("left_hold" or "right_hold") &&
+               HoldEnabled && !TriggerEnabled) ||
+              (ActionId is ("left_click" or "right_click") &&
+               TriggerEnabled && !HoldEnabled)))) &&
         // An enabled draft must have at least one mode selected. When
         // disabled, both can be unchecked while the user is editing.
         (!Enabled || TriggerEnabled || HoldEnabled) &&
