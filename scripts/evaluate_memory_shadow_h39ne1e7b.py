@@ -51,7 +51,8 @@ EXPECTED_SUBJECTS = {
 
 def subject_audit(selected, rows):
     """Accuracy of specific names in the six synthetic positive examples."""
-    counts = {"subject_correct": 0, "subject_wrong": 0, "subject_missing": 0}
+    counts = {"subject_correct": 0, "subject_wrong": 0, "subject_missing": 0,
+              "strict_correct": 0}
     for (ident, _, expected), (_, verdict) in zip(selected, rows):
         if expected == "none":
             continue
@@ -59,6 +60,8 @@ def subject_audit(selected, rows):
             counts["subject_missing"] += 1
         elif verdict.subject.casefold() == EXPECTED_SUBJECTS[ident].casefold():
             counts["subject_correct"] += 1
+            if verdict.kind == expected:
+                counts["strict_correct"] += 1
         else:
             counts["subject_wrong"] += 1
     return counts
@@ -115,8 +118,8 @@ def main(argv=None, *, emit=print, provider_factory=None):
     if not args.live_local:
         # Offline is a validator demo, NOT measured model accuracy.
         rows = []
-        for _, utterance, expected in selected:
-            subject = EXPECTED_SUBJECTS.get(_, "")
+        for case_id, utterance, expected in selected:
+            subject = EXPECTED_SUBJECTS.get(case_id, "")
             # The input remains the fixed fixture; no model is called here.
             payload = ({"kind": expected, "subject": subject}
                        if args.protocol == "v2"
