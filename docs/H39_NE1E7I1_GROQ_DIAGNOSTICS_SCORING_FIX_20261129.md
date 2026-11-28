@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: `feature/h39-ne1e7i1-groq-diagnostics-scoring-fix`
 Base: `feature/h39-ne1e7i-groq-memory-shadow`
-Status: CODE + TARGETED REGRESSION TESTS COMMITTED; OWNER WINDOWS TESTS PENDING
+Status: OWNER WINDOWS FOCUSED QA ACCEPTED (23/23); LIVE GROQ STILL UNVERIFIED
 
 ## Owner-observed regression, not a Groq model result
 
@@ -30,6 +30,13 @@ The owner's PowerShell output on 7I reported:
 - Any provider error stops the whole live batch immediately: no repeated 401/403/429 or unsupported request.
 - `provider_invocations` counts attempts to call the provider adapter, **not necessarily completed network requests** (e.g., missing key short-circuits locally).
 - Six targeted regression tests added (now **23** 7I tests total). The owner must confirm the results in Windows.
+
+## H39-NE1E.7I.1 Windows QA follow-up (owner output)
+
+- 23 of 23 focused tests pass on Windows.
+- 60-case Python offline baseline unchanged; `CLOUD_CALLS=0`.
+- `GROQ_API_KEY_PRESENT=False` in the standalone terminal process.
+- This means actual Groq semantic accuracy remains unmeasured. Project settings loads `.env` but the standalone benchmark did not; see H39-NE1E.7I.2 `docs/H39_NE1E7I2_GROQ_ENV_KEY_BOOTSTRAP_20261129.md` for the isolated, explicit-consent loading fix.
 
 ## Commands
 
