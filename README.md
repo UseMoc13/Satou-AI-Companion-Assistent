@@ -5,6 +5,12 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## H39-D1 — Optional Capri local initiative SHADOW preflight
+
+The post-G25 roadmap now starts H39-D1 on branch `feature/h39-d1-companion-initiative-shadow-gate` (preserving G25 QA-accepted commit). Pure Python `satou/core/proactive_gate_h39d1.py` evaluates only an opt-in local Capri Companion candidate with voice-idle, fullscreen, pending-approval, active gesture, 10-minute idle, 8-hour cooldown, 1/day and quiet-hours fail-closed guards. **It is not wired to the runtime and cannot proactively send anything.** 18 isolated offline tests PASS; owner Windows regression/build/smoke are pending. Documentation: [H39-D1 Shadow Gate](docs/H39_D1_PROACTIVE_SHADOW_GATE_20261128.md). H39-D2 will require additional user approval before any real proactive UI delivery.
+
+---
+
 ## Current G25 status — QA accepted, release decision pending (2026-11-28)
 
 Owner's native Windows checkpoint at commit `2a4986b653ae3f6cef9345154929cf5dbe5d7f7a` passed **all 15 automated stages**, including G25 contract **15/15**, gesture G9 **1587/1587**, .NET build and desktop smoke **989 checks / 0 failures**. Owner also explicitly marked **manual cases M01–M12 all PASS (12/12)**, covering real-device consent, emergency stop, cursor Hold/release, Auto Rearm, preview, Mic/keyboard and recovery. **C16-G25 QA ACCEPTED**; no merge, tag or formal stable release has been authorized. The offline checkpoint's `PASS_PENDING_MANUAL` is its original at-run snapshot, not a contradiction: manual acceptance was reported later and documented separately in [G25 final acceptance](docs/C16-G25-final-qa-stable-checkpoint.md).
