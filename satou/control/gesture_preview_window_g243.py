@@ -229,10 +229,11 @@ class PreviewWindow:
         self.topmost = topmost
         self.guard = _Win32WindowGuard(title, parent_pid)
         self.created = False
+        self.failed = False
         self._last_guard = None
 
     def prepare(self, cv2) -> bool:
-        if self.mode == "off" or self.created:
+        if self.mode == "off" or self.created or self.failed:
             return self.created
         # Hidden preview HWND stays allocated to compare with OFF mode,
         # but no imshow, overlay painting, image scaling or event pump
@@ -240,6 +241,7 @@ class PreviewWindow:
         try:
             if not hasattr(cv2, "namedWindow"):
                 if self.mode == "hidden":
+                    self.failed = True
                     return False
                 self.created = True  # legacy fake HighGUI test doubles
                 return True
@@ -250,6 +252,7 @@ class PreviewWindow:
                 if not self.guard.hide():
                     if hasattr(cv2, "destroyWindow"):
                         cv2.destroyWindow(self.title)
+                    self.failed = True
                     return False
             self.created = True
             return True
@@ -258,6 +261,7 @@ class PreviewWindow:
                 cv2.destroyWindow(self.title)
             except Exception:
                 pass
+            self.failed = True
             return False
 
     def ensure_layout(self, now_ms) -> None:
