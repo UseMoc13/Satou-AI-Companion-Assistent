@@ -5808,6 +5808,48 @@ try
         "[C16-G23Z] cause=gate_handoff clip=full count=1000000") == null,
         "G23.3z rejects oversized handoff counters");
 
+    // G24.1 local ping is an opt-in mapping action with no Win32
+    // cursor/keyboard, mic or arbitrary parent command. Protocol strict.
+    Verify(CapriGestureProcess.IsLocalGesturePing(
+               "[C16-G24] action=capri_status_ping"),
+        "G24.1 exact local Capri ping is accepted");
+    Verify(!CapriGestureProcess.IsLocalGesturePing(
+               "[C16-G24] action=capri_status_ping extra=cmd") &&
+           !CapriGestureProcess.IsLocalGesturePing(
+               "[C16-G24] action=capri_open_chat") &&
+           !CapriGestureProcess.IsLocalGesturePing(null),
+        "G24.1 arbitrary child stdout cannot become Capri action");
+    Verify(CapriGestureMappingPreferences.ActionIds.Contains(
+               "capri_status_ping", StringComparer.Ordinal) &&
+           CapriGestureMappingPreferences.RuntimeActionIds.Contains(
+               "capri_status_ping", StringComparer.Ordinal),
+        "G24.1 local ping appears in saved mapping and runtime allowlist");
+    var g241Local = new CapriGesturePoseMapping(
+        "shaka", "capri_status_ping", Enabled: true);
+    Verify(g241Local.Valid &&
+           (g241Local with { HoldEnabled = true }).Valid == false &&
+           (g241Local with { MoveCursor = true }).Valid == false &&
+           (g241Local with { TriggerEnabled = false }).Valid == false,
+        "G24.1 local ping forbids held pose, pointer motion or hidden trigger");
+    Verify(CapriGestureMappingPreferences.Default.Poses.All(
+               x => x.ActionId != "capri_status_ping"),
+        "G24.1 local ping is OFF by default and requires explicit mapping");
+    var g241ValidMapped = CapriGestureMappingPreferences.Default with {
+        Poses = CapriGestureMappingPreferences.Default.Poses
+            .Select(p => p.PoseId == "shaka"
+                ? p with { ActionId = "capri_status_ping", Enabled = true,
+                           TriggerEnabled = true, HoldEnabled = false,
+                           MoveCursor = false }
+                : p).ToList()
+    };
+    Verify(g241ValidMapped.RuntimeSupported &&
+           !(g241ValidMapped with {
+               Poses = g241ValidMapped.Poses
+                   .Select(p => p.PoseId == "shaka"
+                       ? p with { HoldEnabled = true } : p).ToList()
+           }).RuntimeSupported,
+        "G24.1 runtime requires approved one-shot no-mouse mapping");
+
     // C16-G15.1: do not confuse visual asset packs with managed voice
     // identity. Preview Capri must use the existing Night City Chat/All Chat.
     Verify(CapriPreviewIdentityPolicy.CharacterForPack("capri-desktop") == "Capri" &&
