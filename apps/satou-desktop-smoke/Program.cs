@@ -5063,7 +5063,7 @@ try
             ? p with { ActionId = "capri_mic_hold" } : p).ToList()
     };
     Verify(!navKeyboardG221.RuntimeSupported && !navMicG221.RuntimeSupported,
-        "G22.1 keyboard and mic still cannot start through navigation mapping");
+        "G24.2 unconfigured keyboard and unconsented Mic cannot start via navigation mapping");
     string navRootG221 = Path.Combine(root, "g221-forward-profile");
     Verify(CapriGestureMappingPreferences.Save(navRootG221, navForwardG221) &&
            CapriGestureMappingPreferences.TryLoad(
@@ -5464,7 +5464,7 @@ try
             ? p with { ActionId = "keyboard_slot_1", Enabled = true } : p)
     };
     Verify(!keyboardMapping.RuntimeSupported,
-        "G19.3a keyboard slots remain blocked even after mapping opt-in");
+        "G24.2 unconfigured enabled keyboard slot still blocks mapped session");
     var snapshotJson = System.Text.Json.JsonSerializer.Serialize(optedMapping);
     var snapshotText = Convert.ToBase64String(
         System.Text.Encoding.UTF8.GetBytes(snapshotJson));
