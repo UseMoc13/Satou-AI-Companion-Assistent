@@ -101,6 +101,36 @@ class GestureWindowsCursor(FingerWindowsCursor):
         except (OSError, TypeError, ValueError, AttributeError):
             return False
 
+    def clip_state(self) -> str:
+        """Read-only OS cursor confinement relative to the virtual desktop.
+
+        Never modifies ClipCursor; no HWND, screen geometry or coordinates
+        leave the native camera process. Query errors are 'unknown'.
+        """
+        try:
+            api = self._api
+            api.GetClipCursor.argtypes = [ctypes.POINTER(wintypes.RECT)]
+            api.GetClipCursor.restype = wintypes.BOOL
+            rect = wintypes.RECT()
+            if not api.GetClipCursor(ctypes.byref(rect)):
+                return "unknown"
+            # SM_XVIRTUALSCREEN/YVIRTUALSCREEN/CXVIRTUALSCREEN/CYVIRTUALSCREEN
+            left = int(api.GetSystemMetrics(76))
+            top = int(api.GetSystemMetrics(77))
+            width = int(api.GetSystemMetrics(78))
+            height = int(api.GetSystemMetrics(79))
+            if width <= 0 or height <= 0:
+                return "unknown"
+            # The cursor can be clipped even if SetCursorPos reports success.
+            # This says nothing about whether an app accepts click events.
+            is_free = (rect.left <= left and rect.top <= top and
+                       rect.right >= left + width and
+                       rect.bottom >= top + height)
+            return "free" if is_free else "limited"
+        except (OSError, TypeError, ValueError, AttributeError,
+                OverflowError):
+            return "unknown"
+
     def foreground_identity(self):
         """Read-only foreground handle, never a title/process identity or grant.
 
