@@ -74,6 +74,7 @@
     <Compile Include="../satou-desktop/VisualVoicePacketGuard.cs" Link="VisualVoicePacketGuard.cs" />
     <Compile Include="../satou-desktop/CapriGestureDeadzonePreview.cs" Link="CapriGestureDeadzonePreview.cs" />
     <Compile Include="../satou-desktop/CapriGestureProcess.cs" Link="CapriGestureProcess.cs" />
+    <Compile Include="../satou-desktop/CapriGestureCursorFeedback.cs" Link="CapriGestureCursorFeedback.cs" />
     <Compile Include="../satou-desktop/CapriGestureAuditPolicy.cs" Link="CapriGestureAuditPolicy.cs" />
     <Compile Include="../satou-desktop/CapriGestureStartupPolicy.cs" Link="CapriGestureStartupPolicy.cs" />
     <Compile Include="../satou-desktop/CapriGestureStartupDoctor.cs" Link="CapriGestureStartupDoctor.cs" />
