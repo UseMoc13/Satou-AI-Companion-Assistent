@@ -111,9 +111,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\g24_3_windows_acceptance.ps1
 ```
 
 Expected, **NOT YET verified on the owner's Windows PC**:
-- New `test_c16_g243_preview_window.py` **41/41** (fake OpenCV/Win32)
+- New `test_c16_g243_preview_window.py` **43/43** (fake OpenCV/Win32)
 - G24.2 Keyboard Slot **36/36** preserved
-- Full G9 offline regression **1363/1363**
+- Full G9 offline regression **1365/1365**
 - Voice bridge **9/9**
 - `.NET Satou.Desktop` build: PASS (old CS0649 warning permitted)
 - Avatar desktop smoke **930/930** (+10 C# preview settings assertions)
