@@ -76,14 +76,17 @@ def _name_spans(text: str) -> set[str]:
     """Extract a small set of explicit proper-name labels, not raw nouns."""
     spans = set()
     for match in _PROPER_SPAN.finditer(text):
-        tokens = match.group().split()
-        while tokens and tokens[0].casefold() in _IGNORE_NAME_WORDS:
-            tokens.pop(0)
-        while tokens and tokens[-1].casefold() in _IGNORE_NAME_WORDS:
-            tokens.pop()
-        if (tokens and all(t.casefold() not in _IGNORE_NAME_WORDS for t in tokens)
-                and any(len(t) > 3 for t in tokens)):
-            spans.add(" ".join(tokens).casefold())
+        # Titles can be adjacent to the memory body. Split at generic
+        # words (e.g. "Aurora Proyek Aurora") instead of swallowing a
+        # legitimate entity inside one long regex match.
+        segment: list[str] = []
+        for token in match.group().split() + [""]:
+            if token and token.casefold() not in _IGNORE_NAME_WORDS:
+                segment.append(token)
+                continue
+            if segment and any(len(t) > 3 for t in segment):
+                spans.add(" ".join(segment).casefold())
+            segment = []
     return spans
 
 
@@ -109,7 +112,6 @@ def _shared_named_subject(first: _Evidence, second: _Evidence) -> bool:
 def _status(value: str, category: str) -> str | None:
     """Return current-scope polarity or abstain; no time inference."""
     past = bool(_PAST.search(value))
-    now = bool(_NOW.search(value))
     # Both a past reference and a present reference, or an unqualified
     # past statement, require temporal reasoning outside this detector.
     if past:
