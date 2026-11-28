@@ -1,3 +1,11 @@
+## G25 — Windows QA AND native manual acceptance PASS (2026-11-28 WIB)
+
+**LATEST VERIFIED OWNER EVIDENCE:** On `feature/c16-g25-final-qa-stable-checkpoint` at commit `2a4986b653ae3f6cef9345154929cf5dbe5d7f7a`, Windows checkpoint evidence `benchmarks/g25-checkpoints/20261128T093558Z-8a97a76884` has **15/15 automated stages PASS**: G25 contract **15/15**, 10 focused suites, Python syntax, G9 **1587/1587**, .NET build, avatar smoke **989 checks / failures=0**. Owner separately reported **all M01–M12 real-device manual cases PASS**, including consent/F12, Hold-first cursor, Auto Rearm, Rate/Cooldown, handoff, preview, Mic/slots, persistence, soak and recovery. **G25 QA ACCEPTED; release decision PENDING.** Do not merge/tag or call the branch formally released without explicit owner release authorization.
+
+Historical entries below describe the *earlier* failed contract fixture and pre-retest pending status; they are superseded by this dated acceptance for this tested commit. Offline `summary.json` remains immutable at `PASS_PENDING_MANUAL` by design (manual validation occurred later and is separately attested). Preserve private/untracked evidence.
+
+---
+
 ## G25 — Checkpoint contract mock repair (2026-11-28 WIB)
 
 **Owner's first Windows run:** checkout G25 succeeded; Python syntax **PASS**; `g25_contract` **FAIL**; no focused gesture, G9, .NET build, or smoke stages reached. Evidence preserved locally at `benchmarks/g25-checkpoints/20261128T093110Z-821aa4d77d` (not uploaded). `-DryRun` was only a plan preview.
