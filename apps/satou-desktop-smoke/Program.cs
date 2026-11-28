@@ -5782,17 +5782,19 @@ try
            !(g246Horns with { AutoRearmMaxRepeats = 0 }).Valid &&
            !(g246Horns with { AutoRearmMaxRepeats = 6 }).Valid,
         "G24.6 auto repeat ceiling strictly limited to 1-5 extra actions");
-    Verify(!CapriGesturePoseMapping.CanAutoRearm(
+    Verify(CapriGesturePoseMapping.CanAutoRearm(
                "left_hold", true, true, false, true) &&
            CapriGesturePoseMapping.CanAutoRearm(
                "left_hold", true, false, false, true) &&
+           !CapriGesturePoseMapping.CanAutoRearm(
+               "right_hold", true, true, false, true) &&
            CapriGesturePoseMapping.CanAutoRearm(
                "right_hold", true, false, false, true) &&
            !CapriGesturePoseMapping.CanAutoRearm(
                "left_hold", true, false, true, true) &&
            !CapriGesturePoseMapping.CanAutoRearm(
                "drag", true, true, false, true),
-        "G24.6a screenshot: Left Hold + Move cursor ON disables Auto Rearm; OFF enables it");
+        "G24.6b explicit left Hold + cursor ON enables auto drag only with Hold-only; right drag blocked");
     Verify(!(g246Horns with { TriggerEnabled = true }).Valid &&
            !(g246Horns with { HoldEnabled = false }).Valid &&
            !(g246Horns with { MoveCursor = true }).Valid &&
@@ -5871,6 +5873,51 @@ try
            !CapriGestureMappingPreferences.Load(g246Root)
                .Poses.Find(p => p.PoseId == "horns")!.AutoRearmEnabled,
         "G24.6 OFF persists without deleting Horns Hold action");
+
+    // G24.6b: no native device used. Saved Auto Rearm Left Hold +
+    // MoveCursor ON must be validated, round-trip exactly, and remain OFF
+    // when the owner switches the opt-in back off.
+    var g246bAutoDrag = g246Optin with {
+        Poses = g246Optin.Poses.Select(p => p.PoseId == "horns"
+            ? p with { ActionId = "left_hold", MoveCursor = true,
+                       TriggerEnabled = false, HoldEnabled = true,
+                       AutoRearmEnabled = true, AutoRearmDelayMs = 850,
+                       AutoRearmMaxRepeats = 2 } : p).ToList()
+    };
+    Verify(g246bAutoDrag.Valid && g246bAutoDrag.RuntimeSupported &&
+           g246bAutoDrag.Poses.Find(p => p.PoseId == "horns") is {
+               ActionId: "left_hold", MoveCursor: true,
+               AutoRearmEnabled: true, TriggerEnabled: false,
+               HoldEnabled: true },
+        "G24.6b left Hold with Move cursor ON explicitly qualifies for auto drag");
+    Verify(CapriGestureMappingPreferences.Save(g246Root, g246bAutoDrag) &&
+           CapriGestureMappingPreferences.TryLoad(
+               g246Root, out var g246bLoaded) &&
+           g246bLoaded.RuntimeSupported &&
+           g246bLoaded.Poses.Find(p => p.PoseId == "horns") is {
+               ActionId: "left_hold", MoveCursor: true,
+               AutoRearmEnabled: true, AutoRearmDelayMs: 850,
+               AutoRearmMaxRepeats: 2 },
+        "G24.6b auto-drag opt-in persists across local mapping reload");
+    Verify(!(g246bAutoDrag.Poses.Find(p => p.PoseId == "horns")! with {
+               ActionId = "right_hold"
+           }).Valid &&
+           !(g246bAutoDrag.Poses.Find(p => p.PoseId == "horns")! with {
+               ActionId = "drag"
+           }).Valid &&
+           !(g246bAutoDrag.Poses.Find(p => p.PoseId == "horns")! with {
+               TriggerEnabled = true
+           }).Valid,
+        "G24.6b right held movement, bare drag and Trigger+Hold still forbidden");
+    var g246bOff = g246bAutoDrag with {
+        Poses = g246bAutoDrag.Poses.Select(p => p.PoseId == "horns"
+            ? p with { AutoRearmEnabled = false } : p).ToList()
+    };
+    Verify(CapriGestureMappingPreferences.Save(g246Root, g246bOff) &&
+           CapriGestureMappingPreferences.Load(g246Root)
+               .Poses.Find(p => p.PoseId == "horns") is {
+                   MoveCursor: true, AutoRearmEnabled: false },
+        "G24.6b OFF restores ordinary Hold + pointer movement without repeats");
 
     // G21.2: Drag kiri is a bounded existing LEFT-DOWN/move/LEFT-UP
     // operation, never a click Trigger, keyboard, Mic or app navigation.
