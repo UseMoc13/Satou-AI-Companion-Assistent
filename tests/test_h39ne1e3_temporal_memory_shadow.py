@@ -60,6 +60,57 @@ class TemporalShadowQualityTests(unittest.TestCase):
         self.assertIn("aurora", _name_spans("Aurora Proyek Aurora"))
         self.assertNotIn("proyek", _name_spans("Aurora Proyek Aurora"))
 
+    def test_regression_h06_orion_east_and_orion_west_not_same_project(self):
+        # Windows QA exposed this *real* v2 false positive (H06).
+        # The previous bounded uppercase regex truncated a repeated title,
+        # fabricating a shared "Orion" anchor.
+        case = next(c for c in HOLDOUT_CASES if c.case_id == "H06")
+        self.assertEqual(
+            inspect_local_memory_v2(case.question, list(case.snippets)).possible_conflicts,
+            0,
+        )
+        self.assertEqual(_name_spans("Orion West Proyek Orion West"), {"orion west"})
+        self.assertEqual(_name_spans("Proyek Orion East masih aktif"), {"orion east"})
+
+    def test_same_prefix_different_multiword_entities_abstain(self):
+        project_pairs = (
+            ("Orion East", "Orion West"),
+            ("Atlas Beta", "Atlas Gamma"),
+            ("Nebula One", "Nebula Two"),
+        )
+        for first, second in project_pairs:
+            for left, right in ((first, second), (second, first)):
+                with self.subTest(left=left, right=right):
+                    notes = [
+                        f"user.project: Proyek {left} masih aktif.",
+                        'managed.pengguna.project: {"judul":"' + right
+                        + '","isi":"Proyek ' + right + ' sudah selesai."}',
+                    ]
+                    self.assertEqual(
+                        inspect_local_memory_v2("Status proyek?", notes).possible_conflicts,
+                        0,
+                    )
+
+    def test_matching_whole_multiword_entity_remains_detectable(self):
+        notes = [
+            "user.project: Proyek Orion East masih aktif.",
+            'managed.pengguna.project: {"judul":"Orion East","isi":"Proyek Orion East sudah selesai."}',
+        ]
+        self.assertEqual(
+            inspect_local_memory_v2("Status Orion East?", notes).possible_conflicts,
+            1,
+        )
+
+    def test_lowercase_legacy_name_still_matches_curated_title(self):
+        notes = [
+            "user.project: proyek orion east masih aktif.",
+            'managed.pengguna.project: {"judul":"Orion East","isi":"Proyek Orion East sudah selesai."}',
+        ]
+        self.assertEqual(
+            inspect_local_memory_v2("Status proyek orion east?", notes).possible_conflicts,
+            1,
+        )
+
     def test_different_project_phases_and_historical_records_abstain(self):
         entries = [
             "user.project: Dulu Proyek Aurora masih berjalan.",
