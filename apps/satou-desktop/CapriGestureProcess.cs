@@ -355,7 +355,8 @@ internal sealed class CapriGestureProcess
                 // parameters; mapping suffix remains last.
                 psi.ArgumentList.Add(preferences.SessionMinutes.ToString(
                     System.Globalization.CultureInfo.InvariantCulture));
-                psi.ArgumentList.Add(preferences.PreviewEnabled ? "1" : "0");
+                string previewMode = preferences.EffectivePreviewMode;
+                psi.ArgumentList.Add(previewMode == "shown" ? "1" : "0");
                 // G21.5: session-frozen allowlisted cursor anchor.
                 psi.ArgumentList.Add(preferences.CursorLandmark.ToString(
                     System.Globalization.CultureInfo.InvariantCulture));
@@ -377,6 +378,17 @@ internal sealed class CapriGestureProcess
                     System.Globalization.CultureInfo.InvariantCulture));
                 psi.ArgumentList.Add(preferences.ScrollRateWindowSeconds.ToString(
                     System.Globalization.CultureInfo.InvariantCulture));
+                // G24.3: frozen display-only controls, after the existing
+                // 21 positional arguments and before the mapping suffix.
+                // The parent's process ID is only for avoiding overlap
+                // with Capri windows; never a privilege or input grant.
+                psi.ArgumentList.Add(previewMode);
+                psi.ArgumentList.Add(preferences.PreviewSize);
+                psi.ArgumentList.Add(preferences.PreviewPosition);
+                psi.ArgumentList.Add(preferences.PreviewTopMost ? "1" : "0");
+                psi.Environment["SATOU_GESTURE_CAPRI_PID"] =
+                    Environment.ProcessId.ToString(
+                        System.Globalization.CultureInfo.InvariantCulture);
                 if (mappedSnapshot != null)
                 {
                     psi.ArgumentList.Add("--mapping-g193");
@@ -430,8 +442,10 @@ internal sealed class CapriGestureProcess
                     (preferences.SessionMinutes == 0
                         ? "Manual hingga F12/Stop; "
                         : preferences.SessionMinutes + " menit; ") +
-                    (preferences.PreviewEnabled ? "Preview ON. "
-                        : "Preview OFF, kamera aktif setelah izin. ") +
+                    (previewMode == "shown" ? "Preview ON. "
+                        : previewMode == "hidden"
+                            ? "Preview HIDE, kamera tetap aktif. "
+                            : "Preview OFF (tanpa render), kamera tetap aktif. ") +
                     (micEnabled ? "Mic Hold=" + effectiveMicPose +
                         " (izin sesi ini). " : "Mic Gesture OFF. ") +
                     "STARTING. F12 / Stop tetap tersedia.";
