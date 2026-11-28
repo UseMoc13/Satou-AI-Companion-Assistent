@@ -30,7 +30,7 @@ The legacy `SATOU_COMPANION_AUTO_CAPTURE=true` excludes the new auto-approval br
 ## Implementation
 
 - `satou/settings.py`: new default-OFF `memory_safe_auto_approve_enabled`.
-- `satou/memory/safe_auto_approve_h39ne1e7a.py`: checks a **new suggestion ID**, character, exact source-derived candidate type/category/content and currently pending snapshot. Delegates the actual transaction to existing `MemorySuggestions.approve`. It has no LLM, network, SQL, delete/edit, historic-batch or tool API.
+- `satou/memory/safe_auto_approve_h39ne1e7a.py`: checks a **new suggestion ID**, character, exact source-derived candidate type/category/content and currently pending snapshot. Delegates the actual transaction to existing `MemorySuggestions.approve`. It has no LLM, network, SQL-write, delete/edit, historic-batch or tool API. It performs one bounded read-only same-subject legacy lookup; matching subjects remain pending instead of affecting existing direct-recall precedence.
 - `satou/core/assistant.py`: integrates one opt-in promotion after a completed ordinary local `reply` or `reply_stream`. Includes deterministic direct replies; excludes explicit cloud/fast overrides, cloud fallback override, private/no-memory turns and cancelled streams. With the feature OFF, existing call contracts remain unchanged.
 - `tests/test_h39ne1e7a_safe_auto_memory.py`: synthetic `TemporaryDirectory` + SQLite checks. No model, avatar, network or personal profile is used.
 
@@ -66,7 +66,7 @@ Do not claim QA accepted until owner runs these exact commands and shares the re
 2. With both ON, legacy auto-capture OFF, "Saya sedang mengerjakan proyek Atlas." should create one shared curated memory after the successful response, without another popup.
 3. Repeating the same statement must not make a duplicate; deletion of that auto-created memory must not cause the same fingerprint to be saved again.
 4. "Sepertinya ...", "Dulu ...", "Saya tidak suka ...", "jangan simpan", cloud prompts, user statements with URLs/secrets, and cancelled streams must not auto-save.
-5. Existing conflicting curated entries and legacy same-subject facts must remain unchanged; new candidates stay in the review queue.
+5. Existing conflicting curated entries and legacy same-subject facts must remain unchanged; new candidates stay in the review queue. Check that legacy `AtlasII` does not falsely match the different whole-word subject `Atlas`.
 6. Switch Satou/Capri and verify shared memory visibility and no cross-character private experience writes.
 7. Keep synthetic correction UI smoke tests for NE1E.6B separate. This milestone does **not** apply ledger corrections to direct recall.
 
