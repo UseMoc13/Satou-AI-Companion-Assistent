@@ -216,12 +216,21 @@ internal sealed partial class SettingsForm
                         challenge.Length < 6 || challenge.Length > 60 ||
                         previewSubject.Length < 3 || previewSubject.Length > 72)
                         throw new FormatException("Invalid approval challenge");
-                    if (!Visible || !panel.Visible || getPack() != "capri-desktop")
+                    // Check the selected Settings PAGE, not the inner
+                    // scroll layout's Visible state. The scrollbar/reflow
+                    // implementation is not an authorization signal and a
+                    // transient inner-layout visibility change must not
+                    // silently cancel an otherwise valid user review.
+                    if (!Visible || !page.Visible || getPack() != "capri-desktop")
                     {
+                        Program.LogDesktopLifecycle("caprimem_review_hidden");
+                        status.Text = "Ulasan dibatalkan karena halaman tidak aktif.";
                         Send("cancel", new Dictionary<string, object> { ["token"] = token });
                     }
                     else
                     {
+                        status.Text = "Menampilkan dialog konfirmasi Capri Memory...";
+                        Program.LogDesktopLifecycle("caprimem_review_modal_open");
                         string details =
                             "Jenis: " + previewKind + "\r\n" +
                             "Isi PERSIS: " + previewSubject + "\r\n\r\n" +
@@ -233,14 +242,22 @@ internal sealed partial class SettingsForm
                                     : operation == "delete"
                                         ? "HAPUS: hapus memori lokal dan buat tombstone agar tidak otomatis terulang."
                                         : "SIMPAN LOKAL: simpan fakta yang kamu tulis ke database Capri lokal.");
-                        if (AskCapriMemoryConfirmation(details, challenge))
+                        bool explicitlyConfirmed =
+                            AskCapriMemoryConfirmation(details, challenge);
+                        Program.LogDesktopLifecycle(explicitlyConfirmed
+                            ? "caprimem_review_modal_confirmed"
+                            : "caprimem_review_modal_cancelled");
+                        if (explicitlyConfirmed)
                             Send("confirm", new Dictionary<string, object> {
                                 ["token"] = token, ["challenge"] = challenge
                             });
                         else
+                        {
+                            status.Text = "Dialog ditutup tanpa konfirmasi. Memori tidak disimpan.";
                             Send("cancel", new Dictionary<string, object> {
                                 ["token"] = token
                             });
+                        }
                     }
                 }
                 else if (stage == "recorded")
@@ -295,7 +312,10 @@ internal sealed partial class SettingsForm
             StartPosition = FormStartPosition.CenterParent,
             FormBorderStyle = FormBorderStyle.FixedDialog,
             MinimizeBox = false, MaximizeBox = false,
-            ShowInTaskbar = false, BackColor = Background,
+            // Native confirmation must be visible even if the avatar/dock
+            // uses always-on-top surfaces. This form only exists while
+            // explicit local user approval is being requested.
+            ShowInTaskbar = false, TopMost = true, BackColor = Background,
             ForeColor = Foreground
         };
         var preview = new TextBox {
@@ -327,8 +347,18 @@ internal sealed partial class SettingsForm
         dialog.Controls.AddRange(new Control[] {
             preview, prompt, typed, approved, cancel
         });
-        dialog.Shown += (_, _) => cancel.Focus();
-        return dialog.ShowDialog(this) == DialogResult.OK &&
-            typed.Text == challenge;
+        bool actuallyShown = false;
+        dialog.Shown += (_, _) => {
+            actuallyShown = true;
+            Program.LogDesktopLifecycle("caprimem_review_modal_shown");
+            dialog.BringToFront();
+            dialog.Activate();
+            typed.Focus();
+        };
+        DialogResult result = dialog.ShowDialog(this);
+        // Never grant approval unless a real native dialog was shown and
+        // the user's exact challenge text was present at the OK click.
+        return actuallyShown && result == DialogResult.OK &&
+            string.Equals(typed.Text, challenge, StringComparison.Ordinal);
     }
 }
