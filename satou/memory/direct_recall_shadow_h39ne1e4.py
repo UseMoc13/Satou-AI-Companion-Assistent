@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-import json
 import re
 
 from satou.memory.evidence_shadow_h39ne1e import _Evidence
@@ -142,7 +141,7 @@ def audit_direct_recall_records(
     for record in curated_rows:
         if (type(record) is not dict or record.get("scope") != "shared"
                 or record.get("character") != ""
-                or record.get("category") not in {"project", "preference"}):
+                or record.get("category") not in {"project", "preference", "note"}):
             raise ValueError("Invalid curated user record scope")
         if record["category"] != category:
             continue
