@@ -5,6 +5,35 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Current Gesture enhancement: C16-G24.6b Opt-in Left Auto-Drag
+
+**Branch:** `feature/c16-g24-6b-optin-left-auto-drag`
+(from G24.6a). Owner explicitly wants **Left Hold + Move cursor +
+Auto Rearm**: after one consented LEFT DOWN, the pointer may move while
+the button is held; at MaxHold the gate performs LEFT UP before a new
+movement; waits Auto Rearm delay, then another HoldStart and LEFT DOWN.
+Same-pose repeats remain bounded by 1–5 additional starts and **BOTH**
+rolling click and drag rate budgets. No movement due to the same pose
+between auto-drag cycles; hand loss, Open Palm, other pose, tracking
+gap, takeover, F12 and STOP always request release/cancel.
+
+Settings > Gesture Mapping now permits explicit Auto Rearm for
+**Left Hold, Trigger OFF, Hold ON, Move cursor ON**. Right Hold with
+cursor ON, separate `drag` action, keyboard/Mic/navigation/scroll and
+Trigger+Hold auto remain blocked. Old saved mapping is OFF by default.
+UI explains the new AUTO-DRAG mode and Max Hold / delay / Hold Start
+timings. No automatic consent, no merge, no change to ordinary Drag.
+
+**NEW owner Windows QA pending:** auto-drag suite 28/28, full G9
+**1557/1557**, .NET build success, desktop smoke **982/982** are test
+**targets, not verified PASS**. Run
+`powershell -ExecutionPolicy Bypass -File .\scripts\g24_6b_windows_acceptance.ps1`
+after switching to branch, then physical LEFT DOWN/move/UP and safety
+acceptance. [Milestone documentation](docs/C16-G24-6b-left-auto-drag.md).
+G25 stable checkpoint remains pending owner approval.
+
+---
+
 ## Current Gesture UI/QA repair: C16-G24.6a Auto Rearm lock reason
 
 **Branch:** `feature/c16-g24-6a-auto-rearm-lock-explanation-and-test-fix`.
