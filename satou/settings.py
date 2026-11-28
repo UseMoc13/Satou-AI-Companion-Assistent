@@ -145,6 +145,8 @@ class Settings:
     memory_retrieval_mode: str = os.getenv("SATOU_MEMORY_RETRIEVAL_MODE", "lexical").strip().lower()
     memory_fact_limit: int = int(os.getenv("SATOU_MEMORY_FACT_LIMIT", "5"))
     memory_fact_budget: int = int(os.getenv("SATOU_MEMORY_FACT_BUDGET", "700"))
+    # H39-NE1E.1: diagnostic only; no changed replies, reads, writes or cloud.
+    memory_shadow_enabled: bool = _flag("SATOU_MEMORY_SHADOW_ENABLED", False)
     companion_auto_capture: bool = _flag("SATOU_COMPANION_AUTO_CAPTURE", False)
     # S13-D2C1: opt-in local *review suggestions*, never auto-save to Memory Library.
     memory_suggest_enabled: bool = _flag("SATOU_MEMORY_SUGGEST_ENABLED", False)
