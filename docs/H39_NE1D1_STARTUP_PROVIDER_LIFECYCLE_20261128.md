@@ -57,3 +57,22 @@ python -m unittest discover -s tests -p "test_h39*.py" -v
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
 ```
 Then check real answer header, distinguish selected/consented Groq route from per-turn Qwen fallback. The first app launch remains Local pending fresh consent. Do not mark full Windows acceptance until retested.
+
+## User-reported issue / 2026-11-28 remembered consent revision
+Owner Windows QA after prior revision:
+- `637 tests OK (1 skipped)` and .NET desktop build succeeded (one preexisting CS0649 warning).
+- Capri desktop startup correctly printed `Ollama preload: skipped (Capri desktop; lazy local Qwen)`, Whisper 1.27-4.19 s, Supertonic 1.70-1.71 s.
+- Two real starts still emitted `Active character: Capri ... model=gemma3:4b` and `Ollama streaming` with `response_runtime=personality-first/legacy`. This is clear evidence that at least some requests followed **legacy local chat**, NOT proof of Groq's privacy/rate-limit fallback. No successful Groq-owner ACK or typed Groq response is shown in the provided terminal log.
+- Owner suspects per-restart confirmation not retained, and explicitly requests a single approval.
+
+Changes:
+1. Add `SATOU_CAPRI_GROQ_REMEMBERED_CONSENT=false` allowlisted boolean to local .env. This is **separate** from `SATOU_CAPRI_PROVIDER_PREFERENCE` and cannot be set by a dropdown change.
+2. On an owner-initiated Settings Apply→Groq action, a real modal has **YES=remember across Capri restarts**, **NO=only this session**, **CANCEL=deny**; Cancel is the default focus. Exact risk text remains (Groq gets allowed typed text; memory/files/tools/screen/mic aren't sent; filter imperfect). This is an **explicit persistent authorization** policy change requested by the owner.
+3. YES saves the remembered permission and route. After future `voice.ready`, the trusted managed GUI initiates **one** ordinary nonce-bound `groq.control on` on the Python owner, only if approved preference+remember flag+enabled+configured API key all remain present. The Python owner still validates runtime, identity, idle state, trusted GUI IPC, and privacy gateway for **each** typed message. It never sends data until the Python owner returns a successful ACK. No direct model calls from GUI.
+4. Settings Apply→Local revokes both the selected route and the remembered consent flag. NO on a later Groq approval clears the remembered flag, selecting session-only mode. Switching away from Capri resets active session Groq.
+5. Add coarse non-sensitive diagnostics: `[H39-NE1D.1] typed Capri route: groq_active | qwen_local_only | legacy_ollama` and `typed Capri reply backend=<fixed code>`, plus `Groq desktop control: enabled, ACK pending`. These **never** log user text or credentials.
+6. Update tests for safe default Cancel and new approved remember path. The change has not yet received owner Windows QA.
+
+**Important limitation:** Remembered consent is **local-device, until revoked**, not a one-time confirmation across different machines or fresh installed profiles. As with any locally stored opt-in, anyone who can modify the user's .env locally can change the preference; it is not a multi-user authentication mechanism. No encrypted credential system was added. For users who want stricter privacy, choose NO (one session) or Local.
+
+**Acceptance check:** On first patched launch, open AI Models, select Groq and choose YES (remember). After ACK, type a short non-sensitive social message in Capri typed Chat. Verify `typed Capri route: groq_active` and `typed Capri reply backend=groq` (fallback codes are separately reported). Restart Capri and **do not press Apply**; verify auto-resume after `voice.ready`, no popup, ACK and `groq_active` on next typed message. Select Local, restart, verify route stays local and no automatic Groq approval. F9 Mic remains local by design. Run Windows tests and build.
