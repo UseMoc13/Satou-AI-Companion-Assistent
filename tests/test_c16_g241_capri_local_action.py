@@ -12,6 +12,12 @@ from satou.control.gesture_capri_action_edge_g241 import (
 from satou.control.gesture_mapping_profile_g193 import PoseRule
 from test_c16_g193_mapping_runtime_optin import document, encode, profile
 from satou.control.gesture_mapping_profile_g193 import parse_mapping_snapshot
+from satou.control.exclusive_modes_c16 import ControlMode, ExclusiveControl
+from satou.control.gesture_mapping_gate_g193 import MappedGestureGate
+from satou.control.gesture_tuning_g15 import GestureTuning
+from satou.control.gesture_finger_states_g12 import FingerPattern
+from test_c16_g14_three_gesture_desktop import TestCursor
+from test_c16_g12_cvzone_finger_preview import hand
 
 
 def local_rule(**changes):
@@ -172,6 +178,30 @@ class CapriLocalActionTests(unittest.TestCase):
         check(edge, "peace", 200)
         self.assertIsNone(check(edge, "peace", 700))
         self.assertEqual(edge.count, 0)
+
+    def test_direct_mapping_gate_never_injects_for_local_action(self):
+        owner = ExclusiveControl()
+        owner.request(ControlMode.GESTURE)
+        lease = owner.acknowledge_started(ControlMode.GESTURE)
+        cursor = TestCursor()
+        gate = MappedGestureGate(
+            cursor.bounds(), cursor, speed="balanced",
+            tuning=GestureTuning(), mapping=profile(
+                shaka={"ActionId": "capri_status_ping", "Enabled": True,
+                       "TriggerEnabled": True, "HoldEnabled": False,
+                       "MoveCursor": False}))
+        shape = hand()
+        pattern = FingerPattern(
+            (True, False, False, False, True), "SYNTHETIC", 2)
+        for ts in (0, 200, 400, 650):
+            decision = gate.tick(shape, pattern, ts,
+                                 control=owner, lease=lease)
+            self.assertEqual(decision.reason,
+                             "mapped_capri_action_reserved")
+        self.assertEqual(cursor.moves, [])
+        self.assertEqual(cursor.left_clicks, 0)
+        self.assertEqual(cursor.right_clicks, 0)
+        self.assertEqual(cursor.scroll_directions, [])
 
     def test_fixed_output_never_includes_camera_or_file_data(self):
         edge = CapriLocalActionEdge()
