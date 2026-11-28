@@ -78,7 +78,8 @@ def _foreground(api):
     try:
         handle = api.GetForegroundWindow()
         return int(handle) if handle else None
-    except (OSError, ValueError, TypeError, AttributeError):
+    except (OSError, ValueError, TypeError, AttributeError,
+            ctypes.ArgumentError):
         return None
 
 
@@ -94,7 +95,8 @@ def _object_name(api, handle):
             ctypes.sizeof(buffer), ctypes.byref(needed))
         name = buffer.value if ok else None
         return name if name and len(name) <= 256 else None
-    except (OSError, ValueError, TypeError, AttributeError):
+    except (OSError, ValueError, TypeError, AttributeError,
+            ctypes.ArgumentError):
         return None
 
 
@@ -120,13 +122,15 @@ def read_input_desktop(api, kernel32):
         thread_name = _object_name(api, thread)
         input_name = _object_name(api, input_handle)
         return (desktop_name_match(thread_name, input_name), station)
-    except (OSError, ValueError, TypeError, AttributeError):
+    except (OSError, ValueError, TypeError, AttributeError,
+            ctypes.ArgumentError):
         return ("unknown", station)
     finally:
         if input_handle:
             try:
                 api.CloseDesktop(input_handle)
-            except (OSError, ValueError, TypeError, AttributeError):
+            except (OSError, ValueError, TypeError, AttributeError,
+            ctypes.ArgumentError):
                 pass
 
 
@@ -230,7 +234,8 @@ def main(argv=None):
         print("[G23.4b] Completed. Capture the context and two backend lines.")
         print("         Cursor readback does NOT prove app hover/interaction.")
         return 0
-    except (OSError, TypeError, ValueError, AttributeError, OverflowError):
+    except (OSError, TypeError, ValueError, AttributeError, OverflowError,
+            ctypes.ArgumentError):
         print("[G23.4b] STOP: Win32 read-only context unavailable.")
         return 1
 
