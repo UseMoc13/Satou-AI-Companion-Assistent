@@ -40,7 +40,7 @@ RunChecked "Offline gesture regression (expected 1322/1322)" "python" @(
     "-m", "satou.control.gesture_qa_bundle_g9", "--offline")
 RunChecked "Desktop compile" "dotnet" @("build",
     "apps/satou-desktop/Satou.Desktop.csproj")
-RunChecked "Avatar smoke (expected 919/919)" "dotnet" @("run", "--project",
+RunChecked "Avatar smoke (expected 920/920)" "dotnet" @("run", "--project",
     "apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj")
 Write-Host ""
 Write-Host "[G24.2] Automated checks completed; physical camera+mic acceptance still manual."
@@ -48,5 +48,5 @@ Write-Host "Open docs/C16-G24-2-configurable-keyboard-slots.md for the manual ch
 
 Write-Host "The G24.2 final keyboard slot dispatch is opt-in and NEVER run by this script."
 Write-Host "G24.2 synthetic suite target: 36/36; G23.4b remains 26/26."
-Write-Host "G9 baseline stays 1322/1322; avatar stays 919/919."
+Write-Host "G9 baseline stays 1322/1322; avatar stays 920/920."
 Write-Host "No camera, keyboard input or mouse movements run automatically."
