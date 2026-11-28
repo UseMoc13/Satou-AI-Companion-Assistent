@@ -277,21 +277,27 @@ class G246SamePoseAutoRearmTests(unittest.TestCase):
                          "mapped_requires_new_neutral")
         self.assertEqual(self.cursor.right_clicks, 1)
 
-    def test_left_hold_with_move_cursor_on_cannot_auto_repeat(self):
-        # Exact screenshot case: left Hold + cursor ON is drag-like and
-        # intentionally ineligible for repeated automatic DOWN.
+    def test_left_hold_with_move_cursor_on_requires_explicit_auto_drag_optin(self):
+        # G24.6b: user's explicit drag-like LEFT Hold mode is supported,
+        # but legacy OFF is still never silently converted into repeats.
         row = {
             "Enabled": True, "ActionId": "left_hold",
             "TriggerEnabled": False, "HoldEnabled": True,
             "MoveCursor": True, "AutoRearmEnabled": True,
         }
-        self.assertIsNone(parse_mapping_snapshot(
-            legacy.encode(legacy.document(horns=row))))
-        row["MoveCursor"] = False
         snapshot = parse_mapping_snapshot(
             legacy.encode(legacy.document(horns=row)))
         self.assertIsNotNone(snapshot)
         self.assertTrue(snapshot.for_pose("horns").auto_rearm_enabled)
+        row["AutoRearmEnabled"] = False
+        old = parse_mapping_snapshot(
+            legacy.encode(legacy.document(horns=row)))
+        self.assertIsNotNone(old)
+        self.assertFalse(old.for_pose("horns").auto_rearm_enabled)
+        row["AutoRearmEnabled"] = True
+        row["ActionId"] = "right_hold"
+        self.assertIsNone(parse_mapping_snapshot(
+            legacy.encode(legacy.document(horns=row))))
 
     def test_tracking_gap_releases_held_button_and_cancels_repeat(self):
         self.first_right_hold()
