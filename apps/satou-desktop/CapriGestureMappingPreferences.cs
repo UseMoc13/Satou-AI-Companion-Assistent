@@ -33,15 +33,18 @@ internal sealed record CapriGesturePoseMapping(
     public int AutoRearmDelayMs { get; init; } = 800;
     public int AutoRearmMaxRepeats { get; init; } = 2;
 
-    // Exactly the same eligibility predicate is used by Settings and
-    // persistence validation. A Hold with MoveCursor ON is drag-like,
-    // therefore repeated automatic DOWN is deliberately not supported.
+    // G24.6b: exact shared UI/save eligibility. Left Hold with
+    // MoveCursor ON is an EXPLICIT opt-in auto-drag action; it must
+    // receive both click and drag quota checks in the Python gate.
+    // No implicit auto-drag for Right Hold or action="drag".
     internal static bool CanAutoRearm(
         string? action, bool enabled, bool moveCursor,
         bool trigger, bool hold) =>
-        enabled && !moveCursor &&
-        ((action is ("left_hold" or "right_hold") && hold && !trigger) ||
-         (action is ("left_click" or "right_click") && trigger && !hold));
+        enabled &&
+        ((action is ("left_hold" or "right_hold") && hold && !trigger &&
+          (!moveCursor || action == "left_hold")) ||
+         (action is ("left_click" or "right_click") && trigger && !hold &&
+          !moveCursor));
 
     internal bool Valid =>
         PoseId != null && ActionId != null &&
