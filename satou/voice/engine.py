@@ -1367,13 +1367,27 @@ class VoiceEngine:
         except (TypeError, ValueError, UnicodeError):
             return
         if valid is None or getattr(self.settings, "character_id", "") != "capri":
+            # Never acknowledge as successful when an identity or schema
+            # check fails. No payload content is logged.
+            print("[H39-CAPRI-MEM] request_rejected=invalid_schema_or_character",
+                  flush=True)
             return
 
         def respond(ok, message, profile=None):
+            # Request ID and status only: never log fact, secret, token or
+            # confirmation challenge. This diagnostic locates missing ACKs.
+            stage = profile.get("stage", "none") if type(profile) is dict else "none"
+            result = "accepted" if ok else "rejected"
             try:
-                feed.publish_capri_memory_result(ident, ok, message, profile)
+                delivered = feed.publish_capri_memory_result(
+                    ident, ok, message, profile,
+                )
+                print("[H39-CAPRI-MEM] action=" + data["action"]
+                      + " stage=" + str(stage) + " result=" + result
+                      + " ack=" + ("queued" if delivered else "unavailable"),
+                      flush=True)
             except Exception:
-                pass
+                print("[H39-CAPRI-MEM] result=ack_failed", flush=True)
 
         if data["action"] == "cancel":
             controller = getattr(self, "_capri_manual_memory_ui", None)
