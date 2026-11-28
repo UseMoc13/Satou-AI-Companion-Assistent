@@ -4323,7 +4323,8 @@ internal sealed class SettingsForm : Form
             "Pilih mode lalu tekan Terapkan. Memilih dropdown saja tidak mengirim data ke cloud.",
             cloudRoutePicker, 95));
         cloudRouteStatus = TextLine("Mode aktif: " +
-            (readCloudActive?.Invoke() == true ? "GROQ cloud" : "LOCAL / Qwen"),
+            (readCloudActive?.Invoke() == true ? "GROQ cloud" :
+                "LOCAL bawaan (tekan Terapkan untuk Qwen)"),
             42, true);
         cloudRouteStatus.ForeColor = Accent;
         panel.Controls.Add(cloudRouteStatus);
