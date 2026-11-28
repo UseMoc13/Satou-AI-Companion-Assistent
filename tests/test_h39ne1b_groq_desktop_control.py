@@ -314,6 +314,16 @@ class ChatRoutingNoNetworkTests(unittest.TestCase):
         engine._await_confirmation_audio_idle = lambda: False
         return engine, ai, ChatFeed(), responses
 
+    def test_completed_chat_clears_cloud_marker(self):
+        engine, ai, feed, responses = self.worker()
+        state(ai).active = True
+        engine._desktop_groq_turn = "chat-abcdef"
+        with patch("satou.core.groq_chat_gateway_h39.process_typed_turn",
+                   return_value=("Balasan sintetis", "groq")):
+            engine._process_gui_chat(
+                "chat-abcdef", "Halo!", threading.Event(), feed)
+        self.assertIsNone(engine._desktop_groq_turn)
+
     def test_chat_panel_cloud_only_when_active(self):
         engine, ai, feed, responses = self.worker()
         state(ai).active = True
