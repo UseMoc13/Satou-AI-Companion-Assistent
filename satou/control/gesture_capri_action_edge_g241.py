@@ -8,7 +8,7 @@ movement in Discord. An action needs a fresh protected Open Palm dwell.
 """
 from __future__ import annotations
 
-from satou.control.gesture_mapping_profile_g193 import PoseRule
+from satou.control.gesture_mapping_profile_g193 import POSE_IDS, PoseRule
 
 LOCAL_ACTION_ID = "capri_status_ping"
 LOCAL_EVENT = "[C16-G24] action=capri_status_ping"
@@ -16,6 +16,10 @@ ARM_DWELL_MS = 150
 MIN_TRIGGER_MS = 300
 MIN_COOLDOWN_MS = 1200
 MAX_ACTIONS = 12
+MAX_FRAME_GAP_MS = 700
+_LOCAL_POSES = POSE_IDS - frozenset((
+    "neutral_none", "open_palm", "cursor_only",
+))
 
 
 def is_local_action_rule(rule) -> bool:
@@ -26,8 +30,7 @@ def is_local_action_rule(rule) -> bool:
             rule.move_cursor is False and
             type(rule.trigger_ms) is int and 20 <= rule.trigger_ms <= 1500 and
             type(rule.cooldown_ms) is int and 20 <= rule.cooldown_ms <= 2000 and
-            type(rule.pose) is str and rule.pose not in (
-                "neutral_none", "open_palm", "cursor_only"))
+            type(rule.pose) is str and rule.pose in _LOCAL_POSES)
 
 
 class CapriLocalActionEdge:
@@ -59,7 +62,9 @@ class CapriLocalActionEdge:
         if (consented is not True or f12 is True or
                 buttons_held is True or tracking_ok is not True or
                 type(now_ms) is not int or now_ms < 0 or
-                (self.last_ts is not None and now_ms <= self.last_ts)):
+                (self.last_ts is not None and (
+                    now_ms <= self.last_ts or
+                    now_ms - self.last_ts > MAX_FRAME_GAP_MS))):
             self.reset()
             return None
         self.last_ts = now_ms
