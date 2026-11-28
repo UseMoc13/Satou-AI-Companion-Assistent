@@ -50,6 +50,7 @@ class _Evidence:
     source: str
     category: str
     text: str
+    title: str = ""
 
     @property
     def signature(self) -> str:
@@ -113,8 +114,8 @@ def _parse_snippet(raw: str) -> _Evidence | None:
             return None
         # The title is relevant to finding an anchor; it is not promoted
         # into a verified new fact.
-        text = (data["judul"] + " " + data["isi"]).strip()
-        return _Evidence("curated", category, text[:_MAX_ITEM_CHARS])
+        return _Evidence("curated", category, data["isi"][:_MAX_ITEM_CHARS].strip(),
+                         data["judul"][:120].strip())
 
     match = _LEGACY_FACT.fullmatch(raw)
     if match:
@@ -148,7 +149,7 @@ def _opposing_status(first: _Evidence, second: _Evidence) -> bool:
         return False
     # Two different games or projects are never declared contradictory
     # from category alone. Require an explicit shared subject.
-    if not _subjects(first.text) & _subjects(second.text):
+    if not _subjects(first.title + " " + first.text) & _subjects(second.title + " " + second.text):
         return False
     if first.category == "project":
         active_a, active_b = bool(_PROJECT_ACTIVE.search(first.text)), bool(_PROJECT_ACTIVE.search(second.text))
@@ -209,7 +210,7 @@ def inspect_local_memory(
     ranked = []
     off_topic = 0
     for index, entry in enumerate(parsed):
-        words = _terms(entry.text)
+        words = _terms(entry.title + " " + entry.text)
         overlap = len(query_terms & words)
         # Category aliases are a weak signal; no arbitrary content is
         # promoted into the current query's truth.
@@ -236,7 +237,7 @@ def inspect_local_memory(
         fingerprint = (entry.category, entry.signature)
         if fingerprint in fingerprints:
             continue
-        cost = len(entry.text) + 1
+        cost = len(entry.title) + len(entry.text) + 1
         if proposed_chars + cost > memory_budget:
             continue
         fingerprints.add(fingerprint)
