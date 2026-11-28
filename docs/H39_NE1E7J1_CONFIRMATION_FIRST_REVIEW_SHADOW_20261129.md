@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: `feature/h39-ne1e7j1-review-required-shadow`
 Base: `feature/h39-ne1e7i3-subject-span-diagnostics`
-Status: CODE + SYNTHETIC TESTS COMMITTED; OWNER WINDOWS QA PENDING; PRODUCTION MEMORY PIPELINE UNCHANGED
+Status: OWNER WINDOWS FOCUSED QA PASSED (18/18); LIVE N01 REVIEW SHADOW CONFIRMED; PRODUCTION MEMORY PIPELINE UNCHANGED
 
 ## Evidence motivating this milestone
 
@@ -72,6 +72,18 @@ REVIEW_SHADOW review_required=1 blocked=0 no_candidate=0 memory_writes=0 approva
 ```
 
 If Groq abstains: `no_candidate=1`; if provider fails or preflight blocks: `blocked=1`. The test is not designed to prove the model makes a correct classification.
+
+## Owner Windows acceptance (2026-11-29)
+
+- `git fetch` and checkout of 7J.1 succeeded.
+- Focused 7J.1 suite: **18 tests PASS**.
+- Offline 60-case Python baseline is unchanged; **CLOUD_CALLS=0**, even when `--review-shadow` flag is specified without `--live-groq`.
+- LIVE synthetic n01: `GROQ_KEY_SOURCE=local_env_loaded`, `reason=untrusted_proposal`, `kind=project`, `subject_relation=exact`. This single call scored strict_correct=1 and no provider failure.
+- `REVIEW_CASE n01 status=review_required reason=needs_explicit_user_confirmation approved=false`.
+- `REVIEW_SHADOW review_required=1 blocked=0 no_candidate=0 memory_writes=0 approvals=0`.
+- Previously n01 yielded `subject_relation=overextended` in 7I.3; its later `exact` result confirms **output variability**, not a repair to the model or unchanged aggregate accuracy.
+- Zero local memory writes and zero user approvals; no live personalization features enabled.
+- This constitutes **focused acceptance of the synthetic review boundary**, not QA for complete desktop/assistant, and not proof of Groq end-to-end memory safety.
 
 ## Safety and next gate
 
