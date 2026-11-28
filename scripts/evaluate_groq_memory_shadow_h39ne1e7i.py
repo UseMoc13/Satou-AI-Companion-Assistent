@@ -20,6 +20,9 @@ from satou.memory.nonliteral_review_shadow_h39ne1e7g import (
 from satou.memory.groq_memory_shadow_h39ne1e7i import (
     propose_fixed_synthetic_with_groq,
 )
+from satou.memory.groq_review_shadow_h39ne1e7j1 import (
+    review_synthetic_proposal,
+)
 
 
 # A failed HTTP request, invalid JSON, or rejected model output is NOT a
@@ -158,6 +161,8 @@ def main(argv=None, *, sender=None) -> int:
     parser.add_argument("--group", choices=GROUPS)
     parser.add_argument("--max-calls", type=int, default=12)
     parser.add_argument("--diagnostics", action="store_true")
+    parser.add_argument("--review-shadow", action="store_true",
+                        help="synthetic review status only, no memory writes")
     args = parser.parse_args(argv)
     if not 1 <= args.max_calls <= 60:
         parser.error("--max-calls must be between 1 and 60")
@@ -181,6 +186,7 @@ def main(argv=None, *, sender=None) -> int:
     if sender is None:
         print("GROQ_KEY_SOURCE=" + _bootstrap_local_groq_key())
     results = []
+    review_counts: Counter = Counter()
     attempts = 0
     for case in cases:
         if attempts >= args.max_calls:
@@ -197,6 +203,14 @@ def main(argv=None, *, sender=None) -> int:
             print("CASE", case.ident, "group=" + case.group,
                   "reason=" + verdict.reason, "kind=" + verdict.kind,
                   "subject_relation=" + _subject_outcome(case, verdict))
+        if args.review_shadow:
+            review = review_synthetic_proposal(case.ident, verdict)
+            review_counts[review.status] += 1
+            if args.diagnostics:
+                print("REVIEW_CASE", case.ident,
+                      "status=" + review.status,
+                      "reason=" + review.reason,
+                      "approved=" + str(review.approved).lower())
         if verdict.reason.startswith("provider_"):
             # Any provider failure stops the batch. Do not retry 401/403/429.
             break
@@ -205,6 +219,12 @@ def main(argv=None, *, sender=None) -> int:
               "provider_invocations=" + str(attempts), metrics(
                   [case for case, _ in results], [v for _, v in results]
               ))
+    if args.review_shadow:
+        print("REVIEW_SHADOW",
+              "review_required=" + str(review_counts["review_required"]),
+              "blocked=" + str(review_counts["blocked"]),
+              "no_candidate=" + str(review_counts["no_candidate"]),
+              "memory_writes=0", "approvals=0")
     print("All model candidates are UNTRUSTED; no real-user context uploaded")
     return 0
 
