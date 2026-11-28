@@ -4159,7 +4159,11 @@ public sealed class AvatarForm : Form
                 () => closing || packId != "capri-desktop"
                     ? "Audit G15 hanya tersedia saat Capri aktif."
                     : gestureProcess.DiagnoseG15Parity(FindProjectRoot()),
-                onGestureInputDiagnostic: () => gestureProcess.InputDiagnostic
+                onGestureInputDiagnostic: () => gestureProcess.InputDiagnostic,
+                // Settings is authorized to revoke Groq only. ON always
+                // requires the separate human-clicked Capri Chat dialog.
+                onRevokeGroq: action => action == "off" &&
+                    RequestGroqToggle("off")
             );
             // A topmost Settings HWND (owned by the dock) must not obscure
             // Capri's sprite after activation. Avoid Activate/BringToFront on
