@@ -10,8 +10,8 @@ namespace Satou.Desktop;
 internal sealed partial class SettingsForm
 {
     // H39-NE1E.7J.4 / K1 — LOCAL direct-input Capri memory consent.
-    // The native user sees the exact fact in a focused modal before sending
-    // a one-shot Python challenge. Never callable by AI text or tools.
+    // The native user sees the exact fact and clicks Konfirmasi or Batal.
+    // A one-shot Python challenge is carried internally, never exposed to AI tools.
     private Panel BuildCapriMemoryConsent()
     {
         var page = NewPage("Capri Memory");
@@ -243,7 +243,7 @@ internal sealed partial class SettingsForm
                                         ? "HAPUS: hapus memori lokal dan buat tombstone agar tidak otomatis terulang."
                                         : "SIMPAN LOKAL: simpan fakta yang kamu tulis ke database Capri lokal.");
                         bool explicitlyConfirmed =
-                            AskCapriMemoryConfirmation(details, challenge);
+                            AskCapriMemoryConfirmation(details);
                         Program.LogDesktopLifecycle(explicitlyConfirmed
                             ? "caprimem_review_modal_confirmed"
                             : "caprimem_review_modal_cancelled");
@@ -304,61 +304,57 @@ internal sealed partial class SettingsForm
         return page;
     }
 
-    private bool AskCapriMemoryConfirmation(string details, string challenge)
+    private bool AskCapriMemoryConfirmation(string details)
     {
+        // The human confirms with a deliberate native button click.
+        // Python's one-shot token + challenge remain inside the managed IPC
+        // confirmation, never as text the user must copy or type.
         using var dialog = new Form {
             Text = "Capri · Konfirmasi Memori Lokal",
-            Width = 600, Height = 380,
+            Width = 570, Height = 315,
             StartPosition = FormStartPosition.CenterParent,
             FormBorderStyle = FormBorderStyle.FixedDialog,
             MinimizeBox = false, MaximizeBox = false,
-            // Native confirmation must be visible even if the avatar/dock
-            // uses always-on-top surfaces. This form only exists while
-            // explicit local user approval is being requested.
             ShowInTaskbar = false, TopMost = true, BackColor = Background,
             ForeColor = Foreground
         };
         var preview = new TextBox {
             Text = details, ReadOnly = true, Multiline = true,
-            ScrollBars = ScrollBars.Vertical, WordWrap = true,
-            Left = 20, Top = 18, Width = 540, Height = 166,
+            ScrollBars = ScrollBars.Vertical, WordWrap = true, TabStop = false,
+            Left = 20, Top = 18, Width = 510, Height = 166,
             BackColor = Surface, ForeColor = Foreground
         };
-        var prompt = new Label {
-            Text = "Ketik persis tantangan lokal: " + challenge,
-            Left = 20, Top = 196, Width = 540, Height = 42,
+        var note = new Label {
+            Text = "Periksa isi di atas. Tidak ada perubahan sebelum kamu mengonfirmasi.",
+            Left = 20, Top = 193, Width = 510, Height = 26,
             ForeColor = Foreground
         };
-        var typed = new TextBox {
-            Left = 20, Top = 245, Width = 540, MaxLength = 60,
-            BackColor = Surface, ForeColor = Foreground
-        };
         var approved = new Button {
-            Text = "Konfirmasi", Left = 265, Top = 291, Width = 140,
-            Enabled = false, DialogResult = DialogResult.OK
+            Text = "Konfirmasi", Left = 230, Top = 227,
+            Width = 140, Height = 34, DialogResult = DialogResult.OK
         };
         var cancel = new Button {
-            Text = "Batal", Left = 420, Top = 291,
-            Width = 140, DialogResult = DialogResult.Cancel
+            Text = "Batal", Left = 390, Top = 227,
+            Width = 140, Height = 34, DialogResult = DialogResult.Cancel
         };
-        typed.TextChanged += (_, _) => approved.Enabled =
-            string.Equals(typed.Text, challenge, StringComparison.Ordinal);
+        // No AcceptButton: an unrelated Enter key cannot submit approval.
         dialog.CancelButton = cancel;
         dialog.Controls.AddRange(new Control[] {
-            preview, prompt, typed, approved, cancel
+            preview, note, approved, cancel
         });
         bool actuallyShown = false;
+        bool explicitlyConfirmedByButton = false;
+        approved.Click += (_, _) => explicitlyConfirmedByButton = true;
         dialog.Shown += (_, _) => {
             actuallyShown = true;
             Program.LogDesktopLifecycle("caprimem_review_modal_shown");
             dialog.BringToFront();
             dialog.Activate();
-            typed.Focus();
         };
         DialogResult result = dialog.ShowDialog(this);
-        // Never grant approval unless a real native dialog was shown and
-        // the user's exact challenge text was present at the OK click.
-        return actuallyShown && result == DialogResult.OK &&
-            string.Equals(typed.Text, challenge, StringComparison.Ordinal);
+        // Only a real, visible native button action may pass the short-lived
+        // internal challenge back to Python. Batal/X/ESC remains fail closed.
+        return actuallyShown && explicitlyConfirmedByButton &&
+            result == DialogResult.OK;
     }
 }
