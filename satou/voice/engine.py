@@ -1816,6 +1816,16 @@ class VoiceEngine:
             stop_groq(self.assistant)
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        # A manual memory-correction challenge is valid only while the
+        # original idle review remains uninterrupted. Voice, chat, tools
+        # and active desktop operations revoke it immediately.
+        if action in {"gui_groq_control", "gui_voice_control", "gui_chat",
+                      "gui_research", "f9", "gui_tool_prepare",
+                      "gui_tool_decision", "workspace_change",
+                      "productivity_request", "character_switch", "quit"}:
+            review = getattr(self, "_desktop_correction_ui", None)
+            if review is not None:
+                review.clear()
         if action == "gui_groq_control":
             self._handle_gui_groq_control(payload)
             return True
