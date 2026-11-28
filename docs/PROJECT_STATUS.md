@@ -1,3 +1,15 @@
+## C16-G24.5 — Night City / Dock camera HUD + custom cursor rate feedback (2026-11-28 WIB)
+
+**Active branch:** `feature/c16-g24-5-dock-theme-cursor-feedback` from verified G24.4a. [Complete G24.5 owner requirements / implementation / Windows QA](C16-G24-5-dock-cursor-feedback.md). User clarified image was **a UI reference for continuing the application**, not an image-generation task.
+
+**ACTUAL G24.4a owner Windows results:** G19.3 **27/27 PASS**, G24.4 theme **46/46 PASS**, G24.3 preview **43/43 PASS**, G24.2 keyboard **36/36 PASS**, voice bridge **9/9 PASS**, G9 curated **1411/1411 PASS**, desktop build SUCCESS (old CS0649), avatar smoke **940/940 PASS**. No physical theme or gesture overlay test proven by this offline log.
+
+**G24.5 CODE COMMITTED; WINDOWS RE-TEST PENDING:** New `night_city_dock` third preview theme (burgundy/magenta dock HUD, cyan accents, bounded F12 and pose/action), and independently configurable **Cursor Rate Feedback**: ON/OFF default ON, custom text `Cooldown` (bounded 1–24 printable chars), font Night City / Modern Black / Terminal / Classic, and AUTO/top/bottom/left/right positioning with monitor-edge fallback. WinForms popup is no-activate, layered/click-through, follows mouse read-only, appears only after strict `TRUE_RATE_DENIAL` parser confirms an attempted action was actually blocked, hides ~1.8s later/on Stop. Existing rate budgets, cursor injection, Mic, camera consent and avatar remain unchanged. Old preference JSON migrates missing fields in memory only.
+
+**NEW TARGETS, not PASS yet:** Python preview themes **49/49**, G9 **1414/1414**, desktop build SUCCESS, avatar smoke **952/952**, then owner physical UI/overlay/focus/edge/ON-OFF and F12/Mic checks. Run `scripts/g24_5_windows_acceptance.ps1`. G25 Final QA & Stable Checkpoint follows only after owner acceptance; preserve all untracked assets and no auto-merge.
+
+---
+
 ## C16-G24.4a — Windows G19.3 regression fixture repair (2026-11-28 WIB; RETEST PENDING)
 
 **Current QA repair branch:** `feature/c16-g24-4a-mapping-runtime-fixture-fix` (from committed G24.4 theme branch). [Root cause, exact source diff rationale and owner commands](C16-G24-4a-g193-mapping-runtime-regression-fix.md).
