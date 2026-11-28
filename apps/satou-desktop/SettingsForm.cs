@@ -1703,8 +1703,10 @@ internal sealed class SettingsForm : Form
                         (operation == "revoke" && !challenge.StartsWith("REVOKE ", StringComparison.Ordinal)) ||
                         operation is not ("confirm" or "revoke"))
                         throw new FormatException("Invalid review challenge");
-                    if (!Visible)
+                    if (!Visible || !panel.Visible)
                     {
+                        // Closing Settings or switching away from Library
+                        // must never reopen a hidden correction approval.
                         CancelToken(token);
                     }
                     else
