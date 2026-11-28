@@ -35,7 +35,7 @@ _POSTCLAUSE = re.compile(
     r"ceritanya\s+begitu|adegan\s+(?:drama|film)|"
     r"pura[\s-]*pura|bohong|mengarang"
     r")"
-    r"(?:\s+(?:saja|aja|doang|kok|ini|itu|begitu|terus|lainnya))?"
+    r"(?:\s+(?:saja|aja|doang|kok|ini|itu|begitu|terus|lainnya|latihan))?"
     r"(?:[.!]?)$",
     re.I,
 )
