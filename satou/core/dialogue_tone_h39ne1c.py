@@ -16,9 +16,9 @@ TONE_HINTS = {
 }
 # For the strict 550-character provider system limit.
 PUBLIC_CRITICAL_POLICY = (
-    "Jangan asal setuju; koreksi klaim keliru dengan alasan/saran, "
-    "akui yang benar. Hindari pertanyaan rutin dan tawaran berulang. "
-    "Jangan mengarang kegiatan, pengalaman atau akses."
+    "Jangan asal setuju: jika keliru beri kritik, alasan dan saran; "
+    "jika benar akui. Hindari pertanyaan rutin. "
+    "Jangan mengarang aktivitas atau akses."
 )
 LOCAL_CRITICAL_POLICY = (
     "Kamu teman diskusi, bukan mesin validasi. Jangan otomatis memuji atau menyetujui; "
