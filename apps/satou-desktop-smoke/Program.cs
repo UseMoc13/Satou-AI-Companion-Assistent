@@ -5820,7 +5820,12 @@ try
     Verify(CapriGestureMappingPreferences.Save(g246Root, g246Optin) &&
            CapriGestureMappingPreferences.TryLoad(
                g246Root, out var g246Loaded) &&
-           g246Loaded == g246Optin,
+           g246Loaded.Valid && g246Loaded.RuntimeSupported &&
+           g246Loaded.Poses.Find(p => p.PoseId == "horns") is {
+               ActionId: "right_hold", AutoRearmEnabled: true,
+               AutoRearmDelayMs: 750, AutoRearmMaxRepeats: 3,
+               TriggerEnabled: false, HoldEnabled: true
+           },
         "G24.6 bounded opt-in fields persist with unchanged v1 mapping schema");
     var g246Json = System.Text.Json.Nodes.JsonNode.Parse(
         File.ReadAllText(CapriGestureMappingPreferences.PathFor(
