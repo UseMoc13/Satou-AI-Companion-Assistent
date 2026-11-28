@@ -225,7 +225,8 @@ class CompletedTurnIntegrationTests(unittest.TestCase):
             Settings(data_dir=self.root, companion_memory=False,
                      companion_auto_capture=False, conversation_log=False,
                      knowledge_enabled=False, enable_cloud=False, profile=False,
-                     memory_suggest_enabled=True),
+                     memory_suggest_enabled=True,
+                     memory_safe_auto_approve_enabled=False),
             "satou"
         )
         self.ai = Assistant(settings)
