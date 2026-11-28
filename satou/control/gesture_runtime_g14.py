@@ -217,6 +217,12 @@ def run_g14(*, control, lease, approved: bool = False,
                  if chosen_mic_pose in POSES else None)
     last_mic_pose_report_ms = -2000
     last_gate_report_ms = -1500
+    # G24.5b: display-only fixed vocabulary, no extra device operation.
+    from satou.control.gesture_state_feedback_g245b import (
+        StateFeedbackPulse, state_for_decision,
+    )
+    from satou.control.gesture_live_gate_pulse_g233w import mapping_mode
+    state_feedback = StateFeedbackPulse()
     handoff_event_count = 0
 
     def report_handoff(cause: str) -> None:
@@ -684,6 +690,23 @@ def run_g14(*, control, lease, approved: bool = False,
                                 0.0, (time.perf_counter() - infer_start) * 1000)
                             state = decision.reason
                             pose_label = decision.pose
+                            # G24.5b: state feedback is COSMETIC and
+                            # measured from the real mapped gate decision.
+                            # Even HIDE/OFF camera preview still emits it;
+                            # no coordinates, raw images or app identity.
+                            if mapping is not None and cross_app_enabled:
+                                handoff_pending = (
+                                    neutral_rearm_after_handoff and safe_pause)
+                                feedback_mode = mapping_mode(
+                                    mapping,
+                                    exact_mic_pose if handoff_pending
+                                    else pose_label)
+                                cue = state_for_decision(
+                                    state, feedback_mode,
+                                    handoff=handoff_pending)
+                                feedback_line = state_feedback.update(cue, ts)
+                                if feedback_line is not None:
+                                    print(feedback_line, flush=True)
                             # G24.2: fixed status-only keyboard acknowledgement.
                             # SendInput submission is NOT proof that the
                             # foreground application responded to a shortcut.
