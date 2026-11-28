@@ -38,6 +38,13 @@ SCROLL_WINDOW_MS = 60_000
 # bridge no-hand/open-palm, another enabled action, or an active mouse DOWN.
 # This is not a new permission or a debounce on release.
 PRE_ACTION_BLIP_MS = 100
+# G24.5c: ONLY pre-DOWN Left/Right Hold may absorb a small burst
+# of *non-action* classifier noise. Do not extend release tolerance
+# once a synthetic button is actually down. No-hand/Open Palm remain
+# immediate release; another mapped action never inherits authorization.
+HOLD_PREPRESS_BLIP_MS = 150
+HOLD_PREPRESS_MAX_BLIPS = 3
+HOLD_PREPRESS_RECONFIRM_MS = 90
 
 _BUTTON_ACTIONS = frozenset((
     "left_click", "right_click", "left_hold", "right_hold",
@@ -72,6 +79,8 @@ class MappedGestureGate(ThreeGestureGate):
         self._hold_lockout = False
         self._last_confirmed_pose_ts = None
         self._blip_used = False
+        self._hold_prepress_blips = 0
+        self._hold_reconfirm_since = None
         # G22.2: selected bounded window applies to click and navigation
         # only. Legacy G14/G15 30s remains the default for direct callers.
         # Drag 4/30s and scroll 100/60s remain independent safety limits.
@@ -105,6 +114,8 @@ class MappedGestureGate(ThreeGestureGate):
         self._hold_lockout = False
         self._last_confirmed_pose_ts = None
         self._blip_used = False
+        self._hold_prepress_blips = 0
+        self._hold_reconfirm_since = None
         return True
 
     def _scroll_capacity_available(self, timestamp_ms: int) -> bool:
@@ -315,6 +326,8 @@ class MappedGestureGate(ThreeGestureGate):
         self.pose_since = ts
         self._last_confirmed_pose_ts = ts
         self._blip_used = False
+        self._hold_prepress_blips = 0
+        self._hold_reconfirm_since = None
         self._trigger_fired = False
         self._hold_lockout = False
         self.action_done = False
@@ -337,6 +350,8 @@ class MappedGestureGate(ThreeGestureGate):
         self.pose_authorized = False
         self._last_confirmed_pose_ts = None
         self._blip_used = False
+        self._hold_prepress_blips = 0
+        self._hold_reconfirm_since = None
         self._reset_motion()
         self._reset_scroll()
         self._trigger_fired = False
@@ -429,6 +444,8 @@ class MappedGestureGate(ThreeGestureGate):
                 self.pose = "neutral_none"
                 self._last_confirmed_pose_ts = None
                 self._blip_used = False
+                self._hold_prepress_blips = 0
+                self._hold_reconfirm_since = None
                 self.ready = False
                 self.pose_authorized = False
                 self.neutral_since = None
@@ -448,27 +465,38 @@ class MappedGestureGate(ThreeGestureGate):
             if rule is None or (rule.enabled and
                                 rule.action not in SUPPORTED_RUNTIME_ACTIONS):
                 return self._halt("invalid_mapping_action")
-            # C16-G21.4: a raw candidate can be visible on screen while
-            # one imperfect finger frame breaks continuous action dwell.
-            # Ignore at most ONE short non-action blip before an input has
-            # fired, with NO input on the blip frame. Never bridge a switch
-            # to an enabled button/scroll action, hand loss, Open Palm, or
-            # an already-pressed mouse button (which must release at once).
+            # G24.5c: selected Right/Left Hold needs pre-DOWN stability.
+            # Keep the old ONE-blip policy for clicks, keyboard and drag.
+            # Hold-only permits up to 3 short non-action classifier frames,
+            # but none of those frames authorizes or injects a button DOWN.
+            # Never bridge no hand/Open Palm (handled above), a switch to
+            # another enabled action, or an ALREADY HELD mouse button.
             if (self.pose != pose and self.pose_authorized
                     and self.hold_button is None
                     and not self._trigger_fired
-                    and not self._blip_used
                     and self._last_confirmed_pose_ts is not None
-                    and 0 < timestamp_ms - self._last_confirmed_pose_ts
-                    <= PRE_ACTION_BLIP_MS
                     and rule.action != "pause_release"):
                 current_rule = self.mapping.for_pose(self.pose)
                 if (current_rule is not None and current_rule.enabled
                         and current_rule.action in _BUTTON_ACTIONS
                         and (not rule.enabled or rule.action in (
                             "none", "cursor_move"))):
-                    self._blip_used = True
-                    return self._result("waiting", "mapped_pose_blip_guard")
+                    hold_only = (
+                        current_rule.action in ("left_hold", "right_hold")
+                        and current_rule.hold and not current_rule.trigger)
+                    elapsed = timestamp_ms - self._last_confirmed_pose_ts
+                    if (hold_only and 0 < elapsed <= HOLD_PREPRESS_BLIP_MS
+                            and self._hold_prepress_blips
+                            < HOLD_PREPRESS_MAX_BLIPS):
+                        self._hold_prepress_blips += 1
+                        self._hold_reconfirm_since = None
+                        return self._result("waiting",
+                                            "mapped_pose_blip_guard")
+                    if (not hold_only and not self._blip_used
+                            and 0 < elapsed <= PRE_ACTION_BLIP_MS):
+                        self._blip_used = True
+                        return self._result("waiting",
+                                            "mapped_pose_blip_guard")
             if (not rule.enabled or
                     rule.action in ("none", "pause_release")):
                 # Disabling a pose never falls back to OS mouse movement.
@@ -479,6 +507,8 @@ class MappedGestureGate(ThreeGestureGate):
                 self.pose_authorized = False
                 self._last_confirmed_pose_ts = None
                 self._blip_used = False
+                self._hold_prepress_blips = 0
+                self._hold_reconfirm_since = None
                 self.neutral_since = None
                 self._reset_motion()
                 self._reset_scroll()
@@ -493,6 +523,8 @@ class MappedGestureGate(ThreeGestureGate):
                 self.pose_since = None
                 self._last_confirmed_pose_ts = None
                 self._blip_used = False
+                self._hold_prepress_blips = 0
+                self._hold_reconfirm_since = None
                 self._reset_scroll()
                 self._trigger_fired = False
                 if old_pose != pose:
@@ -523,6 +555,11 @@ class MappedGestureGate(ThreeGestureGate):
 
             if self.pose == pose:
                 self._last_confirmed_pose_ts = timestamp_ms
+                # Once classifier recovers, demand a fresh confirmed
+                # uninterrupted window before a Hold DOWN can fire.
+                if (self._hold_prepress_blips > 0
+                        and self._hold_reconfirm_since is None):
+                    self._hold_reconfirm_since = timestamp_ms
             if self.pose != pose:
                 problem = self._enter(pose, timestamp_ms, palm)
                 if problem:
@@ -535,6 +572,17 @@ class MappedGestureGate(ThreeGestureGate):
             age = timestamp_ms - self.pose_since
             if age < 20:
                 return self._result("waiting", "mapped_pose_dwell")
+            if (self._hold_prepress_blips > 0
+                    and self.hold_button is None
+                    and rule.action in ("left_hold", "right_hold")
+                    and rule.hold and not rule.trigger
+                    and (self._hold_reconfirm_since is None or
+                         timestamp_ms - self._hold_reconfirm_since
+                         < HOLD_PREPRESS_RECONFIRM_MS)):
+                # The original HoldStartMs still applies. This additional
+                # post-blip confirmation PREVENTS a press on a single
+                # lucky Horns frame after several ILY/cursor_only frames.
+                return self._result("waiting", "mapped_action_dwell")
 
             if rule.action in _SCROLL_ACTIONS:
                 if self.hold_button is not None:
