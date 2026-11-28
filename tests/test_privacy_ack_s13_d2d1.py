@@ -63,6 +63,7 @@ class PrivacyIntegrationTests(unittest.TestCase):
             memory_suggest_enabled=True,
             memory_conversational_enabled=True,
             memory_auto_save_enabled=True, companion_auto_capture=False,
+            memory_safe_auto_approve_enabled=False,
             companion_memory=True, conversation_log=True,
             knowledge_enabled=False, profile=False,
         ), "satou")
