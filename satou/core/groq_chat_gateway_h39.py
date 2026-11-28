@@ -136,7 +136,7 @@ def start(ai) -> str:
         raise ValueError("GROQ_API_KEY belum tersedia atau formatnya tidak sesuai.")
     active = state(ai)
     with _GROQ_SESSION_LOCK:
-    active.session_epoch += 1
+        active.session_epoch += 1
         active.active = True
         active.local_only = False
         active.history.clear()
@@ -157,7 +157,7 @@ def stop(ai) -> str:
     # After an opt-in Groq session, turning cloud off means Qwen-only for
     # this process, not silently falling back to legacy gemma3:4b.
     with _GROQ_SESSION_LOCK:
-    current.local_only = current.active or current.local_only
+        current.local_only = current.active or current.local_only
         current.session_epoch += 1
         current.active = False
         current.history.clear()
@@ -178,7 +178,7 @@ def reset(ai) -> str:
     """Explicitly restore legacy routing; no cloud data survives."""
     current = state(ai)
     with _GROQ_SESSION_LOCK:
-    current.session_epoch += 1
+        current.session_epoch += 1
         current.active = False
         current.local_only = False
         current.history.clear()
