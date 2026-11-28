@@ -1784,9 +1784,11 @@ internal sealed class SettingsForm : Form
         load = MakeButton("Muat personality tersimpan", (_, _) => Submit("load"));
         save = MakeButton("Simpan personality karakter", (_, _) => Submit("save"));
         reset = MakeButton("Reset ke gaya bawaan", (_, _) => Submit("reset"));
-        panel.Controls.Add(load); panel.Controls.SetChildIndex(load, 4);
-        panel.Controls.Add(save); panel.Controls.SetChildIndex(save, 5);
-        panel.Controls.Add(reset); panel.Controls.SetChildIndex(reset, 6);
+        // Tone section occupies slots 3-7; keep legacy profile actions
+        // immediately below the load-status label, not inside tone controls.
+        panel.Controls.Add(load); panel.Controls.SetChildIndex(load, 9);
+        panel.Controls.Add(save); panel.Controls.SetChildIndex(save, 10);
+        panel.Controls.Add(reset); panel.Controls.SetChildIndex(reset, 11);
         Refresh();
         return page;
     }
