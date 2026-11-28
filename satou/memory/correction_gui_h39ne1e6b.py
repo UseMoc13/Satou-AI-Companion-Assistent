@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
+from math import isfinite
 from pathlib import Path
 import re
 import secrets
@@ -39,8 +40,16 @@ def validate_correction_request(line: str):
     """Strictly type/size checked envelope, not permission by itself."""
     if type(line) is not str or len(line.encode("utf-8")) > _MAX_WIRE:
         return None
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Duplicate JSON field")
+            result[key] = value
+        return result
+
     try:
-        body = json.loads(line)
+        body = json.loads(line, object_pairs_hook=unique)
         if (type(body) is not dict or set(body) !=
                 {"version", "type", "request_id", "payload"}
                 or type(body["version"]) is not int or body["version"] != 1
@@ -137,11 +146,13 @@ class DesktopCorrectionController:
             self.clear()
             raise ValueError("Invalid correction request")
         action = data.get("action")
-        if action not in _ALLOWED or set(data) != _ALLOWED[action] or                 data.get("character") != current_character:
+        if (type(action) is not str or action not in _ALLOWED
+                or set(data) != _ALLOWED[action]
+                or data.get("character") != current_character):
             self.clear()
             raise ValueError("Character/session mismatch")
         tick = monotonic() if now is None else now
-        if type(tick) not in (float, int):
+        if type(tick) not in (float, int) or not isfinite(tick):
             self.clear()
             raise ValueError("Invalid session clock")
         if action not in {"approve", "revoke"}:
