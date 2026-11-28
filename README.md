@@ -5,7 +5,15 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
-## G25 contract QA repair (2026-11-28)
+## Current G25 status — QA accepted, release decision pending (2026-11-28)
+
+Owner's native Windows checkpoint at commit `2a4986b653ae3f6cef9345154929cf5dbe5d7f7a` passed **all 15 automated stages**, including G25 contract **15/15**, gesture G9 **1587/1587**, .NET build and desktop smoke **989 checks / 0 failures**. Owner also explicitly marked **manual cases M01–M12 all PASS (12/12)**, covering real-device consent, emergency stop, cursor Hold/release, Auto Rearm, preview, Mic/keyboard and recovery. **C16-G25 QA ACCEPTED**; no merge, tag or formal stable release has been authorized. The offline checkpoint's `PASS_PENDING_MANUAL` is its original at-run snapshot, not a contradiction: manual acceptance was reported later and documented separately in [G25 final acceptance](docs/C16-G25-final-qa-stable-checkpoint.md).
+
+Older G25 entries below are preserved as chronological records of the first failed attempt and the prere-test plan.
+
+---
+
+## Historical: G25 contract QA repair (2026-11-28)
 
 The owner's first G25 Windows attempt completed `python_syntax`
 but stopped at `g25_contract`; the subsequent gesture, G9, build
