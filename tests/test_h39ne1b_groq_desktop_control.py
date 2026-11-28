@@ -198,6 +198,50 @@ class GroqDesktopIpcTests(unittest.TestCase):
         self.assertEqual(session.history, [])
         self.assertFalse(session.active)
 
+    def test_sensitive_typed_message_never_reaches_fake_cloud(self):
+        ai = SimpleNamespace(settings=SimpleNamespace(character_id="capri"))
+        state(ai).active = True
+        calls = []
+        def fake_cloud(messages):
+            calls.append(messages)
+            return {"answer": "not allowed"}
+        with patch("satou.core.groq_chat_gateway_h39._local_fallback",
+                   return_value="Jawaban Qwen lokal"):
+            reply, backend = process_typed_turn(
+                ai, "Tolong lihat layar komputer", cloud=fake_cloud)
+        self.assertEqual((reply, backend),
+                         ("Jawaban Qwen lokal", "qwen-local-privacy"))
+        self.assertEqual(calls, [])
+
+    def test_401_429_and_network_error_use_qwen_fallback(self):
+        from satou.providers.groq_preview_h39 import GroqPreviewError
+        for category in ("authentication_failed", "rate_limited",
+                         "network_unavailable"):
+            with self.subTest(category=category):
+                ai = SimpleNamespace(settings=SimpleNamespace(character_id="capri"))
+                state(ai).active = True
+                def fake_cloud(_messages):
+                    raise GroqPreviewError(category)
+                with patch("satou.core.groq_chat_gateway_h39._local_fallback",
+                           return_value="Qwen offline"):
+                    reply, backend = process_typed_turn(
+                        ai, "Halo!", cloud=fake_cloud, now=100.0)
+                self.assertEqual(reply, "Qwen offline")
+                self.assertEqual(backend, "qwen-local-" + category)
+                self.assertEqual(state(ai).history, [])
+                self.assertEqual(state(ai).cooldown_until,
+                                 160.0 if category == "rate_limited" else 130.0)
+
+    def test_after_off_next_typed_turn_is_qwen_local_only(self):
+        from satou.core.groq_chat_gateway_h39 import process_local_only_turn
+        ai = SimpleNamespace(settings=SimpleNamespace(character_id="capri"))
+        state(ai).active = True
+        stop(ai)
+        with patch("satou.core.groq_chat_gateway_h39._local_fallback",
+                   return_value="Qwen-only"):
+            answer, backend = process_local_only_turn(ai, "Halo!")
+        self.assertEqual((answer, backend), ("Qwen-only", "qwen-local-manual"))
+
     def test_cancel_mid_http_discards_response_and_history(self):
         ai = SimpleNamespace(settings=SimpleNamespace(character_id="capri"))
         session = state(ai)
