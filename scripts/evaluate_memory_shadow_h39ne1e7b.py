@@ -41,6 +41,7 @@ def summarize(rows):
         "total": len(rows),
         "supported_proposals": 0,
         "false_proposals": 0,
+        "wrong_category": 0,
         "missed_proposals": 0,
         "abstained_correctly": 0,
         "invalid_or_blocked": 0,
@@ -56,6 +57,10 @@ def summarize(rows):
             result["supported_proposals"] += 1
         else:
             result["missed_proposals"] += 1
+            if predicted != "none":
+                # Category disagreement is a substantive model error even
+                # when the quoted sentence and subject match exactly.
+                result["wrong_category"] += 1
         if verdict.reason not in ("untrusted_proposal", "model_abstained"):
             result["invalid_or_blocked"] += 1
     return result
