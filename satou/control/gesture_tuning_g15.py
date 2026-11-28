@@ -46,6 +46,8 @@ class GestureTuning:
     preview_size: str = "medium"
     preview_position: str = "top_right"
     preview_topmost: bool = False
+    # G24.4: cosmetic only; NEVER camera/input/mic/tool permission.
+    preview_theme: str = "night_city"
     # 8=index tip (default), 6=index PIP, 5=index MCP, 9=palm.
     cursor_landmark: int = 8
     # Historical direct CLI launches keep 30s; new Capri UI explicitly
@@ -88,6 +90,8 @@ class GestureTuning:
                 self.preview_position not in (
                     "top_left", "top_right", "bottom_left", "bottom_right") or
                 type(self.preview_topmost) is not bool or
+                type(self.preview_theme) is not str or
+                self.preview_theme not in ("night_city", "modern_black") or
                 type(self.cursor_landmark) is not int or
                 self.cursor_landmark not in CURSOR_LANDMARKS or
                 type(self.action_rate_window_seconds) is not int or
@@ -120,7 +124,7 @@ class GestureTuning:
 def parse_capri_args(args: list[str]) -> GestureTuning | None:
     """Exact positional grammar; rejects arbitrary flags or shell commands."""
     if (type(args) is not list or len(args) not in (
-            10, 11, 12, 13, 14, 15, 18, 19, 21, 25) or
+            10, 11, 12, 13, 14, 15, 18, 19, 21, 25, 26) or
             args[0] not in ("--capri-gesture-g15", "--capri-gesture-g20")):
         return None
     try:
@@ -143,12 +147,13 @@ def parse_capri_args(args: list[str]) -> GestureTuning | None:
                 int(args[11]) if args[11].isascii() and args[11].isdigit()
                 else -1) if len(args) >= 12 else 10,
             preview_enabled=(args[12] == "1") if len(args) >= 13 else True,
-            preview_mode=(args[21] if len(args) == 25 else
+            preview_mode=(args[21] if len(args) >= 25 else
                           "off" if len(args) >= 13 and args[12] == "0"
                           else "shown"),
-            preview_size=args[22] if len(args) == 25 else "medium",
-            preview_position=args[23] if len(args) == 25 else "top_right",
-            preview_topmost=(args[24] == "1") if len(args) == 25 else False,
+            preview_size=args[22] if len(args) >= 25 else "medium",
+            preview_position=args[23] if len(args) >= 25 else "top_right",
+            preview_topmost=(args[24] == "1") if len(args) >= 25 else False,
+            preview_theme=args[25] if len(args) == 26 else "night_city",
             cursor_landmark=(
                 int(args[13]) if args[13].isascii() and args[13].isdigit()
                 else -1) if len(args) >= 14 else 8,
@@ -168,15 +173,15 @@ def parse_capri_args(args: list[str]) -> GestureTuning | None:
                 else "cursor_move",
             drag_rate_window_seconds=(
                 int(args[19]) if args[19].isascii() and args[19].isdigit()
-                else -1) if len(args) == 21 else 30,
+                else -1) if len(args) >= 21 else 30,
             scroll_rate_window_seconds=(
                 int(args[20]) if args[20].isascii() and args[20].isdigit()
-                else -1) if len(args) == 21 else 60,
+                else -1) if len(args) >= 21 else 60,
             left_enabled=args[6] == "1",
             right_enabled=args[7] == "1",
             scroll_enabled=args[8] == "1",
         ) if (all(arg in ("0", "1") for arg in args[6:9]) and
               (len(args) < 13 or args[12] in ("0", "1")) and
-              (len(args) != 25 or args[24] in ("0", "1"))) else None
+              (len(args) < 25 or args[24] in ("0", "1"))) else None
     except (ValueError, TypeError, AttributeError):
         return None
