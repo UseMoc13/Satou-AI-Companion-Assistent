@@ -5,6 +5,33 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Current Gesture feature: C16-G24.4 Night City / Modern Black Preview
+
+**Branch:** `feature/c16-g24-4-preview-night-city-modern-black`
+from owner-satisfactory G24.3. Capri **Settings > Gesture Control >
+Tema Camera Preview** now selects **Night City** (cyan/violet HUD) or
+**Modern Black** (graphite/minimal). The local preview draws selected
+pose/action/status/F12 over the frame; original HIDE/OFF still skip
+rendering while the consented gesture camera continues. Existing four
+sizes, four positions, Capri-safe TopMost, Keyboard Slot 1–5, Mic
+Hold/Release, mouse/scroll and explicit Start/Stop remain unchanged.
+The Windows titlebar uses optional *own-HWND-only* DWM dark colors.
+
+**IMPLEMENTED; Windows owner QA not yet reported:** new G24.4 synthetic
+46/46 target, G9 curated **1411/1411** target, desktop smoke **939/939**
+target, native desktop build and physical Night City / Modern Black visual
+confirmation pending. Use
+`powershell -ExecutionPolicy Bypass -File .\\scripts\\g24_4_windows_acceptance.ps1`
+then `.\\Start-Capri-Full.cmd`. Full instructions:
+[**G24.4 implementation & QA**](docs/C16-G24-4-preview-night-city-modern-black.md).
+
+**Final owner-approved Gesture roadmap:** G24.4 themes → **G25
+Final QA & Stable Checkpoint** → resume other Satou/Capri features.
+Existing gesture Mic Hold/Release is sufficient; no additional Mic
+features are required. Old G23.4c cross-app mouse findings remain
+inconclusive and are not a release promise. Historical sections below
+retain their original dates/statuses and should not override this entry.
+
 ## C16-G22.2 — Rate Limit Adjustable (WINDOWS QA PENDING)
 
 **Latest working branch:** `feature/c16-g22-2-responsive-gesture-rate-clarity` · [backup sebelum perubahan](docs/C16_G222_PREUPDATE_RATE_LIMIT_BACKUP_20261127.md) · [QA dan handoff](docs/C16_G222_CONFIGURABLE_RATE_LIMITS_QA_20261127.md).
