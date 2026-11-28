@@ -107,7 +107,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\g24_4_windows_acceptance.ps1
 | G9 curated offline gesture regression | **1411/1411** |
 | S15 voice bridge | **9/9** |
 | `dotnet build` Satou.Desktop | SUCCESS (old CS0649 may warn) |
-| Avatar desktop smoke | **939/939** |
+| Avatar desktop smoke | **940/940** |
 
 Acceptance script is **offline**: it must not launch an actual
 webcam, change Windows TopMost, or generate any real OS input.
@@ -144,7 +144,7 @@ webcam, change Windows TopMost, or generate any real OS input.
    avatar continue unaffected.
 
 A user report of visual functionality is meaningful physical evidence;
-do not automatically claim all 1411 offline tests or all 939 desktop
+do not automatically claim all 1411 offline tests or all 940 desktop
 smoke checks passed unless the actual Windows console reports them.
 
 ## Manual QA evidence/report template
@@ -156,7 +156,7 @@ G24.3 preview: __/43
 G24.2 keyboard: __/36
 G9 offline: __/1411
 Desktop build: PASS/FAIL
-Desktop smoke: __/939
+Desktop smoke: __/940
 Night City preview: PASS/FAIL
 Modern Black preview: PASS/FAIL
 Sizes & position & TopMost/Capri: PASS/FAIL
@@ -180,7 +180,7 @@ Measured stutter: ON __ / HIDE __ / OFF __
 - `apps/satou-desktop/SettingsForm.cs`: Night City/Modern Black picker
 - `apps/satou-desktop/CapriGestureProcess.cs`: frozen theme arg
 - `tests/test_c16_g244_preview_themes.py`: 46 synthetic assertions
-- `apps/satou-desktop-smoke/Program.cs`: 9 profile/migration checks
+- `apps/satou-desktop-smoke/Program.cs`: 10 profile/migration/consent checks
 - `satou/control/gesture_qa_bundle_g9.py`: suite allowlist
 - `scripts/g24_4_windows_acceptance.ps1`: acceptance script
 
