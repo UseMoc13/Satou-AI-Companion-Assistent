@@ -2118,7 +2118,9 @@ class VoiceEngine:
                             and not request_id.startswith("chat-ws-")
                             and getattr(self.settings, "character_id", "") == "capri"
                             and groq_state(self.assistant).active)
-            if (not research and not cloud_active and feed is self._visual_feed
+            # Local Workspace intents retain their prior approved path even
+            # when Groq text chat is ON; never upload a tool-like request.
+            if (not research and feed is self._visual_feed
                     and getattr(self.settings, "assistant_enabled", True)):
                 from satou.productivity.intent import workspace_intent
                 candidate = workspace_intent(text)
