@@ -799,7 +799,7 @@ internal sealed class ChatPanel : Form
     {
         if (IsCapriPanel && !capriHistoryView)
             capriHeaderTitle.Text = groqActive
-                ? lastChatBackend == "qwen" ? "CAPRI // QWEN" : "CAPRI // GROQ"
+                ? lastChatBackend == "qwen" ? "CAPRI // GROQ · QWEN FALLBACK" : "CAPRI // GROQ"
                 : "CAPRI // CHAT";
     }
 
