@@ -125,3 +125,30 @@ If the popup remains missing, inspect redacted desktop lifecycle markers
 and H39-CAPRI-MEM console lines without sharing challenge text or API keys.
 
 Current status: code and tests committed; native Windows click retest pending.
+
+## Owner UI acceptance and simpler confirmation UX (2026-11-29)
+
+- Owner Windows screenshot confirms the native Capri Memory review popup
+  is now visible with the exact synthetic project subject Rainfall.
+- On owner request, the confirmation interaction was simplified to
+  **Konfirmasi / Batal** only: no random code to copy or type.
+- The direct button is a deliberate Windows-native click; the Python
+  one-shot token/challenge, expiry, owner identity, revision and separate
+  cloud-sharing approval contract remain unchanged and are sent internally
+  only after the user explicitly confirms the displayed preview.
+- Popup defaults keyboard focus to Batal; no AcceptButton is registered.
+  Closing, ESC, or Batal sends a cancel, not consent. The foreground modal
+  must have actually been shown and the Konfirmasi Click handler triggered
+  before internal server confirmation is sent.
+- The same review applies to local save, per-fact Groq opt-in, revoke
+  and deletion; cloud permission still requires a separate review and
+  global Groq memory sharing defaults OFF.
+- Source regression tests updated to assert click-only UX and preserve
+  backend nonce. CI/unit tests do NOT replace owner final Windows UI retest.
+
+Single UI check: `git pull --ff-only`, `Start-Capri-Full.cmd`, then
+Settings > Capri Memory > project `Rainfall` > Tinjau & simpan lokal.
+Ensure the popup offers only Konfirmasi and Batal and that clicking Batal
+does not save. If intentionally confirming the synthetic entry, clicking
+Konfirmasi should save it locally with cloud share OFF. Do not enter real
+sensitive information in the unencrypted local store.
