@@ -40,7 +40,7 @@ The existing Groq **A/B/C** public personas and the Qwen-only/privacy/error fall
 
 ### Technical files
 
-- `satou/core/dialogue_tone_h39ne1c.py` — five-tone normalized closed enum, local critical reasoning and concise public-only policy.
+- `satou/core/dialogue_tone_h39ne1c.py` — six-tone normalized closed enum, local critical reasoning and concise public-only policy.
 - `satou/settings.py`, `.env.example`, `apps/satou-desktop/SafeEnvSettings.cs` — explicit two-character saved tone settings, default `normal`.
 - `apps/satou-desktop/SettingsForm.cs` — new preset selector and independent "save tone" within the existing Personality page, without reworking legacy custom sliders or enabling sensitive privileges.
 - `satou/core/persona.py`, `satou/core/personality_runtime.py`, `satou/core/assistant.py` — actual local prompt wiring for legacy and experimental personality-first generation.
