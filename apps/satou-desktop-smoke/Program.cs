@@ -5919,6 +5919,69 @@ try
                    MoveCursor: true, AutoRearmEnabled: false },
         "G24.6b OFF restores ordinary Hold + pointer movement without repeats");
 
+    // G24.6c: hold-first is a movement-timing preference only, not
+    // a new native input permission. Existing JSON remains OFF.
+    Verify(mappingDefaults.Poses.All(p =>
+               !p.CursorMoveWhileHoldingOnly),
+        "G24.6c default cursor timing is legacy movement before Hold");
+    Verify(CapriGesturePoseMapping.CanMoveOnlyWhileHolding(
+               "left_hold", true, true, false, true) &&
+           CapriGesturePoseMapping.CanMoveOnlyWhileHolding(
+               "right_hold", true, true, false, true) &&
+           CapriGesturePoseMapping.CanMoveOnlyWhileHolding(
+               "drag", true, true, false, true) &&
+           !CapriGesturePoseMapping.CanMoveOnlyWhileHolding(
+               "left_hold", true, false, false, true) &&
+           !CapriGesturePoseMapping.CanMoveOnlyWhileHolding(
+               "left_click", true, true, true, false),
+        "G24.6c only hold-only cursor moving actions may enable Hold-first");
+    var g246cHoldFirst = g246bAutoDrag with {
+        Poses = g246bAutoDrag.Poses.Select(p => p.PoseId == "horns"
+            ? p with { CursorMoveWhileHoldingOnly = true } : p).ToList()
+    };
+    var g246cHorns = g246cHoldFirst.Poses.Find(
+        p => p.PoseId == "horns")!;
+    Verify(g246cHoldFirst.Valid && g246cHoldFirst.RuntimeSupported &&
+           g246cHorns.CursorMoveWhileHoldingOnly &&
+           g246cHorns.AutoRearmEnabled && g246cHorns.MoveCursor &&
+           !g246cHorns.TriggerEnabled && g246cHorns.HoldEnabled,
+        "G24.6c hold-first opt-in composes safely with explicit Auto Drag");
+    Verify(!(g246cHorns with { MoveCursor = false }).Valid &&
+           !(g246cHorns with { HoldEnabled = false }).Valid &&
+           !(g246cHorns with { TriggerEnabled = true }).Valid &&
+           !(g246cHorns with { Enabled = false }).Valid,
+        "G24.6c invalid cursor mode combinations never save");
+    Verify(CapriGestureMappingPreferences.Save(g246Root, g246cHoldFirst) &&
+           CapriGestureMappingPreferences.TryLoad(
+               g246Root, out var g246cLoaded) &&
+           g246cLoaded.Poses.Find(p => p.PoseId == "horns") is {
+               CursorMoveWhileHoldingOnly: true,
+               MoveCursor: true, AutoRearmEnabled: true },
+        "G24.6c Hold-first cursor mode persists on normal Save/Reload");
+    var g246cJson = System.Text.Json.Nodes.JsonNode.Parse(
+        File.ReadAllText(CapriGestureMappingPreferences.PathFor(
+            g246Root)))!.AsObject();
+    foreach (var rowNode in g246cJson["Poses"]!.AsArray())
+        rowNode!.AsObject().Remove("CursorMoveWhileHoldingOnly");
+    File.WriteAllText(CapriGestureMappingPreferences.PathFor(
+        g246Root), g246cJson.ToJsonString());
+    Verify(CapriGestureMappingPreferences.TryLoad(
+               g246Root, out var g246cLegacy) &&
+           g246cLegacy.Poses.All(p => !p.CursorMoveWhileHoldingOnly) &&
+           g246cLegacy.Poses.Find(p => p.PoseId == "horns") is {
+               ActionId: "left_hold", MoveCursor: true,
+               AutoRearmEnabled: true },
+        "G24.6c older JSON defaults Hold-first OFF without losing Auto Rearm");
+    Verify(!File.ReadAllText(CapriGestureMappingPreferences.PathFor(
+               g246Root)).Contains("CursorMoveWhileHoldingOnly") &&
+           CapriGestureMappingPreferences.Save(g246Root, g246cHoldFirst with {
+               Poses = g246cHoldFirst.Poses.Select(p => p.PoseId == "horns"
+                   ? p with { CursorMoveWhileHoldingOnly = false } : p).ToList()
+           }) &&
+           !CapriGestureMappingPreferences.Load(g246Root)
+               .Poses.Find(p => p.PoseId == "horns")!.CursorMoveWhileHoldingOnly,
+        "G24.6c disabled mode stays OFF and migration does not rewrite JSON");
+
     // G21.2: Drag kiri is a bounded existing LEFT-DOWN/move/LEFT-UP
     // operation, never a click Trigger, keyboard, Mic or app navigation.
     // Smoke uses only isolated on-disk JSON inside its temporary test root;
