@@ -1,3 +1,15 @@
+## C16-G24.6 — Same-pose Auto Rearm with bounded repeats (2026-11-28 WIB)
+
+**Working branch:** `feature/c16-g24-6-optin-same-pose-auto-rearm` based on G24.5c. [Full contract, examples, Windows QA](C16-G24-6-optin-same-pose-auto-rearm.md).
+
+**Owner request:** after an input completes and gate is waiting for rearm, allow the **same uninterrupted gesture** to fire again after configurable ms, with an explicit max count. For existing Horns=Right Hold, Trigger OFF + Hold ON, this means **RIGHT UP on MaxHold → wait delay → normal HoldStart → new RIGHT DOWN**, at most N extra times. Do not auto-rearm initial unauthorized Horns, hand loss, F12, takeover, invalid pose or rate denial.
+
+**G24.6 COMMITTED; new Windows tests PENDING.** Gesture Mapping per-pose Auto Rearm checkbox (default OFF), delay **300–5000ms** default 800, max **1–5 extra repeats** default 2. Supported ONLY left/right Trigger-only Click and Hold-only button, Move Cursor OFF. Strict Python and C# schema validation and old JSON default OFF; no Drag, scroll, keyboard, navigation, Mic or Trigger+Hold auto. Button must be UP before another Hold; all old safety checks, rate budgets, cooldown, first 150ms neutral, MaxHold, F12 and Stop are unchanged. Cosmetic status: `Rearm` while waiting.
+
+**QA targets NOT YET PASS:** G24.6 synthetic **24/24**, state feedback **37/37**, curated offline G9 **1526/1526**, .NET build SUCCESS, avatar smoke **977/977**. Run `powershell -ExecutionPolicy Bypass -File .\scripts\g24_6_windows_acceptance.ps1` then physical Horns Right Hold/release, repeat ceiling, hand loss/F12, and other gesture regression. Do not auto-merge; preserve untracked files and backups. G25 stable checkpoint remains next once owner accepts.
+
+---
+
 ## C16-G24.5c — Horns Right Hold pre-DOWN stability (2026-11-28 WIB)
 
 **Active branch:** `feature/c16-g24-5c-hold-prepress-stability`, from Windows-verified G24.5b. [Full source diagnosis, tests and operator QA](C16-G24-5c-hold-prepress-stability.md).
