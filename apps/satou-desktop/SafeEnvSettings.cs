@@ -21,6 +21,8 @@ internal static class SafeEnvSettings
             ["SATOU_COMPANION_ENABLED"] = "true",
             // Cloud still needs explicit owner click and Python acceptance.
             ["SATOU_GROQ_CHAT_ENABLED"] = "false",
+            // UI preference only; never a consent receipt or a cloud grant.
+            ["SATOU_CAPRI_PROVIDER_PREFERENCE"] = "local",
             ["SATOU_DIALOGUE_TONE_SATOU"] = "normal",
             ["SATOU_DIALOGUE_TONE_CAPRI"] = "normal",
             ["SATOU_MODEL_CHAT"] = "qwen3.5:4b-q4_K_M",
@@ -114,6 +116,7 @@ internal static class SafeEnvSettings
                 => value is "1" or "3" or "7",
             "SATOU_TOPIC_CATEGORIES" => TopicCategoriesValid(value),
             "SATOU_INITIATIVE_MODE" => value is "off" or "gentle" or "balanced",
+            "SATOU_CAPRI_PROVIDER_PREFERENCE" => value is "local" or "groq",
             "SATOU_DIALOGUE_TONE_SATOU" or "SATOU_DIALOGUE_TONE_CAPRI"
                 => value is "formal" or "normal" or "santai" or "tegas" or "playful" or "sarkastis",
             "SATOU_LANGUAGE" => value is "id" or "en",
