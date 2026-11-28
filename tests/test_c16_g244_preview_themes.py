@@ -126,8 +126,8 @@ class FakeCaptionGuard:
 
 
 class G244ThemeTests(unittest.TestCase):
-    def test_exact_two_themes(self):
-        self.assertEqual(THEMES, ("night_city", "modern_black"))
+    def test_exact_three_themes(self):
+        self.assertEqual(THEMES, ("night_city", "modern_black", "night_city_dock"))
         self.assertEqual(THEMES, THEME_IDS)
 
     def test_two_distinct_panels(self):
@@ -195,6 +195,24 @@ class G244ThemeTests(unittest.TestCase):
         cv, _ = themed(theme="night_city")
         self.assertGreaterEqual(
             sum(op[0] == "line" for op in cv.operations), 10)
+
+    def test_dock_theme_has_segmented_edges(self):
+        cv, _ = themed(theme="night_city_dock", size="medium")
+        self.assertGreaterEqual(
+            sum(op[0] == "rect" for op in cv.operations), 11)
+        self.assertGreaterEqual(
+            sum(op[0] == "line" for op in cv.operations), 10)
+        self.assertTrue(any("NIGHT CITY DOCK" in t for t in texts(cv)))
+
+    def test_dock_theme_works_at_all_sizes(self):
+        for size in ("tiny", "small", "medium", "large"):
+            with self.subTest(size=size):
+                cv, frame = themed(theme="night_city_dock", size=size)
+                self.assertEqual(frame.shape[:2],
+                                 {"tiny": (180, 240), "small": (240, 320),
+                                  "medium": (360, 480),
+                                  "large": (480, 640)}[size])
+                self.assertTrue(any("F12" in t for t in texts(cv)))
 
     def test_modern_black_uses_minimal_lines(self):
         cv, _ = themed(theme="modern_black")
@@ -346,6 +364,14 @@ class G244ThemeTests(unittest.TestCase):
         for theme in ("", "cmd", 0, None):
             with self.assertRaises(ValueError):
                 PreviewWindow("owned", theme=theme)
+
+    def test_dock_caption_palette_differs_from_old_themes(self):
+        self.assertNotEqual(
+            DWM_CAPTION_PALETTES["night_city_dock"],
+            DWM_CAPTION_PALETTES["night_city"])
+        self.assertNotEqual(
+            DWM_CAPTION_PALETTES["night_city_dock"],
+            DWM_CAPTION_PALETTES["modern_black"])
 
     def test_caption_palettes_are_distinct(self):
         self.assertNotEqual(
