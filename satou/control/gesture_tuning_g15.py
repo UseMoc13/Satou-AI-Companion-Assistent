@@ -46,8 +46,6 @@ class GestureTuning:
     preview_size: str = "medium"
     preview_position: str = "top_right"
     preview_topmost: bool = False
-    # G24.4: cosmetic only; NEVER camera/input/mic/tool permission.
-    preview_theme: str = "night_city"
     # 8=index tip (default), 6=index PIP, 5=index MCP, 9=palm.
     cursor_landmark: int = 8
     # Historical direct CLI launches keep 30s; new Capri UI explicitly
@@ -63,6 +61,9 @@ class GestureTuning:
     # Earlier CLI builds keep historical 30s/60s exactly.
     drag_rate_window_seconds: int = 30
     scroll_rate_window_seconds: int = 60
+    # G24.4 appended to preserve existing positional dataclass argument order.
+    # Cosmetic only; NEVER camera/input/mic/tool permission.
+    preview_theme: str = "night_city"
 
     def __post_init__(self):
         if (type(self.speed) is not str or
