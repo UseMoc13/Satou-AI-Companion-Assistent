@@ -5,6 +5,34 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Current Gesture enhancement: C16-G24.6 Auto Rearm same pose
+
+**Branch:** `feature/c16-g24-6-optin-same-pose-auto-rearm`, based on
+G24.5c. New opt-in per-pose **Auto Rearm** in Capri Gesture Mapping:
+ON/OFF (OFF default, including old mapping JSON), delay **300–5000ms**
+(default 800), and **1–5** additional repeats (default 2).
+Allowed only for ordinary left/right Trigger-only clicks and left/right
+Hold-only mouse button, without Move Cursor. No keyboard, mic, drag,
+scroll, navigation, or Trigger+Hold automatic repeats.
+
+For Horns=Right Hold, first 150ms neutral is still mandatory. After
+the first successful RIGHT DOWN, MaxHold releases RIGHT UP, then the
+Auto Rearm delay begins. If Horns is still continuously recognized,
+the ordinary HoldStart timing, cooldown and quota checks apply before
+the next RIGHT DOWN. After N extra repetitions, normal neutral rearm is
+required. Any hand loss, pose switch, Open Palm, F12, physical takeover,
+quota denial, input failure or STOP cancels the repeat. It never sends
+another DOWN while the button is already held.
+
+**New G24.6 code committed; owner Windows QA PENDING:** Python same-pose
+24/24, state feedback 37/37, curated gesture 1526/1526, .NET build
+SUCCESS and desktop smoke 977/977 are **targets**, not actual results.
+Run `powershell -ExecutionPolicy Bypass -File .\scripts\g24_6_windows_acceptance.ps1`
+and perform live Hold/F12/handloss checks before stable G25.
+[Detailed behavior and QA](docs/C16-G24-6-optin-same-pose-auto-rearm.md).
+
+---
+
 ## Current Gesture stability repair: C16-G24.5c Hold-before-DOWN
 
 **Branch:** `feature/c16-g24-5c-hold-prepress-stability`, based on
