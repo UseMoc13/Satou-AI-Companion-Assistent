@@ -56,6 +56,7 @@ class VoiceEngine:
         self._phase = VoicePhase.IDLE
         self._voice_ready = False
         self._last_gui_mic_request_id: str | None = None
+        self._desktop_groq_turn: str | None = None
         self._notify_phase(VoicePhase.IDLE)
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._chunks: list[bytes] = []
@@ -906,6 +907,32 @@ class VoiceEngine:
         remains local and deterministic clock/arithmetic answers still work.
         """
         try:
+            from satou.core.groq_chat_gateway_h39 import (
+                state as groq_state, process_typed_turn,
+            )
+            # Cloud is exclusively for explicit GUI-typed Capri text after
+            # an owner-confirmed toggle. Voice, tools and research stay local.
+            if (self.settings.character_id == "capri"
+                    and groq_state(self.assistant).active):
+                answer, backend = process_typed_turn(
+                    self.assistant, text, cancel=cancel)
+                if cancel.is_set() or backend == "cancelled":
+                    feed.publish_result(request_id, "Balasan dibatalkan.", error=True)
+                    return
+                if not answer.strip():
+                    feed.publish_result(request_id, "Respons kosong.", error=True)
+                    return
+                feed.publish_chat_backend(request_id, backend)
+                feed.publish_result(request_id, answer)
+                try:
+                    if not cancel.is_set() and self._await_confirmation_audio_idle():
+                        if not cancel.is_set():
+                            self._speak_gui_answer(request_id, answer, cancel, feed)
+                except Exception as exc:
+                    if not cancel.is_set():
+                        self.events.put(("warning", "TTS chat Groq gagal: "
+                                         + type(exc).__name__))
+                return
             # Managed Supertonic chat can synthesize while the same local
             # model generates the rest of its answer. Retain legacy behavior.
             if (getattr(self.settings, "character_id", "") in {"satou", "capri"}
@@ -1039,6 +1066,10 @@ class VoiceEngine:
         # cannot process a new GUI chat or mic event between these steps.
         if not result(True, target, "Karakter berhasil diganti."):
             return
+        # Consent is scoped to one character session. Never carry a Groq
+        # session/history into Satou or back to Capri without a fresh click.
+        from satou.core.groq_chat_gateway_h39 import reset as reset_groq
+        reset_groq(self.assistant)
         self.settings = self.assistant.activate_character(prepared)
         self._cancel = threading.Event()
         self._pending_transcript = None
@@ -1608,7 +1639,89 @@ class VoiceEngine:
         self._gesture_mic_started_ms = None
         return True
 
+    def _handle_gui_groq_control(self, payload) -> None:
+        """Authoritative event-loop decision; no model/tool command can enable."""
+        if type(payload) is not tuple or len(payload) != 4:
+            return
+        ident, command, confirmed, feed = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        from satou.desktop_bridge.voice_feed import validate_gui_groq_control
+        import json
+        try:
+            packet = json.dumps({
+                "version": 1, "type": "groq.control", "request_id": ident,
+                "payload": {"action": command, "character": "capri",
+                            "confirmed": confirmed},
+            })
+        except (TypeError, ValueError):
+            return
+        if validate_gui_groq_control(packet) != (ident, command, confirmed):
+            return
+        from satou.core.groq_chat_gateway_h39 import (
+            state as groq_state, start as start_groq, stop as stop_groq,
+        )
+        session = groq_state(self.assistant)
+        # OFF must remain available even during a pending network response.
+        # A request already sent cannot be unsent; epoch/cancel suppresses its
+        # response and prevents old remote history from being resurrected.
+        if command == "off":
+            previous = session.active
+            stop_groq(self.assistant)
+            if (previous and self._desktop_groq_turn is not None
+                    and self._worker is not None and self._worker.is_alive()):
+                self._cancel.set()
+            feed.publish_groq_control_result(
+                ident, active=False, reason="disabled" if previous else "already_off")
+            return
+        if command == "status":
+            feed.publish_groq_control_result(
+                ident, active=session.active, reason="status")
+            return
+        if session.active:
+            feed.publish_groq_control_result(ident, active=True, reason="enabled")
+            return
+        from satou.core.groq_desktop_preflight_h39ne1 import (
+            GroqDesktopSnapshot, evaluate_groq_desktop_preflight,
+        )
+        decision = evaluate_groq_desktop_preflight(GroqDesktopSnapshot(
+            action="on", owner_ui_click=True,
+            connected_managed_session=self._voice_ready,
+            explicit_confirmation=confirmed,
+            feature_enabled=getattr(self.settings, "groq_chat_enabled", False) is True,
+            character=getattr(self.settings, "character_id", ""),
+            interaction_mode="companion" if getattr(
+                self.settings, "companion_enabled", False) is True else "assistant",
+            voice_phase=self.phase.value,
+            request_pending=not self._workspace_idle(),
+            tool_approval_pending=self._avatar_tool is not None,
+            gesture_active=(self._managed_gesture_session.session_id is not None
+                            or self._gesture_mic_adapter.owner is not None),
+        ))
+        if not decision.candidate:
+            reason = ("not_configured" if decision.reason == "feature_disabled"
+                      else "busy" if decision.reason in
+                      {"session_busy", "interruption_guard"}
+                      else "not_allowed")
+            feed.publish_groq_control_result(ident, active=False, reason=reason)
+            return
+        try:
+            start_groq(self.assistant)
+        except ValueError:
+            feed.publish_groq_control_result(ident, active=False, reason="not_configured")
+            return
+        except Exception as exc:
+            print("[Satou] Desktop Groq enable error: " + type(exc).__name__)
+            feed.publish_groq_control_result(ident, active=False, reason="error")
+            return
+        if not feed.publish_groq_control_result(ident, active=True, reason="enabled"):
+            # Never use cloud if its activation cannot be acknowledged to GUI.
+            stop_groq(self.assistant)
+
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "gui_groq_control":
+            self._handle_gui_groq_control(payload)
+            return True
         if action == "gui_gesture_disconnect":
             if (type(payload) is tuple and len(payload) == 2 and
                     payload[1] is self._visual_feed and
@@ -1995,7 +2108,11 @@ class VoiceEngine:
                                     f"{getattr(self.settings, 'name', 'Satou')} sedang sibuk; selesaikan voice terlebih dahulu.",
                                     error=True)
                 return True
-            if (not research and feed is self._visual_feed
+            from satou.core.groq_chat_gateway_h39 import state as groq_state
+            cloud_active = (not research and
+                            getattr(self.settings, "character_id", "") == "capri"
+                            and groq_state(self.assistant).active)
+            if (not research and not cloud_active and feed is self._visual_feed
                     and getattr(self.settings, "assistant_enabled", True)):
                 from satou.productivity.intent import workspace_intent
                 candidate = workspace_intent(text)
@@ -2004,6 +2121,7 @@ class VoiceEngine:
                         feed.publish_result(request_id, "Workspace sedang tidak tersedia.", error=True)
                     return True
             self._cancel = threading.Event()
+            self._desktop_groq_turn = request_id if cloud_active else None
             self.phase = VoicePhase.PROCESSING
             self._worker = threading.Thread(
                 target=self._process_gui_research if research else self._process_gui_chat,
