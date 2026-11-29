@@ -389,5 +389,20 @@ class C52VoiceLatencyBenchmarkTests(unittest.TestCase):
             self.assertNotIn("PRIVATE_USER_MESSAGE", stderr.getvalue())
 
 
+    def test_clipboard_helper_filters_fixed_numeric_patterns_locally(self):
+        helper = (Path(__file__).resolve().parents[1] / "scripts" /
+                  "c5_2_benchmark_from_clipboard.ps1").read_text(
+                      encoding="utf-8")
+        self.assertIn("Get-Clipboard -Raw", helper)
+        self.assertIn("$clean -cmatch $pattern", helper)
+        self.assertIn("$accepted.Add($clean)", helper)
+        self.assertIn("System.Text.UTF8Encoding($false)", helper)
+        self.assertIn("benchmarks\\c5-2-local", helper)
+        self.assertIn("Remove-Variable raw, clean, line", helper)
+        self.assertNotIn("Invoke-WebRequest", helper)
+        self.assertNotIn("Invoke-RestMethod", helper)
+        self.assertNotIn("Start-Transcript", helper)
+
+
 if __name__ == "__main__":
     unittest.main()
