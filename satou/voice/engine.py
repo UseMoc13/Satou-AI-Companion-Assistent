@@ -1176,6 +1176,16 @@ class VoiceEngine:
                 web_reply = self._capri_web_chat.reply(
                     self.settings, request_id, text, cancel)
                 if web_reply is not None:
+                    # This web/tool reply never entered the consented Groq
+                    # history. Clear older cloud dialogue so a later vague
+                    # follow-up cannot resume an unrelated earlier topic.
+                    if getattr(self._capri_web_chat, "recent", None) is not None:
+                        from satou.core.groq_chat_gateway_h39 import (
+                            clear_history_after_external_answer,
+                        )
+                        assistant = getattr(self, "assistant", None)
+                        if assistant is not None:
+                            clear_history_after_external_answer(assistant)
                     self._desktop_groq_turn = None
                     self._capri_recent_model_answer = None
                     self._capri_guided_speech_pending = None
@@ -1267,6 +1277,7 @@ class VoiceEngine:
                 requested_summary = norm in {
                     "kesimpulannya", "kesimpulan", "ringkasnya", "singkatnya",
                     "intinya", "simpulkan", "jadi kesimpulannya",
+                    "hasilnya", "apa hasilnya",
                 }
                 if requested_summary and isinstance(prior, tuple) and len(prior) == 2:
                     answer_text, at = prior
