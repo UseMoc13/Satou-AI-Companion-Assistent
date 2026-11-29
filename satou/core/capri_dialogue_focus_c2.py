@@ -15,7 +15,7 @@ _REF = re.compile(
     r"|^(?:maksudnya|maksud kamu|maksudmu|kenapa|kok bisa|"
     r"contohnya|misalnya|bagaimana caranya|gimana caranya|"
     r"terus|lalu|habis itu|dan setelah itu|"
-    r"kesimpulannya|intinya|ringkasnya|jelasin lagi)\s*[?.!]*$"
+    r"kesimpulannya|intinya|ringkasnya|hasilnya|apa hasilnya|jelasin lagi)\s*[?.!]*$"
     r"|^(?:(?:coba|tolong)\s+)?(?:jelaskan|terangkan|bahas)\s+"
     r"(?:(?:lebih\s+)?detail\s+)?(?:tentang\s+)?"
     r"(?:yang tadi|hal itu|bagian itu|itu tadi|"
@@ -36,7 +36,8 @@ _ORPHAN = (
     "jangan menebak."
 )
 _DEFINITION_HINT = (
-    "Definisi: jawab 1-2 kalimat, inti dan contoh bila perlu; tanpa daftar."
+    "Definisi: fokus hanya subjek pertanyaan BARU ini, jawab 1-2 "
+    "kalimat tanpa daftar atau kembali ke topik lama."
 )
 
 
