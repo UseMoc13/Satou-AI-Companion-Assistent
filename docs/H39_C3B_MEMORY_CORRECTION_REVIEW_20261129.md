@@ -55,3 +55,20 @@ In Settings → Capri Memory, after Start-Capri-Full.cmd:
 - **C4 Avatar/Camera Preview Night City polish**, preserving already-accepted gesture QA.
 - **C5 Supertonic playback UX**, maintaining natural voice with explicit ability to stop long narrations.
 - Web Search remains maintenance-only.
+
+## Owner checkpoint — 2026-11-29 19:34 WIB
+
+The owner reported **"sudah berhasil"** and supplied `Pasted text(20261129-123435).txt`. Their Windows PowerShell execution of `scripts/h39_c3b_memory_qa.ps1` completed with:
+
+- C3.2 new owner-memory correction tests: **14/14 PASS**.
+- C3.1 prior fact-integrity suite: **13/13 PASS**.
+- C2/C1/B historical regression: **79/79 PASS**.
+- Total **106/106 PASS**, including Python syntax checks, with final markers `[C3.1] Offline memory and companion QA PASS.` and `[C3.2] Offline memory correction QA PASS.`.
+
+The owner then launched `Start-Capri-Full.cmd`. Their desktop log shows successful receipt/ACK for `list`, `prepare_add → confirm → recorded`, `prepare_replace → confirm → recorded`, and `prepare_delete → confirm → recorded`. Several additional `prepare_add` and `prepare_replace` actions were **rejected**, but the log only records status, not the user-visible reason, so do **not** assert they were all particular conflict or uncertainty scenarios.
+
+A non-blocking compiler warning `SettingsForm.receiveFacts` CS0649 and a Python RequestsDependencyWarning still appear. No crash or failed build is shown. Groq desktop control was `enabled, ACK pending` in the startup log; nothing in this log establishes a fresh consented cloud-memory transfer. The log does **not** independently prove the user's manual cancel scenario, corrected record Groq-share revocation indicator, or all UI warning wording.
+
+**Acceptance classification:** C3.2 offline suite **accepted (106/106)**; owner reports overall feature success and desktop **add/replace/delete operations observed**. Remaining individual GUI privacy/negative-case checks should be considered follow-up verification, not assumed.
+
+**Next workstream:** C3.3 read-only cross-store memory provenance/age inventory; no migrations or automatic deletion. Keep search features maintenance-only and focus the companion roadmap.
