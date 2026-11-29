@@ -141,6 +141,10 @@ def grounded_avatar_reply(text, scene, *, request_id, recent_presence=False):
                   "Aku masih nangkring " + location + ".") if pose == "seated"
                  else ("Lagi rebahan santai " + location + ".",
                        "Aku sedang selonjoran " + location + "."))
+    elif pose == "sleeping" and surface in _SEATS:
+        location = _SEATS[surface][digest[0] % 2]
+        lines = ("Lagi dalam pose tidur " + location + ".",
+                 "Aku sedang istirahat " + location + ".")
     else:
         lines = _OTHER.get(pose)
     if not lines:
