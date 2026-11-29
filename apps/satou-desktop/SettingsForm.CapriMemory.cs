@@ -254,18 +254,22 @@ internal sealed partial class SettingsForm
                             state is not ("ok" or "missing_file" or "missing_table"))
                             throw new FormatException("Invalid audit source");
                         int scanned = source.GetProperty("scanned").GetInt32();
+                        int recent = source.GetProperty("recent").GetInt32();
+                        int old30 = source.GetProperty("older_30d").GetInt32();
                         int old90 = source.GetProperty("older_90d").GetInt32();
                         int unknown = source.GetProperty("unknown").GetInt32();
+                        int future = source.GetProperty("future").GetInt32();
                         bool partial = source.GetProperty("truncated").GetBoolean();
-                        if (scanned < 0 || scanned > 256 || old90 < 0 ||
-                            unknown < 0 || old90 + unknown > scanned)
+                        if (scanned < 0 || scanned > 256 || recent < 0 ||
+                            old30 < 0 || old90 < 0 || unknown < 0 || future < 0 ||
+                            recent + old30 + old90 + unknown + future != scanned)
                             throw new FormatException("Invalid audit counts");
                         output.Add(
                             label + ": " +
                             (state != "ok" ? "belum tersedia (" + state + ")" :
-                             scanned + " diperiksa; " + old90 +
-                             " pembaruan ≥90 hari; " + unknown +
-                             " tanggal tidak diketahui" +
+                             scanned + " diperiksa; <30h: " + recent +
+                             "; 30–89h: " + old30 + "; ≥90h: " + old90 +
+                             "; tgl?: " + unknown + "; masa depan: " + future +
                              (partial ? " [SEBAGIAN]" : "")));
                     }
                     if (seen.Count != 6)
