@@ -22,7 +22,11 @@ FOLLOW_UP = "Mau aku lanjutkan dengan penjelasan lengkap?"
 
 _TTL_SECONDS = 240.0
 _MAX_ANSWER_CHARS = 12000  # Match managed ChatPanel wire display cap.
-_MIN_ANSWER_CHARS = 480
+_MIN_ANSWER_CHARS = 1000  # Guided choices only for genuinely long replies
+_DIRECT_EXPLANATION = re.compile(
+    r"(?i)\\b(?:apa itu|jelaskan|penjelasan|terangkan|paparkan|uraikan|"
+    r"bagaimana cara|gimana cara|apa versi|versi berapa|kesimpulannya)\\b"
+)
 _HEADING = re.compile(
     r"^\s*(?:#{1,6}\s*)?(?:\d{1,2}[.)]\s*)?"
     r"(?:kesimpulan|ringkasan|intinya|conclusion)"
@@ -124,11 +128,16 @@ def guided_enabled(settings) -> bool:
     )
 
 
-def start_guided_speech(settings, answer: str, *, now: float):
+def start_guided_speech(settings, answer: str, *, now: float,
+                        user_text: str | None = None):
     """Return (fixed opening question, bounded RAM-only session), or None."""
     if (not guided_enabled(settings) or type(answer) is not str or
             not _MIN_ANSWER_CHARS <= len(answer) <= _MAX_ANSWER_CHARS or
             type(now) not in (int, float) or now < 0):
+        return None
+    # When the user already asked to EXPLAIN something, explain it instead
+    # of asking how to narrate it. Only optional long-answer choices remain.
+    if type(user_text) is str and _DIRECT_EXPLANATION.search(user_text):
         return None
     if not _spoken_preview(answer):
         return None
@@ -214,19 +223,11 @@ def resolve_guided_speech(settings, session, text: str, *, now: float):
             session.answer, session.answer, None, choice,
         )
     if choice == "preview":
-        piece = _spoken_preview(session.answer)
-        message = "Ini cuplikannya. " + piece + " " + FOLLOW_UP
+        message = _spoken_preview(session.answer)
     else:
-        explicit = _conclusion_from_answer(session.answer)
-        if explicit:
-            message = "Ini bagian kesimpulan dari jawaban tadi. " + explicit + " " + FOLLOW_UP
-        else:
-            message = (
-                "Aku belum menulis kesimpulan khusus di jawaban tadi. "
-                "Ini poin pembukanya, bukan kesimpulan baru. "
-                + _spoken_preview(session.answer) + " " + FOLLOW_UP
-            )
-    renewed = GuidedSpeechSession(
-        session.answer, "full_offer", float(now) + _TTL_SECONDS,
-    )
-    return GuidedSpeechResolution(message, message, renewed, choice)
+        message = _conclusion_from_answer(session.answer)
+        if not message:
+            # Extractive and modest: do not invent a conclusion not present
+            # in the answer, but never burden Capri's speech with meta-talk.
+            message = _spoken_preview(session.answer)
+    return GuidedSpeechResolution(message, message, None, choice)
