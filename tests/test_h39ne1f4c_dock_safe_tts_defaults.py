@@ -110,6 +110,7 @@ class EngineAndTTSRules(unittest.TestCase):
         self.engine.assistant = SimpleNamespace(settings=settings, history=[])
         self.engine.events = queue.Queue()
         self.engine._phase = VoicePhase.IDLE
+        self.engine._phase_listener = None
         self.engine._worker = None
         self.engine._cancel = None
         self.engine._visual_feed = _FakeFeed()
