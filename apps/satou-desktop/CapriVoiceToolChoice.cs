@@ -26,7 +26,7 @@ internal static class CapriVoiceToolChoice
                                      string? toolId)
     {
         if (requestId is null ||
-            !Regex.IsMatch(requestId, "^vtool-[a-f0-9]{32}$") ||
+            !Regex.IsMatch(requestId, @"\Avtool-[a-f0-9]{32}\z") ||
             stage is not ("choose" or "selected" or "off" or
                           "expired" or "unknown" or "blocked") ||
             toolId is null)
