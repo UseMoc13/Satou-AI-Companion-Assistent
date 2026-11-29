@@ -23,3 +23,8 @@ No screenshot, window title, file path, raw tree, clipboard, desktop input, clou
 - To accept on Windows: **manually** open one blank Notepad, close any other Notepad windows with private text, keep Gesture OFF, restart Capri after pulling, then approve `agent_desktop_notepad_summary` once from Tool Palette. Expected is a positive element count with `read_only_ok`, but not a fixed value. With Notepad closed, expect `notepad_missing`, not a crash. Rejecting approval must perform no UIA call.
 - If it still returns `command_failed` while one Notepad is visibly open, use the existing one-shot safe observer `python -m satou.control.agent_desktop_observer_c16 --notepad-windows` (requires `SETUJU`) to see count only. Never post raw `agent-desktop snapshot` JSON: it can contain private window text.
 - Mark native acceptance only after actual user evidence. Preserve prior H36 checkpoints, Supertonic 6-step production, Gesture 702+ QA, and untracked owner backups.
+
+## Automated QA evidence
+
+- [H36 CI 46283387142](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46283387142): **3/3 jobs passed**, Windows/Ubuntu Python **144/144** each (H36 16, C16 G2 16, G3 16, G4 30, G5 31, G5.1 27, H34B 5, GUI catalog 3), Windows .NET 10 desktop build and hold-menu preference smoke.
+- These are local-only synthetic tests; do not conflate with owner live Notepad UIA permission acceptance. No real window content was processed by CI.
