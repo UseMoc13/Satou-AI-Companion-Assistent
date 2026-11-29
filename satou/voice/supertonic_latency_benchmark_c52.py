@@ -9,6 +9,7 @@ owner for comparison; no file is created by this program.
 from __future__ import annotations
 
 import argparse
+import codecs
 import json
 import math
 from pathlib import Path
@@ -101,15 +102,25 @@ def analyze_profile_lines(lines: Iterable[str]) -> dict:
     pending: dict | None = None
     incomplete = 0
     seen_lines = 0
+    recognized_starts = 0
+    recognized_footers = 0
+    displaced_profile_lines = 0
     for line in lines:
         seen_lines += 1
         if seen_lines > _MAX_LINES:
             raise ValueError("voice_benchmark_input_too_long")
-        if type(line) is not str or not line.startswith(_PREFIX):
+        if type(line) is not str:
+            continue
+        if not line.startswith(_PREFIX):
+            # Transcript may decorate native stdout with ANSI or a
+            # console prompt. Count that anomaly, never parse/expose it.
+            if "[Profile] Supertonic " in line or "[Profile] Ollama-to-Supertonic " in line:
+                displaced_profile_lines += 1
             continue
         field = line[len(_PREFIX):].strip()
         match = _FIRST.fullmatch(field)
         if match:
+            recognized_starts += 1
             if pending is not None:
                 incomplete += 1
             pending = {}
@@ -147,6 +158,7 @@ def analyze_profile_lines(lines: Iterable[str]) -> dict:
                 if integer <= _MAX_METRIC_MS:
                     pending[name] = integer
         elif match := _END.fullmatch(field):
+            recognized_footers += 1
             played, produced = int(match.group(1)), int(match.group(2))
             if played > produced:
                 incomplete += 1
@@ -197,6 +209,9 @@ def analyze_profile_lines(lines: Iterable[str]) -> dict:
         "unit": "milliseconds",
         "completed_turns": len(completed),
         "incomplete_or_interrupted_turns": incomplete,
+        "recognized_profile_starts": recognized_starts,
+        "recognized_profile_footers": recognized_footers,
+        "unparsed_prefixed_profile_lines": displaced_profile_lines,
         "metrics": metrics,
         "queue": {
             "turns_with_metrics": len(seen_queue),
@@ -260,6 +275,44 @@ def compare_reports(report: dict, baseline: dict) -> dict:
         "delta_p50_percent": round((c["p50_ms"] - v) / v * 100, 2),
         "improvement_not_proven": True,
     }
+
+
+def _profile_log_encoding(path: Path) -> str:
+    """Detect Unicode BOMs used by PowerShell, without reading log content."""
+    with path.open("rb") as handle:
+        start = handle.read(64)
+    if start.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+        raise ValueError("voice_benchmark_unsupported_encoding")
+    if start.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return "utf-16"
+    if start.startswith(codecs.BOM_UTF8):
+        return "utf-8-sig"
+    # Some Windows-native log redirection writes UTF-16 without a BOM.
+    # Accept only a strong alternating NUL-byte signature, not guesswork.
+    if len(start) >= 16 and start[1::2].count(0) >= len(start[1::2]) * 3 // 4:
+        return "utf-16-le"
+    if len(start) >= 16 and start[::2].count(0) >= len(start[::2]) * 3 // 4:
+        return "utf-16-be"
+    return "utf-8-sig"
+
+
+def _no_complete_sample_message(report: dict) -> str:
+    """Owner-facing diagnosis without any source text or private path."""
+    if report["unparsed_prefixed_profile_lines"] > 0:
+        return ("C5.2: ada baris profil dengan awalan/format terminal tambahan. "
+                "Gunakan baris [Profile] asli tanpa prefix prompt/ANSI. "
+                "Tidak ada data yang diubah.")
+    if report["recognized_profile_starts"] == 0:
+        return ("C5.2: file terbaca tetapi tidak memuat awal profil Supertonic. "
+                "Start-Transcript pada Windows mungkin tidak merekam output "
+                "native .cmd/Python. Periksa isi file lokal atau salin output "
+                "terminal ke file UTF-8. Tidak ada data yang diubah.")
+    if report["recognized_profile_footers"] == 0:
+        return ("C5.2: awal profil ditemukan, tetapi baris akhir "
+                "'Supertonic stream chunks' tidak ada. Respons belum lengkap "
+                "atau rekaman terpotong. Tidak ada data yang diubah.")
+    return ("C5.2: baris awal/akhir profil ada, tetapi tidak membentuk "
+            "respons lengkap yang valid. Tidak ada data yang diubah.")
 
 
 def _explicit_input(path: Path, max_bytes: int) -> Path:
@@ -349,10 +402,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         chosen = _explicit_input(args.log, _MAX_INPUT_BYTES)
-        with chosen.open("r", encoding="utf-8-sig", errors="replace") as handle:
+        with chosen.open("r", encoding=_profile_log_encoding(chosen),
+                         errors="replace") as handle:
             report = analyze_profile_lines(handle)
         if report["completed_turns"] == 0:
-            raise ValueError("voice_benchmark_no_complete_sample")
+            print(_no_complete_sample_message(report), file=sys.stderr)
+            return 2
         if args.baseline is not None:
             baseline_path = _explicit_input(args.baseline, 100_000)
             with baseline_path.open("r", encoding="utf-8-sig") as handle:
