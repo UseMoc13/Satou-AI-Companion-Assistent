@@ -45,8 +45,10 @@ def _open_readonly(base: Path, filename: str):
     target = base / filename
     if target.is_symlink():
         raise ValueError("memory_audit_unavailable")
-    if not target.is_file():
+    if not target.exists():
         return None
+    if not target.is_file():
+        raise ValueError("memory_audit_unavailable")
     uri = target.absolute().as_uri() + "?mode=ro"
     connection = sqlite3.connect(uri, uri=True, timeout=1.0)
     try:
