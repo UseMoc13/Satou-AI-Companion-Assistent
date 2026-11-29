@@ -88,6 +88,13 @@ class Settings:
     # full | smart_summary | chat_only. Never alters the displayed answer.
     capri_chat_speech_mode: str = os.getenv(
         "SATOU_CAPRI_CHAT_SPEECH_MODE", "full").strip().lower()
+    # H39-NE1F9: presentation flags only, NOT speech/agent permission gates.
+    # Hide explanation buttons without disabling guided Chat/F9 choices.
+    capri_explanation_buttons: bool = _flag(
+        "SATOU_CAPRI_EXPLANATION_BUTTONS", True)
+    # Opt-in separate UI for bounded, explicit model-suggested choices.
+    capri_suggestion_buttons: bool = _flag(
+        "SATOU_CAPRI_SUGGESTION_BUTTONS", False)
     supertonic_timeout: int = int(os.getenv("SATOU_SUPERTONIC_TIMEOUT", "90"))
     # S8.3-C experimental: play each language segment immediately, default OFF.
     supertonic_progressive: bool = _flag("SATOU_SUPERTONIC_PROGRESSIVE", False)
