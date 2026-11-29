@@ -1187,6 +1187,9 @@ class VoiceEngine:
             if (getattr(self.settings, "character_id", "") == "capri"
                     and not request_id.startswith("chat-ws-")
                     and (session.active or session.local_only)):
+                from satou.core.capri_technical_prose_h39ne1f12 import (
+                    prose_for_capri_technical_answer,
+                )
                 answer, backend = (
                     process_typed_turn(self.assistant, text, cancel=cancel)
                     if session.active else
@@ -1198,6 +1201,8 @@ class VoiceEngine:
                 if not answer.strip():
                     feed.publish_result(request_id, "Respons kosong.", error=True)
                     return
+                answer = prose_for_capri_technical_answer(
+                    self.settings, text, answer)
                 print("[H39-NE1D.1] typed Capri reply backend=" + backend)
                 feed.publish_chat_backend(request_id, backend)
                 feed.publish_result(request_id, answer)
@@ -1215,7 +1220,11 @@ class VoiceEngine:
             # before offering a choice. Retain the existing live model/audio
             # streaming path for all other modes.
             from satou.voice.capri_guided_speech_h39ne1f7 import guided_enabled
-            if (not guided_enabled(self.settings)
+            from satou.core.capri_technical_prose_h39ne1f12 import (
+                technical_prose_required, prose_for_capri_technical_answer,
+            )
+            if (not technical_prose_required(self.settings, text)
+                    and not guided_enabled(self.settings)
                     and getattr(self.settings, "character_id", "") in {"satou", "capri"}
                     and getattr(self.settings, "tts_backend", "") == "supertonic"
                     and getattr(self.settings, "llm_streaming", False)
@@ -1238,6 +1247,9 @@ class VoiceEngine:
                 return
             chunks = self.assistant.reply_stream(text, cancel=cancel)
             answer = "".join(chunks)
+            if not cancel.is_set():
+                answer = prose_for_capri_technical_answer(
+                    self.settings, text, answer)
             if cancel.is_set():
                 feed.publish_result(request_id, "Pertanyaan teks dibatalkan.", error=True)
             elif answer.strip():
