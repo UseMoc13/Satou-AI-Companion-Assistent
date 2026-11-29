@@ -368,16 +368,27 @@ class VoiceEngine:
                     web_chat.pending = None
                 else:
                     web_id = "chat-voice-" + uuid.uuid4().hex[:24]
+                    from satou.tools.capri_web_answer_h39ne1f14b2 import (
+                        local_capri_web_rephrase,
+                    )
                     web_reply = web_chat.reply(
                         self.settings, web_id, confirmed_text, cancel,
                         source="f9", transcript_confirmed=True,
+                        local_rephrase=lambda topic, fact: local_capri_web_rephrase(
+                            self.assistant, topic, fact),
                     )
                     if web_reply is not None:
                         if not cancel.is_set():
                             visual_id = web_id
                             self._visual("publish_voice_text", "voice.question",
                                          visual_id, transcript)
-                            visual_answer(web_reply)
+                            visual_answer(str(web_reply))
+                            if self._await_confirmation_audio_idle():
+                                self._speak_gui_answer(
+                                    web_id, getattr(web_reply, "spoken", str(web_reply)),
+                                    cancel, self._visual_feed,
+                                    user_text=transcript, force_full=True,
+                                )
                         return
             # A recording salvaged from uncertain acoustic activity is NOT
             # automatically a trusted human command or even a real spoken
@@ -1105,8 +1116,13 @@ class VoiceEngine:
 
                 if not hasattr(self, "_capri_web_chat"):
                     self._capri_web_chat = CapriWebChat()
+                from satou.tools.capri_web_answer_h39ne1f14b2 import (
+                    local_capri_web_rephrase,
+                )
                 web_reply = self._capri_web_chat.reply(
-                    self.settings, request_id, text, cancel)
+                    self.settings, request_id, text, cancel,
+                    local_rephrase=lambda topic, fact: local_capri_web_rephrase(
+                        self.assistant, topic, fact))
                 if web_reply is not None:
                     self._desktop_groq_turn = None
                     self._capri_guided_speech_pending = None
@@ -1114,9 +1130,22 @@ class VoiceEngine:
                     print("[H39-NE1F14B] Capri web turn handled")
                     feed.publish_result(
                         request_id,
-                        "Pencarian dibatalkan." if cancel.is_set() else web_reply,
+                        ("Pencarian dibatalkan." if cancel.is_set()
+                         else str(web_reply)),
                         error=cancel.is_set(),
                     )
+                    try:
+                        if not cancel.is_set() and self._await_confirmation_audio_idle():
+                            self._speak_gui_answer(
+                                request_id,
+                                getattr(web_reply, "spoken", str(web_reply)),
+                                cancel, feed, user_text=text, force_full=True,
+                            )
+                    except Exception as exc:
+                        if not cancel.is_set():
+                            self.events.put((
+                                "warning", "TTS respons web Capri gagal: "
+                                + type(exc).__name__))
                     return
             # Human follow-up to an outstanding guided spoken-answer offer.
             # It is resolved locally BEFORE avatar, Groq or Ollama routing.
