@@ -2648,7 +2648,11 @@ class VoiceEngine:
                 getattr(self.settings, "voice_confirmation", True) is not True or
                 getattr(self.settings, "assistant_enabled", True) is not True or
                 self._visual_feed is None or
-                getattr(self._visual_feed, "_closed", True)):
+                getattr(self._visual_feed, "_closed", True) or
+                getattr(getattr(self, "_managed_gesture_session", None),
+                        "session_id", None) is not None or
+                getattr(getattr(self, "_gesture_mic_adapter", None),
+                        "owner", None) is not None):
             return
         from satou.voice.capri_tool_voice_h36c5 import (
             VoiceToolSession, offered_ids, SELECTABLE_TOOLS,
@@ -2835,6 +2839,9 @@ class VoiceEngine:
                 from satou.desktop_bridge.pc_session_h36c2 import PcSessionEvent
                 event = payload[0]
                 if isinstance(event, PcSessionEvent):
+                    if event.action in ("pause", "stop"):
+                        self._capri_voice_tool_mode = None
+                        self._capri_voice_tool_delivery = None
                     accepted = self._pc_session.accept(
                         event, now=time.monotonic(),
                         gesture_running=self._managed_gesture_session.session_id is not None)
