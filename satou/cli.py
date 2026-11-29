@@ -1222,6 +1222,12 @@ def main():
                             ("gui_chat", (request_id, question, feed))
                         )
                     )
+                    feed.bind_avatar_scene_callback(
+                        lambda request_id, pose, surface: engine.events.put(
+                            ("gui_avatar_scene",
+                             (request_id, pose, surface, feed))
+                        )
+                    )
                     # Only the managed WinForms control can request this
                     # event; VoiceEngine rechecks real owner-session state.
                     feed.bind_groq_control_callback(
