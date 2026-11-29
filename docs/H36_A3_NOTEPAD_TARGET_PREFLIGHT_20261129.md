@@ -28,3 +28,7 @@ No screenshot, window title, file path, raw tree, clipboard, desktop input, clou
 
 - [H36 CI 46283387142](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46283387142): **3/3 jobs passed**, Windows/Ubuntu Python **144/144** each (H36 16, C16 G2 16, G3 16, G4 30, G5 31, G5.1 27, H34B 5, GUI catalog 3), Windows .NET 10 desktop build and hold-menu preference smoke.
 - These are local-only synthetic tests; do not conflate with owner live Notepad UIA permission acceptance. No real window content was processed by CI.
+
+## Owner closure note (2026-11-29)
+
+The owner confirmed their failed snapshot happened because Notepad was not open, then reported a **successful live Capri** status tool and Notepad summary (`ok: true`, **75 elements**), with Capri F9-ready and **16/16 local tests PASS**. Therefore the H36-A *read-only tool integration* is accepted for this explicitly limited scope. See [owner acceptance record](H36_A_READONLY_OWNER_ACCEPTANCE_20261129.md). The H36-B0 rectangular menu and all future active PC control remain separate acceptance gates.
