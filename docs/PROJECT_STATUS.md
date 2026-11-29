@@ -1,3 +1,9 @@
+## H36-C3B.1 — Owner Windows Notepad Focus Acceptance (2026-11-30)
+
+**Owner report:** “sudah berhasil.” On `feature/h36-c3b-mouse-consent-fix`, focused Python tests **18/18 PASS**, .NET PC manager smoke **66/66 PASS** and managed Capri voice startup reached F9-ready. Three GUI screenshots show **PC READ-ONLY · Python tersinkron** plus **Notepad: fokus terverifikasi** (twice), as well as a separate **PC OFF · Tidak ada sesi** state with visible, actionable Notepad refusal. **ACCEPTED for the GUI one-shot Notepad focus happy path and fixed mouse-navigation/status presentation.** The PC OFF screenshot alone does not prove STOP or restart caused it. Explicit denied consent, zero/multiple targets, physical mouse takeover outside Settings, STOP during action, restart and Gesture collision remain **pending native safety checks** despite synthetic coverage. [Detailed scoped Windows acceptance](H36_C3B1_OWNER_WINDOWS_NOTEPAD_FOCUS_ACCEPTANCE_20261130.md). Existing [Draft PR #79](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/pull/79) remains Draft. Next: H36-C4 chat `/` **inline searchable catalog**, without activating tools via slash/model/voice text.
+
+---
+
 ## H36-C3B.1 — Windows mouse navigation + visible Notepad preview (2026-11-30)
 
 **Native owner finding:** H36-C3B focused Python **18/18 PASS**, Windows .NET build and PC Control **59/59 PASS**, but live mouse interaction with **PRATINJAU FOKUS NOTEPAD** appeared inert. Screenshots prove **READ-ONLY · Python tersinkron** changed to **PAUSED · Notepad: sesi PAUSED; persetujuan dibatalkan** after the user moved the physical mouse across Settings. Source audit: the C2 6px takeover guard also paused during trusted PC Control page/consent navigation, while button refusal appeared in a save label above the scrolled viewport.
