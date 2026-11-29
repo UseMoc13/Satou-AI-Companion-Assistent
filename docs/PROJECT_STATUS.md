@@ -1,3 +1,9 @@
+## H36-C1.1 — Agent Desktop 1.3.1 focus response compatibility (2026-11-29)
+
+**Owner:** 19/19 C1 local tests PASS, Cancel path PASS, approved focus twice reported `delivery_unknown; verified=no`. This did **not** establish focus failure. **Exact tag verification:** Agent Desktop v1.3.1 (JSON envelope 2.6) reports `data.focused` without `data.disposition` and does not require `--headed`, unlike current upstream 2.7. Code now branches by exact supported protocol, preserves target identity checks and an independent readback, and rejects unknown/contradictory deliveries without automatic retry. **Native Windows re-test pending.** [Audit and versioned upstream reference](H36_C1_AGENT_DESKTOP_NOTEPAD_FOCUS_20261129.md).
+
+---
+
 ## H36-C1 — Local Notepad window focus / consent and verification (2026-11-29)
 
 **New feature branch:** `feature/h36-c1-notepad-window-focus-consent` based on H36-B1. Added a **standalone, local terminal experiment** for one hardcoded Notepad window only. It first reads scoped window identity (without printing title/id), requires exact owner-typed `SETUJU`, then under a fresh C16 PC lease and G7 cooperative lock re-checks identity, performs one `agent-desktop --headed focus-window --window-id ... --app notepad.exe`, and verifies focus through a second window observation. No retry on uncertain delivery, no launch/click/type/clipboard/screenshot, no Qwen/Groq or Python SafeToolRegistry/Avatar Tool Palette action authority. **The WinForms H36-B1 PC mode remains independent and is not a consent token for this CLI.**
