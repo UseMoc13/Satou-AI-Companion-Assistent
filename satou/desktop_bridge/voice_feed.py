@@ -25,7 +25,7 @@ CHAT_LIMIT = 500
 MAX_CHAT_WIRE_BYTES = 2048
 # Personality prompt may use escaped Unicode; chat still has its own smaller cap.
 MAX_GUI_WIRE_BYTES = 4096
-MAX_GUI_RESULT_CHARS = 4000
+MAX_GUI_RESULT_CHARS = 12000
 _REQUEST_ID = re.compile(r"^chat-[A-Za-z0-9_-]{1,40}$")
 _SWITCH_ID = re.compile(r"^switch-[A-Za-z0-9_-]{1,40}$")
 _MIC_ID = re.compile(r"^mic-[A-Za-z0-9_-]{1,40}$")
