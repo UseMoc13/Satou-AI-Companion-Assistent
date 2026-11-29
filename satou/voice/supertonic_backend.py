@@ -138,8 +138,13 @@ class _Worker:
             self._start(settings, cancel, timeout)
             if cancel.is_set() or self._proc is None:
                 return False
-            steps = int(getattr(settings, "supertonic_steps", 8))
+            from satou.voice.supertonic_step_experiment_c53 import select_supertonic_steps
+            steps = select_supertonic_steps(settings)
             speed = float(getattr(settings, "supertonic_speed", 1.05))
+            if (bool(getattr(settings, "profile", False))
+                    and getattr(settings, "character_id", "") == "capri"):
+                # Numeric-only: never log the synthesized phrase or user data.
+                print(f"[Profile] C5.3 Capri Supertonic inference steps: {steps}")
             request = {"action": "synthesize", "text": text, "lang": lang,
                        "output": str(output), "steps": steps, "speed": speed}
             try:
