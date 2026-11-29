@@ -1334,9 +1334,7 @@ internal sealed class ChatPanel : Form
             openPcControl.Invoke();
             return true;
         }
-        if (toolId is not ("system_status" or "workspace_files" or
-                          "agent_desktop_status" or
-                          "agent_desktop_notepad_summary"))
+        if (!CapriVoiceToolChoice.IsLocalReadOnly(toolId))
             return false;
         var selected = menuTools.FirstOrDefault(item =>
             item.Id == toolId && !item.NeedsPath);
