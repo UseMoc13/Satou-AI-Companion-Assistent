@@ -42,7 +42,7 @@ class CompanionDialogueFocusTests(unittest.TestCase):
     def test_followup_recognizes_exact_short_references_only(self):
         for prompt in (
             "Maksudnya?", "jelaskan lebih detail", "kenapa?",
-            "contohnya?", "kesimpulannya?", "jelaskan tentang yang tadi",
+            "contohnya?", "kesimpulannya?", "hasilnya?", "apa hasilnya", "jelaskan tentang yang tadi",
             "Coba jelaskan lebih detail tentang versi yang ditemukan",
         ):
             with self.subTest(prompt=prompt):
@@ -96,6 +96,10 @@ class CompanionDialogueFocusTests(unittest.TestCase):
                 messages = compose_cloud_messages(
                     variant, "capri", "Apa itu PostgreSQL?", self.history)
                 self.assertIn("Definisi:", messages[0]["content"])
+                self.assertTrue(
+                    "BARU" in messages[0]["content"] or
+                    "topik baru" in messages[0]["content"]
+                )
                 self.assertNotIn("Lanjutan:", messages[0]["content"])
                 self.assertLessEqual(len(messages[0]["content"]), 550)
 
