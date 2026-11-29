@@ -32,7 +32,7 @@ git switch --track origin/feature/h39-c1-companion-concise-context
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\h39_c1_companion_qa.ps1
 ```
 
-This runs nine new C1 offline tests plus the previous 57 B-family tests (**target 66/66 PASS**), then Python syntax checks. Neither live Groq, Ollama, Tavily, microphone, avatar nor TTS is invoked. **The new results have not been run on the owner's Windows laptop.**
+This runs ten new C1 offline tests plus the previous 57 B-family tests (**target 67/67 PASS**), then Python syntax checks. Neither live Groq, Ollama, Tavily, microphone, avatar nor TTS is invoked. **The new results have not been run on the owner's Windows laptop.**
 
 ## Avatar acceptance after green QA
 
