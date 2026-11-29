@@ -1,34 +1,39 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 
 namespace Satou.Desktop;
 
 /// <summary>
-/// H39-NE1F.8a: Guided choice popup uses the EXACT compact visual pattern
-/// of CapriVoiceConfirmationPopup: 144px wide, stacked 132x28 buttons,
-/// same magenta CapriVoiceActionButton, matching borders and accent.
-/// Choice details live in spoken options and hover tooltips, not extra rows.
-/// Buttons submit plain chat text, NEVER a tool/voice/cloud approval.
+/// H39-NE1F9: compact Capri response selector. The closing button is UI-only:
+/// Chat/F9 remain available and the Python owner session stays authoritative.
+/// Reuses the exact voice confirmation button theme; no tools/consent channel.
+/// Can also host explicitly framed non-tool suggestions from ChatPanel.
 /// </summary>
 internal sealed class CapriGuidedChoicesPopup : Form
 {
     private readonly DockVisualStyle palette;
     private readonly Func<string, bool> submitChoice;
+    private readonly Func<string, int, bool>? submitSuggestion;
     private readonly System.Windows.Forms.Timer expiry = new() { Interval = 240000 };
     private readonly ToolTip hints = new() {
         InitialDelay = 350, AutoPopDelay = 6500, ReshowDelay = 150
     };
     private readonly CapriVoiceActionButton[] buttons = new CapriVoiceActionButton[3];
+    private readonly CapriVoiceActionButton closeButton;
     private string stage = "";
     private bool ready;
+    private int suggestionCount;
 
     internal string PendingId { get; private set; } = "";
     internal string Stage => stage;
 
-    internal CapriGuidedChoicesPopup(string dockTheme, Func<string, bool> submit)
+    internal CapriGuidedChoicesPopup(string dockTheme, Func<string, bool> submit,
+        Func<string, int, bool>? submitSuggested = null)
     {
         submitChoice = submit;
+        submitSuggestion = submitSuggested;
         palette = DockVisualStyle.ForTheme(
             dockTheme is "capricorn" or "cyberchip" ? dockTheme : "capricorn");
         Text = "Capri · Pilihan Penjelasan";
@@ -37,14 +42,14 @@ internal sealed class CapriGuidedChoicesPopup : Form
         ShowInTaskbar = false;
         TopMost = true;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(144, 102);
+        ClientSize = new Size(144, 134);
         BackColor = palette.ShellBase;
         ForeColor = palette.Text;
         Font = new Font("Segoe UI", 8f);
         DoubleBuffered = true;
 
-        // Same coordinates and dimensions as Bicara Lagi / Ketik Ulang /
-        // Benar / Batal in the existing voice confirmation popup.
+        // Exactly the same 132x28/32px vertical action pattern as the Mic
+        // confirmation popup. An extra final row closes ONLY this popup.
         for (int i = 0; i < buttons.Length; i++)
         {
             int choice = i;
@@ -56,6 +61,14 @@ internal sealed class CapriGuidedChoicesPopup : Form
             buttons[i] = button;
             Controls.Add(button);
         }
+        closeButton = new CapriVoiceActionButton("Tutup", palette, isCancel: true) {
+            Location = new Point(6, 101), Size = new Size(132, 28),
+            AccessibleName = "Tutup tombol pilihan; chat dan F9 tetap aktif"
+        };
+        closeButton.Click += (_, _) => Dismiss();
+        hints.SetToolTip(closeButton,
+            "Hanya sembunyikan tombol, tidak membatalkan pilihan lewat chat atau F9.");
+        Controls.Add(closeButton);
         expiry.Tick += (_, _) => Dismiss();
         Paint += (_, e) =>
         {
@@ -69,30 +82,19 @@ internal sealed class CapriGuidedChoicesPopup : Form
             expiry.Dispose();
             hints.Dispose();
         };
-        SetStage("choose");
+        SetGuidedStage("choose");
         SetReady(false);
     }
 
-    private void SetStage(string selected)
+    private void SetRows(string[] names, string[] details)
     {
-        stage = selected;
-        var names = selected == "choose"
-            ? new[] { "Kesimpulan", "Lengkap", "Cuplikan" }
-            : new[] { "Ya, lanjut", "Tidak, cukup", "" };
-        var details = selected == "choose"
-            ? new[] {
-                "Opsi 1: Inti jawaban bila ada, atau poin pembuka.",
-                "Opsi 2: Bacakan penjelasan lengkap yang sudah ada di chat.",
-                "Opsi 3: Bacakan cuplikan, lalu tawarkan versi lengkap."
-            }
-            : new[] {
-                "Opsi 1: Bacakan seluruh jawaban sebelumnya.",
-                "Opsi 2: Selesai. Jawaban lengkap tetap tersedia di chat.",
-                ""
-            };
+        if (names.Length != 3 || details.Length != 3)
+            throw new ArgumentException("Three bounded action slots are required.");
+        int active = 0;
         for (int i = 0; i < buttons.Length; i++)
         {
             bool visible = names[i].Length > 0;
+            if (visible) active++;
             buttons[i].Text = names[i];
             buttons[i].AccessibleName = visible
                 ? names[i] + " — " + details[i] : "";
@@ -100,21 +102,78 @@ internal sealed class CapriGuidedChoicesPopup : Form
             buttons[i].Visible = visible;
             buttons[i].Enabled = ready && visible;
         }
-        // Exactly one button-height per option; no title or description rows.
-        ClientSize = new Size(144, selected == "choose" ? 102 : 70);
+        closeButton.Location = new Point(6, 5 + active * 32);
+        ClientSize = new Size(144, 6 + (active + 1) * 32);
+    }
+
+    private void SetGuidedStage(string selected)
+    {
+        stage = selected;
+        suggestionCount = 0;
+        string[] names = selected == "choose"
+            ? new[] { "Kesimpulan", "Lengkap", "Cuplikan" }
+            : new[] { "Ya, lanjut", "Tidak, cukup", "" };
+        string[] details = selected == "choose"
+            ? new[] {
+                "Inti jawaban bila ada, atau poin pembuka.",
+                "Bacakan penjelasan lengkap yang sudah ada di chat.",
+                "Bacakan cuplikan, lalu tawarkan versi lengkap."
+            }
+            : new[] {
+                "Bacakan seluruh jawaban sebelumnya.",
+                "Selesai; jawaban lengkap tetap tersedia di chat.",
+                ""
+            };
+        SetRows(names, details);
+    }
+
+    private static string ShortLabel(string label)
+    {
+        // Truncate untrusted model text visually; the full label is available
+        // only as a local tooltip. Never treat it as code or authority.
+        string value = label.Trim();
+        return value.Length <= 17 ? value : value[..16].TrimEnd() + "…";
+    }
+
+    internal void PresentSuggestions(string requestId, IReadOnlyList<ChatChoices.Choice> choices,
+        Rectangle avatar, Rectangle work, Rectangle bubble, Rectangle dock = default)
+    {
+        if (string.IsNullOrEmpty(requestId) || choices.Count is < 2 or > 3 ||
+            choices.Any(choice => choice.OpenTool != ChatChoices.Tool.None))
+            return;
+        PendingId = requestId;
+        ready = false;
+        stage = "suggestion";
+        suggestionCount = choices.Count;
+        var labels = new string[3];
+        var details = new string[3];
+        for (int i = 0; i < suggestionCount; i++)
+        {
+            labels[i] = ShortLabel(choices[i].Label);
+            details[i] = "Pilihan " + (i + 1) + ": " + choices[i].Text;
+        }
+        SetRows(labels, details);
+        expiry.Stop();
+        expiry.Start();
+        Follow(avatar, work, bubble, dock);
+        if (!Visible) Show();
+        BringToFront();
     }
 
     private void ClickChoice(int index)
     {
         if (!ready || PendingId.Length == 0 ||
-            stage is not ("choose" or "full_offer") ||
+            stage is not ("choose" or "full_offer" or "suggestion") ||
             index < 0 || index >= buttons.Length || !buttons[index].Visible)
             return;
         string captured = PendingId;
-        ready = false; // prevent double-click while an answer is dispatched
+        ready = false; // one-shot even under rapid double-click
         SetReady(false);
-        string answer = "opsi " + (index + 1);
-        if (submitChoice(answer))
+        bool sent = stage == "suggestion"
+            ? index < suggestionCount &&
+              submitSuggestion?.Invoke(captured, index) == true
+            : submitChoice("opsi " + (index + 1));
+        if (sent)
             Dismiss();
         else if (PendingId == captured)
             SetReady(true);
@@ -127,7 +186,7 @@ internal sealed class CapriGuidedChoicesPopup : Form
             selected is not ("choose" or "full_offer")) return;
         PendingId = requestId;
         ready = false;
-        SetStage(selected);
+        SetGuidedStage(selected);
         expiry.Stop();
         expiry.Start();
         Follow(avatar, work, bubble, dock);
@@ -140,6 +199,8 @@ internal sealed class CapriGuidedChoicesPopup : Form
         ready = value;
         for (int i = 0; i < buttons.Length; i++)
             buttons[i].Enabled = ready && buttons[i].Visible;
+        // Close stays available even when the microphone/speech is busy.
+        closeButton.Enabled = PendingId.Length > 0;
     }
 
     internal void Follow(Rectangle avatar, Rectangle work, Rectangle bubble,
