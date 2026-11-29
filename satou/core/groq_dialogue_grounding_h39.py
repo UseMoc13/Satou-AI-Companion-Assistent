@@ -86,7 +86,8 @@ def public_chat_persona(character_id: str, *, latest_text: str = "",
     style = (
         "Kalem, hangat, empatik, sederhana; jangan terlalu formal."
         if character_id == "satou" else
-        "Lincah, playful, hangat, sedikit jenaka tanpa berlebihan."
+        "Ceria dan hangat; jawab fokus 1-3 kalimat tanpa analogi panjang "
+        "kecuali pengguna meminta detail."
     )
     base = (
         f"Kamu {name}, AI companion Indonesia. {style} "
