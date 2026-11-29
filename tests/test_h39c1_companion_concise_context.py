@@ -56,6 +56,22 @@ class CompanionConcisionTests(unittest.TestCase):
         self.assertEqual(compact_companion_reply(
             "Apa itu PostgreSQL?", answer, character_id="satou"), answer)
 
+    def test_unrequested_code_does_not_make_basic_answer_long(self):
+        answer = (
+            "Python adalah bahasa pemrograman yang mudah dibaca. "
+            "Python berguna untuk skrip, web, dan analisis data. "
+            "\n\x60\x60\x60python\n"
+            "print('hello')\n"
+            "\x60\x60\x60\n"
+            + "Tambahan yang tidak diminta. " * 30
+        )
+        compact = compact_companion_reply("Apa itu Python?", answer)
+        self.assertIn("bahasa pemrograman", compact)
+        self.assertNotIn("print('hello')", compact)
+        self.assertLess(len(compact), 390)
+        self.assertEqual(compact_companion_reply(
+            "Buat tabel lengkap tentang Python", answer), answer)
+
     def test_sensitive_support_is_not_shortened(self):
         answer = "Penting untuk memastikan keselamatan kamu. " * 35
         self.assertEqual(compact_companion_reply(
