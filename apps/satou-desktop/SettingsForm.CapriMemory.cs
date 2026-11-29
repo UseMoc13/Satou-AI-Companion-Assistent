@@ -106,7 +106,15 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(TextLine("Memori Capri tersimpan · pilih satu", 36, true));
         panel.Controls.Add(records);
         var items = new List<(string Id, int Revision, bool Shared)>();
-        Button? refresh = null, add = null, replace = null, share = null, revoke = null, delete = null;
+        Button? refresh = null, audit = null, add = null, replace = null, share = null, revoke = null, delete = null;
+        var auditReport = new TextBox {
+            Width = 540, Height = 185, Multiline = true, ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical, WordWrap = true,
+            BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle, TabStop = false,
+            Text = "Tekan Audit untuk menghitung metadata sumber memori lokal."
+        };
+        DarkNative(auditReport);
         string? pending = null;
         bool busy = false;
 
@@ -117,6 +125,7 @@ internal sealed partial class SettingsForm
             subject.Enabled = canUse;
             records.Enabled = canUse;
             if (refresh != null) refresh.Enabled = canUse;
+            if (audit != null) audit.Enabled = canUse;
             if (add != null) add.Enabled = canUse &&
                 subject.Text.Trim().Length >= 3;
             int index = records.SelectedIndex;
@@ -209,6 +218,70 @@ internal sealed partial class SettingsForm
                             category + " · " + text);
                     }
                     status.Text = "Daftar diperbarui. Izin Groq OFF pada memori baru.";
+                }
+                else if (stage == "audit")
+                {
+                    if (!profile.GetProperty("read_only").GetBoolean() ||
+                        profile.GetProperty("scope").GetString() != "capri_and_shared_only" ||
+                        profile.GetProperty("verification").GetString() !=
+                            "source_known_fact_unverified" ||
+                        profile.GetProperty("age_review_days").GetInt32() != 90)
+                        throw new FormatException("Invalid read-only audit");
+
+                    var names = new Dictionary<string, string>(StringComparer.Ordinal) {
+                        ["capri_manual"] = "Manual Capri",
+                        ["managed_shared"] = "Library bersama",
+                        ["managed_capri"] = "Library Capri",
+                        ["legacy_user"] = "Fakta lama pengguna",
+                        ["legacy_capri"] = "Fakta lama Capri",
+                        ["legacy_unscoped"] = "Memori lama tanpa pemilik",
+                    };
+                    var seen = new HashSet<string>(StringComparer.Ordinal);
+                    var output = new List<string> {
+                        "AUDIT LOKAL (READ-ONLY) · Fakta belum diverifikasi",
+                        "Usia = waktu sejak perubahan catatan, bukan usia kebenaran faktanya.",
+                        ""
+                    };
+                    foreach (var source in profile.GetProperty("sources").EnumerateArray())
+                    {
+                        string key = source.GetProperty("source").GetString() ?? "";
+                        string state = source.GetProperty("status").GetString() ?? "";
+                        if (!names.TryGetValue(key, out var label) || !seen.Add(key) ||
+                            state is not ("ok" or "missing_file" or "missing_table"))
+                            throw new FormatException("Invalid audit source");
+                        int scanned = source.GetProperty("scanned").GetInt32();
+                        int old90 = source.GetProperty("older_90d").GetInt32();
+                        int unknown = source.GetProperty("unknown").GetInt32();
+                        bool partial = source.GetProperty("truncated").GetBoolean();
+                        if (scanned < 0 || scanned > 256 || old90 < 0 ||
+                            unknown < 0 || old90 + unknown > scanned)
+                            throw new FormatException("Invalid audit counts");
+                        output.Add(
+                            label + ": " +
+                            (state != "ok" ? "belum tersedia (" + state + ")" :
+                             scanned + " diperiksa; " + old90 +
+                             " pembaruan ≥90 hari; " + unknown +
+                             " tanggal tidak diketahui" +
+                             (partial ? " [SEBAGIAN]" : "")));
+                    }
+                    if (seen.Count != 6)
+                        throw new FormatException("Incomplete audit sources");
+                    var summary = profile.GetProperty("summary");
+                    output.Add("");
+                    output.Add("Total diperiksa: " +
+                        summary.GetProperty("scanned").GetInt32());
+                    output.Add("Teks sama lintas sumber (kelompok): " +
+                        summary.GetProperty("cross_source_exact_overlap_groups").GetInt32());
+                    output.Add("Preferensi berlawanan yang mungkin: " +
+                        summary.GetProperty("possible_preference_oppositions").GetInt32());
+                    output.Add("Sumber yang belum tersedia: " +
+                        summary.GetProperty("source_gaps").GetInt32());
+                    output.Add("Sumber hanya dipindai sebagian: " +
+                        summary.GetProperty("truncated_sources").GetInt32());
+                    output.Add("");
+                    output.Add("Tidak ada perubahan memori, migrasi atau pengiriman ke Groq.");
+                    auditReport.Text = string.Join(Environment.NewLine, output);
+                    status.Text = "Audit metadata selesai. Laporan ini bukan bukti fakta benar.";
                 }
                 else if (stage == "review")
                 {
@@ -305,6 +378,8 @@ internal sealed partial class SettingsForm
         };
 
         refresh = MakeButton("Muat daftar Capri", (_, _) => Send("list"));
+        audit = MakeButton("Audit asal & usia memori (hanya baca)", (_, _) =>
+            Send("audit"));
         add = MakeButton("Tinjau & simpan lokal", (_, _) => {
             string category = kind.SelectedIndex switch {
                 1 => "project", 2 => "activity", _ => "preference"
@@ -319,6 +394,12 @@ internal sealed partial class SettingsForm
         revoke = MakeButton("Cabut izin berbagi", (_, _) => SelectedAction("revoke"));
         delete = MakeButton("Hapus memori terpilih", (_, _) => SelectedAction("delete"));
         panel.Controls.Add(refresh);
+        panel.Controls.Add(audit);
+        panel.Controls.Add(TextLine(
+            "Audit membaca metadata memori Capri dan bersama saja. " +
+            "Tidak menampilkan isi, tidak menghapus, tidak mengubah, " +
+            "dan tidak membagikan data ke Groq.", 75));
+        panel.Controls.Add(auditReport);
         panel.Controls.Add(add);
         panel.Controls.Add(replace);
         panel.Controls.Add(share);
