@@ -134,7 +134,7 @@ internal static class SafeEnvSettings
             "SATOU_NUM_CTX" => IsNumber(value, 1024, 32768),
             "SATOU_STT_BEAM" => IsNumber(value, 1, 10),
             "SATOU_SUPERTONIC_STEPS" => IsNumber(value, 1, 32),
-            "SATOU_SUPERTONIC_SPEED" => IsDecimal(value, 0.5, 2.0),
+            "SATOU_SUPERTONIC_SPEED" => IsDecimal(value, 0.7, 1.5),
             "SATOU_SUPERTONIC_VOLUME_GAIN" => IsDecimal(value, 0.1, 2.0),
             "SATOU_PIPER_SPEED" => IsDecimal(value, 0.7, 1.5),
             "SATOU_MAX_TOKENS" or "SATOU_VOICE_MAX_TOKENS"
