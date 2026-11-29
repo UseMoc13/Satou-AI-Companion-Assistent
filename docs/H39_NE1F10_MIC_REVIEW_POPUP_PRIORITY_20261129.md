@@ -3,7 +3,15 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Base: feature/h39-ne1f9-choice-popup-controls
 Branch: feature/h39-ne1f10-mic-review-popup-priority
-Status: implementation committed; automated CI and owner Windows validation tracked separately.
+Status: **GitHub Actions 3/3 PASS** (Windows/Ubuntu Python + Windows .NET 10); actual owner Windows visual/audio acceptance PENDING.
+
+## Verified CI evidence
+
+- Main NE1F10 run: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46241119245
+- Legacy social regression run: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46241119225
+- Both workflows PASS after adjusting the legacy NE1F8 assertion for the deliberate new Mic-priority readiness guard.
+- Executable + test source CI head: e3116408b20c626730186d7dd6c4844067546acb. Later documentation-only commits do not change tested executable code.
+- These synthetic tests verify code contracts and .NET build; they do not constitute proof that exact Windows HWND placement, screenshots, actual F9 Whisper or TTS audio behave correctly until owner testing.
 
 ## Owner-reported bug
 
