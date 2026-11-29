@@ -139,6 +139,8 @@ internal sealed partial class SettingsForm
 
         void Send(string action, Dictionary<string, object>? extra = null)
         {
+            if (action == "audit")
+                auditReport.Text = "Memuat pemeriksaan read-only terbaru...";
             if (busy || requestCapriMemory == null || getPack() != "capri-desktop")
             {
                 status.Text = "Capri harus aktif; tunggu sesi lokal idle.";
@@ -189,6 +191,8 @@ internal sealed partial class SettingsForm
                 {
                     status.Text = payload.GetProperty("message").GetString() ??
                         "Ulasan ditolak oleh Python.";
+                    if (auditReport.Text == "Memuat pemeriksaan read-only terbaru...")
+                        auditReport.Text = "Audit tidak berhasil. Tidak ada laporan baru.";
                     EnableControls();
                     return;
                 }
