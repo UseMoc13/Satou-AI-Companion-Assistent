@@ -161,3 +161,32 @@ python -m satou.voice.supertonic_latency_benchmark_c52 --log $log
 **QA correction gate:** run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\c5_2_voice_latency_qa.ps1`. Target **402 PASS** (31 C5.2 + 371 prior), at most one Windows symlink SKIP, desktop smoke 1007 checks, WinForms build. **Do not call these new tests passed until owner rerun.**
 
 The previous C5.2 automated checkpoint was **395 passed/one skipped**; its parser fixture did not cover the native transcript capture limitation. This remains a local benchmarking workflow issue, not evidence of Supertonic playback failure. C5.3 audio synthesis optimization should not depend on a percent-change claim until comparable repeatable sessions have been reported.
+
+
+## Owner acceptance checkpoint and real seven-turn baseline — 2026-11-29
+
+Owner-supplied Windows execution `Pasted text(20261129-145057).txt` confirms **31/31 new C5.2 benchmark tests PASS**, followed by **371 previously accepted voice, gesture, memory and companion tests PASS**, **1 Windows symlink test SKIP** due to privilege, **0 FAIL**. Headless desktop smoke **1007 checks, 0 failures**. WinForms build and the full marker `[C5.2] Local-only latency benchmark and all regressions PASS.` appeared. Combined unit outcome: **402 PASS, 1 SKIP, 0 FAIL**.
+
+The user checked `benchmarks/c5-2-local/capri-session.log` with `Select-String '^\[Profile\] Supertonic stream chunks:'`, finding only **2 matching completion records**. The clipboard helper reported **no valid [Profile] lines in the clipboard**. These are **input collection/incomplete-capture issues**, not proof of a parser crash. No evidence that the two records in the partial transcript are a sufficient complete benchmark.
+
+Separately, the original owner-supplied **terminal paste** `Pasted text(20261129-144034).txt` retained **all seven complete streams**. An isolated extraction using exactly the C5.2 allowlisted numeric `[Profile]` patterns recovered 58 profile rows with seven starts, seven footers, seven playback callbacks and seven queue-health reports; **16/16 chunks played, 0 underruns >=1s, max peak queue wait 310ms**. Nearest-rank numeric baseline from these seven completed streams (units milliseconds):
+
+| Field | p50 | p90 |
+|---|---:|---:|
+| First phrase ready | 43 | 421 |
+| First synthesis | 3144 | 3237 |
+| First DSP | 1147 | 1275 |
+| WAV-ready to first playback callback | 0 | 10 |
+| First playback callback | **4440** | **4670** |
+| Total stream elapsed | 10810 | 24800 |
+
+A sanitized **profile-only text export and numeric-only JSON report** were generated for the owner in the conversation artifact environment, **not committed into Git** and **not automatically shared with Groq**. Owner can use the profile-only export as a valid input to the local analyzer without replaying the seven conversations:
+
+```powershell
+# After saving the supplied profile-only TXT to your own local directory:
+python -m satou.voice.supertonic_latency_benchmark_c52 --log "C:\PATH\TO\capri-c52-profile-only-7-turns.txt"
+```
+
+The clipboard helper requires a real explicit copy of the numeric console output to the Windows clipboard. If the clipboard contains nothing relevant, rejecting it is expected. `Start-Transcript` output may omit native program lines in Windows PowerShell 5.1, so future benchmark capture should be confirmed by checking numeric footer counts **before** interpreting the report. Do not assume the transcript contains all visible console output.
+
+**Checkpoint:** C5.2 automated QA accepted, real numeric seven-turn baseline reconstructed from owner-supplied terminal paste. This supports an evidence-first **C5.3** design: focus on first-chunk synthesis/DSP and preserve existing voice timbre, ESC responsiveness, edge silence, and no-automatic-cloud-telemetry guarantees. Seven samples are descriptive; any optimization claim requires a similarly sized controlled second session.
