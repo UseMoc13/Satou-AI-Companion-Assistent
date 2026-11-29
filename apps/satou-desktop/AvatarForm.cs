@@ -524,7 +524,7 @@ public sealed class AvatarForm : Form
             OpenChoiceTool, researchProvider, SendResearch,
             assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
             SendToolRequest, SendToolDecision,
-            StartCapriGestureFromPalette);
+            StartCapriGestureFromPalette, OpenPcControlFromChat);
         chatPanel.CapriAnswerChanged += OnCapriAnswerChanged;
         chatPanel.CapriSuggestionChoicesReady += ShowCapriSuggestedChoices;
         chatPanel.ApplyCapriNightCityTheme(dockPrefs.Theme);
@@ -4354,6 +4354,16 @@ public sealed class AvatarForm : Form
                     ? "Gesture hanya tersedia saat Capri aktif."
                     : StartGestureWithMicConsent(root, prefs, consent));
         if (!closing) ShowSurfaceHint(outcome);
+    }
+
+    private void OpenPcControlFromChat()
+    {
+        // H36-C4 slash discovery navigates to the existing consent screen;
+        // it never prepares, approves, or runs a PC action by itself.
+        if (closing || packId != "capri-desktop" || characterName != "Capri")
+            return;
+        ShowSettingsPanel();
+        settingsPanel?.ShowPcControlPage();
     }
 
     private void OpenSettingsPanel()
