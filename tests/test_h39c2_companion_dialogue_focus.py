@@ -113,6 +113,16 @@ class CompanionDialogueFocusTests(unittest.TestCase):
                 self.assertNotIn("Ia bisa dipakai untuk otomasi", system)
                 self.assertEqual(messages[-1]["content"], "Maksudnya?")
 
+    def test_all_personas_keep_critical_not_always_agree_contract(self):
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                messages = compose_cloud_messages(
+                    variant, "capri", "Apa itu Python?", [])
+                prompt = messages[0]["content"]
+                self.assertIn("Jangan asal setuju", prompt)
+                self.assertIn("Hindari pertanyaan rutin", prompt)
+                self.assertLessEqual(len(prompt), 550)
+
     def test_orphan_uses_no_device_or_memory_context(self):
         self.assertIsNotNone(orphan_followup_reply(
             "Jelaskan lebih detail", has_history=False))
