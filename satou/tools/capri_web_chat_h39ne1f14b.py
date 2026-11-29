@@ -34,6 +34,16 @@ _SOURCE_FOLLOWUPS = frozenset({
     "tautan sumbernya", "sumber hasilnya",
 })
 _FAILURE = "Pencarian web gagal. Aku belum bisa memverifikasi informasi terbarunya."
+_EXPLICIT_VERSION_DETAIL = re.compile(
+    r"(?i)\b(?:jelaskan|ceritakan|detail|rincian|fitur|perubahan)\b.{0,80}"
+    r"\bpython\s+(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?\b"
+)
+_PYTHON_FACT_VERSION = re.compile(
+    r"\bPython\s+(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?\b",
+    re.I,
+)
+_AFTER_WEB_NO = frozenset({"tidak dulu", "gak dulu", "nggak dulu", "ngga dulu", "nanti saja"})
+
 
 
 class WebReply(str):
@@ -51,6 +61,40 @@ class RecentWebResult:
     displayed: str
     spoken: str
     captured_at: float
+
+
+def _detail_from_recent(text: str, recent) -> WebReply | None:
+    """Explain only a verified, just-seen public Python version.
+
+    Never ask the ordinary LLM to guess release existence from stale weights.
+    A snippet cannot support a release changelog, so do not invent one.
+    """
+    if recent is None or not recent.public_query.startswith("Python "):
+        return None
+    requested = _EXPLICIT_VERSION_DETAIL.search(text)
+    verified = _PYTHON_FACT_VERSION.search(recent.spoken)
+    if requested is None or verified is None:
+        return None
+    if requested.groups() != verified.groups():
+        return None
+    major, minor, patch = verified.groups()
+    version = f"{major}.{minor}" + (f".{patch}" if patch is not None else "")
+    meaning = (
+        f"Angka {major} adalah versi mayor dan {minor} versi minor."
+        if patch is None else
+        f"Angka {major} menunjukkan versi mayor, {minor} versi minor, "
+        f"dan {patch} versi patch."
+    )
+    spoken = (
+        f"Python {version} tercantum di indeks resmi Python yang baru kita cek. "
+        f"{meaning} Cuplikan sumber itu belum memuat rincian fitur barunya, "
+        "jadi aku nggak akan menebaknya."
+    )
+    visible_sources = recent.displayed.partition("\n\nSumber resmi:")[2]
+    displayed = spoken + (
+        "\n\nSumber resmi:" + visible_sources if visible_sources else ""
+    )
+    return WebReply(displayed, spoken=spoken)
 
 
 def _web_followup(text: str) -> str:
@@ -128,6 +172,14 @@ class CapriWebChat:
                 "Sebut topiknya lagi supaya aku tidak salah menjawab.")
         if followup:
             return None
+        if (recent is not None and
+                0 <= now - recent.captured_at <= _RECENT_TTL):
+            detail = _detail_from_recent(text, recent)
+            if detail is not None:
+                return detail
+            if text.casefold().strip(" \t\r\n.,!?") in _AFTER_WEB_NO:
+                self.recent = None
+                return WebReply("Oke, kita nggak perlu cari lagi.")
 
         # Any unrelated turn ends the web follow-up context; the next model
         # turn cannot accidentally resurrect a stale weather/search topic.
