@@ -1524,6 +1524,7 @@ class VoiceEngine:
         reset_groq(self.assistant)
         self.settings = self.assistant.activate_character(prepared)
         self._capri_guided_speech_pending = None
+        self._capri_recent_model_answer = None
         self._publish_guided_options()
         self._cancel = threading.Event()
         self._pending_transcript = None
@@ -2339,6 +2340,8 @@ class VoiceEngine:
 
     def _handle(self, action: str, payload: object = None) -> bool:
         web_chat = getattr(self, "_capri_web_chat", None)
+        if action in {"character_switch", "quit"}:
+            self._capri_recent_model_answer = None
         if web_chat is not None:
             if action in {"character_switch", "quit"}:
                 web_chat.clear_context()
