@@ -121,6 +121,11 @@ class CapriWebChat:
             spoken = (recent.spoken if followup == "summary"
                       else "Sumbernya ada di jawaban sebelumnya, di chat.")
             return WebReply(recent.displayed, spoken=spoken)
+        if followup and recent is not None:
+            self.recent = None
+            return WebReply(
+                "Hasil pencarian tadi sudah kedaluwarsa. "
+                "Sebut topiknya lagi supaya aku tidak salah menjawab.")
         if followup:
             return None
 
