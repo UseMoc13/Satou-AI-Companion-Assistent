@@ -199,7 +199,6 @@ public sealed class AvatarForm : Form
     private bool capriReviewBubbleActive;
     private readonly System.Windows.Forms.Timer capriHoverTimer = new() { Interval = 120 };
     private long capriHoverLastAt;
-    private bool capriHoverWasOnAvatar;
     private string capriLastAnswer = "";
     private bool capriLastAnswerFinal;
     private bool capriLastAnswerError;
@@ -1013,7 +1012,6 @@ public sealed class AvatarForm : Form
         // reserve phantom space and keep the bubble too high.
         if (capriComposer is { Visible: true })
         {
-            capriHoverWasOnAvatar = false;
             if (capriHoverBar?.Visible == true) capriHoverBar.Hide();
             if (CanKeepCapriQuickInput())
             {
@@ -1038,14 +1036,12 @@ public sealed class AvatarForm : Form
             chatPanel?.Visible != true;
         if (!eligible)
         {
-            capriHoverWasOnAvatar = false;
             if (capriHoverBar?.Visible == true) capriHoverBar.Hide();
             FollowCapriAnswerBubble();
             return;
         }
         var pointer = Control.MousePosition;
         bool onAvatar = Bounds.Contains(pointer);
-        capriHoverWasOnAvatar = onAvatar;
         bool onBar = capriHoverBar is { Visible: true } &&
             capriHoverBar.Bounds.Contains(pointer);
         long now = Environment.TickCount64;
@@ -1251,7 +1247,9 @@ public sealed class AvatarForm : Form
         capriHoverBar?.Hide();
         capriComposer.UpdateTimeout(chatPanel.Preferences.ComposerHideSeconds);
         capriComposer.ShowNear(HoverVisualBounds(),
-            Screen.FromControl(this).WorkingArea, (Form?)dock ?? this);
+            Screen.FromControl(this).WorkingArea, this,
+            VisibleCapriDockObstacle());
+        EnsureTopmost(force: true);
     }
 
     private void OpenChatPanel()
