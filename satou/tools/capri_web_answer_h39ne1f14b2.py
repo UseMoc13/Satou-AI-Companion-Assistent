@@ -13,7 +13,7 @@ import re
 
 from satou.tools.web_search import SearchResult
 
-_MAX_SOURCES = 3
+_MAX_SOURCES = 2
 _MAX_TEXT = 340
 _VERSION = r"(\d{1,2}\.\d{1,2}(?:\.\d{1,2})?)"
 _PYTHON_LATEST = re.compile(
@@ -77,8 +77,8 @@ def _python_fact(rows: list[SearchResult]) -> tuple[str, str] | None:
         return None
     version = next(iter(candidates))
     return (
-        f"Di indeks resmi Python.org, Python {version} ditandai sebagai versi terbaru. "
-        "Cuplikan pencarian dapat terlambat diperbarui.",
+        f"Di situs resmi Python, versi yang ditandai terbaru adalah Python {version}. "
+        "Indeks pencariannya bisa sedikit tertinggal.",
         version,
     )
 
@@ -91,8 +91,8 @@ def _postgres_fact(rows: list[SearchResult]) -> tuple[str, str] | None:
         return None
     version = next(iter(candidates))
     return (
-        f"Menurut cuplikan resmi PostgreSQL, versi terbaru yang tercantum "
-        f"adalah PostgreSQL {version}. Indeks pencarian bisa tertinggal.",
+        f"Menurut halaman resmi PostgreSQL, versi terbaru yang tercantum adalah "
+        f"PostgreSQL {version}. Indeks pencariannya bisa sedikit tertinggal.",
         version,
     )
 
@@ -133,9 +133,8 @@ def _weather_fact(public_query: str, rows: list[SearchResult]) -> tuple[str, str
         return None
     condition = next(iter(observed))
     return (
-        f"Menurut prakiraan BMKG yang mencantumkan tanggal hari ini, "
-        f"cuaca {city} tercatat {condition}. "
-        "Ini prakiraan, jadi kondisi sebenarnya dapat berubah.",
+        f"Prakiraan BMKG untuk {city} hari ini menunjukkan kondisi {condition}. "
+        "Cuacanya bisa berubah, ya.",
         condition,
     )
 
@@ -181,9 +180,9 @@ def compose_grounded_web_answer(
         else None
     )
     if fact is None:
-        said = ("Aku menemukan beberapa halaman resmi, tapi hasil pencarian "
-                "belum cukup jelas untuk memastikan jawabannya. "
-                "Daripada menebak, lebih aman memeriksa sumbernya langsung.")
+        said = ("Aku menemukan halaman resminya, tapi cuplikannya belum cukup "
+                "jelas untuk memastikan jawabannya. Kamu bisa buka "
+                "sumbernya langsung kalau mau.")
         status = "insufficient"
     else:
         said, required = fact
