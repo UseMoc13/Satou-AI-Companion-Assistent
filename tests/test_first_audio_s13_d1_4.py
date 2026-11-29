@@ -94,8 +94,11 @@ class FirstAudioTests(unittest.TestCase):
         parent.set()
         self.assertTrue(other.is_set())
 
-    def test_managed_engine_selects_overlap(self):
-        settings = SimpleNamespace(character_id="capri", tts_backend="supertonic",
+    def test_managed_engine_selects_overlap_for_satou(self):
+        # H39 routes Capri typed turns through complete-answer processing
+        # for prose/companion polish. Early token+audio overlap remains
+        # available for Satou only. Keep this older S13 test scoped correctly.
+        settings = SimpleNamespace(character_id="satou", tts_backend="supertonic",
                                    llm_streaming=True, supertonic_live_stream=True,
                                    profile=False)
         ai = Mock(settings=settings)
@@ -106,6 +109,24 @@ class FirstAudioTests(unittest.TestCase):
             engine._process_gui_chat("chat-1", "Halo", threading.Event(), feed)
         run.assert_called_once()
         ai.reply_stream.assert_not_called()
+        self.assertEqual(engine.events.get_nowait()[0], "done")
+
+    def test_capri_typed_turn_uses_completed_answer_not_early_overlap(self):
+        settings = SimpleNamespace(character_id="capri", tts_backend="supertonic",
+                                   llm_streaming=True, supertonic_live_stream=True,
+                                   profile=False)
+        ai = Mock(settings=settings)
+        ai.reply_stream.return_value = iter(["Halo dari Capri."])
+        engine = VoiceEngine(ai)
+        feed = Mock()
+        with patch.object(engine, "_await_confirmation_audio_idle", return_value=True), \
+             patch.object(engine, "_speak_gui_answer") as speak, \
+             patch("satou.voice.gui_stream.run_gui_stream") as overlap:
+            engine._process_gui_chat("chat-1", "Halo", threading.Event(), feed)
+        overlap.assert_not_called()
+        ai.reply_stream.assert_called_once()
+        feed.publish_result.assert_called_once_with("chat-1", "Halo dari Capri.")
+        speak.assert_called_once()
         self.assertEqual(engine.events.get_nowait()[0], "done")
 
     def test_identity_hint_scoped_and_does_not_change_visible_answer(self):
