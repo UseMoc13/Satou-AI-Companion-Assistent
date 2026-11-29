@@ -49,9 +49,9 @@ _PRIVATE = re.compile(
 # These words indicate the question itself contains a private or third-party
 # input. Even public names in such a question do not permit auto search.
 _PRIVATE_LOCATION_SCOPE = re.compile(
-    r"\\b(?:di\\s+rumah(?:ku|\\s+saya)?|di\\s+(?:kos|kost|kontrakan|kantor)(?:ku|\\s+saya)?|"
-    r"(?:rumah|kos|kost|kontrakan|kantor|lokasi|posisi)(?:ku|\\s+saya)|"
-    r"gps|koordinat|latitude|longitude|alamat\\s+lengkap)\\b", re.I,
+    r"\b(?:di\s+rumah(?:ku|\s+saya)?|di\s+(?:kos|kost|kontrakan|kantor)(?:ku|\s+saya)?|"
+    r"(?:rumah|kos|kost|kontrakan|kantor|lokasi|posisi)(?:ku|\s+saya)|"
+    r"gps|koordinat|latitude|longitude|alamat\s+lengkap)\b", re.I,
 )
 _PRIVATE_EXTRA = re.compile(
     r"\b(?:di\s+(?:file|folder|layar|database)|dari\s+(?:chat|catatan|"
@@ -67,25 +67,25 @@ _EXPLICIT_WEB = re.compile(
 # Weather dispatch is deliberately scoped to reviewed PUBLIC city names.
 # Provider queries are constant strings; no raw private input can enter HTTP.
 _WEATHER_CITIES = (
-    (re.compile(r"\\b(?:kota\\s+)?tangerang\\s+selatan\\b", re.I),
+    (re.compile(r"\b(?:kota\s+)?tangerang\s+selatan\b", re.I),
      "BMKG prakiraan cuaca Tangerang Selatan hari ini"),
-    (re.compile(r"\\bkabupaten\\s+tangerang\\b", re.I),
+    (re.compile(r"\bkabupaten\s+tangerang\b", re.I),
      "BMKG prakiraan cuaca Kabupaten Tangerang hari ini"),
-    (re.compile(r"\\b(?:kota\\s+)?tangerang\\b", re.I),
+    (re.compile(r"\b(?:kota\s+)?tangerang\b", re.I),
      "BMKG prakiraan cuaca Kota Tangerang hari ini"),
-    (re.compile(r"\\bjakarta\\b", re.I), "BMKG prakiraan cuaca Jakarta hari ini"),
-    (re.compile(r"\\bbandung\\b", re.I), "BMKG prakiraan cuaca Bandung hari ini"),
-    (re.compile(r"\\bbogor\\b", re.I), "BMKG prakiraan cuaca Bogor hari ini"),
-    (re.compile(r"\\bbekasi\\b", re.I), "BMKG prakiraan cuaca Bekasi hari ini"),
-    (re.compile(r"\\bdepok\\b", re.I), "BMKG prakiraan cuaca Depok hari ini"),
-    (re.compile(r"\\bsurabaya\\b", re.I), "BMKG prakiraan cuaca Surabaya hari ini"),
-    (re.compile(r"\\byogyakarta\\b", re.I),
+    (re.compile(r"\bjakarta\b", re.I), "BMKG prakiraan cuaca Jakarta hari ini"),
+    (re.compile(r"\bbandung\b", re.I), "BMKG prakiraan cuaca Bandung hari ini"),
+    (re.compile(r"\bbogor\b", re.I), "BMKG prakiraan cuaca Bogor hari ini"),
+    (re.compile(r"\bbekasi\b", re.I), "BMKG prakiraan cuaca Bekasi hari ini"),
+    (re.compile(r"\bdepok\b", re.I), "BMKG prakiraan cuaca Depok hari ini"),
+    (re.compile(r"\bsurabaya\b", re.I), "BMKG prakiraan cuaca Surabaya hari ini"),
+    (re.compile(r"\byogyakarta\b", re.I),
      "BMKG prakiraan cuaca Yogyakarta hari ini"),
 )
-_WEATHER_INTENT = re.compile(r"\\b(?:cuaca|prakiraan\\s+cuaca|weather|forecast)\\b", re.I)
-_WEATHER_TODAY = re.compile(r"\\b(?:hari\\s+ini|sekarang|saat\\s+ini|today|now)\\b", re.I)
+_WEATHER_INTENT = re.compile(r"\b(?:cuaca|prakiraan\s+cuaca|weather|forecast)\b", re.I)
+_WEATHER_TODAY = re.compile(r"\b(?:hari\s+ini|sekarang|saat\s+ini|today|now)\b", re.I)
 _WEATHER_OTHER_DAY = re.compile(
-    r"\\b(?:besok|lusa|kemarin|minggu\\s+depan|tomorrow|yesterday)\\b", re.I,
+    r"\b(?:besok|lusa|kemarin|minggu\s+depan|tomorrow|yesterday)\b", re.I,
 )
 _PUBLIC_WEATHER_QUERIES = frozenset(query for _, query in _WEATHER_CITIES)
 
