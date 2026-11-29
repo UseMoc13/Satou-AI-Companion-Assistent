@@ -126,15 +126,15 @@ def analyze_profile_lines(lines: Iterable[str]) -> dict:
         elif match := _READY_WAV.fullmatch(field):
             if int(match.group(1)) == 1:
                 value = _ms(match.group(2))
-                if value is not None:
+                if value is not None and "first_dsp_ms" not in pending:
                     pending["first_dsp_ms"] = value
         elif match := _FIRST_AUDIO.fullmatch(field):
             value = _ms(match.group(1), 1000.0)
-            if value is not None:
+            if value is not None and "first_audio_ready_ms" not in pending:
                 pending["first_audio_ready_ms"] = value
         elif match := _FIRST_PLAY.fullmatch(field):
             value = _ms(match.group(1), 1000.0)
-            if value is not None:
+            if value is not None and "first_playback_callback_ms" not in pending:
                 pending["first_playback_callback_ms"] = value
         elif match := _QUEUE.fullmatch(field):
             for name, value in (
