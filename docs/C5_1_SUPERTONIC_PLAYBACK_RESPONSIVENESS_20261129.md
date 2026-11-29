@@ -45,7 +45,7 @@ git switch --track origin/feature/c5-1-supertonic-playback-responsiveness
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\c5_1_supertonic_qa.ps1
 ```
 
-The command runs **54 focused voice tests** (13 new C5.1 plus 41 existing), Python syntax compilation (including the default player), then the C4.3 QA chain (315 previously PASS and one symlink SKIP), headless desktop smoke (1007 checks), and WinForms build. **Target: 369 tests passed, up to one Windows symlink skipped.** QA has not been executed in the owner's Windows runtime; do not claim an actual PASS until the PowerShell output confirms.
+The command runs **56 focused voice tests** (13 new C5.1 plus 43 existing, including one new Capri routing-regression test), Python syntax compilation (including the default player), then the C4.3 QA chain (315 previously PASS and one symlink SKIP), headless desktop smoke (1007 checks), and WinForms build. **Target: 371 tests passed, up to one Windows symlink skipped.** Early owner Windows runs stopped on two outdated test assumptions; do not claim a full PASS until the PowerShell rerun confirms.
 
 The QA runs mock audio only. The Windows owner will still need a manual real-device smoke.
 
@@ -74,4 +74,15 @@ The owner's first run of `scripts/c5_1_supertonic_qa.ps1` stopped at **12/13 PAS
 
 **Fix:** expect two chunks and assert exactly one `on_speaking` callback plus one text callback for **each** chunk. Keep the playback-start timestamp ordering assertion intact. No production audio, model, mixer or network behavior was changed by this fix. Commit on the **same branch**, no destructive reset.
 
-**Verification pending:** rerun the PowerShell QA on Windows after `git pull --ff-only origin feature/c5-1-supertonic-playback-responsiveness`. The target remains **13/13 new C5.1 tests, then 41 voice regressions, then the C4.3 suite**, for **369 passed with at most one symlink privilege skip**. Do not mark C5.1 accepted until this rerun and real playback/ESC smoke succeed.
+**Verification pending:** rerun the PowerShell QA on Windows after `git pull --ff-only origin feature/c5-1-supertonic-playback-responsiveness`. The revised target is **13/13 new C5.1 tests, 43 focused voice regressions, then the C4.3 suite**, for **371 passed with at most one Windows symlink privilege skip**. Do not mark C5.1 accepted until this rerun and real playback/ESC smoke succeed.
+
+
+## Windows QA feedback — 2026-11-29: legacy S13 test vs current routing
+
+The owner's second run passed **all 13 C5.1 tests**, then Supertonic Live (6), Latency (4), Audio (7), Speech (8), and **6 of 7** First Audio S13 tests. The run stopped at `test_managed_engine_selects_overlap`: the test built a **Capri** assistant and expected `run_gui_stream()`, but the engine logged `typed Capri route: legacy_ollama`, and did not call early streaming.
+
+**Root cause verified against current production VoiceEngine:** the early streaming branch explicitly requires `character_id == "satou"`; Capri typed chat intentionally waits for a complete answer to apply the existing companion concise/technical presentation policy. This is not a C5.1 Supertonic mixer regression and is **not** a reason to change Capri's Groq/Qwen routing or enable early streaming unexpectedly.
+
+**Fix on same C5.1 branch:** rename/rescope the legacy S13 case to Satou; add a separate Capri test asserting that the complete-answer path publishes the original response, calls its normal speech method and does **not** run the early token/audio overlap. The First Audio suite now contains **8 tests** rather than 7. No production runtime logic was changed.
+
+**Correct total after counting the seven voice test files:** 13 C5.1 + (6+4+7+8+8+10) older voice tests = **56 focused**; together with **315 earlier C4.3 passes**, the target is **371 tests passed and up to one Windows symlink SKIP**. Earlier estimates of 54/369 were arithmetic errors. Final acceptance remains **pending owner rerun** and actual-device voice/ESC check.
