@@ -21,7 +21,7 @@ import time
 
 _REQUEST_ID = re.compile(r"^caprimem-[a-f0-9]{32}$")
 _CATEGORIES = frozenset(("project", "preference", "activity"))
-_ACTIONS = frozenset(("list", "prepare_add", "prepare_replace",
+_ACTIONS = frozenset(("list", "audit", "prepare_add", "prepare_replace",
                       "prepare_share", "prepare_revoke",
                       "prepare_delete", "confirm", "cancel"))
 _SECRET = re.compile(
@@ -345,6 +345,14 @@ class CapriMemoryConsent:
         if action == "list":
             self.clear()
             return self._list()
+        if action == "audit":
+            # Owner-only local Settings event, no file write or model call.
+            # Cancels any old challenge, just like refreshing the list.
+            self.clear()
+            from satou.memory.capri_memory_audit_c3c import (
+                audit_capri_memory_sources,
+            )
+            return audit_capri_memory_sources(self.path.parent)
         if action == "prepare_add":
             if not valid_subject(data.get("subject")) or data.get("kind") not in _CATEGORIES:
                 raise ValueError("invalid_memory_subject")
