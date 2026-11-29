@@ -1,13 +1,13 @@
 # C5.2 — Local Supertonic Multi-Turn Latency Benchmark
 
 Date: 2026-11-29 (Asia/Jakarta)  
-Base: \`feature/c5-1-supertonic-playback-responsiveness\`  
-Branch: \`feature/c5-2-voice-latency-benchmark\`  
+Base: `feature/c5-1-supertonic-playback-responsiveness`  
+Branch: `feature/c5-2-voice-latency-benchmark`  
 **Status: C5.2 candidate. Windows QA and owner benchmark acceptance pending.**
 
 ## Verified prior C5.1 checkpoint
 
-Owner supplied \`Pasted text(20261129-135209).txt\` showing all **56 focused Supertonic/voice tests PASS** and **315 C4.3/gesture/memory/chat regressions PASS**, with **one Windows symlink test skipped for insufficient privilege**. Headless desktop smoke **1007 checks, zero failures**. Final C5.1 QA marker appeared; WinForms build and Capri desktop startup succeeded. Existing \`CS0649\` field warning and Python \`RequestsDependencyWarning\` remain nonfatal.
+Owner supplied `Pasted text(20261129-135209).txt` showing all **56 focused Supertonic/voice tests PASS** and **315 C4.3/gesture/memory/chat regressions PASS**, with **one Windows symlink test skipped for insufficient privilege**. Headless desktop smoke **1007 checks, zero failures**. Final C5.1 QA marker appeared; WinForms build and Capri desktop startup succeeded. Existing `CS0649` field warning and Python `RequestsDependencyWarning` remain nonfatal.
 
 The owner captured three real Supertonic profile sessions:
 
@@ -17,7 +17,7 @@ The owner captured three real Supertonic profile sessions:
 | 2 | 29 ms | 2633 ms | 3.54 s | 3.54 s | 1/1 | 8.38 s |
 | 3 | 35 ms | 3040 ms | 4.35 s | 4.36 s | 3/3 | 22.25 s |
 
-Underruns ≥1 second = 0 in all three. Third response peak inter-chunk queue wait = 7 ms. Audio edge trim remains \`0/0 ms\`. Real playback was observed through mixer logs, but **no explicit manual ESC-while-speaking test** appears in the provided log.
+Underruns ≥1 second = 0 in all three. Third response peak inter-chunk queue wait = 7 ms. Audio edge trim remains `0/0 ms`. Real playback was observed through mixer logs, but **no explicit manual ESC-while-speaking test** appears in the provided log.
 
 **C5.1 acceptance:** all executable Windows tests passed and owner considered it safe; a real ESC interruption scenario is still worth testing. Three voice samples are **not** a statistically meaningful benchmark and do not establish average device latency.
 
@@ -27,22 +27,22 @@ Current Supertonic [Profile] diagnostics already contain timing and queue metric
 
 ## Delivered implementation
 
-1. \`satou/voice/supertonic_latency_benchmark_c52.py\` implements a fixed allowlist of **numeric-only [Profile] patterns**. It recognizes first phrase ready, first synthesis, first DSP, first WAV queue-ready, first playback callback, queue-health metrics, and the final stream footer. It ignores all other log lines, including user/assistant dialogue, errors, file paths, secrets, URLs, and tool details. No LLM, HTTP, Groq, camera, audio mixer, transcription, memory DB, or profile writer is invoked.
-2. Only **completed** turns with a \`Supertonic stream chunks: N/M ...\` footer count toward sample statistics. Incomplete, cancelled, truncated or superseded starts are counted separately. Old C5.0 logs without \`first_playback\` show missing coverage rather than inventing onset times. Contradictory playback-before-ready timestamps (>20ms beyond rounding tolerance) are explicitly flagged.
-3. The result contains only static labels, numbers, numeric aggregates, and per-turn numeric metadata: nearest-rank p50/p90/min/max for stage times, number of measured turns, queue underruns ≥1s, max peak wait, and produced/played chunk counts. **Callback after \`music.play()\` is not proof of physical sound reaching the listener's ear**. All times remain software observations, not speaker measurements.
+1. `satou/voice/supertonic_latency_benchmark_c52.py` implements a fixed allowlist of **numeric-only [Profile] patterns**. It recognizes first phrase ready, first synthesis, first DSP, first WAV queue-ready, first playback callback, queue-health metrics, and the final stream footer. It ignores all other log lines, including user/assistant dialogue, errors, file paths, secrets, URLs, and tool details. No LLM, HTTP, Groq, camera, audio mixer, transcription, memory DB, or profile writer is invoked.
+2. Only **completed** turns with a `Supertonic stream chunks: N/M ...` footer count toward sample statistics. Incomplete, cancelled, truncated or superseded starts are counted separately. Old C5.0 logs without `first_playback` show missing coverage rather than inventing onset times. Contradictory playback-before-ready timestamps (>20ms beyond rounding tolerance) are explicitly flagged.
+3. The result contains only static labels, numbers, numeric aggregates, and per-turn numeric metadata: nearest-rank p50/p90/min/max for stage times, number of measured turns, queue underruns ≥1s, max peak wait, and produced/played chunk counts. **Callback after `music.play()` is not proof of physical sound reaching the listener's ear**. All times remain software observations, not speaker measurements.
 4. Safety bounds: at most **20 MiB input**, **200,000 log lines**, **500 completed turns**, and reasonable per-metric ranges. Parser does not echo raw malformed lines or user-selected filenames. It reads only an **explicitly chosen log file** in read mode. It never creates an output file on its own; stdout may be explicitly redirected by the owner.
-5. The optional \`--baseline\` reads a previously exported numeric JSON report with an exact schema marker. Percent comparisons require **≥5 callback samples in each run** and remain *descriptive*, never causal evidence that the program or model became faster. \`p90\` in small datasets is just the highest observed value; no statistical confidence should be inferred.
-6. \`tests/test_c5_2_voice_latency_benchmark.py\`: **24 new isolated tests** for three synthetic numeric sessions with the same quantities as the owner's recorded baseline (no real chat/log copied), median/90th percentile, missing callback, interrupted turns, duplicate timing lines, impossible timestamp order, ≥1s underruns, malformed input/size limits, comparison and CLI privacy/no-write behavior.
-7. \`scripts/c5_2_voice_latency_qa.ps1\`: run the 24 C5.2 tests, Python syntax check and **all previously accepted C5.1 QA chains**.
-8. \`.gitignore\`: \`benchmarks/c5-2-local/\` ignored. Local numeric summary exports and filtered profile logs can stay here without accidentally being staged into Git.
+5. The optional `--baseline` reads a previously exported numeric JSON report with an exact schema marker. Percent comparisons require **≥5 callback samples in each run** and remain *descriptive*, never causal evidence that the program or model became faster. `p90` in small datasets is just the highest observed value; no statistical confidence should be inferred.
+6. `tests/test_c5_2_voice_latency_benchmark.py`: **24 new isolated tests** for three synthetic numeric sessions with the same quantities as the owner's recorded baseline (no real chat/log copied), median/90th percentile, missing callback, interrupted turns, duplicate timing lines, impossible timestamp order, ≥1s underruns, malformed input/size limits, comparison and CLI privacy/no-write behavior.
+7. `scripts/c5_2_voice_latency_qa.ps1`: run the 24 C5.2 tests, Python syntax check and **all previously accepted C5.1 QA chains**.
+8. `.gitignore`: `benchmarks/c5-2-local/` ignored. Local numeric summary exports and filtered profile logs can stay here without accidentally being staged into Git.
 
 ### Windows QA — first, before analyzing real owner logs
 
-\`\`\`powershell
+```powershell
 git fetch origin feature/c5-2-voice-latency-benchmark
 git switch --track origin/feature/c5-2-voice-latency-benchmark
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\c5_2_voice_latency_qa.ps1
-\`\`\`
+```
 
 **Target:** 24 new tests + 371 previous PASS = **395 PASS**, up to **one Windows symlink SKIP**, and desktop smoke **1007 checks/0 failures**, plus WinForms build. These are targets, **not achieved C5.2 results**; do not mark acceptance until the owner's Windows run succeeds.
 
@@ -52,7 +52,7 @@ The tool reads an existing log (perhaps the console output already copied into a
 
 To extract a sanitized profile-only log from an **existing** local console capture, replace the source path with the actual filename:
 
-\`\`\`powershell
+```powershell
 New-Item -ItemType Directory -Force .\benchmarks\c5-2-local | Out-Null
 $raw = "C:\PATH\TO\your-local-capri-console.log"
 $metrics = ".\benchmarks\c5-2-local\profile-only.local.txt"
@@ -62,25 +62,25 @@ Get-Content -LiteralPath $raw | Where-Object {
 } | Set-Content -LiteralPath $metrics -Encoding UTF8
 
 python -m satou.voice.supertonic_latency_benchmark_c52 --log $metrics
-\`\`\`
+```
 
-For a reusable **numeric-only** baseline (still ignored by Git):
+For a reusable **numeric-only** baseline (still ignored by Git), use `Set-Content -Encoding UTF8` rather than `>`, because Windows PowerShell 5.1 commonly writes redirected files in UTF-16. The analyzer handles UTF-8 with or without a BOM:
 
-\`\`\`powershell
-python -m satou.voice.supertonic_latency_benchmark_c52 --log $metrics --format json > .\benchmarks\c5-2-local\baseline.json
-\`\`\`
+```powershell
+python -m satou.voice.supertonic_latency_benchmark_c52 --log $metrics --format json | Set-Content -LiteralPath .\benchmarks\c5-2-local\baseline.json -Encoding UTF8
+```
 
 On the **next separate** local session, filter its console profile to another metrics-only file, then:
 
-\`\`\`powershell
+```powershell
 python -m satou.voice.supertonic_latency_benchmark_c52 --log .\benchmarks\c5-2-local\next-profile.local.txt --baseline .\benchmarks\c5-2-local\baseline.json
-\`\`\`
+```
 
 The program prints only numeric timing summaries. Raw source files remain untouched. Export/redirect is always the owner's explicit action. A p50 delta represents observed sessions, not a proven optimization.
 
 ### Real-device acceptance after C5.2 offline QA
 
-1. Run Capri with \`Start-Capri-Full.cmd\`. Record at least 5 responses in one **owner-controlled** console session, ideally 10: e.g. five short and five medium turns, without private text in any shared results.
+1. Run Capri with `Start-Capri-Full.cmd`. Record at least 5 responses in one **owner-controlled** console session, ideally 10: e.g. five short and five medium turns, without private text in any shared results.
 2. Save the console output **locally only**, filter to numeric profile lines as above, run the C5.2 analyzer, and confirm the counts match completed responses, not cancelled or incomplete ones.
 3. Compare median and p90 playback callback, synthesis and DSP metrics. If there are fewer than five playback callback records, the tool explicitly refuses a comparison. Verify nothing in stdout contains user/assistant utterances.
 4. Verify an ESC interruption during actual playback: no orphaned audio remains. Check a cancelled turn is never fabricated as a fully measured speech response if it lacks the footer.
@@ -91,7 +91,7 @@ The program prints only numeric timing summaries. Raw source files remain untouc
 - It does **not** speed up Supertonic inference or reduce spoken audio length.
 - It does **not** trim edge silence or change voice timbre, pitch, language or normalization.
 - It does **not** classify private content, send telemetry to external endpoints or persist logs without an explicit local redirect.
-- A fast \`first_playback\` value indicates a successful playback callback, not a measured physical speaker onset.
+- A fast `first_playback` value indicates a successful playback callback, not a measured physical speaker onset.
 - A low inter-chunk wait does not imply a low total response time; long replies still take longer to speak.
 
 ## Next milestones after owner acceptance
