@@ -206,14 +206,14 @@ def extract_companion_conclusion(answer: str) -> str:
     for line in reversed(answer.splitlines()):
         clean = _WHITESPACE.sub(" ", line.strip().strip("*_# ")).strip()
         if (re.match(r"(?i)^(?:jadi|singkatnya|intinya|kesimpulannya|"
-                     r"secara ringkas|secara keseluruhan)\\b", clean)
+                     r"secara ringkas|secara keseluruhan)\b", clean)
                 and 20 <= len(clean) <= 300
                 and "https://" not in clean):
             return clean
     # Keep the wording of the existing answer rather than asking the model
     # to invent a fresh 'conclusion' or reading a disclaimer aloud.
     preview = _spoken_preview(answer)
-    sentences = re.split(r"(?<=[.!?])\\s+", preview)
+    sentences = re.split(r"(?<=[.!?])\s+", preview)
     short = " ".join(sentences[:2]).strip()
     if len(short) > 260:
         short = short[:260].rsplit(" ", 1)[0].rstrip(" ,;:.") + "."
