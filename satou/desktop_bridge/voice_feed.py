@@ -272,6 +272,7 @@ class VisualVoiceFeed:
         self._sequence = 0
         self._worker = threading.Thread(target=self._write_loop, daemon=True)
         self._on_chat = None
+        self._on_avatar_scene = None
         self._on_voice_control = None
         self._on_groq_control = None
         self._on_gesture_session = None
@@ -340,6 +341,10 @@ class VisualVoiceFeed:
             return None
         print("[Satou] Avatar aktif (status + chat lokal; tanpa izin tool).")
         return cls(process)
+
+    def bind_avatar_scene_callback(self, callback) -> None:
+        """UI-only fixed pose/surface, never a model/tool authorization."""
+        self._on_avatar_scene = callback
 
     def bind_chat_callback(self, callback) -> None:
         """Callback only enqueues text in VoiceEngine's authoritative event loop."""
@@ -619,6 +624,18 @@ class VisualVoiceFeed:
                     incoming = validate_gui_chat(line)
                 except UnicodeError:
                     continue
+                scene_callback = getattr(self, "_on_avatar_scene", None)
+                if scene_callback is not None:
+                    from satou.core.capri_avatar_presence_h39ne1f2 import (
+                        validate_avatar_scene_packet,
+                    )
+                    scene = validate_avatar_scene_packet(line)
+                    if scene is not None:
+                        try:
+                            scene_callback(*scene)
+                        except Exception:
+                            pass
+                        continue
                 mic_signal_callback = getattr(self, "_on_gesture_mic_signal", None)
                 if mic_signal_callback is not None:
                     from satou.desktop_bridge.gesture_session_g233i import (
