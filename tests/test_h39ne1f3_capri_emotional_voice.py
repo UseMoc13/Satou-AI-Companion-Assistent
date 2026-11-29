@@ -112,6 +112,15 @@ class PolicyTests(unittest.TestCase):
         ):
             self.assertEqual(delivery_cue(user), "neutral")
 
+    def test_negated_and_hypothetical_sentiment_stays_neutral(self):
+        for text in (
+            "aku nggak senang", "saya tidak sedih", "belum berhasil",
+            "aku gak bosan", "misalnya aku sedih",
+            "kalau dia berhasil bagaimana?", "contoh orang yang cemas",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(delivery_cue(text), "neutral")
+
     def test_nontext_has_no_emotion(self):
         for user in (None, [], {}, True, 17):
             self.assertEqual(delivery_cue(user), "neutral")
