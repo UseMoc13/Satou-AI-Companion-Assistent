@@ -54,3 +54,13 @@ The script runs five focused test groups (new B.4 plus B.3/B.2/B/B.1) and Python
 8. Confirm TTS speaks only natural text, no URLs or provider diagnostics.
 
 Next after B.4 owner acceptance: structured BMKG data acquisition and factual follow-up verification, then memory provenance/review C/D. No merge/tag/release.
+
+## B.4 owner PowerShell feedback — Guided long-paragraph regression
+
+The owner fetched B.4 and ran `scripts/h39_b4_fast_qa.ps1` on Windows. **13 of 14 B.4 tests passed**, while `test_guided_still_available_for_truly_long_other_answers` failed before later B-family groups were reached. The test supplied a 2,700+ character answer as **one line**; `_spoken_preview` deliberately skips lines longer than 700 characters to avoid reading raw unbounded content. Thus `start_guided_speech` saw an empty preview and declined to offer choices, even though the text was long and the user had not requested direct explanation.
+
+**Patch:** add a bounded safe fallback `_guided_preview` in Guided Speech only. If the shared preview helper returns empty for a single long natural paragraph, it may extract a maximum-600-character word-bounded prefix and pass that through the unchanged 320-character speech preview sanitizer. URLs, backticks/code, SQL-like blobs, and machine-formatted lines are still excluded. Keep direct explanation bypass intact.
+
+**Additional offline QA:** a new regression test checks a long one-line paragraph and the 320-character limit, plus URL/code rejections. The new test count is 15 in B.4, or **57 focused tests** across the existing five B-family groups.
+
+**Re-test required:** code and regression committed on the B.4 feature branch; the owner's PowerShell run after the patch is still pending. Use the same script, and do not proceed to avatar QA until the five test groups and syntax checks pass. No live Tavily/Groq/Ollama/desktop testing was performed by these code changes.
