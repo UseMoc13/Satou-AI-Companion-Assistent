@@ -74,7 +74,12 @@ class MemoryStore:
         """Store only minimal tool metadata: never prompts, file paths or content."""
         if decision not in {"proposed", "approved", "denied", "completed", "failed"}:
             raise ValueError("Invalid tool audit decision")
-        if name not in {"system_status", "workspace_files", "read_workspace_file"}:
+        # H36: append only explicitly registered read-only Agent Desktop IDs.
+        # Never persist arbitrary model-supplied names or private UI content.
+        if name not in {
+            "system_status", "workspace_files", "read_workspace_file",
+            "agent_desktop_status", "agent_desktop_notepad_summary",
+        }:
             raise ValueError("Tool tidak dikenal")
         with self.connect() as db:
             db.execute(

@@ -43,6 +43,50 @@ class CapriDesktopReadOnlyToolsTests(unittest.TestCase):
                               "read_workspace_file"])
         self.assertEqual(names(**{**base, "assistant_enabled": False}), [])
 
+    def test_real_memory_audit_accepts_new_desktop_tool_without_runtime_crash(self):
+        from satou.memory.store import MemoryStore
+        from satou.voice.engine import VoiceEngine
+        memory = MemoryStore(self.workspace / "h36-audit.sqlite", character_id="capri")
+        for name in ("agent_desktop_status", "agent_desktop_notepad_summary"):
+            with self.subTest(name=name):
+                settings = SimpleNamespace(
+                    workspace=self.workspace, character_id="capri",
+                    assistant_enabled=True, capri_agent_desktop_tools_enabled=True)
+                assistant = Mock(settings=settings, memory=memory)
+                feed = Mock()
+                engine = VoiceEngine(assistant, visual_feed=feed)
+                request_id = "chat-audit-" + name[-6:]
+                engine._prepare_gui_tool(
+                    (request_id, name, {}, feed, time.monotonic()))
+                feed.publish_tool_preview.assert_called_once()
+                token = engine._avatar_tool[1]
+                with patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "linux"):
+                    engine._decide_gui_tool((request_id, token, True, feed))
+                self.assertIsNone(engine._avatar_tool)
+                decisions = [d for n, d, _ in memory.recent_tool_audit()
+                             if n == name]
+                self.assertEqual(decisions[:3], ["completed", "approved", "proposed"])
+
+        with self.assertRaises(ValueError):
+            memory.audit_tool("untrusted_model_command", "proposed")
+
+    def test_missing_audit_allowlist_fails_closed_without_crash(self):
+        from satou.voice.engine import VoiceEngine
+        settings = SimpleNamespace(
+            workspace=self.workspace, character_id="capri",
+            assistant_enabled=True, capri_agent_desktop_tools_enabled=True)
+        memory = Mock()
+        memory.audit_tool.side_effect = ValueError("Tool tidak dikenal")
+        assistant = Mock(settings=settings, memory=memory)
+        feed = Mock()
+        engine = VoiceEngine(assistant, visual_feed=feed)
+        engine._prepare_gui_tool(
+            ("chat-audit-block", "agent_desktop_status", {}, feed, time.monotonic()))
+        self.assertIsNone(engine._avatar_tool)
+        feed.publish_tool_preview.assert_not_called()
+        feed.publish_result.assert_called_once()
+        self.assertTrue(feed.publish_result.call_args.kwargs["error"])
+
     def test_optin_requires_capri_assistant_and_literal_true(self):
         for character, assistant, flag, expected in (
             ("capri", True, True, True),
