@@ -63,13 +63,16 @@ def _play_file(path: Path, cancel, on_speaking=None) -> float:
         pygame.mixer.music.load(str(path))
         if cancel.is_set():
             return 0.0
+        # C5.1: do not report speaking if the sound device could
+        # not actually start; default (non-persistent) playback uses
+        # the same interrupt responsiveness as the reusable mixer.
+        pygame.mixer.music.play()
         if on_speaking:
             on_speaking()
-        pygame.mixer.music.play()
         while pygame.mixer.music.get_busy():
             if cancel.is_set():
                 break
-            time.sleep(0.05)
+            time.sleep(0.01)
         return time.perf_counter() - started
     finally:
         pygame.mixer.music.stop()
