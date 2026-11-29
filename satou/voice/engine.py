@@ -1425,7 +1425,11 @@ class VoiceEngine:
                     lambda: self.events.put(("speaking", None)),
                     on_chunk, lambda message: self.events.put(("warning", message)))
                 return
-            chunks = self.assistant.reply_stream(text, cancel=cancel)
+            chunks = self.assistant.reply_stream(
+                text, cancel=cancel,
+                voice_concise=(
+                    getattr(self.settings, "character_id", "") == "capri"),
+            )
             answer = "".join(chunks)
             if not cancel.is_set():
                 answer = prose_for_capri_technical_answer(
