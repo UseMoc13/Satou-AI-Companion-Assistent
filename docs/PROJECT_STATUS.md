@@ -1,3 +1,23 @@
+## H36-C1 owner Windows acceptance — 2026-11-29
+
+**SCOPED OWNER ACCEPTED:** After pulling H36-C1.1 protocol fix `26ff2723`, the owner ran **26/26** Python tests on Windows. Two initial local focus attempts returned `notepad_missing` **because Notepad had not yet been opened**. After opening one Notepad and entering exact `SETUJU`, the terminal reported **`focus_verified; verified=yes`**. Previous explicit cancellation was also confirmed. This accepts the **manual, Notepad-only terminal focus** and Agent Desktop v1.3.1 compatibility; it does **not** accept Capri GUI tool actions, generalized PC automation, or H36-C2 session bridge. [Owner evidence](H36_C1_OWNER_WINDOWS_ACCEPTANCE_20261129.md).
+
+---
+
+## H36-C1.1 — Agent Desktop 1.3.1 focus response compatibility (2026-11-29)
+
+**Owner:** 19/19 C1 local tests PASS, Cancel path PASS, approved focus twice reported `delivery_unknown; verified=no`. This did **not** establish focus failure. **Exact tag verification:** Agent Desktop v1.3.1 (JSON envelope 2.6) reports `data.focused` without `data.disposition` and does not require `--headed`, unlike current upstream 2.7. Code now branches by exact supported protocol, preserves target identity checks and an independent readback, and rejects unknown/contradictory deliveries without automatic retry. **Native Windows re-test pending.** [Audit and versioned upstream reference](H36_C1_AGENT_DESKTOP_NOTEPAD_FOCUS_20261129.md).
+
+---
+
+## H36-C1 — Local Notepad window focus / consent and verification (2026-11-29)
+
+**New feature branch:** `feature/h36-c1-notepad-window-focus-consent` based on H36-B1. Added a **standalone, local terminal experiment** for one hardcoded Notepad window only. It first reads scoped window identity (without printing title/id), requires exact owner-typed `SETUJU`, then under a fresh C16 PC lease and G7 cooperative lock re-checks identity, performs one `agent-desktop --headed focus-window --window-id ... --app notepad.exe`, and verifies focus through a second window observation. No retry on uncertain delivery, no launch/click/type/clipboard/screenshot, no Qwen/Groq or Python SafeToolRegistry/Avatar Tool Palette action authority. **The WinForms H36-B1 PC mode remains independent and is not a consent token for this CLI.**
+
+**Automated QA:** [H36 CI 46285867319](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46285867319) **3/3 jobs PASS** — new C1 fake-CLI security/identity tests **19/19**, existing H36-A/C16/H34-B Python **144/144**, total **163/163 on Windows and 163/163 on Ubuntu**, Windows .NET desktop build plus 34/34 B1 PC mode and 7/7 menu prefs smoke. **Owner native Windows focus acceptance PENDING**; PR remains Draft. [Manual owner QA and constraints](H36_C1_AGENT_DESKTOP_NOTEPAD_FOCUS_20261129.md).
+
+---
+
 ## H36-B1 — Owner Windows GUI acceptance (partial; 2026-11-29)
 
 **Direct owner evidence on `feature/h36-b1-pc-control-mode-manager`:** local headless PC smoke **34/34 PASS**; Capri launched successfully to F9-ready, with no new crash in the supplied console. Three sequential screenshots demonstrate **(1)** Gesture active + attempted MULAI READ-ONLY/LANJUTKAN → explicit denial `PC ditolak · Gesture atau sesi PC lain masih aktif`, **PC OFF**; **(2)** Gesture not running + approved PC start → **PC READ-ONLY**; **(3)** physical mouse motion → **PC PAUSED**. This validates the local PC mode/Gesture start interlock and conservative pointer takeover path in a live Windows UI.
