@@ -4441,13 +4441,66 @@ public sealed class AvatarForm : Form
         return id;
     }
 
+    private (string Pose, string Surface)? SnapshotCapriAvatarForLocalChat()
+    {
+        // Snapshot comes exclusively from Capri's own render/physics state.
+        // No HWND, file/window title, path, coordinates, OCR or screen data
+        // can enter the managed pipe or the Groq payload.
+        if (managedPack != "capri-desktop" || packId != "capri-desktop"
+            || characterName != "Capri" || closing || !Visible)
+            return null;
+        if (dragging || transit.Active || dockExit.Active ||
+            sceneTeleportStartedAt >= 0)
+            return ("moving", "unknown");
+        if (walk.Active)
+            return ("walking", "unknown");
+        if (CapriPhysicsActive && capriGravity.Falling)
+            return ("falling", "unknown");
+        if (CapriPhysicsActive && capriGravity.Floating)
+            return ("floating", "unknown");
+        if (sceneSeated)
+        {
+            if (sceneWindow != IntPtr.Zero &&
+                (CompanionWindowSurfaces.AttachedWindowMinimized(sceneWindow) ||
+                 !CompanionWindowSurfaces.AttachedWindowExists(sceneWindow)))
+                return ("moving", "unknown");
+            string surface = sceneOnDock && dock is { Visible: true, IsDisposed: false }
+                ? "dock" : sceneOnTaskbar ? "taskbar"
+                : sceneWindow != IntPtr.Zero
+                    ? windowSeatIsFolder ? "explorer_window" : "window"
+                : !sceneIconBounds.IsEmpty ? "desktop_icon" : "desktop";
+            string pose = scenePose == "laydown" || sceneResumePose == "laydown"
+                ? "lying" : scenePose == "sleep" ? "sleeping" : "seated";
+            return (pose, surface);
+        }
+        return (scenePose switch {
+            "sleep" => "sleeping",
+            "dance" => "dancing",
+            "dangle" => "dangling",
+            "idle" => "idle",
+            _ => "moving"
+        }, scenePose == "idle" ? "desktop" : "unknown");
+    }
+
     private bool SendTypedChat(string requestId, string question)
     {
         // Never submit any text while GUI cloud consent/opt-out ACK is unknown.
         if (pendingCharacterSwitch != null || pendingStudioRequest != null ||
             pendingGroqRequestId != null) return false;
+        bool catalog = ChatPanel.IsCatalogCommand(question);
+        if (!catalog && SnapshotCapriAvatarForLocalChat() is { } scene)
+        {
+            // Per-chat locally consumed, fixed-enum observation; deliberately
+            // NOT an extra field in chat.submit, tool command or Groq message.
+            string observation = JsonSerializer.Serialize(new {
+                version = 1, type = "avatar.scene", request_id = requestId,
+                payload = new { character = "capri", pose = scene.Pose,
+                                surface = scene.Surface }
+            });
+            if (!WriteGuiPacket(observation, 512)) return false;
+        }
         return WriteGuiPacket(JsonSerializer.Serialize(new {
-            version = 1, type = ChatPanel.IsCatalogCommand(question) ? "tools.catalog" : "chat.submit",
+            version = 1, type = catalog ? "tools.catalog" : "chat.submit",
             request_id = requestId,
             payload = new { text = question },
         }));
