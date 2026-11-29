@@ -12,7 +12,7 @@ internal static class CapriChatPlacement
     // OR below all three native pose families, including at the taskbar.
     // Composer retains its independent gap parameter.
     internal static Point Hover(Rectangle avatar, Size overlay, Rectangle workArea,
-        int gap = 12, int aboveInset = -12)
+        int gap = 12, int aboveInset = -12, Rectangle dockObstacle = default)
     {
         int x = Math.Clamp(avatar.Left + (avatar.Width - overlay.Width) / 2,
             workArea.Left, Math.Max(workArea.Left, workArea.Right - overlay.Width));
@@ -20,13 +20,19 @@ internal static class CapriChatPlacement
         int above = avatar.Top - overlay.Height + aboveInset;
         bool canBelow = below + overlay.Height <= workArea.Bottom;
         bool canAbove = above >= workArea.Top;
+        // C4.3: the dock is a visible control, NOT extra available space.
+        // Even if BELOW fits the monitor, it must not cover the dock.
+        bool ClearDock(Point point) =>
+            dockObstacle.IsEmpty ||
+            !new Rectangle(point, overlay).IntersectsWith(dockObstacle);
+        if (canBelow && ClearDock(new Point(x, below)))
+            return new Point(x, below);
+        if (canAbove && ClearDock(new Point(x, above)))
+            return new Point(x, above);
 
-        // C4.2: When an unusually tall/perched avatar leaves no vertical
-        // room for Chat/All/Mic or Quick Input, put the whole overlay
-        // beside the visible sprite instead of clamping through its body.
-        // The side fallback is presentation-only and never moves Capri.
-        if (!canBelow && !canAbove &&
-            overlay.Width > 0 && overlay.Height > 0 &&
+        // C4.2 fallback extends to cases where the dock blocks both normal
+        // positions. Only use sides fully fitting the work area AND dock.
+        if (overlay.Width > 0 && overlay.Height > 0 &&
             overlay.Width <= workArea.Width &&
             overlay.Height <= workArea.Height)
         {
@@ -35,14 +41,20 @@ internal static class CapriChatPlacement
                 workArea.Top, workArea.Bottom - overlay.Height);
             int left = avatar.Left - overlay.Width - gap;
             int right = avatar.Right + gap;
+            var leftPoint = new Point(left, centeredY);
+            var rightPoint = new Point(right, centeredY);
             if (left >= workArea.Left &&
-                left + overlay.Width <= workArea.Right)
-                return new Point(left, centeredY);
+                left + overlay.Width <= workArea.Right &&
+                ClearDock(leftPoint))
+                return leftPoint;
             if (right >= workArea.Left &&
-                right + overlay.Width <= workArea.Right)
-                return new Point(right, centeredY);
+                right + overlay.Width <= workArea.Right &&
+                ClearDock(rightPoint))
+                return rightPoint;
         }
 
+        // Completely constrained screen: keep the window reachable instead
+        // of moving it offscreen. Never claim zero overlap is possible here.
         int preferred = canBelow ? below : canAbove ? above :
             workArea.Bottom - overlay.Height;
         int y = Math.Clamp(preferred, workArea.Top,
@@ -51,7 +63,8 @@ internal static class CapriChatPlacement
     }
 
     internal static Point Composer(Rectangle avatar, Size overlay,
-        Rectangle workArea) => Hover(avatar, overlay, workArea, 12, -12);
+        Rectangle workArea, Rectangle dockObstacle = default) =>
+        Hover(avatar, overlay, workArea, 12, -12, dockObstacle);
 
     // C5.2: never cover Capri just because the preferred vertical edge is
     // blocked. Prefer ABOVE, then a fully-fitting LEFT/RIGHT side bubble,
