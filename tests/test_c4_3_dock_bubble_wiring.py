@@ -47,6 +47,7 @@ class CapriDockBubbleWiringTests(unittest.TestCase):
         avatar = code("AvatarForm.cs")
         self.assertIn('? requestedTopmost', avatar)
         self.assertIn("CompanionScenePolicy.AvatarAboveOwnDock(", avatar)
+        self.assertIn("capriAnswerBox.VisibleChanged +=", avatar)
         self.assertIn("HwndTopmost", avatar)
         self.assertNotIn('bool effective = packId == "capri-desktop" ||', avatar)
         self.assertNotIn("capriReviewBubbleActive &&", avatar.split(
