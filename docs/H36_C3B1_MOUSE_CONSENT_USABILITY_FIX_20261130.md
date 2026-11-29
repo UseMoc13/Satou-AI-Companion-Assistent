@@ -37,3 +37,7 @@ dotnet run --project apps/satou-pc-control-smoke/Satou.PcControl.Smoke.csproj --
 **Synthetic CI verified:** [H36 run 46291249590](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46291249590) **3/3 PASS**: Windows and Ubuntu Python regressions pass, WinForms .NET 10 build PASS, PC Control manager **66/66 PASS**, hold-menu **7/7 PASS** at SHA `e15077d5f28809515034bd7e01a04ee5df82de2f`. Subsequent milestone documentation changes do not alter executable code.
 
 CI tests protect the pure pointer policy, IPC parsing, STOP semantics and compile, but **do not substitute for native Windows GUI tests**. Keep PR draft until owner approval. The old synthetic C3B checkpoint remains unchanged; record this fix under a separate C3B.1 synthetic checkpoint.
+
+## Owner Windows result — 2026-11-30
+
+Owner has now reproduced the successful Notepad focus flow: **18/18 focused Python tests**, **66/66 PC Control smoke**, startup reaches F9-ready; two native screenshots show `PC READ-ONLY · Python tersinkron` with `Notepad: fokus terverifikasi.` A third shows `PC OFF` and an inline refusal. **Accepted: mouse navigation + action status + one-shot Notepad focus happy path.** The OFF screen is not causal evidence of STOP/restart. Explicit denial, missing/multiple targets, STOP during OS focus, restart and Gesture coexistence still need separate native evidence. See [scoped acceptance record](H36_C3B1_OWNER_WINDOWS_NOTEPAD_FOCUS_ACCEPTANCE_20261130.md). Do not merge Draft PR #79 solely from this screenshot-level acceptance.
