@@ -155,10 +155,14 @@ def focus_notepad_once(preview, *, confirmed, locate=shutil.which,
             return Outcome(False, reason)
         if action_protocol != before.protocol:
             return Outcome(False, "unsupported_protocol")
-        if (type(data) is not dict or type(data.get("focused")) is not dict
-                or data["focused"].get("id") != before.target.ident
-                or data["focused"].get("is_focused") is not True
-                or data["focused"].get("app_name", _APP).casefold() != _APP):
+        if type(data) is not dict or type(data.get("focused")) is not dict:
+            return Outcome(False, "delivery_unknown")
+        focused = data["focused"]
+        reported_app = focused.get("app_name", _APP)
+        if (focused.get("id") != before.target.ident
+                or focused.get("is_focused") is not True
+                or type(reported_app) is not str or
+                reported_app.casefold() != _APP):
             return Outcome(False, "delivery_unknown")
         if before.protocol == "2.7":
             receipt = data.get("disposition")
