@@ -126,6 +126,29 @@ def guided_enabled(settings) -> bool:
     )
 
 
+def _guided_preview(answer: str) -> str:
+    """Make a safe spoken excerpt even from a long single-paragraph reply.
+
+    The shared preview helper intentionally ignores lines >700 characters;
+    a natural paragraph can be longer than that without being an unsafe blob.
+    Only this Guided path gets the bounded text fallback. Never read links,
+    source code, shell commands or machine-formatted content as speech.
+    """
+    original = _spoken_preview(answer)
+    if original or type(answer) is not str:
+        return original
+    if ("\n" in answer or "http://" in answer.lower()
+            or "https://" in answer.lower()
+            or "`" in answer or "|" in answer):
+        return ""
+    lead = answer.strip()
+    if not lead or lead.startswith(("SELECT ", "INSERT ", "UPDATE ", "DELETE ",
+                                    ">>>", "$ ", "{", "[")):
+        return ""
+    candidate = lead[:600].rsplit(" ", 1)[0].strip()
+    return _spoken_preview(candidate) if candidate else ""
+
+
 def start_guided_speech(settings, answer: str, *, now: float,
                         user_text: str | None = None):
     """Return (fixed opening question, bounded RAM-only session), or None."""
@@ -137,7 +160,7 @@ def start_guided_speech(settings, answer: str, *, now: float,
     # of asking how to narrate it. Only optional long-answer choices remain.
     if type(user_text) is str and _DIRECT_EXPLANATION.search(user_text):
         return None
-    if not _spoken_preview(answer):
+    if not _guided_preview(answer):
         return None
     return PROMPT, GuidedSpeechSession(answer, "choose", float(now) + _TTL_SECONDS)
 
@@ -210,7 +233,7 @@ def extract_companion_conclusion(answer: str) -> str:
             return clean
     # Keep the wording of the existing answer rather than asking the model
     # to invent a fresh 'conclusion' or reading a disclaimer aloud.
-    preview = _spoken_preview(answer)
+    preview = _guided_preview(answer)
     sentences = re.split(r"(?<=[.!?])\s+", preview)
     short = " ".join(sentences[:2]).strip()
     if len(short) > 260:
@@ -245,7 +268,7 @@ def resolve_guided_speech(settings, session, text: str, *, now: float):
             session.answer, session.answer, None, choice,
         )
     if choice == "preview":
-        message = _spoken_preview(session.answer)
+        message = _guided_preview(session.answer)
     else:
         message = extract_companion_conclusion(session.answer)
     return GuidedSpeechResolution(message, message, None, choice)
