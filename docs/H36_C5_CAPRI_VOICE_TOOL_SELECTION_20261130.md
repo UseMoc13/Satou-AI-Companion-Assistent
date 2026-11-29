@@ -51,6 +51,8 @@ dotnet run --project apps/satou-slash-catalog-smoke/Satou.SlashCatalog.Smoke.csp
 dotnet run --project apps/satou-pc-control-smoke/Satou.PcControl.Smoke.csproj --configuration Release
 ```
 
+**Verified CI:** [H36 workflow #46296309440](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46296309440) **3/3 PASS** on executable SHA `22af0fc242f8b72b30ad976f09028aec4c820385`: Python **262/262 Windows**, **262/262 Ubuntu** (new focused **23/23**), .NET WinForms desktop build PASS, voice tool smoke **33/33 PASS**, slash smoke **26/26 PASS**, PC Control **66/66 PASS**, hold-menu **7/7 PASS**. The build retains only the existing nonfatal SettingsForm.receiveFacts CS0649 warning.
+
 GitHub Actions H36 tests Windows and Ubuntu Python, Windows .NET build and all smoke suites. These are synthetic checks and **do not prove live microphone transcription or GUI tool confirmation**. Keep PR Draft until the owner verifies real F9/F8 selection on Windows.
 
 ## Owner native Windows acceptance checklist
