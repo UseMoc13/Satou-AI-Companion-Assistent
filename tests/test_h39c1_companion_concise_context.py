@@ -100,6 +100,13 @@ class CompanionConcisionTests(unittest.TestCase):
         self.assertLess(len(displayed), 390)
         self.assertEqual(engine.events.get_nowait(), ("done", self.cancel))
 
+    def test_public_capri_persona_reinforces_short_on_topic_replies(self):
+        from satou.core.groq_dialogue_grounding_h39 import public_chat_persona
+        prompt = public_chat_persona("capri", latest_text="Apa itu Python?")
+        self.assertIn("jawab fokus 1-3 kalimat", prompt)
+        self.assertLessEqual(len(prompt), 550)
+        self.assertNotIn("Python.org", prompt)
+
     def test_groq_consent_history_uses_same_visible_compact_reply(self):
         from satou.core.groq_chat_gateway_h39 import (
             process_typed_turn, state,
