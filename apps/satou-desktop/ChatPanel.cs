@@ -1319,6 +1319,32 @@ internal sealed class ChatPanel : Form
         OpenToolMenu();
     }
 
+    internal bool TrySelectConfirmedVoiceTool(string toolId)
+    {
+        // H36-C5: the F8-confirmed voice selection is still only a
+        // proposal. Reuse the existing GUI preview/one-shot consent, or
+        // navigate to Settings for the separate PC focus consent.
+        if (IsDisposed || !Visible || !IsCapriPanel || !CanSwitchCharacter ||
+            input.TextLength != 0 || pathTool != null ||
+            toolPreviewToken != null || capriHistoryView)
+            return false;
+        if (toolId == "pc_control")
+        {
+            if (openPcControl is null) return false;
+            openPcControl.Invoke();
+            return true;
+        }
+        if (toolId is not ("system_status" or "workspace_files" or
+                          "agent_desktop_status" or
+                          "agent_desktop_notepad_summary"))
+            return false;
+        var selected = menuTools.FirstOrDefault(item =>
+            item.Id == toolId && !item.NeedsPath);
+        if (selected is null) return false;
+        RequestTool(selected); // existing explicit tool approval popup
+        return true;
+    }
+
     private bool HandleSlashKey(KeyEventArgs args)
     {
         if (!IsCapriPanel || !slashList.Visible) return false;
