@@ -208,7 +208,7 @@ class PolicyTests(unittest.TestCase):
             self.assertIn(value, form)
         self.assertIn('["SATOU_CAPRI_WEB_SEARCH_MODE"] = "ask_first"', cs)
         self.assertIn('["SATOU_CAPRI_WEB_CHOICE_BUTTONS"] = "true"', cs)
-        self.assertIn('"ask_first" or "automatic" or "manual" or "off"', cs)
+        self.assertIn('"off" or "manual" or "ask_first" or "automatic"', cs)
         self.assertIn("SATOU_WEB_SEARCH_MODE=off", env)
         self.assertIn('getattr(s, "web_search_mode", "off") == "manual"', cli)
         self.assertIn("BELUM aktif", form)
