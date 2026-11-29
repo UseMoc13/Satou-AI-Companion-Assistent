@@ -36,10 +36,12 @@ class CapriWebChatTests(TestCase):
     def test_ask_first_requires_one_shot_approval(self):
         self.settings.capri_web_search_mode = "ask_first"
         offer = self.turn("Versi Python terbaru sekarang apa?")
-        self.assertIn("Provider: tavily", offer)
-        self.assertIn("Kueri publik: Python latest stable release official python.org", offer)
+        self.assertIn("tavily", offer)
+        self.assertIn("Python latest stable release official python.org", offer)
+        self.assertNotIn("tavily", offer.spoken)
+        self.assertNotIn("Python latest stable release", offer.spoken)
         self.search.assert_not_called()
-        self.assertIn("Hasil pencarian", self.turn("Ya, cari", "chat-00002"))
+        self.assertIn("Sumber resmi", self.turn("Ya, cari", "chat-00002"))
         self.assertIsNone(self.turn("Ya, cari", "chat-00003"))
         self.search.assert_called_once()
 
@@ -97,10 +99,12 @@ class CapriWebChatTests(TestCase):
         engine.events = Queue()
         engine._capri_web_chat = self.chat
         engine._desktop_groq_turn = "chat-00001"
+        engine._await_confirmation_audio_idle = Mock(return_value=True)
+        engine._speak_gui_answer = Mock()
         with patch.object(self.chat, "_search", wraps=self.chat._search) as dispatch:
-            with patch.object(self.chat, "reply", side_effect=lambda settings, ident, text, cancel:
+            with patch.object(self.chat, "reply", side_effect=lambda settings, ident, text, cancel, **kwargs:
                               CapriWebChat.reply(self.chat, settings, ident, text, cancel,
-                                                 search=self.search)):
+                                                 search=self.search, **kwargs)):
                 engine._process_gui_chat("chat-00001", "Versi Python terbaru?",
                                          self.cancel, engine._visual_feed)
         dispatch.assert_called_once()
@@ -108,6 +112,9 @@ class CapriWebChatTests(TestCase):
         self.assertEqual(feed_call.args[0], "chat-00001")
         self.assertIn("https://www.python.org/downloads/", feed_call.args[1])
         self.assertFalse(feed_call.kwargs["error"])
+        self.assertTrue(engine._speak_gui_answer.called)
+        spoken = engine._speak_gui_answer.call_args.args[1]
+        self.assertNotIn("https://", spoken)
         self.assertEqual(engine.events.get_nowait(), ("done", self.cancel))
 
     def test_postgresql_automatic_supports_serpapi(self):
@@ -134,7 +141,7 @@ class CapriWebChatTests(TestCase):
         self.assertIsNone(self.chat.reply(self.settings, "chat-voice-02", "Ya, cari",
                                           self.cancel, source="f9", search=self.search))
         self.search.assert_not_called()
-        self.assertIn("Hasil pencarian", self.chat.reply(
+        self.assertIn("Sumber resmi", self.chat.reply(
             self.settings, "chat-voice-03", "Ya, cari", self.cancel, **voice))
         self.assertIsNone(self.chat.reply(self.settings, "chat-voice-04", "Ya, cari",
                                           self.cancel, **voice))
@@ -154,6 +161,8 @@ class CapriWebChatTests(TestCase):
         engine._transcribe = Mock(return_value="Ya, cari")
         engine.events = Queue()
         engine._capri_web_chat = self.chat
+        engine._await_confirmation_audio_idle = Mock(return_value=True)
+        engine._speak_gui_answer = Mock()
         original_reply = self.chat.reply
         with patch.object(self.chat, "reply", side_effect=lambda *args, **kwargs:
                           original_reply(*args, **kwargs, search=self.search)):
@@ -165,3 +174,5 @@ class CapriWebChatTests(TestCase):
         self.assertTrue(any(call.args[0] == "publish_result"
                             and "python.org" in call.args[2]
                             for call in engine._visual.call_args_list))
+        self.assertTrue(engine._speak_gui_answer.called)
+        self.assertNotIn("https://", engine._speak_gui_answer.call_args.args[1])
