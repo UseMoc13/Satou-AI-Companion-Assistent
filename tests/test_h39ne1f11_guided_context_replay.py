@@ -199,7 +199,8 @@ class GuidedContextReplayTests(unittest.TestCase):
         self.assertIn("packetType == \"chat.error\", guidedReplay", avatar)
         chat = (ROOT / "apps/satou-desktop/ChatPanel.cs").read_text(encoding="utf-8")
         self.assertIn("PreserveFinalDuringSpeech && turn.Final", chat)
-        self.assertIn("turn.PreserveFinalDuringSpeech = guidedReplay && !isError", chat)
+        self.assertIn("turn.PreserveFinalDuringSpeech = !isError &&", chat)
+        self.assertIn("ChatMarkdownRenderer.HasRichMarkup(answer)", chat)
         policy = (ROOT / "satou/voice/capri_guided_speech_h39ne1f7.py").read_text(
             encoding="utf-8")
         self.assertIn("_MAX_ANSWER_CHARS = 12000", policy)
