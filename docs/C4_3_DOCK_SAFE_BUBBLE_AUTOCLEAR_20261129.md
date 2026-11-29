@@ -21,7 +21,7 @@ Owner's `Pasted text(20261129-131333).txt` shows **1001 headless Windows desktop
 
 ### 2. Always-On-Top uses owner selection in all normal desktop states
 
-`AvatarForm.EnsureTopmost` now uses `requestedTopmost` for Capri, instead of unconditionally overriding the OFF setting. When ON, it keeps the avatar in the Windows topmost band, including normal idle, reply bubble-only, perched on a window, dock seated, laying down, and during interactive hover/composer use. The local dock's topmost HWND is reasserted below Capri if the two visible rectangles intersect, **whether or not the pose is marked seated**. Other Capri-owned overlays are then placed above the avatar, without activating a foreign window.
+`AvatarForm.EnsureTopmost` now uses `requestedTopmost` for Capri, instead of unconditionally overriding the OFF setting. When ON, it keeps the avatar in the Windows topmost band, including normal idle, reply bubble-only, perched on a window, dock seated, laying down, and during interactive hover/composer use. The local dock's topmost HWND is reasserted below Capri if the two visible rectangles intersect, **whether or not the pose is marked seated**. Other Capri-owned overlays are then placed above the avatar, without activating a foreign window. The bubble's `VisibleChanged` callback also triggers immediate z-order repair on passive Show/Hide/expiry, independent of toolbar visibility.
 
 The previous *owned UI dropdown* and safety guards are preserved so choosing settings or native Win32 menus isn't broken. The Win32 secure desktop, truly exclusive full-screen programs and other system-managed UI remain OS-governed. No gesture input, F12/ESC or camera permission is changed.
 
