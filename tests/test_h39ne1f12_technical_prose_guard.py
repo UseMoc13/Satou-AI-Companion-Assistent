@@ -43,6 +43,8 @@ def cfg(**overrides):
         tts_backend="supertonic",
         capri_emotional_voice_mode="off",
         capri_explanation_buttons=False,
+        assistant_enabled=False,
+        name="Capri",
     )
     defaults.update(overrides)
     return SimpleNamespace(**defaults)
@@ -62,6 +64,9 @@ class FakeFeed:
 
     def publish_guided_options(self, ident, stage):
         self.guided.append((ident, stage))
+
+    def publish_voice_text(self, kind, ident, text):
+        pass
 
 
 def make_engine(settings):
@@ -197,6 +202,33 @@ class TechnicalTableFormattingTests(TestCase):
         self.assertNotIn("|-------|", displayed)
         self.assertEqual(spoken[-1], displayed)
         self.assertIn("- **3. Modul**", displayed)
+
+    def test_confirmed_f9_technical_explanation_formats_before_speaking(self):
+        import satou.voice.tts as tts
+        import satou.voice.voice_profiles as profiles
+
+        settings = cfg(llm_streaming=True, supertonic_live_stream=True)
+        engine, feed = make_engine(settings)
+        replies = []
+        engine.assistant = SimpleNamespace(
+            reply=lambda text: (LONG_TABLE, "qwen-local"),
+            reply_stream=lambda *a, **kw: self.fail(
+                "F9 technical response must not stream unformatted model tokens"),
+        )
+        engine._last_stt_language_uncertain = False
+        engine._last_stt_score = 0.0
+        engine._speak = lambda reply, cancel, **kw: replies.append(reply)
+        with (
+            mock.patch.object(tts, "tts_backend", return_value="supertonic"),
+            mock.patch.object(profiles, "selected_piper_model", return_value="mock"),
+        ):
+            engine._process_turn(
+                None, threading.Event(), confirmed_text="jelaskan Python secara rinci",
+            )
+        displayed = feed.results[-1][1]
+        self.assertNotIn("|-------|", displayed)
+        self.assertIn("- **1. Sejarah**", displayed)
+        self.assertEqual(replies[-1], displayed)
 
     def test_no_change_to_cloud_and_privileged_permissions(self):
         code = (ROOT / "satou/voice/engine.py").read_text(encoding="utf-8")
