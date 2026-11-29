@@ -145,7 +145,12 @@ def compose_cloud_messages(variant: str, character_id: str,
         if character_id == "capri":
             cue = dialogue_focus_hint(text, has_history=bool(approved))
             if cue:
-                for fixed in (cue, "Tetap pada topik jawaban terakhir; jangan mengarang."):
+                short = (
+                    "Definisi: 1-2 kalimat tanpa daftar."
+                    if cue.startswith("Definisi:")
+                    else "Tetap pada topik jawaban terakhir; jangan mengarang."
+                )
+                for fixed in (cue, short):
                     if len(prompt) + 1 + len(fixed) <= 550:
                         focused_prompt = prompt + " " + fixed
                         break
