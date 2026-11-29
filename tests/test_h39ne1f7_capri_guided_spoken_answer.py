@@ -93,6 +93,25 @@ class GuidedSpeechPolicyTests(unittest.TestCase):
         self.assertIsNone(full.next_session)
         self.assertLess(len(conclusion.spoken), len(WITH_CONCLUSION))
 
+    def test_natural_bounded_indonesian_choice_variants(self):
+        _, initial = start_guided_speech(cfg(), LONG, now=100)
+        for phrase, expected in (
+            ("aku mau kesimpulan", "conclusion"),
+            ("yang cuplikan", "preview"),
+            ("boleh cuplikan?", "preview"),
+            ("aku mau lengkap", "full"),
+            ("yang full", "full"),
+        ):
+            self.assertEqual(
+                resolve_guided_speech(cfg(), initial, phrase, now=101).choice,
+                expected,
+            )
+        sample = resolve_guided_speech(cfg(), initial, "cuplikan", now=101)
+        for phrase in ("ya boleh", "iya lanjutkan", "iya jelaskan lengkap"):
+            self.assertEqual(
+                resolve_guided_speech(cfg(), sample.next_session, phrase,
+                                      now=103).spoken, LONG)
+
     def test_missing_explicit_conclusion_does_not_invent_claim(self):
         _, session = start_guided_speech(cfg(), LONG, now=100)
         reply = resolve_guided_speech(cfg(), session, "hasil kesimpulan", now=100)
