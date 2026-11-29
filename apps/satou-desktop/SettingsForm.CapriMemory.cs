@@ -139,13 +139,13 @@ internal sealed partial class SettingsForm
 
         void Send(string action, Dictionary<string, object>? extra = null)
         {
-            if (action == "audit")
-                auditReport.Text = "Memuat pemeriksaan read-only terbaru...";
             if (busy || requestCapriMemory == null || getPack() != "capri-desktop")
             {
                 status.Text = "Capri harus aktif; tunggu sesi lokal idle.";
                 return;
             }
+            if (action == "audit")
+                auditReport.Text = "Memuat pemeriksaan read-only terbaru...";
             var values = new Dictionary<string, object> {
                 ["character"] = "capri", ["action"] = action
             };
@@ -362,6 +362,8 @@ internal sealed partial class SettingsForm
                 }
                 else if (stage == "recorded")
                 {
+                    // Any owner mutation invalidates a previous metadata snapshot.
+                    auditReport.Text = "Memori berubah. Jalankan audit ulang untuk laporan terbaru.";
                     status.Text = "Keputusan berhasil disimpan di Python lokal.";
                     Send("list");
                 }
@@ -400,9 +402,9 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(refresh);
         panel.Controls.Add(audit);
         panel.Controls.Add(TextLine(
-            "Audit membaca metadata memori Capri dan bersama saja. " +
-            "Tidak menampilkan isi, tidak menghapus, tidak mengubah, " +
-            "dan tidak membagikan data ke Groq.", 75));
+            "Audit membaca metadata Capri, memori bersama, serta jumlah " +
+            "catatan lama tanpa pemilik yang diketahui. Tidak menampilkan isi, " +
+            "mengubah data, atau membagikan apa pun ke Groq.", 75));
         panel.Controls.Add(auditReport);
         panel.Controls.Add(add);
         panel.Controls.Add(replace);
