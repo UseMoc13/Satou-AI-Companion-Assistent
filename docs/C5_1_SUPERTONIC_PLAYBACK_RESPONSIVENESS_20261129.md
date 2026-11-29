@@ -86,3 +86,17 @@ The owner's second run passed **all 13 C5.1 tests**, then Supertonic Live (6), L
 **Fix on same C5.1 branch:** rename/rescope the legacy S13 case to Satou; add a separate Capri test asserting that the complete-answer path publishes the original response, calls its normal speech method and does **not** run the early token/audio overlap. The First Audio suite now contains **8 tests** rather than 7. No production runtime logic was changed.
 
 **Correct total after counting the seven voice test files:** 13 C5.1 + (6+4+7+8+8+10) older voice tests = **56 focused**; together with **315 earlier C4.3 passes**, the target is **371 tests passed and up to one Windows symlink SKIP**. Earlier estimates of 54/369 were arithmetic errors. Final acceptance remains **pending owner rerun** and actual-device voice/ESC check.
+
+
+## Owner Windows acceptance checkpoint — 2026-11-29 (C5.1)
+
+Owner supplied `Pasted text(20261129-135209).txt` and reported **"sudah aman, lanjut projeknya"**. Their rerun passed **all 56 focused voice cases** (13 C5.1 new, plus 6+4+7+8+8+10 older), then **all 315 prior C4.3/gesture/memory/dialogue cases**, with **one Windows symlink permission SKIP**. Aggregate: **371 passed, 1 skipped, 0 failed**; desktop smoke **1007 checks / 0 failures**; WinForms build passed with pre-existing non-blocking CS0649 warning. The script ended `[C5.1] Supertonic playback responsiveness and full regressions PASS.`.
+
+Owner launched `Start-Capri-Full.cmd`. Three observed Supertonic turns had numerical profiles:
+- Turn 1: first-phrase-ready 227 ms; first synthesis 1439 ms; WAV ready 2.20 s; first-playback callback 2.20 s; 1 chunk; total elapsed 3.94 s.
+- Turn 2: first-phrase-ready 29 ms; first synthesis 2633 ms; WAV ready 3.54 s; first-playback callback 3.54 s; 1 chunk; total elapsed 8.38 s.
+- Turn 3: first-phrase-ready 35 ms; first synthesis 3040 ms; WAV ready 4.35 s; first-playback callback 4.36 s; 3 chunks; total elapsed 22.25 s, inter-chunk queue waits 7 ms then 0 ms.
+- `underruns_ge_1s=0` in all three turns. `trimmed=0/0ms` (edge silence preserved). Actual audio device played in the session, but the log does **not** explicitly evidence an owner-triggered ESC press mid-playback or a subjective voice quality evaluation. Do not claim such a manual interrupt test happened.
+- `RequestsDependencyWarning` for installed urllib3/chardet/charset_normalizer and the existing CS0649 warning remain nonblocking and unrelated to this milestone.
+
+**Status: C5.1 automated QA accepted; owner considers launch/voice safe.** Manual ESC-under-playback remains a follow-up check, not proven by the log. Proceed to C5.2 read-only, privacy-preserving repeatable voice timing reports. Do not automatically alter TTS pronunciation, trim WAV, share raw text or change Groq permissions.
