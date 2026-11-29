@@ -76,6 +76,10 @@ class VoiceEngine:
         self._managed_gesture_session = ManagedGestureSessionGuard()
         from satou.desktop_bridge.pc_session_h36c2 import PcSessionOwner
         self._pc_session = PcSessionOwner()
+        # C3B action state lives ONLY on the trusted Python owner loop.
+        # A separate worker prevents a slow focus command from blocking STOP.
+        self._pc_action_pending = None
+        self._pc_action_running = None
         self._gesture_mic_seen_signals: set[str] = set()
         self._gesture_mic_started_ms: int | None = None
         self._gesture_mic_owner_key = object()
@@ -2309,6 +2313,115 @@ class VoiceEngine:
             text = text[:MAX_GUI_RESULT_CHARS - len(note)] + note
         feed.publish_result(request_id, text)
 
+    def _revoke_pc_action(self) -> None:
+        """Owner STOP/PAUSE/disconnect/gesture/character change burns consent."""
+        pending = self._pc_action_pending
+        self._pc_action_pending = None
+        if pending is not None:
+            pending[1].cancel()
+        running = self._pc_action_running
+        if running is not None:
+            running[1].set()
+
+    def _handle_gui_pc_action(self, payload) -> None:
+        """Only the managed Capri child may request a Notepad focus proposal."""
+        from satou.desktop_bridge.pc_action_wire_h36c3b import PcActionEvent
+        from satou.control.pc_action_gateway_h36c3a import PcActionGateway
+        from satou.control.agent_desktop_window_focus_h36c import focus_notepad_once
+
+        if (type(payload) is not tuple or len(payload) != 2):
+            return
+        event, feed = payload
+        if (type(event) is not PcActionEvent or feed is not self._visual_feed
+                or feed is None):
+            return
+
+        def connected():
+            return (feed is self._visual_feed
+                    and getattr(feed, "_closed", True) is False
+                    and getattr(feed, "_process", None) is not None
+                    and feed._process.poll() is None)
+
+        def gesture_running():
+            return (self._managed_gesture_session.session_id is not None
+                    or self._gesture_mic_adapter.owner is not None)
+
+        def idle():
+            return (self.phase == VoicePhase.IDLE
+                    and (self._worker is None or not self._worker.is_alive())
+                    and self._avatar_tool is None)
+
+        if (getattr(self.settings, "character_id", "") != "capri"
+                or getattr(self.settings, "capri_agent_desktop_tools_enabled", False) is not True
+                or not connected()
+                or self._pc_session.lease(now=time.monotonic()) !=
+                (event.session_id, event.generation)):
+            feed.publish_pc_action_result(event.request_id, False,
+                                          "pc_session_unavailable")
+            return
+        running = self._pc_action_running
+        if event.kind == "prepare":
+            if self._pc_action_pending is not None or (running is not None and
+                                                      running[2].is_alive()):
+                feed.publish_pc_action_result(event.request_id, False, "busy")
+                return
+            revoked = threading.Event()
+
+            def guarded_focus(target, *, confirmed):
+                return focus_notepad_once(
+                    target, confirmed=confirmed,
+                    # Rechecked inside the G7 lock directly before OS focus.
+                    authorized=lambda: (not revoked.is_set()
+                        and gateway._lease() == proposal._session_key))
+
+            gateway = PcActionGateway(
+                self._pc_session, connected=connected,
+                gesture_running=gesture_running, owner_idle=idle,
+                focus=guarded_focus)
+            proposal, result = gateway.prepare(action="focus_notepad", arguments={})
+            if proposal is None:
+                feed.publish_pc_action_result(event.request_id, False, result.reason)
+                return
+            if not connected() or self._pc_session.lease() != proposal._session_key:
+                gateway.cancel()
+                feed.publish_pc_action_result(event.request_id, False, "session_changed")
+                return
+            self._pc_action_pending = (event.request_id, gateway, proposal,
+                                       revoked, feed)
+            if not feed.publish_pc_action_preview(
+                    event.request_id, proposal.token, proposal.description):
+                self._revoke_pc_action()
+            return
+
+        if event.kind != "decision":
+            return
+        pending = self._pc_action_pending
+        if pending is None or pending[0] != event.request_id or pending[4] is not feed:
+            feed.publish_pc_action_result(event.request_id, False, "not_pending")
+            return
+        _, gateway, proposal, revoked, _ = pending
+        self._pc_action_pending = None
+        approval = gateway.decide(proposal, token=event.token,
+                                  accepted=event.accepted)
+        if not approval.ok:
+            feed.publish_pc_action_result(event.request_id, False, "denied")
+            return
+
+        def work():
+            try:
+                result = gateway.execute(proposal)
+            except Exception:
+                from satou.control.pc_action_gateway_h36c3a import PcActionResult
+                result = PcActionResult(False, "operation_failed")
+            self.events.put(("gui_pc_action_complete", (
+                event.request_id, result, feed, revoked,
+                proposal._session_key)))
+
+        worker = threading.Thread(target=work, daemon=True,
+                                  name="capri-pc-notepad-once")
+        self._pc_action_running = (event.request_id, revoked, worker, feed)
+        worker.start()
+
     def _gesture_mic_owner_event(self, payload) -> bool:
         """G23.3c internal owner-loop hook, disabled in normal production.
 
@@ -2456,6 +2569,28 @@ class VoiceEngine:
             stop_groq(self.assistant)
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action in {"character_switch", "quit", "gui_gesture_disconnect",
+                      "gui_chat", "gui_tool_prepare", "gui_voice_control",
+                      "gui_groq_control", "f9", "esc", "gui_pc_disconnect"}:
+            self._revoke_pc_action()
+        if action == "gui_pc_action":
+            self._handle_gui_pc_action(payload)
+            return True
+        if action == "gui_pc_action_complete":
+            if type(payload) is tuple and len(payload) == 5:
+                ident, result, feed, revoked, original_lease = payload
+                running = self._pc_action_running
+                if running is not None and running[0] == ident and (
+                        running[1] is revoked and running[3] is feed):
+                    self._pc_action_running = None
+                    still_valid = (not revoked.is_set()
+                        and self._pc_session.lease(now=time.monotonic(),
+                            connected=feed is self._visual_feed and
+                            not getattr(feed, "_closed", True)) == original_lease)
+                    ok = result.ok is True and still_valid
+                    feed.publish_pc_action_result(
+                        ident, ok, result.reason if still_valid else "cancelled")
+            return True
         web_chat = getattr(self, "_capri_web_chat", None)
         if action in {"character_switch", "quit"}:
             self._capri_recent_model_answer = None
@@ -2536,6 +2671,8 @@ class VoiceEngine:
                         gesture_running=self._managed_gesture_session.session_id is not None)
                     # Heartbeats do not need replies; only transitions
                     # receive an ACK correlated by unpredictable request ID.
+                    if event.action != "heartbeat" or not accepted:
+                        self._revoke_pc_action()
                     if event.action != "heartbeat":
                         self._visual("publish_pc_session_result",
                                      event.request_id, accepted,
@@ -2575,6 +2712,7 @@ class VoiceEngine:
                         # Gesture takes precedence; PC session never inherits
                         # a camera pose or resumes after the gesture exits.
                         self._pc_session.revoke()
+                        self._revoke_pc_action()
                         self._gesture_mic_seen_signals.clear()
                         if (event.mic_allowed and self._voice_ready and
                                 getattr(self.settings, "character_id", "") == "capri"):
@@ -3361,6 +3499,7 @@ class VoiceEngine:
                 print("\n[Satou] Startup dibatalkan. Menutup voice mode...")
         finally:
             self._voice_ready = False
+            self._revoke_pc_action()
             owned_at_shutdown = self._cancel_gesture_owned()
             self._cancel.set()
             self._stop_confirmation_audio()
