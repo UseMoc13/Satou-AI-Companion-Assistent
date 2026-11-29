@@ -33,26 +33,34 @@ _WHITESPACE = re.compile(r"\s+")
 _CONCLUSION = frozenset({
     "kesimpulan", "kesimpulannya", "hasil kesimpulan",
     "hasil kesimpulannya", "ringkasan", "ringkasannya",
+    "aku mau kesimpulan", "saya mau kesimpulan",
+    "yang kesimpulan", "kesimpulan saja", "kesimpulan dulu",
     "singkat", "yang singkat", "mau kesimpulan", "pilih kesimpulan",
 })
 _PREVIEW = frozenset({
     "cuplikan", "cuplikannya", "mau cuplikan", "pilih cuplikan",
     "jelaskan cuplikan", "cuplikan saja", "sekilas",
+    "aku mau cuplikan", "saya mau cuplikan",
+    "yang cuplikan", "cuplikan dulu", "boleh cuplikan",
 })
 _FULL = frozenset({
     "lengkap", "full", "semua", "selengkapnya", "penjelasan lengkap",
     "jelaskan lengkap", "jelaskan full", "baca lengkap", "baca semua",
     "baca semuanya", "mau lengkap", "versi lengkap", "lanjut lengkap",
+    "aku mau lengkap", "saya mau lengkap", "yang lengkap",
+    "penjelasan lengkapnya", "jelaskan semuanya", "yang full",
 })
 _YES = frozenset({
     "ya", "iya", "yes", "boleh", "boleh lanjut", "lanjut",
     "mau", "mau full", "mau lengkap", "iya mau", "ya mau",
     "iya boleh", "oke", "ok", "silakan",
+    "ya boleh", "iya lanjutkan", "iya jelaskan lengkap",
 })
 _NO = frozenset({
     "tidak", "nggak", "gak", "ga", "ngga", "enggak",
     "tidak usah", "nggak usah", "gak usah", "cukup",
     "udah cukup", "sudah cukup", "nanti", "skip", "batal",
+    "gak dulu", "nggak dulu",
 })
 
 
