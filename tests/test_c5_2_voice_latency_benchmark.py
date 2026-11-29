@@ -299,5 +299,95 @@ class C52VoiceLatencyBenchmarkTests(unittest.TestCase):
             self.assertIn("Tidak ada data yang diubah", stderr.getvalue())
 
 
+    def test_windows_transcript_header_with_native_profiles_remains_parseable(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "transcript.log"
+            path.write_text(
+                "**********************\n"
+                "Windows PowerShell transcript start\n"
+                "Start time: synthetic\n"
+                "**********************\n"
+                "PS C:\\\\Example> .\\\\Start-Capri-Full.cmd\n"
+                + TURN_ONE + TURN_TWO,
+                encoding="utf-8")
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                result = main(["--log", str(path)])
+            self.assertEqual(result, 0)
+            self.assertIn("Respons selesai: 2", stdout.getvalue())
+            self.assertNotIn("Start time:", stdout.getvalue())
+
+    def test_windows_transcript_utf16_bom_is_supported(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "transcript.log"
+            path.write_bytes(("Transcription header\\n" + TURN_ONE).encode(
+                "utf-16"))
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                result = main(["--log", str(path)])
+            self.assertEqual(result, 0)
+            self.assertIn("Respons selesai: 1", stdout.getvalue())
+
+    def test_windows_utf16_without_bom_is_recognized(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "transcript.log"
+            path.write_bytes(("Transcript header\\n" + TURN_ONE).encode(
+                "utf-16-le"))
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                result = main(["--log", str(path)])
+            self.assertEqual(result, 0)
+            self.assertIn("Respons selesai: 1", stdout.getvalue())
+
+    def test_native_stdout_missing_from_transcript_has_safe_diagnostic(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "MY_SECRET_SOURCE_NAME.log"
+            path.write_text(
+                "*********************\\n"
+                "PowerShell transcript started\\n"
+                "PS C:\\\\Private> .\\\\Start-Capri-Full.cmd\\n"
+                "PS C:\\\\Private> Stop-Transcript\\n",
+                encoding="utf-8")
+            stderr = io.StringIO()
+            with redirect_stderr(stderr):
+                result = main(["--log", str(path)])
+            self.assertEqual(result, 2)
+            self.assertIn("Start-Transcript", stderr.getvalue())
+            self.assertIn("Tidak ada data yang diubah", stderr.getvalue())
+            self.assertNotIn("MY_SECRET_SOURCE_NAME", stderr.getvalue())
+            self.assertNotIn("C:\\\\Private", stderr.getvalue())
+
+    def test_decorated_profile_prefix_is_diagnosed_not_parsed(self):
+        noisy = "".join("PS C:\\\\Private> " + line
+                        for line in TURN_ONE.splitlines(keepends=True))
+        report = self.analyze(noisy)
+        self.assertEqual(report["completed_turns"], 0)
+        self.assertEqual(report["recognized_profile_starts"], 0)
+        self.assertGreater(report["unparsed_prefixed_profile_lines"], 0)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "session.log"
+            path.write_text(noisy, encoding="utf-8")
+            stderr = io.StringIO()
+            with redirect_stderr(stderr):
+                exit_code = main(["--log", str(path)])
+            self.assertEqual(exit_code, 2)
+            self.assertIn("prefix prompt/ANSI", stderr.getvalue())
+            self.assertNotIn("Private", stderr.getvalue())
+
+    def test_incomplete_transcript_reports_missing_footer_without_raw_log(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "private.log"
+            path.write_text(
+                "[Profile] Supertonic first phrase ready: 31ms; chars=9\\n"
+                "PRIVATE_USER_MESSAGE_NOT_FOR_REPORT\\n",
+                encoding="utf-8")
+            stderr = io.StringIO()
+            with redirect_stderr(stderr):
+                result = main(["--log", str(path)])
+            self.assertEqual(result, 2)
+            self.assertIn("Supertonic stream chunks", stderr.getvalue())
+            self.assertNotIn("PRIVATE_USER_MESSAGE", stderr.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
