@@ -1258,6 +1258,12 @@ def main():
                              else "gui_gesture_disconnect", (event, feed))
                         )
                     )
+                    feed.bind_pc_session_callback(
+                        lambda session_event: engine.events.put(
+                            ("gui_pc_session" if session_event is not None
+                             else "gui_pc_disconnect", (session_event, feed))
+                        )
+                    )
                     feed.bind_gesture_mic_signal_callback(
                         lambda signal: engine.events.put(
                             ("gui_gesture_mic_signal", (signal, feed))

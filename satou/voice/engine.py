@@ -74,6 +74,8 @@ class VoiceEngine:
         from satou.voice.gesture_mic_engine_adapter_g233b import RecorderBoundMicAdapter
         from satou.desktop_bridge.gesture_session_g233i import ManagedGestureSessionGuard
         self._managed_gesture_session = ManagedGestureSessionGuard()
+        from satou.desktop_bridge.pc_session_h36c2 import PcSessionOwner
+        self._pc_session = PcSessionOwner()
         self._gesture_mic_seen_signals: set[str] = set()
         self._gesture_mic_started_ms: int | None = None
         self._gesture_mic_owner_key = object()
@@ -2514,6 +2516,25 @@ class VoiceEngine:
         if action == "gui_groq_control":
             self._handle_gui_groq_control(payload)
             return True
+        if action == "gui_pc_disconnect":
+            if (type(payload) is tuple and len(payload) == 2
+                    and payload[1] is self._visual_feed):
+                self._pc_session.revoke()
+            return True
+        if action == "gui_pc_session":
+            if (type(payload) is tuple and len(payload) == 2 and
+                    payload[1] is self._visual_feed and
+                    self._visual_feed is not None and
+                    getattr(self.settings, "character_id", "") == "capri" and
+                    getattr(self.settings, "capri_agent_desktop_tools_enabled",
+                            False) is True):
+                from satou.desktop_bridge.pc_session_h36c2 import PcSessionEvent
+                event = payload[0]
+                if isinstance(event, PcSessionEvent):
+                    self._pc_session.accept(
+                        event, now=time.monotonic(),
+                        gesture_running=self._managed_gesture_session.session_id is not None)
+            return True
         if action == "gui_gesture_disconnect":
             if (type(payload) is tuple and len(payload) == 2 and
                     payload[1] is self._visual_feed and
@@ -2544,6 +2565,9 @@ class VoiceEngine:
                     # its process lifetime. This never enables recording.
                     status = self._managed_gesture_session.handle(event)
                     if status == "start":
+                        # Gesture takes precedence; PC session never inherits
+                        # a camera pose or resumes after the gesture exits.
+                        self._pc_session.revoke()
                         self._gesture_mic_seen_signals.clear()
                         if (event.mic_allowed and self._voice_ready and
                                 getattr(self.settings, "character_id", "") == "capri"):
@@ -3303,6 +3327,11 @@ class VoiceEngine:
                     if not self._handle(action, payload):
                         break
                 except queue.Empty:
+                    # PC bridge heartbeat expires without any implicit rearm
+                    # even if the avatar silently freezes or loses IPC.
+                    self._pc_session.fresh(now=time.monotonic(),
+                                           connected=self._visual_feed is not None
+                                           and not getattr(self._visual_feed, "_closed", False))
                     # Hard 20s cap for a gesture-owned recorder, even if
                     # the pose or camera process stops reporting edges.
                     started = self._gesture_mic_started_ms
