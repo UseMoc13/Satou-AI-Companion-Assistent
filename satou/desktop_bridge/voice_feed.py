@@ -72,6 +72,10 @@ class _GroqControlAck(str):
     """Cloud consent acknowledgement cannot be evicted by display traffic."""
 
 
+class _GuidedChoiceOptions(str):
+    """An active local choice stage must not be evicted by subtitle chunks."""
+
+
 class _VisualQueue(queue.Queue):
     def put_latest(self, item):
         # Queue's mutex also protects the consumer's get(). Preserve FIFO
@@ -81,7 +85,8 @@ class _VisualQueue(queue.Queue):
                 index = next((i for i, old in enumerate(self.queue)
                               if old is not None and
                                  not isinstance(old, (_CharacterAck, _VoiceControlAck,
-                                                      _VoiceConfirmationPrompt, _GroqControlAck))), None)
+                                                      _VoiceConfirmationPrompt, _GroqControlAck,
+                                                      _GuidedChoiceOptions))), None)
                 if index is None:
                     return False
                 del self.queue[index]
@@ -977,6 +982,20 @@ class VisualVoiceFeed:
             "request_id": request_id,
             "payload": {"text": transcript, "message": dialogue},
         }, ensure_ascii=False, separators=(",", ":"))))
+
+    def publish_guided_options(self, request_id: str, stage: str) -> None:
+        """One-way fixed-choice UI hint; never a cloud grant or tool action."""
+        if (type(request_id) is not str or
+                _REQUEST_ID.fullmatch(request_id) is None or
+                type(stage) is not str or
+                stage not in {"choose", "full_offer", "off"}):
+            return
+        packet = _GuidedChoiceOptions(json.dumps({
+            "version": 1, "type": "voice.guided.options",
+            "request_id": request_id,
+            "payload": {"stage": stage},
+        }, ensure_ascii=False, separators=(",", ":")))
+        self._enqueue(packet)
 
     def publish_voice_text(self, kind: str, request_id: str, text: str) -> None:
         """One-way subtitle display, never executable input or approval."""
