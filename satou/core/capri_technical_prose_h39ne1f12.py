@@ -14,7 +14,7 @@ from satou.core.capri_technical_style_h39ne1f5 import technical_turn_kind
 
 _TABLE_REQUEST = re.compile(
     r"\b(?:"
-    r"(?:buat(?:kan)?|tampilkan|gunakan|pakai|sertakan|dalam|bentuk|format|"
+    r"(?:buat(?:kan)?|tampilkan|gunakan|menggunakan|pakai|sertakan|dalam|bentuk|format|"
     r"berupa|jadikan|susun|kasih|beri)\s+(?:(?:bentuk|format|sebuah|"
     r"suatu|sebagai|berupa|dalam)\s+){0,2}(?:tabel|table)|"
     r"(?:tabel|table)\s+(?:perbandingan|komparasi|ringkasan|markdown|format)|"
@@ -78,11 +78,13 @@ def _table_block(headers: list[str], rows: list[list[str]]) -> list[str]:
     rendered: list[str] = []
     for row in rows:
         heading = _clean(row[0]) or "Butir"
+        styled_heading = (heading if heading.startswith("**") and heading.endswith("**")
+                          else f"**{heading}**")
         if len(headers) == 2:
             value = _clean(row[1])
-            rendered.append(f"- **{heading}**" + (f": {value}" if value else ""))
+            rendered.append(f"- {styled_heading}" + (f": {value}" if value else ""))
             continue
-        rendered.append(f"- **{heading}**")
+        rendered.append(f"- {styled_heading}")
         for title, value in zip(headers[1:], row[1:]):
             normalized = _clean(value)
             if normalized:
@@ -149,11 +151,18 @@ def flatten_markdown_tables(answer: str) -> str:
     return "".join(output)
 
 
+def technical_prose_required(settings, user_text: str) -> bool:
+    """Small, fail-closed and current-turn-only presentation classification."""
+    return (
+        getattr(settings, "character_id", None) == "capri" and
+        type(user_text) is str and
+        bool(technical_turn_kind(user_text)) and
+        _TABLE_REQUEST.search(user_text) is None
+    )
+
+
 def prose_for_capri_technical_answer(settings, user_text: str, answer: str) -> str:
-    """Format only explicit technical requests that did not request a table."""
-    if (getattr(settings, "character_id", None) != "capri" or
-            type(user_text) is not str or type(answer) is not str or
-            not technical_turn_kind(user_text) or
-            _TABLE_REQUEST.search(user_text)):
+    """Format once, before sharing answer with Chat, Guided and audio."""
+    if type(answer) is not str or not technical_prose_required(settings, user_text):
         return answer
     return flatten_markdown_tables(answer)
