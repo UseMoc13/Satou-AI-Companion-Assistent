@@ -75,6 +75,27 @@ class DirectAnswerWebTests(unittest.TestCase):
         self.assertNotIn("Mau aku", resolved.spoken)
         self.assertIsNone(resolved.next_session)
 
+    def test_guided_long_single_paragraph_does_not_read_raw_urls_or_code(self):
+        paragraph = "Perbandingan opsi desain ini lengkap dan teknis. " * 60
+        offered = start_guided_speech(
+            self.settings, paragraph, now=10,
+            user_text="Bagaimana menurutmu rencana ini?")
+        self.assertIsNotNone(offered)
+        choice = resolve_guided_speech(
+            self.settings, offered[1], "opsi 3", now=11)
+        self.assertTrue(choice.spoken.startswith("Perbandingan"))
+        self.assertLessEqual(len(choice.spoken), 320)
+        self.assertIsNone(choice.next_session)
+
+        unsafe_html = ("https://example.com/privat?token=abc " * 70)
+        self.assertIsNone(start_guided_speech(
+            self.settings, unsafe_html, now=10,
+            user_text="Bagaimana menurutmu rencana ini?"))
+        code_block = ("`SELECT * FROM users WHERE id = 1` " * 70)
+        self.assertIsNone(start_guided_speech(
+            self.settings, code_block, now=10,
+            user_text="Bagaimana menurutmu rencana ini?"))
+
     def test_conclusion_extracts_real_closing_sentence_no_meta(self):
         answer = ("Python adalah bahasa pemrograman.\n"
                   "- Bisa untuk web dan data.\n"
