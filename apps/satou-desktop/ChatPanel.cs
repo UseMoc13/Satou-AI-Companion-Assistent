@@ -1171,6 +1171,18 @@ internal sealed class ChatPanel : Form
         return awaitingId != null || input.TextLength == 0;
     }
 
+    // H39-NE1F.8: the guided-choice popup submits ordinary, allowlisted
+    // chat text through the SAME validated chat.submit path as the composer.
+    // It grants no tool/voice/cloud permission and cannot overwrite a draft.
+    internal bool TrySubmitGuidedChoice(string option)
+    {
+        if (!IsCapriPanel || !CanSwitchCharacter || pathTool != null ||
+            option is not ("opsi 1" or "opsi 2" or "opsi 3") ||
+            input.TextLength != 0)
+            return false;
+        return TrySubmitQuick(option);
+    }
+
     private void ShowSurfaceDraftNotice()
     {
         if (Visible)
