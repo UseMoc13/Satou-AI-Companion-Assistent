@@ -52,4 +52,6 @@ python -m unittest discover -s tests -p "test_h36_c3b_pc_gui_consent.py" -v
 dotnet run --project apps/satou-pc-control-smoke/Satou.PcControl.Smoke.csproj --configuration Release
 ```
 
+**Verified automated results:** [H36 CI #46294262850](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46294262850) **3/3 PASS** on the executable code: Python **239/239** tests on Windows, **239/239** on Ubuntu; Windows .NET WinForms build PASS; new H36-C4 slash catalog smoke **26/26 PASS**; PC Control manager smoke **66/66 PASS**; hold-menu smoke **7/7 PASS**. These are synthetic checks, **not a live Windows usability acceptance**. The subsequent documentation-only commits did not change executable behavior.
+
 Native Windows owner checks: slash appears as you type without input focus loss, filter and keyboard navigation, Esc without action, malicious/non-command slash not sent to model, actual read-only tool still requires its separate preview confirmation, `pc_control` opens Settings only and does not focus Notepad, Gesture/STOP and C3B.1 focus still work. Keep PR Draft pending these checks.
