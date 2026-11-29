@@ -48,7 +48,7 @@ internal sealed class CapriGuidedChoicesPopup : Form
         for (int i = 0; i < buttons.Length; i++)
         {
             int choice = i;
-            var button = new CapriVoiceActionButton("", palette, i == 2) {
+            var button = new CapriVoiceActionButton("", palette) {
                 Location = new Point(6, 5 + i * 32),
                 Size = new Size(132, 28)
             };
