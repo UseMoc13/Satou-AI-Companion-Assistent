@@ -2847,7 +2847,7 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(TextLine("Kosongkan chat hanya menghapus riwayat tampilan, bukan memory AI.", 36));
         var hoverHide = Number(1, 15, pref.HoverHideSeconds);
         var chatHide = Number(0, 300, pref.ChatHideSeconds);
-        var answerHide = Number(0, 300, pref.AnswerHideSeconds);
+        var answerHide = Number(0, 600, pref.AnswerHideSeconds);
         var composerHide = Number(0, 300, pref.ComposerHideSeconds);
 
         // C5.1 Capri-only appearance. Existing Satou dark UI retains
@@ -2882,7 +2882,7 @@ internal sealed partial class SettingsForm : Form
             panel.Controls.Add(SettingRow("Hover toolbar", "1–15 detik setelah pointer keluar.", hoverHide, 58));
             panel.Controls.Add(SettingRow("Chat idle", "0 = tidak otomatis tutup; draft dan tool tetap aman.", chatHide, 64));
             panel.Controls.Add(SettingRow("Quick Input (C3)", "Detik sebelum input kosong menutup. Draft tidak dihapus; 0 = tetap terbuka.", composerHide, 72));
-            panel.Controls.Add(SettingRow("Bubble hilang (detik)", "Default 6 detik setelah jawaban selesai. Pilih 0 agar tetap tampil; tidak menutup saat model memproses/streaming.", answerHide, 84));
+            panel.Controls.Add(SettingRow("Bubble auto-clear (detik)", "0 = tidak otomatis dibersihkan; 5–600 detik (hingga 10 menit). Setelah timeout, bubble benar-benar hilang dan hover avatar tidak memunculkan jawaban lama. Chat / All Chat tetap menyimpan riwayat. Hitung setelah jawaban selesai; streaming aman.", answerHide, 110));
             panel.Controls.Add(TextLine("NIGHT CITY · SPEECH BUBBLE", 30, true));
             panel.Controls.Add(TextLine("Bubble Capri: paragraf terbaru rata kiri-kanan. Tombol sudut ↗ memperbesar bubble, bukan membuka All Chat.", 56));
             panel.Controls.Add(SettingRow("Posisi utama", "Default di atas. Jika tak muat, posisi otomatis beralih.", bubbleSide, 66));
