@@ -31,6 +31,14 @@ _REFLECTIVE = re.compile(
     r"analisis|pertimbangkan|risiko|perbandingan)\b", re.I)
 _GREETING = re.compile(r"^(?:halo|hai|hei|pagi|malam|siang)[!?. ]*$", re.I)
 
+# Explicit negation or hypothetical emotion is not a reliable user mood.
+_NEGATED = re.compile(
+    r"\b(?:tidak|gak|ga|nggak|ngga|belum|bukan)\s+"
+    r"(?:sedih|cemas|takut|capek|lelah|marah|senang|seneng|seru|"
+    r"berhasil|bosan|bosen|gabut|lucu|asik)\b", re.I)
+_HYPOTHETICAL = re.compile(
+    r"^(?:kalau|misalnya|contoh|andaikan|bayangkan)\b", re.I)
+
 # True shape of Supertonic's available speed range is 0.7..1.5.
 # These relative changes are small so a known voice identity is preserved.
 _RATIOS = {
@@ -48,6 +56,10 @@ def delivery_cue(user_text: str) -> str:
     t = user_text.strip()
     if (not t or "\n" in t or "\r" in t or
             t.startswith(("/", "!", ">", "\"", "'", "`", "{", "["))):
+        return "neutral"
+    # Never turn a negated/hypothetical mood into an upbeat or soothing voice
+    # based solely on keyword presence. Neutral is the safe fallback.
+    if _NEGATED.search(t) or _HYPOTHETICAL.match(t):
         return "neutral"
     # Supportive framing has priority over celebration.
     if _GENTLE.search(t):
