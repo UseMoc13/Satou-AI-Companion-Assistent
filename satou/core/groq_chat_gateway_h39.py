@@ -196,6 +196,19 @@ def select_desktop_local(ai) -> str:
     return "Desktop Capri menggunakan Qwen lokal (Ollama)."
 
 
+def clear_history_after_external_answer(ai) -> None:
+    """Clear obsolete Groq-only dialogue after a separately routed tool answer.
+
+    Preserve opt-in, provider/model selection, cooldown, audit counters and
+    approved local memory consent. Never import tool data into Groq.
+    """
+    current = state(ai)
+    with _GROQ_SESSION_LOCK:
+        if current.history:
+            current.session_epoch += 1  # cancel any overlapping stale worker
+            current.history.clear()
+
+
 def reset(ai) -> str:
     """Explicitly restore legacy routing; no cloud data survives."""
     current = state(ai)
@@ -398,6 +411,15 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
             )
         # All other device mentions and personal data stay on local Qwen.
         return _local_fallback(ai, text), "qwen-local-privacy"
+    # A contextless "jelaskan lagi" does not license Groq to hallucinate
+    # an unrelated subject from model weights or invisible local history.
+    # Prior consented Groq turns are the only permitted follow-up context.
+    if getattr(ai.settings, "character_id", "") == "capri":
+        from satou.core.capri_dialogue_focus_c2 import orphan_followup_reply
+        orphan = orphan_followup_reply(
+            text, has_history=bool(current.history))
+        if orphan is not None:
+            return orphan, "local-context-clarification"
     # Exact wrong-name greetings are corrected locally, never entered into
     # Groq history as a misleading user-name signal. Not a general reply bot.
     from satou.core.social_turn_policy_h39 import local_character_identity_reply
