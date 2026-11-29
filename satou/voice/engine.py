@@ -60,6 +60,8 @@ class VoiceEngine:
         # One-shot per-chat fixed-enum scene; never part of cloud context.
         self._capri_avatar_scene_pending = None
         self._capri_avatar_last_reply_at = -1.0
+        # H39-NE1F.7: one short-lived, RAM-only guided spoken-answer turn.
+        self._capri_guided_speech_pending = None
         self._notify_phase(VoicePhase.IDLE)
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._chunks: list[bytes] = []
@@ -378,6 +380,38 @@ class VoiceEngine:
                         enabled=getattr(self.settings, "voice_confirmation", True),
                         threshold=getattr(self.settings, "voice_confirm_logprob", -0.85)):
                     self.events.put(("confirm_required", transcript))
+                    return
+            # Exact short human responses to an existing guided speech offer
+            # may use F9 too, after the established Whisper/confirmation gates.
+            # Choices never become tools or provider prompts. An unrelated
+            # utterance dismisses the offer and follows the original route.
+            if (getattr(self.settings, "character_id", "") == "capri"
+                    and getattr(self, "_visual_feed", None) is not None
+                    and not cancel.is_set()):
+                from satou.voice.capri_guided_speech_h39ne1f7 import (
+                    resolve_guided_speech,
+                )
+                resolved = resolve_guided_speech(
+                    self.settings,
+                    getattr(self, "_capri_guided_speech_pending", None),
+                    transcript, now=time.monotonic(),
+                )
+                self._capri_guided_speech_pending = (
+                    resolved.next_session if resolved is not None else None)
+                if resolved is not None:
+                    visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
+                    self._visual("publish_voice_text", "voice.question",
+                                 visual_id, transcript)
+                    visual_answer(resolved.displayed)
+                    if getattr(self.settings, "profile", False) is True:
+                        print("[H39-NE1F7] Capri spoken choice=" + resolved.choice)
+                    if (not cancel.is_set()
+                            and self._await_confirmation_audio_idle()):
+                        self._speak_gui_answer(
+                            visual_id, resolved.spoken, cancel,
+                            self._visual_feed, user_text=transcript,
+                            force_full=True,
+                        )
                     return
             # S10.4: microphone text MUST be confirmed with F8 before
             # requesting even a local model tool proposal. All permissions
@@ -876,15 +910,34 @@ class VoiceEngine:
         print("[Satou] S7.2 selesai: tool baca-saja dijalankan.")
 
     def _speak_gui_answer(self, request_id, answer, cancel, feed,
-                          *, user_text=None, reply_backend=None):
+                          *, user_text=None, reply_backend=None,
+                          force_full=False):
         # ChatPanel has already received the FULL original answer.
-        # Only the spoken copy may be a deterministic preview or be skipped.
-        # No model re-run, model context change or Groq/privacy route change.
-        from satou.voice.capri_chat_speech_h39ne1f6 import plan_capri_chat_speech
-        spoken, applied_mode = plan_capri_chat_speech(self.settings, answer)
-        if (applied_mode in ("smart_summary", "chat_only")
-                and getattr(self.settings, "profile", False) is True):
-            print("[H39-NE1F6] Capri typed chat speech=" + applied_mode)
+        # force_full is ONLY for a locally resolved user choice: never
+        # generate another model answer or start another guided question.
+        if force_full:
+            spoken, applied_mode = answer, "full"
+        else:
+            from satou.voice.capri_chat_speech_h39ne1f6 import plan_capri_chat_speech
+            spoken, applied_mode = plan_capri_chat_speech(self.settings, answer)
+            # Only a genuine managed typed-chat answer can open the pending
+            # offer, not a workspace reply, F9 response, or tool/status message.
+            if (feed is getattr(self, "_visual_feed", None)
+                    and type(request_id) is str
+                    and request_id.startswith("chat-")
+                    and not request_id.startswith(("chat-ws-", "chat-voice-"))
+                    and not cancel.is_set()):
+                from satou.voice.capri_guided_speech_h39ne1f7 import (
+                    start_guided_speech,
+                )
+                prepared = start_guided_speech(
+                    self.settings, answer, now=time.monotonic())
+                if prepared is not None:
+                    spoken, self._capri_guided_speech_pending = prepared
+                    applied_mode = "guided"
+            if (applied_mode in ("smart_summary", "chat_only", "guided")
+                    and getattr(self.settings, "profile", False) is True):
+                print("[H39-NE1F7] Capri typed chat speech=" + applied_mode)
         if not spoken or cancel.is_set():
             return
         answer = spoken
@@ -955,6 +1008,44 @@ class VoiceEngine:
         remains local and deterministic clock/arithmetic answers still work.
         """
         try:
+            # Human follow-up to an outstanding guided spoken-answer offer.
+            # It is resolved locally BEFORE avatar, Groq or Ollama routing.
+            # Unrecognized text clears the offer and proceeds as new chat.
+            if (getattr(self.settings, "character_id", "") == "capri"
+                    and feed is self._visual_feed
+                    and not request_id.startswith("chat-ws-")
+                    and not cancel.is_set()):
+                from satou.voice.capri_guided_speech_h39ne1f7 import (
+                    resolve_guided_speech,
+                )
+                resolved = resolve_guided_speech(
+                    self.settings,
+                    getattr(self, "_capri_guided_speech_pending", None),
+                    text, now=time.monotonic(),
+                )
+                self._capri_guided_speech_pending = (
+                    resolved.next_session if resolved is not None else None)
+                if resolved is not None:
+                    feed.publish_chat_backend(request_id, "local-guided")
+                    feed.publish_result(request_id, resolved.displayed)
+                    if getattr(self.settings, "profile", False) is True:
+                        print("[H39-NE1F7] Capri spoken choice=" + resolved.choice)
+                    try:
+                        if (not cancel.is_set()
+                                and self._await_confirmation_audio_idle()):
+                            if not cancel.is_set():
+                                self._speak_gui_answer(
+                                    request_id, resolved.spoken, cancel, feed,
+                                    user_text=text, force_full=True,
+                                )
+                    except Exception as exc:
+                        if not cancel.is_set():
+                            self.events.put((
+                                "warning", "TTS pilihan Capri gagal: "
+                                + type(exc).__name__))
+                    return
+            else:
+                self._capri_guided_speech_pending = None
             # A local first-party visual state may answer ONLY a narrowly
             # matched question. No window identity, titles, files or raw
             # avatar metadata go to either LLM. Preserve normal audio/GUI.
@@ -1057,9 +1148,12 @@ class VoiceEngine:
                         self.events.put(("warning", "TTS chat Groq gagal: "
                                          + type(exc).__name__))
                 return
-            # Managed Supertonic chat can synthesize while the same local
-            # model generates the rest of its answer. Retain legacy behavior.
-            if (getattr(self.settings, "character_id", "") in {"satou", "capri"}
+            # Guided mode must first obtain the COMPLETE visible answer
+            # before offering a choice. Retain the existing live model/audio
+            # streaming path for all other modes.
+            from satou.voice.capri_guided_speech_h39ne1f7 import guided_enabled
+            if (not guided_enabled(self.settings)
+                    and getattr(self.settings, "character_id", "") in {"satou", "capri"}
                     and getattr(self.settings, "tts_backend", "") == "supertonic"
                     and getattr(self.settings, "llm_streaming", False)
                     and getattr(self.settings, "supertonic_live_stream", False)
@@ -1200,6 +1294,7 @@ class VoiceEngine:
         from satou.core.groq_chat_gateway_h39 import reset as reset_groq
         reset_groq(self.assistant)
         self.settings = self.assistant.activate_character(prepared)
+        self._capri_guided_speech_pending = None
         self._cancel = threading.Event()
         self._pending_transcript = None
         self._pending_correction = None
@@ -1938,6 +2033,10 @@ class VoiceEngine:
             select_desktop_local,
         )
         session = groq_state(self.assistant)
+        if command in {"on", "off"}:
+            # An explicit route switch invalidates an outstanding guided
+            # answer; no data survives a changed cloud-consent boundary.
+            self._capri_guided_speech_pending = None
         # OFF must remain available even during a pending network response.
         # A request already sent cannot be unsent; epoch/cancel suppresses its
         # response and prevents old remote history from being resurrected.
@@ -2388,6 +2487,7 @@ class VoiceEngine:
             self._handle_character_switch(payload)
             return True
         if action == "quit":
+            self._capri_guided_speech_pending = None
             controller = getattr(self, "_desktop_correction_ui", None)
             if controller is not None:
                 controller.clear()
@@ -2682,6 +2782,7 @@ class VoiceEngine:
             else:
                 print("[Satou] Masih memproses; gunakan ESC untuk membatalkan.")
         elif action == "esc":
+            self._capri_guided_speech_pending = None
             if self._cancel_gesture_owned():
                 return True
             if self.phase == VoicePhase.CONFIRMING:
