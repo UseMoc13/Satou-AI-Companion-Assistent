@@ -37,3 +37,6 @@ benchmarks/g25-checkpoints/
 **/bin/
 **/obj/
 
+# C5.2 opt-in local Supertonic timing summaries and sanitized session logs.
+# Keep these out of Git even if a user saves numeric-only JSON reports.
+benchmarks/c5-2-local/
