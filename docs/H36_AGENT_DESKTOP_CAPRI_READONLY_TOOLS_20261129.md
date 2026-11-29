@@ -34,3 +34,11 @@ H36-B: UI-driven PC tool permissions with persistent owner session, cancellation
 - The earlier incorrect mock assumed a consumed unapproved tool preview could later be revived. The **real gate correctly rejects reuse**; the test now checks two distinct preview lifecycles.
 - The H36 10th test covers Capri's actual `gui_catalog`, `tools.prepare`, accepted decision and OFF rollback via `VoiceEngine`. This still uses mocked/non-Windows results, not a native avatar click test.
 - **Owner Windows acceptance remains open.** Do not enable generalized PC actions or merge to production based only on synthetic tests.
+
+## H36-A.1 — Tool Palette startup catalog repair (2026-11-29)
+
+Owner on Windows confirmed `Settings().capri_agent_desktop_tools_enabled == True` and `agent-desktop status` reported 1.3.1 with UIA granted. Screenshot showed the outer radial **Assistant Tools** menu, whose `Buka Tool Palette (/)` entry opens the nested ChatPanel tool menu.
+
+**Source audit identified an additional wiring omission:** `VisualVoiceFeed.launch()` still serialized the old `SafeToolRegistry(root)` into `SATOU_DESKTOP_TOOL_MENU`. `ChatPanel` reads that catalog only at startup; the H36 initial implementation updated only `VoiceEngine`'s `/tools` and approval registries, leaving the nested palette at three old entries even with valid opt-in.
+
+**Fix:** a pure `_avatar_tool_catalog` constructs the child startup display catalog with the same Capri-specific opt-in; `satou/cli.py` passes the trusted settings boolean to `VisualVoiceFeed.launch`. This display list does not grant permission. The Python owner still authorizes every one-shot `tools.prepare` request. Offline tests check Capri enabled/disabled, Satou, malformed non-boolean opt-in, and Assistant OFF. Live Windows GUI acceptance remains pending.

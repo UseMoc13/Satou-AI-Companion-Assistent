@@ -20,6 +20,29 @@ class CapriDesktopReadOnlyToolsTests(unittest.TestCase):
     def reg(self, enabled=False):
         return SafeToolRegistry(self.workspace, enable_agent_desktop=enabled)
 
+    def test_capri_startup_palette_contains_tools_only_when_explicitly_enabled(self):
+        import json
+        from satou.desktop_bridge.voice_feed import _avatar_tool_catalog
+
+        def names(**kwargs):
+            payload = _avatar_tool_catalog(self.workspace, **kwargs)
+            return [entry["tool_id"] for entry in json.loads(payload)] if payload else []
+
+        base = dict(character_id="capri", assistant_enabled=True,
+                    capri_agent_desktop_tools_enabled=True)
+        opt_in = names(**base)
+        self.assertEqual(opt_in[-2:], ["agent_desktop_status",
+                                       "agent_desktop_notepad_summary"])
+        for scenario in (
+            {**base, "capri_agent_desktop_tools_enabled": False},
+            {**base, "capri_agent_desktop_tools_enabled": "true"},
+            {**base, "character_id": "satou"},
+        ):
+            self.assertEqual(names(**scenario),
+                             ["system_status", "workspace_files",
+                              "read_workspace_file"])
+        self.assertEqual(names(**{**base, "assistant_enabled": False}), [])
+
     def test_optin_requires_capri_assistant_and_literal_true(self):
         for character, assistant, flag, expected in (
             ("capri", True, True, True),
