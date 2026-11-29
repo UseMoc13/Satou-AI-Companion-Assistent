@@ -26,3 +26,11 @@ No actions: no `set-value`, `type`, `click`, `launch`, screenshot, clipboard, OC
 ## Backlog after owner QA
 
 H36-B: UI-driven PC tool permissions with persistent owner session, cancellation watchdog and progress. H36-C: explicit per-action scoped Notepad/general app control with fresh ref/identity verification, no automatic retries. H36-D: local model proposals only after privacy review; no full desktop tree sent to cloud. Preserve G5 checkpoints and C5.3 Supertonic 6-step production.
+
+## Automated acceptance (synthetic only; 2026-11-29)
+
+- [H36 Agent Desktop CI run 46280096528](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46280096528): **PASS 3/3 jobs**, Windows + Ubuntu focused Python and Windows .NET 10 desktop build.
+- **138/138 offline tests passed on each Python platform:** H36 10, C16-PC-G2 16, G3 16, G4 30, G5 31, G5.1 27, legacy H34-B approval 5, GUI catalog 3. No real Notepad mutation or desktop reading was executed in CI.
+- The earlier incorrect mock assumed a consumed unapproved tool preview could later be revived. The **real gate correctly rejects reuse**; the test now checks two distinct preview lifecycles.
+- The H36 10th test covers Capri's actual `gui_catalog`, `tools.prepare`, accepted decision and OFF rollback via `VoiceEngine`. This still uses mocked/non-Windows results, not a native avatar click test.
+- **Owner Windows acceptance remains open.** Do not enable generalized PC actions or merge to production based only on synthetic tests.
