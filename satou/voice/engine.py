@@ -78,6 +78,7 @@ class VoiceEngine:
         self._pc_session = PcSessionOwner()
         # C3B action state lives ONLY on the trusted Python owner loop.
         # A separate worker prevents a slow focus command from blocking STOP.
+        self._pc_action_preparing = None
         self._pc_action_pending = None
         self._pc_action_running = None
         self._gesture_mic_seen_signals: set[str] = set()
@@ -2319,6 +2320,9 @@ class VoiceEngine:
         self._pc_action_pending = None
         if pending is not None:
             pending[1].cancel()
+        preparing = getattr(self, "_pc_action_preparing", None)
+        if preparing is not None:
+            preparing[1].set()
         running = getattr(self, "_pc_action_running", None)
         if running is not None:
             running[1].set()
@@ -2361,11 +2365,14 @@ class VoiceEngine:
             return
         running = self._pc_action_running
         if event.kind == "prepare":
-            if self._pc_action_pending is not None or (running is not None and
-                                                      running[2].is_alive()):
+            preparing = getattr(self, "_pc_action_preparing", None)
+            if ((preparing is not None and preparing[2].is_alive())
+                    or self._pc_action_pending is not None
+                    or (running is not None and running[2].is_alive())):
                 feed.publish_pc_action_result(event.request_id, False, "busy")
                 return
             revoked = threading.Event()
+            proposal = None
 
             def guarded_focus(target, *, confirmed):
                 return focus_notepad_once(
@@ -2378,19 +2385,26 @@ class VoiceEngine:
                 self._pc_session, connected=connected,
                 gesture_running=gesture_running, owner_idle=idle,
                 focus=guarded_focus)
-            proposal, result = gateway.prepare(action="focus_notepad", arguments={})
-            if proposal is None:
-                feed.publish_pc_action_result(event.request_id, False, result.reason)
-                return
-            if not connected() or self._pc_session.lease() != proposal._session_key:
-                gateway.cancel()
-                feed.publish_pc_action_result(event.request_id, False, "session_changed")
-                return
-            self._pc_action_pending = (event.request_id, gateway, proposal,
-                                       revoked, feed)
-            if not feed.publish_pc_action_preview(
-                    event.request_id, proposal.token, proposal.description):
-                self._revoke_pc_action()
+
+            def work_preflight():
+                nonlocal proposal
+                from satou.control.pc_action_gateway_h36c3a import PcActionResult
+                try:
+                    # Preflight can take several seconds. Never block owner
+                    # heartbeat, STOP or Gesture handoff while it runs.
+                    proposal, result = gateway.prepare(
+                        action="focus_notepad", arguments={})
+                except Exception:
+                    result = PcActionResult(False, "preflight_failed")
+                    proposal = None
+                self.events.put(("gui_pc_action_prepared", (
+                    event.request_id, gateway, proposal, result, feed,
+                    revoked)))
+
+            worker = threading.Thread(target=work_preflight, daemon=True,
+                                      name="capri-pc-notepad-preflight")
+            self._pc_action_preparing = (event.request_id, revoked, worker, feed)
+            worker.start()
             return
 
         if event.kind != "decision":
@@ -2575,6 +2589,32 @@ class VoiceEngine:
             self._revoke_pc_action()
         if action == "gui_pc_action":
             self._handle_gui_pc_action(payload)
+            return True
+        if action == "gui_pc_action_prepared":
+            if type(payload) is tuple and len(payload) == 6:
+                ident, gateway, proposal, result, feed, revoked = payload
+                preparing = getattr(self, "_pc_action_preparing", None)
+                if (preparing is not None and preparing[0] == ident
+                        and preparing[1] is revoked and preparing[3] is feed):
+                    self._pc_action_preparing = None
+                    if revoked.is_set() or proposal is None or not result.ok:
+                        gateway.cancel()
+                        feed.publish_pc_action_result(
+                            ident, False, "cancelled" if revoked.is_set()
+                            else result.reason)
+                    elif (feed is not self._visual_feed or
+                          getattr(feed, "_closed", True) or
+                          self._pc_session.lease(now=time.monotonic()) !=
+                          proposal._session_key):
+                        gateway.cancel()
+                        feed.publish_pc_action_result(
+                            ident, False, "session_changed")
+                    else:
+                        self._pc_action_pending = (ident, gateway, proposal,
+                                                   revoked, feed)
+                        if not feed.publish_pc_action_preview(
+                                ident, proposal.token, proposal.description):
+                            self._revoke_pc_action()
             return True
         if action == "gui_pc_action_complete":
             if type(payload) is tuple and len(payload) == 5:
