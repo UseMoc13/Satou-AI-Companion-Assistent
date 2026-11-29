@@ -53,6 +53,10 @@ internal static class SafeEnvSettings
             ["SATOU_CAPRI_CHAT_SPEECH_MODE"] = "full",
             ["SATOU_CAPRI_EXPLANATION_BUTTONS"] = "true",
             ["SATOU_CAPRI_SUGGESTION_BUTTONS"] = "false",
+            // NE1F14-A: preference-only controls. No web provider call is
+            // activated by these values until the separately tested B gate.
+            ["SATOU_CAPRI_WEB_SEARCH_MODE"] = "ask_first",
+            ["SATOU_CAPRI_WEB_CHOICE_BUTTONS"] = "true",
             ["SATOU_CAPRI_LOCAL_TTS_SMOOTH"] = "false",
             // Local Qwen technical reply style only; no provider changes.
             ["SATOU_CAPRI_TECHNICAL_STYLE"] = "adaptive",
@@ -138,7 +142,10 @@ internal static class SafeEnvSettings
             "SATOU_CAPRI_EMOTIONAL_VOICE_MODE" => value is "off" or "subtle" or "expressive",
             "SATOU_CAPRI_CHAT_SPEECH_MODE" => value is "full" or "smart_summary" or "chat_only" or "guided",
             "SATOU_CAPRI_EXPLANATION_BUTTONS" or "SATOU_CAPRI_SUGGESTION_BUTTONS"
+              or "SATOU_CAPRI_WEB_CHOICE_BUTTONS"
                 => value is "true" or "false",
+            "SATOU_CAPRI_WEB_SEARCH_MODE"
+                => value is "off" or "manual" or "ask_first" or "automatic",
             "SATOU_CAPRI_TECHNICAL_STYLE" => value is "off" or "adaptive",
             "SATOU_CAPRI_TECHNICAL_DEPTH" => value is "auto" or "focused" or "extended",
             "SATOU_SUPERTONIC_VOICE" => value is "F1" or "F2" or "F3" or "F4" or "F5",
