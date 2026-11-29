@@ -93,7 +93,7 @@ class Settings:
     # S8.3-F opt-in only: avoid tiny chunks and repeated mixer initialization.
     supertonic_min_chunk_chars: int = int(os.getenv("SATOU_SUPERTONIC_MIN_CHUNK_CHARS", "0"))
     # NE1F.4B: optional long local Capri answer short-chunk coalescing.
-    capri_local_tts_smooth: bool = _flag("SATOU_CAPRI_LOCAL_TTS_SMOOTH", True)
+    capri_local_tts_smooth: bool = _flag("SATOU_CAPRI_LOCAL_TTS_SMOOTH", False)
     supertonic_reuse_audio_device: bool = _flag("SATOU_SUPERTONIC_REUSE_AUDIO_DEVICE", False)
     # S8.3-H: preserve transient speech onset / ending at chunk boundaries.
     supertonic_lead_pad_ms: int = int(os.getenv("SATOU_SUPERTONIC_LEAD_PAD_MS", "0"))
