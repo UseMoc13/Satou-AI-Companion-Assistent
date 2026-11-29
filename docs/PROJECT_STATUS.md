@@ -1,3 +1,11 @@
+## H36-C3A — PC Action Gateway (2026-11-30)
+
+**Branch:** `feature/h36-c3a-pc-action-gateway`, branched from owner-accepted H36-C2 start/pause/resume IPC checkpoint. Implemented an **isolated Python one-shot action gateway** that accepts *only* `focus_notepad` with empty args, requires a fresh Python PC session and no Gesture, preflights exactly one private Notepad target, binds a 30s immutable proposal to Python session ID/generation and a random token, requires exact explicit one-time approval, consumes consent before action, and revalidates session/target through existing H36-C1 focus. Rejects wrong/expired consent, stopped/paused/replaced sessions, missing/ambiguous windows, unverified delivery and replays. No model/chat/voice/UI execution path is registered and no background actions are enabled. An OS focus that was already delivered cannot be rolled back; C3B must add interruptible owner-coordinated execution before releasing GUI actions.
+
+**Synthetic QA:** [H36-C3A CI #46288918009](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46288918009) **3/3 PASS**: focused gateway **19/19**, all Python **221/221 on Windows** and **221/221 on Ubuntu**; WinForms build PASS, H36 PC manager smoke **48/48**, hold-menu **7/7**. **Owner native GUI approval is not applicable yet** (no UI action enabled). [Milestone specification](H36_C3A_ONE_SHOT_PC_ACTION_GATEWAY_20261130.md). Next: H36-C3B trusted UI preview/confirm, STOP/PAUSE cancellation, live Notepad focus acceptance; then chat slash tool discoverability, optional voice “Capri tool”, and natural-language tool-intent proposals.
+
+---
+
 ## H36-C2 — Windows live PC session bridge acceptance (2026-11-30)
 
 **Owner evidence:** The user switched to `feature/h36-c2-pc-session-python-bridge`, obtained **32/32** H36-C2 Python unit tests and **48/48** .NET smoke checks, and launched the managed Capri desktop to F9-ready with no new fatal exception in the provided log. Three screenshots show the sequence: **(1)** `PC READ-ONLY · Python tersinkron`, **(2)** physical mouse displacement → `PC PAUSED · Python tersinkron`, **(3)** confirmation-based resume → `PC READ-ONLY · Python tersinkron`. Owner assessment: “sudah sesuai.”
