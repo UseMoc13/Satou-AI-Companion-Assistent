@@ -56,9 +56,10 @@ _HINTS = {
         "atau buat daftar. Tanyakan apa yang ingin dievaluasi dalam satu kalimat."
     ),
     "dock_ambiguous": (
-        "Kata 'dock' mungkin dock aplikasi desktop, bukan dermaga. "
+        "Kata 'dock' kemungkinan dock aplikasi desktop, bukan dermaga. "
         "Jangan karang laut, cuaca, akses desktop atau posisi avatar. "
-        "Balas singkat; bila perlu tanyakan dock yang mana."
+        "Ini pernyataan santai, bukan permintaan lokasi: balas satu kalimat "
+        "natural, jangan bertanya OS, negara atau dock yang mana."
     ),
     "suggest_after_boredom": (
         "Pengguna meminta saran setelah menyatakan bosan. "
@@ -70,8 +71,9 @@ _HINTS = {
         "tanpa menu kegiatan, daftar, atau tanya berulang."
     ),
     "boredom": (
-        "Pengguna bosan: satu ajakan ringan atau ide kecil saja. "
-        "Balas 1-2 kalimat, bukan daftar atau wawancara."
+        "Pengguna hanya bilang bosan: tanggapi santai dan playful "
+        "dalam 1-2 kalimat. Jangan langsung menawarkan menu pilihan "
+        "atau bertanya terus; tunggu jika pengguna minta saran."
     ),
     "comfort": (
         "Balas dengan empati singkat; jangan mengarang sebab kesedihan. "
@@ -90,13 +92,14 @@ _SHORT_HINTS = {
         "Evaluasi belum jelas: tanya objeknya dalam satu kalimat; jangan membuat daftar."
     ),
     "dock_ambiguous": (
-        "Dock bisa dock aplikasi desktop, bukan dermaga. Jangan karang laut atau akses layar."
+        "Dock aplikasi desktop, bukan dermaga: jangan bahas laut, "
+        "tanya OS/lokasi, atau klaim melihat posisi avatar."
     ),
     "suggest_after_boredom": (
         "Setelah bosan, beri SATU kegiatan konkret dalam 1-2 kalimat; jangan daftar."
     ),
     "celebration": "Kabar baik: sambut dengan 1-2 kalimat saja; tanpa daftar.",
-    "boredom": "Bosan: satu ide ringan, 1-2 kalimat; bukan daftar atau wawancara.",
+    "boredom": "Bosan: tanggapi playful 1-2 kalimat, tanpa menu atau pertanyaan rutin.",
     "comfort": "Tanggapi empatik, tanpa asumsi sebab atau daftar solusi.",
     "casual": "Obrolan santai: 1-2 kalimat; tanpa daftar atau pertanyaan rutin.",
 }
