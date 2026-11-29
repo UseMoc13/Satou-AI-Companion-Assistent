@@ -167,6 +167,14 @@ class AvatarStatusPolicyTests(unittest.TestCase):
                     prompt, ("seated", "explorer_window"),
                     request_id="chat-test2"))
 
+    def test_ambiguous_clarification_does_not_hijack_avatar_status(self):
+        for msg in ("apa?", "apa nih?", "di mana?", "dimana?"):
+            with self.subTest(msg=msg):
+                self.assertEqual(question_type(msg), "")
+        self.assertEqual(
+            question_type("di mana?", recent_presence=True), "location")
+        self.assertEqual(question_type("kamu sedang apa?"), "activity")
+
     def test_no_snapshot_no_local_claim(self):
         self.assertIsNone(grounded_avatar_reply(
             "kamu sedang apa?", None, request_id="chat-0"))
@@ -271,6 +279,66 @@ class VoiceEnginePrivacyIntegrationTests(unittest.TestCase):
         for marker in ("sceneOnDock", "windowSeatIsFolder",
                        "sceneIconBounds", "capriGravity.Floating", "walk.Active"):
             self.assertIn(marker, ui)
+
+    def test_actual_reader_keeps_scene_before_matching_chat(self):
+        from satou.desktop_bridge.voice_feed import VisualVoiceFeed
+        calls = []
+        scene = wire("lying", "explorer_window", ident="chat-order")
+        chat = json.dumps({
+            "version": 1, "type": "chat.submit",
+            "request_id": "chat-order", "payload": {"text": "kamu sedang apa?"},
+        })
+        pipe = VisualVoiceFeed.__new__(VisualVoiceFeed)
+        pipe._process = SimpleNamespace(
+            stdout=io.BytesIO((scene + "\n" + chat + "\n").encode("utf-8")),
+            poll=lambda: None,
+        )
+        pipe._closed = False
+        pipe.bind_avatar_scene_callback(
+            lambda ident, pose, surface: calls.append(
+                ("avatar.scene", ident, pose, surface)))
+        def on_chat(ident, msg):
+            calls.append(("chat.submit", ident, msg))
+            pipe._closed = True  # clean finish without EOF monitor output
+        pipe.bind_chat_callback(on_chat)
+        pipe._read_gui_loop()
+        self.assertEqual(calls, [
+            ("avatar.scene", "chat-order", "lying", "explorer_window"),
+            ("chat.submit", "chat-order", "kamu sedang apa?"),
+        ])
+
+    def test_owner_scene_is_consumed_once_and_must_match_chat(self):
+        with patch("satou.voice.engine.threading.Thread") as worker:
+            self.engine._handle(
+                "gui_avatar_scene",
+                ("chat-match", "seated", "dock", self.feed))
+            self.engine._handle(
+                "gui_chat", ("chat-match", "kamu sedang apa?", self.feed))
+            self.assertEqual(
+                worker.call_args.kwargs["kwargs"]["avatar_scene"],
+                ("seated", "dock"))
+            self.assertIsNone(self.engine._capri_avatar_scene_pending)
+        self.engine._phase = VoicePhase.IDLE
+        self.engine._worker = None
+        with patch("satou.voice.engine.threading.Thread") as worker:
+            self.engine._handle(
+                "gui_avatar_scene",
+                ("chat-old", "seated", "dock", self.feed))
+            self.engine._handle(
+                "gui_chat", ("chat-new", "kamu sedang apa?", self.feed))
+            self.assertIsNone(
+                worker.call_args.kwargs["kwargs"]["avatar_scene"])
+
+    def test_stale_owner_observation_is_not_used_for_chat(self):
+        self.engine._capri_avatar_scene_pending = (
+            "chat-stale", "seated", "dock",
+            time.monotonic() - 60, self.feed)
+        with patch("satou.voice.engine.threading.Thread") as worker:
+            self.engine._handle(
+                "gui_chat", ("chat-stale", "kamu sedang apa?", self.feed))
+            self.assertIsNone(
+                worker.call_args.kwargs["kwargs"]["avatar_scene"])
+        self.assertIsNone(self.engine._capri_avatar_scene_pending)
 
     def test_full_ipc_callback_present_no_tools(self):
         source = (ROOT / "satou/desktop_bridge/voice_feed.py").read_text(
