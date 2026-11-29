@@ -3,7 +3,7 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Branch: `feature/h39-ne1f4b-dock-tts-queue-audit`
 Base: `feature/h39-ne1f4-natural-voice-conversation`
-Status: implementation committed; offline CI and owner actual Windows audio acceptance tracked separately.
+Status: **offline QA PASS Windows/Linux and native .NET PASS**; owner actual Windows audio acceptance still PENDING.
 
 ## Real owner NE1F.4 Windows evidence
 
@@ -67,3 +67,32 @@ If synthesis remains slower than real-time, don't overstate this feature. Next o
 ## Scope and release decision
 
 NE1F.4's prior user acceptance is not inferred from CI. This NE1F.4B branch retains the same memory consent, strict Groq privacy filter, no-auto-memory, and existing avatar and voice infrastructure. Only the cited, scope-limited prompt and TTS chunking changes were made. Any real quality improvement remains pending owner evidence.
+
+## Automated QA result — 2026-11-29
+
+Corrected test and implementation commit: `db01dc048e5668417a41fb3103f7f6cfd308b95c`.
+
+- H39 Capri Dock and Long Local Audio QA: **SUCCESS** on GitHub Actions
+  https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46227443279
+  - **94/94 Python tests PASS on Windows**, from 15 new dock/local TTS
+    checks + 21 prior NE1F4 + 18 emotional-voice tests + 26 local-avatar
+    tests + 14 cloud-memory privacy tests.
+  - **94/94 Python tests PASS on Ubuntu** with the same test groups.
+  - **Windows .NET 10 desktop build PASS**.
+- Independent inherited NE1F4 Natural Voice Conversation workflow:
+  **SUCCESS** (including prior 136 tests on each OS and .NET build):
+  https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46227443267
+- Independent Social Dialogue Quality QA workflow: **SUCCESS**:
+  https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46227443302
+- Early CI iterations exposed two real issues: the 550-character Current
+  persona had dropped the new dock hint for several tones, and an older
+  contract test required the lowercase substring `dock aplikasi desktop`.
+  Both were fixed; final updated commit above is green.
+- No live Groq or Ollama request, no real Supertonic ONNX assets or playback
+  was executed by CI. Neither reduced real queue gaps nor improved real
+  naturalness can be certified from these results.
+
+The final documentation-only commit has no executable code changes after
+the verified commit. Owner may perform one concise A/B trial without
+repeating the 5,745-test memory regression.
+
