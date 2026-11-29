@@ -6,6 +6,10 @@ password, token, SQL query, exception trace or personal history is reflected.
 from __future__ import annotations
 
 _MEMORY_MESSAGES = {
+    "memory_audit_unavailable": (
+        "Audit memori lokal tidak bisa dibaca dengan aman. "
+        "Tidak ada catatan yang diubah. Periksa database dan coba lagi."
+    ),
     "memory_review_uncertain_claim": (
         "Kalimat ini masih berupa dugaan. Tulis fakta yang sudah pasti, "
         "lalu tinjau dan konfirmasi lagi."
