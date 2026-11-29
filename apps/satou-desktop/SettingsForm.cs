@@ -609,6 +609,7 @@ internal sealed partial class SettingsForm : Form
             "Model lokal · override",
             "Pilih Local (Qwen) atau Cloud (Groq) untuk chat teks Capri, masukkan API key tersensor, dan ubah override model lokal di bagian bawah.",
             new[] {
+                ("SATOU_CAPRI_GROQ_PLANNER_SHADOW", "Capri · Groq Tool Planner SHADOW", "OFF (default): Groq tidak menerima tugas planner. ON: hanya mengizinkan perintah terminal manual /capri-plan live-synthetic NAMA dengan konfirmasi KIRIM SINTETIS. Seluruh prompt tetap contoh publik tertanam; tidak membaca GUI/chat, tidak menjalankan tool, tidak memberi izin PC. ZDR bukan izin upload data. Restart.", new[] {"false", "true"}),
                 ("SATOU_MODEL_CHAT", "Model chat bersama", "Dipakai saat preset tidak memilih model sendiri.", Array.Empty<string>()),
                 ("SATOU_MODEL_CHAT_SATOU", "Model chat Satou", "Kosongkan untuk memakai model chat bersama.", Array.Empty<string>()),
                 ("SATOU_MODEL_CHAT_CAPRI", "Model lokal Capri (legacy)", "Override untuk mode legacy lokal. Local Qwen pada pemilih di atas memakai gateway Qwen3.5 4B.", Array.Empty<string>()),
