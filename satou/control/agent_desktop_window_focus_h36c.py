@@ -35,6 +35,9 @@ class Outcome:
     ok: bool
     reason: str
     target: Window | None = field(default=None, repr=False, compare=False)
+    # Agent Desktop v1.3.1 uses protocol 2.6; newer builds use 2.7.
+    # This metadata is private; it is not a permission or user input.
+    protocol: str | None = field(default=None, repr=False, compare=False)
 
     def public(self) -> dict:
         return {"ok": self.ok, "reason": self.reason}
@@ -46,26 +49,29 @@ def _cli(binary, args, expected, runner):
                         encoding="utf-8", errors="replace", timeout=8,
                         check=False, shell=False)
     except subprocess.TimeoutExpired:
-        return None, "timeout"
+        return None, "timeout", None
     except (OSError, ValueError, UnicodeError):
-        return None, "spawn_failed"
+        return None, "spawn_failed", None
     if result.returncode != 0:
-        return None, "command_failed"
+        return None, "command_failed", None
     if type(result.stdout) is not str or len(result.stdout.encode("utf-8")) > 256000:
-        return None, "invalid_output"
+        return None, "invalid_output", None
     try:
         value = json.loads(result.stdout)
     except (ValueError, TypeError):
-        return None, "invalid_output"
+        return None, "invalid_output", None
     if (type(value) is not dict or value.get("ok") is not True
             or value.get("command") != expected):
-        return None, "invalid_output"
-    return value.get("data"), "ok"
+        return None, "invalid_output", None
+    protocol = value.get("version")
+    if type(protocol) is not str or protocol not in {"2.6", "2.7"}:
+        return None, "unsupported_protocol", None
+    return value.get("data"), "ok", protocol
 
 
 def _window(binary, runner):
-    data, reason = _cli(binary, ["list-windows", "--app", _APP],
-                        "list-windows", runner)
+    data, reason, protocol = _cli(binary, ["list-windows", "--app", _APP],
+                                  "list-windows", runner)
     if reason != "ok":
         return Outcome(False, reason), None
     if type(data) is not list or len(data) > 500:
@@ -84,7 +90,7 @@ def _window(binary, runner):
                 (type(instance) is not str or len(instance) > 160))
             or item.get("accessible") is False or item.get("visible") is False):
         return Outcome(False, "invalid_target"), None
-    return Outcome(True, "ready", Window(ident, pid, instance)), item
+    return Outcome(True, "ready", Window(ident, pid, instance), protocol), item
 
 
 def _lease(fn, lock_factory):
@@ -135,21 +141,41 @@ def focus_notepad_once(preview, *, confirmed, locate=shutil.which,
             return Outcome(False, before.reason)
         if before.target != preview.target:
             return Outcome(False, "stale_target")
-        data, reason = _cli(
-            binary, ["--headed", "focus-window", "--window-id",
-                     before.target.ident, "--app", _APP],
-            "focus-window", runner)
+        if before.protocol != preview.protocol or before.protocol not in {"2.6", "2.7"}:
+            return Outcome(False, "unsupported_protocol")
+        # v1.3.1 (envelope 2.6) focuses directly without --headed and
+        # returns data.focused, but no disposition. Protocol 2.7 requires
+        # --headed and includes a verified-delivery disposition.
+        args = (["focus-window"] if before.protocol == "2.6"
+                else ["--headed", "focus-window"])
+        args += ["--window-id", before.target.ident, "--app", _APP]
+        data, reason, action_protocol = _cli(
+            binary, args, "focus-window", runner)
         if reason != "ok":
             return Outcome(False, reason)
-        if (type(data) is not dict or type(data.get("disposition")) is not dict
-                or data["disposition"].get("delivery") not in
-                {"delivered_verified", "not_delivered"}
-                or type(data.get("focused")) is not dict
+        if action_protocol != before.protocol:
+            return Outcome(False, "unsupported_protocol")
+        if (type(data) is not dict or type(data.get("focused")) is not dict
                 or data["focused"].get("id") != before.target.ident
-                or data["focused"].get("is_focused") is not True):
+                or data["focused"].get("is_focused") is not True
+                or data["focused"].get("app_name", _APP).casefold() != _APP):
             return Outcome(False, "delivery_unknown")
+        if before.protocol == "2.7":
+            receipt = data.get("disposition")
+            if (type(receipt) is not dict or receipt.get("delivery")
+                    not in {"delivered_verified", "not_delivered"}):
+                return Outcome(False, "delivery_unknown")
+        elif "disposition" in data:
+            # Do not ignore a contradictory receipt from 2.6 if present.
+            receipt = data["disposition"]
+            if (type(receipt) is not dict or receipt.get("delivery")
+                    not in {"delivered_verified", "not_delivered"}):
+                return Outcome(False, "delivery_unknown")
+        # Even legacy 2.6 must pass an independent live readback. No action
+        # is retried, including if a focus command had uncertain delivery.
         after, raw = _window(binary, runner)
-        if (not after.ok or after.target != before.target
+        if (not after.ok or after.protocol != before.protocol
+                or after.target != before.target
                 or raw.get("is_focused") is not True):
             return Outcome(False, "verification_failed")
         return Outcome(True, "focus_verified")
