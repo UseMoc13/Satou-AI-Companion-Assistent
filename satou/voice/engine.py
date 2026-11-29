@@ -368,14 +368,11 @@ class VoiceEngine:
                     web_chat.pending = None
                 else:
                     web_id = "chat-voice-" + uuid.uuid4().hex[:24]
-                    from satou.tools.capri_web_answer_h39ne1f14b2 import (
-                        local_capri_web_rephrase,
-                    )
+                    # Evidence is already summarized locally; no extra
+                    # Qwen cold start or Groq call for a web result.
                     web_reply = web_chat.reply(
                         self.settings, web_id, confirmed_text, cancel,
                         source="f9", transcript_confirmed=True,
-                        local_rephrase=lambda topic, fact: local_capri_web_rephrase(
-                            self.assistant, topic, fact),
                     )
                     if web_reply is not None:
                         if not cancel.is_set():
@@ -1116,13 +1113,10 @@ class VoiceEngine:
 
                 if not hasattr(self, "_capri_web_chat"):
                     self._capri_web_chat = CapriWebChat()
-                from satou.tools.capri_web_answer_h39ne1f14b2 import (
-                    local_capri_web_rephrase,
-                )
+                # The grounded extractor already generates the final text.
+                # Avoid a second local Qwen inference (can cold-start slowly).
                 web_reply = self._capri_web_chat.reply(
-                    self.settings, request_id, text, cancel,
-                    local_rephrase=lambda topic, fact: local_capri_web_rephrase(
-                        self.assistant, topic, fact))
+                    self.settings, request_id, text, cancel)
                 if web_reply is not None:
                     self._desktop_groq_turn = None
                     self._capri_guided_speech_pending = None
@@ -2280,10 +2274,11 @@ class VoiceEngine:
 
     def _handle(self, action: str, payload: object = None) -> bool:
         web_chat = getattr(self, "_capri_web_chat", None)
-        if web_chat is not None and action in {
-            "esc", "character_switch", "quit", "gui_research", "workspace_voice",
-        }:
-            web_chat.pending = None
+        if web_chat is not None:
+            if action in {"character_switch", "quit"}:
+                web_chat.clear_context()
+            elif action in {"esc", "gui_research", "workspace_voice"}:
+                web_chat.pending = None
         # A manual memory-correction challenge is valid only while the
         # original idle review remains uninterrupted. Voice, chat, tools
         # and active desktop operations revoke it immediately.
