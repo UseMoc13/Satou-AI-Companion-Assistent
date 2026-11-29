@@ -215,6 +215,12 @@ public sealed class AvatarForm : Form
     // Display/coordination only; never an Agent Desktop action permission.
     private readonly CapriPcControlManager pcControl = new();
     private readonly System.Windows.Forms.Timer pcPointerPoll = new() { Interval = 100 };
+    // H36-C2: volatile managed-child session identity. The nonce is supplied
+    // only through the existing private parent-to-child launch environment.
+    private readonly string? pcPipeNonce =
+        Environment.GetEnvironmentVariable("SATOU_PC_SESSION_PIPE_NONCE");
+    private string? pcSessionId;
+    private long pcLastHeartbeatMs;
     private readonly bool agentDesktopToolsAvailable =
         Environment.GetEnvironmentVariable("SATOU_DESKTOP_AGENT_TOOLS_AVAILABLE") == "1";
     private readonly bool companionEnabled =
@@ -366,10 +372,24 @@ public sealed class AvatarForm : Form
                 pcPointerPoll.Stop();
                 return;
             }
+            var now = Environment.TickCount64;
             var cursor = Cursor.Position;
-            pcControl.ObservePointer(cursor.X, cursor.Y, Environment.TickCount64);
-            if (pcControl.State != CapriPcControlState.ArmedReadOnly)
+            pcControl.ObservePointer(cursor.X, cursor.Y, now);
+            if (pcControl.State == CapriPcControlState.PausedTakeover)
+            {
                 pcPointerPoll.Stop();
+                // Revoke immediately on mouse takeover; send failure means
+                // local state also goes OFF while Python expires its lease.
+                if (!SendPcLifecycle("pause", false)) StopPcSession();
+                return;
+            }
+            if (now - pcLastHeartbeatMs >= 500)
+            {
+                if (!SendPcLifecycle("heartbeat", false))
+                    StopPcSession();
+                else
+                    pcLastHeartbeatMs = now;
+            }
         };
         // G23.3i: only CapriGestureProcess' managed Process handle is
         // authoritative for this session lifecycle, never child stdout.
@@ -4417,17 +4437,41 @@ public sealed class AvatarForm : Form
         (agentDesktopToolsAvailable ? "Agent Desktop tersedia · " :
          "Agent Desktop tidak diizinkan oleh konfigurasi · ") + pcControl.Status;
 
+    // The private pipe carries no screen content or commands. The Python
+    // VoiceEngine re-validates every generation; messages never grant
+    // agent-desktop click/type/focus authority.
+    private bool SendPcLifecycle(string action, bool confirmed)
+    {
+        if (!agentDesktopToolsAvailable ||
+            managedPack != "capri-desktop" || characterName != "Capri" ||
+            !assistantEnabled)
+            return false;
+        string? packet = CapriPcSessionWire.Packet(
+            pcPipeNonce, pcSessionId, action, pcControl.Generation, confirmed);
+        return packet != null && WriteGuiPacket(packet, 512);
+    }
+
     private string StartPcSession(bool consent)
     {
         var pref = CapriPcControlPreferences.Load(FindProjectRoot());
+        bool wasOff = !pcControl.HasSession;
         var result = pcControl.Start(
             pref, approvedByUser: consent,
             capriActive: packId == "capri-desktop" && characterName == "Capri" && !closing,
             agentDesktopOptIn: agentDesktopToolsAvailable && assistantEnabled,
             gestureRunning: gestureProcess.IsRunning,
             nowMs: Environment.TickCount64);
-        if (pcControl.State == CapriPcControlState.ArmedReadOnly)
+        if (wasOff && pcControl.State == CapriPcControlState.ArmedReadOnly)
+        {
+            pcSessionId = Guid.NewGuid().ToString("N");
+            if (!SendPcLifecycle("start", true))
+            {
+                StopPcSession();
+                return "PC OFF · Sinkronisasi sesi Python gagal; tidak ada kontrol diizinkan.";
+            }
+            pcLastHeartbeatMs = Environment.TickCount64;
             pcPointerPoll.Start();
+        }
         return result;
     }
 
@@ -4444,14 +4488,27 @@ public sealed class AvatarForm : Form
             buttonsReleased: Control.MouseButtons == MouseButtons.None,
             nowMs: Environment.TickCount64);
         if (pcControl.State == CapriPcControlState.ArmedReadOnly)
+        {
+            if (!SendPcLifecycle("resume", true))
+            {
+                StopPcSession();
+                return "PC OFF · Re-arm gagal disinkronkan; sesi dicabut.";
+            }
+            pcLastHeartbeatMs = Environment.TickCount64;
             pcPointerPoll.Start();
+        }
         return result;
     }
 
     private string StopPcSession()
     {
         pcPointerPoll.Stop();
+        bool hadSession = pcControl.HasSession;
         pcControl.Stop();
+        // STOP always revokes the local session, even if the GUI pipe dies.
+        // Python independently times out a lost STOP after 2.5 seconds.
+        if (hadSession) SendPcLifecycle("stop", false);
+        pcSessionId = null;
         return pcControl.Status;
     }
 
