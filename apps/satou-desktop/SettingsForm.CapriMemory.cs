@@ -222,7 +222,7 @@ internal sealed partial class SettingsForm
                 else if (stage == "audit")
                 {
                     if (!profile.GetProperty("read_only").GetBoolean() ||
-                        profile.GetProperty("scope").GetString() != "capri_and_shared_only" ||
+                        profile.GetProperty("scope").GetString() != "capri_shared_plus_unscoped_counts" ||
                         profile.GetProperty("verification").GetString() !=
                             "source_known_fact_unverified" ||
                         profile.GetProperty("age_review_days").GetInt32() != 90)
