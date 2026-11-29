@@ -74,6 +74,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
     played = 0
     completed = False
     first_audio = None
+    first_playback = None
     started = time.perf_counter()
     last_playback_end = None
     queue_wait_total_ms = 0.0
@@ -214,12 +215,24 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                     if profile:
                         print(f"[Profile] Supertonic inter-chunk queue wait: {wait_ms:.0f}ms "
                               f"(chunk {index + 1}; excludes WAV edge padding)")
+                notified = False
                 def audio_started():
+                    nonlocal first_playback, notified
+                    if notified:
+                        return
+                    notified = True
+                    # C5.1: distinct from queued/ready WAV timestamp.
+                    # On the persistent player, this fires only after
+                    # pygame.mixer.music.play() succeeded.
+                    if first_playback is None:
+                        first_playback = time.perf_counter() - started
+                        if profile:
+                            print(f"[Profile] Supertonic first playback callback: {first_playback:.2f}s")
                     if index == 0 and on_speaking:
                         on_speaking()
                     if on_chunk:
                         on_chunk(piece)
-                raw_play_audio(wav, cancel, audio_started if on_chunk else (on_speaking if index == 0 else None))
+                raw_play_audio(wav, cancel, audio_started)
                 last_playback_end = time.perf_counter()
                 stats["playback"] += time.perf_counter() - t0
                 played += 1
@@ -257,4 +270,5 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
               f"elapsed={time.perf_counter()-started:.2f}s")
     return {"answer": "".join(answer_parts),
             "complete": completed and not cancel.is_set(),
-            "chunks": played, "first_audio": first_audio, **stats}
+            "chunks": played, "first_audio": first_audio,
+            "first_playback": first_playback, **stats}
