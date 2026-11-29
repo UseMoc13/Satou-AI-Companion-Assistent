@@ -34,4 +34,6 @@ dotnet build apps/satou-desktop/Satou.Desktop.csproj
 dotnet run --project apps/satou-pc-control-smoke/Satou.PcControl.Smoke.csproj --configuration Release
 ```
 
-CI tests protect the pure pointer policy, IPC parsing, STOP semantics and compile, but **do not substitute for native Windows GUI tests**. Keep PR draft until owner approval. The old synthetic C3B checkpoint remains unchanged; this fix will receive its own checkpoint only after green CI.
+**Synthetic CI verified:** [H36 run 46291249590](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46291249590) **3/3 PASS**: Windows and Ubuntu Python regressions pass, WinForms .NET 10 build PASS, PC Control manager **66/66 PASS**, hold-menu **7/7 PASS** at SHA `e15077d5f28809515034bd7e01a04ee5df82de2f`. Subsequent milestone documentation changes do not alter executable code.
+
+CI tests protect the pure pointer policy, IPC parsing, STOP semantics and compile, but **do not substitute for native Windows GUI tests**. Keep PR draft until owner approval. The old synthetic C3B checkpoint remains unchanged; record this fix under a separate C3B.1 synthetic checkpoint.
