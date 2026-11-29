@@ -401,6 +401,21 @@ class VoiceEngine:
                     resolved.next_session if resolved is not None else None)
                 if resolved is None:
                     self._publish_guided_options()
+                    from satou.voice.capri_guided_speech_h39ne1f7 import (
+                        contextless_guided_followup,
+                    )
+                    missing = contextless_guided_followup(
+                        self.settings, transcript)
+                    if missing:
+                        visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
+                        self._visual("publish_voice_text", "voice.question",
+                                     visual_id, transcript)
+                        visual_answer(missing)
+                        if not cancel.is_set() and self._await_confirmation_audio_idle():
+                            self._speak_gui_answer(
+                                visual_id, missing, cancel, self._visual_feed,
+                                user_text=transcript, force_full=True)
+                        return
                 if resolved is not None:
                     visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
                     self._publish_guided_options(
@@ -1054,6 +1069,18 @@ class VoiceEngine:
                     resolved.next_session if resolved is not None else None)
                 if resolved is None:
                     self._publish_guided_options(feed=feed)
+                    from satou.voice.capri_guided_speech_h39ne1f7 import (
+                        contextless_guided_followup,
+                    )
+                    missing = contextless_guided_followup(self.settings, text)
+                    if missing:
+                        feed.publish_chat_backend(request_id, "local-guided")
+                        feed.publish_result(request_id, missing)
+                        if not cancel.is_set() and self._await_confirmation_audio_idle():
+                            self._speak_gui_answer(
+                                request_id, missing, cancel, feed,
+                                user_text=text, force_full=True)
+                        return
                 if resolved is not None:
                     self._publish_guided_options(
                         request_id, resolved.next_session, feed)
