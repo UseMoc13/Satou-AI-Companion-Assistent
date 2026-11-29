@@ -375,6 +375,13 @@ class VoiceEngine:
                         source="f9", transcript_confirmed=True,
                     )
                     if web_reply is not None:
+                        if getattr(web_chat, "recent", None) is not None:
+                            assistant = getattr(self, "assistant", None)
+                            if assistant is not None:
+                                from satou.core.groq_chat_gateway_h39 import (
+                                    clear_history_after_external_answer,
+                                )
+                                clear_history_after_external_answer(assistant)
                         if not cancel.is_set():
                             visual_id = web_id
                             self._visual("publish_voice_text", "voice.question",
@@ -431,6 +438,13 @@ class VoiceEngine:
                         source="f9", transcript_confirmed=True,
                     )
                     if web_reply is not None:
+                        if getattr(web_chat, "recent", None) is not None:
+                            assistant = getattr(self, "assistant", None)
+                            if assistant is not None:
+                                from satou.core.groq_chat_gateway_h39 import (
+                                    clear_history_after_external_answer,
+                                )
+                                clear_history_after_external_answer(assistant)
                         if not cancel.is_set():
                             visual_id = web_id
                             self._visual("publish_voice_text", "voice.question",
