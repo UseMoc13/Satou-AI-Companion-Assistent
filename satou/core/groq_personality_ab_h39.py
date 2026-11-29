@@ -52,7 +52,7 @@ def normalize_variant(value: str) -> str:
 
 def persona_for(variant: str, character_id: str, *,
                 latest_text: str = "", previous_assistant: str = "",
-                dialogue_tone: str = "normal") -> str:
+                previous_user: str = "", dialogue_tone: str = "normal") -> str:
     variant = normalize_variant(variant)
     if character_id not in _STYLES:
         raise ValueError("Unknown managed character")
@@ -62,12 +62,21 @@ def persona_for(variant: str, character_id: str, *,
         return public_chat_persona(
             character_id, latest_text=latest_text,
             previous_assistant=previous_assistant,
+            previous_user=previous_user,
             dialogue_tone=dialogue_tone,
         )
     name, style = _STYLES[character_id]
     text = _BASE.format(name=name, style=style) + public_tone_policy(dialogue_tone)
     if variant == CONTEXT_AWARE:
         text += _CONTINUITY
+    if character_id == "capri":
+        from satou.core.capri_conversation_pacing_h39ne1f4 import (
+            public_conversation_hint,
+        )
+        pacing = public_conversation_hint(
+            latest_text, previous_user=previous_user)
+        if pacing and len(text) + 1 + len(pacing) <= 550:
+            text += " " + pacing
     if not 0 < len(text) <= 550:
         raise ValueError("Public Groq persona too long")
     return text
@@ -114,9 +123,16 @@ def compose_cloud_messages(variant: str, character_id: str,
         approved[-1]["content"] if approved
         and approved[-1]["role"] == "assistant" else ""
     )
+    # Previous USER text comes only from the previously consented Groq-only
+    # conversation, never local assistant, device or persistent memory.
+    previous_user = (
+        approved[-2]["content"] if len(approved) >= 2
+        and approved[-2]["role"] == "user" else ""
+    )
     prompt = persona_for(
         variant, character_id, latest_text=text,
         previous_assistant=previous_assistant,
+        previous_user=previous_user,
         dialogue_tone=dialogue_tone,
     )
     # Retain only complete history pairs and never modify state.history.
