@@ -20,7 +20,7 @@ from satou.voice.engine import VoiceEngine
 ROOT = Path(__file__).resolve().parents[1]
 ANSWER = (
     "Diagnostik PostgreSQL menggunakan EXPLAIN (ANALYZE, BUFFERS). "
-    "Ukur lebih dulu query yang lambat, statistik, dan trade-off index. "
+    "Ukur lebih dulu query yang lambat, statistik, dan trade-off index.\n"
 ) * 6
 
 
