@@ -21,7 +21,8 @@ import time
 
 _REQUEST_ID = re.compile(r"^caprimem-[a-f0-9]{32}$")
 _CATEGORIES = frozenset(("project", "preference", "activity"))
-_ACTIONS = frozenset(("list", "prepare_add", "prepare_share", "prepare_revoke",
+_ACTIONS = frozenset(("list", "prepare_add", "prepare_replace",
+                      "prepare_share", "prepare_revoke",
                       "prepare_delete", "confirm", "cancel"))
 _SECRET = re.compile(
     r"(?i)(?:\b(?:password|passwd|passphrase|api[\s_-]?key|bearer|secret|token|"
@@ -91,8 +92,13 @@ def validate_capri_memory_request(line):
                 payload["kind"] not in _CATEGORIES or
                 not valid_subject(payload.get("subject"))):
                 return None
-        elif action in ("prepare_share", "prepare_revoke", "prepare_delete"):
+        elif action in ("prepare_share", "prepare_revoke", "prepare_delete",
+                        "prepare_replace"):
             expected |= {"record_id", "revision"}
+            if action == "prepare_replace":
+                expected.add("subject")
+                if not valid_subject(payload.get("subject")):
+                    return None
             if (type(payload.get("record_id")) is not str or
                 _RECEIPT.fullmatch(payload["record_id"]) is None or
                 type(payload.get("revision")) is not int or
@@ -189,14 +195,21 @@ class CapriMemoryConsent:
             for ident, kind, subject, share, revision in rows
         ], "count": len(rows)}
 
-    def _review_candidate(self, db, kind, subject):
+    def _review_candidate(self, db, kind, subject, *, exclude_id=None):
         """Review only locally owner-typed facts; no memory/model auto-promotion."""
         from satou.memory.capri_fact_validation_c3a import review_memory_candidate
 
-        existing = tuple(db.execute(
-            "SELECT kind,subject FROM capri_manual_facts LIMIT ?",
-            (_MAX_ITEMS,),
-        ).fetchall())
+        if exclude_id is None:
+            existing = tuple(db.execute(
+                "SELECT kind,subject FROM capri_manual_facts LIMIT ?",
+                (_MAX_ITEMS,),
+            ).fetchall())
+        else:
+            existing = tuple(db.execute(
+                "SELECT kind,subject FROM capri_manual_facts "
+                "WHERE id!=? LIMIT ?",
+                (exclude_id, _MAX_ITEMS),
+            ).fetchall())
         review = review_memory_candidate(kind, subject, existing)
         if review.blocked:
             raise ValueError("memory_review_" + review.reason)
@@ -205,8 +218,9 @@ class CapriMemoryConsent:
     def _prepare(self, action, *, kind="", subject="", record_id="", revision=0):
         self.clear()
         token = secrets.token_hex(16)
-        word = {"add": "SIMPAN", "share": "BAGIKAN",
-                "revoke": "CABUT", "delete": "HAPUS"}[action]
+        word = {"add": "SIMPAN", "replace": "KOREKSI",
+                "share": "BAGIKAN", "revoke": "CABUT",
+                "delete": "HAPUS"}[action]
         challenge = word + " " + secrets.token_hex(8)
         self._pending = _Challenge(
             token, challenge, action, self._clock() + _TTL,
@@ -272,7 +286,36 @@ class CapriMemoryConsent:
                 ).fetchone()
                 if row is None or row[4] != item.revision:
                     raise ValueError("stale_memory_revision")
-                if item.action == "delete":
+                if item.action == "replace":
+                    # Owner explicitly selected this row and reviewed the
+                    # replacement. Same ID/creation timestamp, new revision;
+                    # cloud permission always revokes on correction.
+                    if not valid_subject(item.subject) or item.subject == row[1]:
+                        raise ValueError("invalid_replacement_subject")
+                    self._review_candidate(
+                        db, row[0], item.subject, exclude_id=item.record_id)
+                    fingerprint = self._fingerprint(row[0], item.subject)
+                    if db.execute(
+                        "SELECT 1 FROM capri_manual_tombstones "
+                        "WHERE fingerprint=?", (fingerprint,)
+                    ).fetchone():
+                        raise ValueError("previously_deleted_memory")
+                    if db.execute(
+                        "SELECT 1 FROM capri_manual_facts "
+                        "WHERE fingerprint=? AND id!=?",
+                        (fingerprint, item.record_id),
+                    ).fetchone():
+                        raise ValueError("duplicate_memory")
+                    cursor = db.execute(
+                        "UPDATE capri_manual_facts SET subject=?,fingerprint=?,"
+                        "share_with_groq=0,revision=revision+1,updated_at=? "
+                        "WHERE id=? AND revision=?",
+                        (item.subject, fingerprint, now,
+                         item.record_id, item.revision),
+                    )
+                    if cursor.rowcount != 1:
+                        raise ValueError("stale_memory_revision")
+                elif item.action == "delete":
                     db.execute(
                         "INSERT INTO capri_manual_tombstones(fingerprint,deleted_at) "
                         "VALUES (?,?)", (row[2], now),
@@ -317,9 +360,29 @@ class CapriMemoryConsent:
                 "cloud_share": False,
             }
             return preview
-        if action in ("prepare_share", "prepare_revoke", "prepare_delete"):
-            kind, subject, shared, revision = self._lookup(data["record_id"], data["revision"])
+        if action in ("prepare_share", "prepare_revoke",
+                      "prepare_delete", "prepare_replace"):
+            kind, subject, shared, revision = self._lookup(
+                data["record_id"], data["revision"])
             operation = action.removeprefix("prepare_")
+            if operation == "replace":
+                proposed = data["subject"]
+                if not valid_subject(proposed) or proposed == subject:
+                    raise ValueError("invalid_replacement_subject")
+                with self._db() as db:
+                    self._review_candidate(
+                        db, kind, proposed, exclude_id=data["record_id"])
+                preview = self._prepare(
+                    "replace", kind=kind, subject=proposed,
+                    record_id=data["record_id"], revision=revision)
+                preview["previous_subject"] = subject
+                preview["fact_review"] = {
+                    "provenance": "owner_typed_unverified",
+                    "verification": "not_independently_verified",
+                    "requires_owner_confirmation": True,
+                    "cloud_share": False,
+                }
+                return preview
             if operation == "share" and shared:
                 raise ValueError("already_shared")
             if operation == "revoke" and not shared:
