@@ -97,6 +97,23 @@ def _detail_from_recent(text: str, recent) -> WebReply | None:
     return WebReply(displayed, spoken=spoken)
 
 
+def _unsupported_explicit_search(decision) -> WebReply:
+    if decision.reason == "privacy_veto":
+        return WebReply(
+            "Permintaan itu menyangkut informasi pribadi atau perangkat. "
+            "Aku nggak akan mengirimnya ke internet."
+        )
+    if decision.mode == "off":
+        return WebReply(
+            "Web Search sedang dimatikan di Settings. "
+            "Aku tidak melakukan pencarian."
+        )
+    return WebReply(
+        "Aku belum bisa mencari topik itu lewat jalur web publik yang "
+        "tersedia sekarang. Aku tidak akan mengarang hasil pencarian."
+    )
+
+
 def _web_followup(text: str) -> str:
     if type(text) is not str or not 1 <= len(text) <= 80:
         return ""
@@ -164,6 +181,7 @@ class CapriWebChat:
                     return self._search(
                         settings, voice_plan, cancel, search,
                         local_rephrase=local_rephrase)
+                return _unsupported_explicit_search(voice_plan)
             return None
         if source != "chat":
             return None
@@ -201,9 +219,11 @@ class CapriWebChat:
             return None
         decision = plan_capri_web_search(
             settings, text, capability_ready=True)
+        from satou.tools.capri_web_policy_h39ne1f14a import _EXPLICIT_WEB
+        if _EXPLICIT_WEB.search(text) and decision.action == "blocked":
+            return _unsupported_explicit_search(decision)
         # Reuse a short-lived response only for the SAME vetted public query.
         # Explicit "cari di internet" always requests a fresh search.
-        from satou.tools.capri_web_policy_h39ne1f14a import _EXPLICIT_WEB
         if (decision.action in {"ask", "execute_when_ready"}
                 and recent is not None
                 and 0 <= now - recent.captured_at <= _RECENT_TTL
