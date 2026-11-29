@@ -40,6 +40,8 @@ dotnet build apps/satou-desktop/Satou.Desktop.csproj
 dotnet run --project apps/satou-pc-control-smoke/Satou.PcControl.Smoke.csproj --configuration Release
 ```
 
+**Verified synthetic CI:** [H36 run 46290212553](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46290212553) **3/3 PASS**: **18/18** new C3B focused Python tests; **239/239 Python tests on Windows and 239/239 on Ubuntu**, WinForms .NET 10 build PASS, PC Control smoke **59/59 PASS**, hold-menu smoke **7/7 PASS**. [H39 memory regression on the same SHA](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46290212547) PASS. All tested against SHA `ce616e17745d68e1e23c374bb7cce8501c5a8452`; later documentation-only status updates do not modify executable code.
+
 GitHub Actions `h36-agent-desktop.yml` executes focused and carried regression tests on Windows/Ubuntu and .NET build/smoke on Windows. **CI synthetic passes do not prove live OS focus or high-confidence device-origin mouse classification.**
 
 ### Windows owner acceptance checklist
