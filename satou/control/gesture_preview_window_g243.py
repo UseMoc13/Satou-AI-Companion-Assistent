@@ -493,7 +493,8 @@ class PreviewWindow:
             return frame
         try:
             return self._chrome.draw(
-                cv2, frame, pointer_over=self.guard.cursor_over())
+                cv2, frame, pointer_over=self.guard.cursor_over(),
+                theme=self.theme)
         except Exception:
             # If drawing ever fails after native caption removal,
             # restore the ordinary Windows controls rather than leaving
