@@ -1923,12 +1923,21 @@ class VoiceEngine:
 
         try:
             controller = getattr(self, "_capri_manual_memory_ui", None)
-            if controller is None:
-                controller = CapriMemoryConsent(
-                    self.settings.data_dir / "capri_manual_context.db"
+            if data["action"] == "audit" and controller is None:
+                # A first-time owner audit is strictly read-only: unlike
+                # CapriMemoryConsent.__init__, it must not CREATE the manual
+                # SQLite file or run schema initialization implicitly.
+                from satou.memory.capri_memory_audit_c3c import (
+                    audit_capri_memory_sources,
                 )
-                self._capri_manual_memory_ui = controller
-            profile = controller.handle(data, character="capri")
+                profile = audit_capri_memory_sources(self.settings.data_dir)
+            else:
+                if controller is None:
+                    controller = CapriMemoryConsent(
+                        self.settings.data_dir / "capri_manual_context.db"
+                    )
+                    self._capri_manual_memory_ui = controller
+                profile = controller.handle(data, character="capri")
         except (ValueError, PermissionError, TypeError, KeyError,
                 sqlite3.Error, OSError) as exc:
             controller = getattr(self, "_capri_manual_memory_ui", None)
