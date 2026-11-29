@@ -73,7 +73,7 @@ class GuidedSpeechPolicyTests(unittest.TestCase):
         self.assertFalse(guided_enabled(cfg("full")))
         self.assertFalse(guided_enabled(cfg(character="satou")))
         self.assertIsNone(start_guided_speech(cfg(), "halo", now=100))
-        self.assertIsNone(start_guided_speech(cfg(), "X" * 4001, now=100))
+        self.assertIsNone(start_guided_speech(cfg(), "X" * 12001, now=100))
         self.assertIsNone(start_guided_speech(cfg("smart_summary"), LONG, now=100))
         self.assertIsNone(start_guided_speech(cfg(character="satou"), LONG, now=100))
         self.assertEqual(start_guided_speech(cfg(), LONG, now=100)[0], PROMPT)
@@ -212,7 +212,7 @@ class GuidedSpeechPolicyTests(unittest.TestCase):
         self.assertEqual(played[-1][0], LONG)
         self.assertTrue(played[-1][1]["force_full"])
         self.assertIsNone(engine._capri_guided_speech_pending)
-        self.assertEqual(feed.results[-1][1][:5], "Oke, ")
+        self.assertEqual(feed.results[-1][1], LONG)
         self.assertEqual(feed.voice_events[-1][0], "voice.question")
 
     def test_native_settings_closed_enum_and_legacy_safety(self):
