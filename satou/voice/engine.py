@@ -2531,9 +2531,16 @@ class VoiceEngine:
                 from satou.desktop_bridge.pc_session_h36c2 import PcSessionEvent
                 event = payload[0]
                 if isinstance(event, PcSessionEvent):
-                    self._pc_session.accept(
+                    accepted = self._pc_session.accept(
                         event, now=time.monotonic(),
                         gesture_running=self._managed_gesture_session.session_id is not None)
+                    # Heartbeats do not need replies; only transitions
+                    # receive an ACK correlated by unpredictable request ID.
+                    if event.action != "heartbeat":
+                        self._visual("publish_pc_session_result",
+                                     event.request_id, accepted,
+                                     self._pc_session.state, event.generation,
+                                     event.sequence)
             return True
         if action == "gui_gesture_disconnect":
             if (type(payload) is tuple and len(payload) == 2 and

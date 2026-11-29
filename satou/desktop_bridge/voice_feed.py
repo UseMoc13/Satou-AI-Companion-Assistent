@@ -953,6 +953,31 @@ class VisualVoiceFeed:
                         flush=True,
                     )
 
+    def publish_pc_session_result(self, request_id: str, accepted: bool,
+                                  state: str, generation: int,
+                                  sequence: int) -> bool:
+        """Bounded owner ACK of a PC lifecycle transition (not tool approval)."""
+        from satou.desktop_bridge.pc_session_h36c2 import MAX_GENERATION
+        if (self._closed or self._process.poll() is not None or
+                type(request_id) is not str or
+                re.fullmatch(r"pc-[a-f0-9]{32}", request_id) is None or
+                type(accepted) is not bool or state not in
+                {"off", "read_only", "paused"} or
+                type(generation) is not int or
+                not 1 <= generation <= MAX_GENERATION or
+                type(sequence) is not int or
+                not 1 <= sequence <= MAX_GENERATION):
+            return False
+        packet = _VoiceControlAck(json.dumps({
+            "version": 1, "type": "pc.session.result",
+            "request_id": request_id,
+            "payload": {
+                "accepted": accepted, "state": state,
+                "generation": generation, "sequence": sequence,
+            },
+        }, separators=(",", ":")))
+        return self._messages.put_latest(packet) is True
+
     def publish_gesture_mic_state(self, state: str) -> None:
         """Display-only owned mic status; no frame, audio or transcript."""
         if state not in ("started", "ended", "cancelled", "failed"):
