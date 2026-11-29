@@ -25,6 +25,10 @@ internal sealed class CapriGuidedChoicesPopup : Form
     private readonly CapriVoiceActionButton closeButton;
     private string stage = "";
     private bool ready;
+    // A microphone confirmation dialog always has exclusive overlay priority.
+    // Hiding its underlying guided choices does NOT consume the Python-owned
+    // choice, alter its expiry, or prevent user Chat/F9 input.
+    private bool suspendedForMicReview;
     private int suggestionCount;
 
     internal string PendingId { get; private set; } = "";
@@ -157,13 +161,13 @@ internal sealed class CapriGuidedChoicesPopup : Form
         expiry.Stop();
         expiry.Start();
         Follow(avatar, work, bubble, dock);
-        if (!Visible) Show();
-        BringToFront();
+        if (!suspendedForMicReview && !Visible) Show();
+        if (!suspendedForMicReview) BringToFront();
     }
 
     private void ClickChoice(int index)
     {
-        if (!ready || PendingId.Length == 0 ||
+        if (!ready || suspendedForMicReview || PendingId.Length == 0 ||
             stage is not ("choose" or "full_offer" or "suggestion") ||
             index < 0 || index >= buttons.Length || !buttons[index].Visible)
             return;
@@ -191,15 +195,37 @@ internal sealed class CapriGuidedChoicesPopup : Form
         expiry.Stop();
         expiry.Start();
         Follow(avatar, work, bubble, dock);
-        if (!Visible) Show();
-        BringToFront();
+        if (!suspendedForMicReview && !Visible) Show();
+        if (!suspendedForMicReview) BringToFront();
+    }
+
+    /// <summary>
+    /// Keep the pending choice and the running TTL, but yield all overlay
+    /// space to uncertain-Mic transcript review and its correction composer.
+    /// An authoritative later stage can update while hidden; it becomes
+    /// visible only after the Mic flow returns to idle, and only if still
+    /// pending. A user-selected Tutup/Dismiss remains dismissed.
+    /// </summary>
+    internal void SuspendForMicReview(bool suspend)
+    {
+        suspendedForMicReview = suspend;
+        if (suspend)
+        {
+            if (Visible) Hide();
+            return;
+        }
+        if (!IsDisposed && PendingId.Length > 0 && !Visible)
+        {
+            Show();
+            BringToFront();
+        }
     }
 
     internal void SetReady(bool value)
     {
         ready = value;
         for (int i = 0; i < buttons.Length; i++)
-            buttons[i].Enabled = ready && buttons[i].Visible;
+            buttons[i].Enabled = ready && !suspendedForMicReview && buttons[i].Visible;
         // Close stays available even when the microphone/speech is busy.
         closeButton.Enabled = PendingId.Length > 0;
     }
