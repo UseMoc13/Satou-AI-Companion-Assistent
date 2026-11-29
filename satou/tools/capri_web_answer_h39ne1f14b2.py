@@ -63,33 +63,38 @@ def _source_markdown(rows: list[SearchResult]) -> str:
 def _python_fact(rows: list[SearchResult]) -> tuple[str, str] | None:
     # An old release page can call itself "newest" forever. Accept only an
     # explicit Latest label from the official index/root, never a release page.
+    candidates = set()
     for row in rows:
         from urllib.parse import urlsplit
         path = urlsplit(row.url).path.rstrip("/")
         if path not in ("", "/downloads", "/downloads/windows"):
             continue
         matches = _PYTHON_LATEST.findall(row.snippet)
-        if len(set(matches)) == 1 and matches:
-            version = matches[0]
-            return (
-                f"Di indeks resmi Python.org, Python {version} ditandai sebagai versi terbaru. "
-                "Cuplikan pencarian dapat terlambat diperbarui.",
-                version,
-            )
-    return None
+        candidates.update(matches)
+    # Different 'Latest' claims in separate official-index snippets may
+    # reflect search-index staleness. Do not arbitrarily prefer first result.
+    if len(candidates) != 1:
+        return None
+    version = next(iter(candidates))
+    return (
+        f"Di indeks resmi Python.org, Python {version} ditandai sebagai versi terbaru. "
+        "Cuplikan pencarian dapat terlambat diperbarui.",
+        version,
+    )
 
 
 def _postgres_fact(rows: list[SearchResult]) -> tuple[str, str] | None:
+    candidates = set()
     for row in rows:
-        matches = _POSTGRES_LATEST.findall(row.snippet)
-        if len(set(matches)) == 1 and matches:
-            version = matches[0]
-            return (
-                f"Menurut cuplikan resmi PostgreSQL, versi terbaru yang tercantum "
-                f"adalah PostgreSQL {version}. Indeks pencarian bisa tertinggal.",
-                version,
-            )
-    return None
+        candidates.update(_POSTGRES_LATEST.findall(row.snippet))
+    if len(candidates) != 1:
+        return None
+    version = next(iter(candidates))
+    return (
+        f"Menurut cuplikan resmi PostgreSQL, versi terbaru yang tercantum "
+        f"adalah PostgreSQL {version}. Indeks pencarian bisa tertinggal.",
+        version,
+    )
 
 
 def _weather_fact(public_query: str, rows: list[SearchResult]) -> tuple[str, str] | None:
