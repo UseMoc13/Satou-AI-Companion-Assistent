@@ -3,7 +3,19 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Branch: feature/h39-ne1f7-capri-guided-spoken-answer
 Base: feature/h39-ne1f6-adaptive-chat-speech-delivery (owner functional confirmation)
-Status: source implemented, CI and live Windows acceptance separate.
+Status: offline CI PASS on Windows/Ubuntu Python 3.12 and Windows .NET 10; live owner Windows audio/UI acceptance pending.
+
+## Verified automated QA — 2026-11-29
+
+GitHub Actions: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46232957713
+
+| Job | Result |
+| --- | --- |
+| Ubuntu Python 3.12 guided-mode and prior Qwen/Groq/privacy regressions | PASS |
+| Windows Python 3.12 same suites | PASS |
+| Windows .NET 10 Capri Settings build | PASS |
+
+Tested executable head: 20f3e7cefa01999199e7d27a430e34d6a16757e7. Later documentation-only commits do not alter tested executable source. This is synthetic CI, not real microphone/Whisper/Supertonic audio or human QA.
 
 ## Goal and workflow
 
