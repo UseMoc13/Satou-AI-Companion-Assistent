@@ -598,6 +598,7 @@ internal sealed partial class SettingsForm : Form
                 ("SATOU_SUPERTONIC_VOICE", "Supertonic voice", "Pilih voice style F1–F5 yang tersedia di aset lokal.", new[] {"F1", "F2", "F3", "F4", "F5"}),
                 ("SATOU_SUPERTONIC_LANGUAGE", "Supertonic language", "auto / id / en / na.", new[] {"auto", "id", "en", "na"}),
                 ("SATOU_SUPERTONIC_SPEED", "Supertonic speed", "Kecepatan worker Supertonic 0.7–1.5, default 1.05.", Array.Empty<string>()),
+                ("SATOU_CAPRI_LOCAL_TTS_SMOOTH", "Capri · Smooth Local Long Reply", "TRUE: gabungkan potongan suara pendek pada jawaban Qwen lokal yang panjang agar antrean lebih stabil. Eksperimental, bukan jaminan lebih cepat. Hanya Capri + Supertonic; butuh restart.", new[] {"false", "true"}),
                 ("SATOU_CAPRI_EMOTIONAL_VOICE_MODE", "Capri · Emotional Voice Delivery", "OFF: kecepatan normal; SUBTLE: variasi tempo halus; EXPRESSIVE: variasi sedikit lebih terasa. Hanya Capri + Supertonic, tanpa aset ekspresi. Berlaku setelah restart.", new[] {"off", "subtle", "expressive"}),
                 ("SATOU_SUPERTONIC_VOLUME_GAIN", "Supertonic volume gain", "Penguatan volume 0.1–2.0 (dibatasi backend).", Array.Empty<string>()),
                 ("SATOU_SUPERTONIC_STEPS", "Supertonic steps", "1–32, bergantung kualitas dan beban CPU.", Array.Empty<string>()),
