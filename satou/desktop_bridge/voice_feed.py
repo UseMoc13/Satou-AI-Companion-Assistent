@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import queue
+import secrets
 import shutil
 import subprocess
 import threading
@@ -289,8 +290,11 @@ def _avatar_tool_catalog(root: Path, *, character_id: str,
 class VisualVoiceFeed:
     """Best-effort phase + validated local UI requests. Voice stays authoritative."""
 
-    def __init__(self, process: subprocess.Popen):
+    def __init__(self, process: subprocess.Popen, *, pc_session_nonce: str | None = None):
         self._process = process
+        # Only the managed child receives this per-launch nonce over its
+        # private environment. Never log, persist or put it in cloud prompts.
+        self._pc_session_nonce = pc_session_nonce
         self._messages: queue.Queue[str | None] = _VisualQueue(maxsize=16)
         self._closed = False
         self._sequence = 0
@@ -300,6 +304,7 @@ class VisualVoiceFeed:
         self._on_voice_control = None
         self._on_groq_control = None
         self._on_gesture_session = None
+        self._on_pc_session = None
         self._on_gesture_mic_signal = None
         self._on_voice_confirmation = None
         self._on_character = None
@@ -364,6 +369,14 @@ class VisualVoiceFeed:
             assistant_enabled=assistant_enabled,
             capri_agent_desktop_tools_enabled=capri_agent_desktop_tools_enabled,
         )
+        # Fresh per-managed-child PC lifecycle challenge. This is not an
+        # Agent Desktop action grant; it authenticates only local UI packets.
+        env.pop("SATOU_PC_SESSION_PIPE_NONCE", None)
+        pc_session_nonce = None
+        if (character_id == "capri" and assistant_enabled is True and
+                capri_agent_desktop_tools_enabled is True):
+            pc_session_nonce = secrets.token_hex(32)
+            env["SATOU_PC_SESSION_PIPE_NONCE"] = pc_session_nonce
         # Never trust a stale inherited visual identity override.
         env.pop("SATOU_MANAGED_CHARACTER", None)
         if character_id:
@@ -382,7 +395,7 @@ class VisualVoiceFeed:
             process.terminate()
             return None
         print("[Satou] Avatar aktif (status + chat lokal; tanpa izin tool).")
-        return cls(process)
+        return cls(process, pc_session_nonce=pc_session_nonce)
 
     def bind_avatar_scene_callback(self, callback) -> None:
         """UI-only fixed pose/surface, never a model/tool authorization."""
@@ -407,6 +420,10 @@ class VisualVoiceFeed:
     def bind_gesture_session_callback(self, callback) -> None:
         """Bounded local lifecycle only. Never authorize a mic here."""
         self._on_gesture_session = callback
+
+    def bind_pc_session_callback(self, callback) -> None:
+        """H36-C2: managed child lifetime hints, not PC action authorization."""
+        self._on_pc_session = callback
 
     def bind_voice_confirmation_callback(self, callback) -> None:
         """Reader only queues; the owner VoiceEngine validates every action."""
@@ -690,6 +707,19 @@ class VisualVoiceFeed:
                         except Exception:
                             pass
                         continue
+                pc_callback = getattr(self, "_on_pc_session", None)
+                if pc_callback is not None:
+                    from satou.desktop_bridge.pc_session_h36c2 import (
+                        validate_pc_session_packet,
+                    )
+                    event = validate_pc_session_packet(
+                        line, expected_nonce=self._pc_session_nonce)
+                    if event is not None:
+                        try:
+                            pc_callback(event)
+                        except Exception:
+                            pass
+                        continue
                 gesture_callback = getattr(self, "_on_gesture_session", None)
                 if gesture_callback is not None:
                     from satou.desktop_bridge.gesture_session_g233i import (
@@ -887,7 +917,13 @@ class VisualVoiceFeed:
         except (OSError, ValueError):
             pass
         finally:
-            # EOF, crash or close invalidates the managed gesture lease.
+            # EOF invalidates both gesture and PC state on the owner loop.
+            pc_callback = getattr(self, "_on_pc_session", None)
+            if pc_callback is not None:
+                try:
+                    pc_callback(None)
+                except Exception:
+                    pass
             # Only the VoiceEngine owner loop may cancel a matching recorder.
             callback = getattr(self, "_on_gesture_session", None)
             if callback is not None:
@@ -916,6 +952,31 @@ class VisualVoiceFeed:
                         "dan log lokal (tanpa isi percakapan).",
                         flush=True,
                     )
+
+    def publish_pc_session_result(self, request_id: str, accepted: bool,
+                                  state: str, generation: int,
+                                  sequence: int) -> bool:
+        """Bounded owner ACK of a PC lifecycle transition (not tool approval)."""
+        from satou.desktop_bridge.pc_session_h36c2 import MAX_GENERATION
+        if (self._closed or self._process.poll() is not None or
+                type(request_id) is not str or
+                re.fullmatch(r"pc-[a-f0-9]{32}", request_id) is None or
+                type(accepted) is not bool or state not in
+                {"off", "read_only", "paused"} or
+                type(generation) is not int or
+                not 1 <= generation <= MAX_GENERATION or
+                type(sequence) is not int or
+                not 1 <= sequence <= MAX_GENERATION):
+            return False
+        packet = _VoiceControlAck(json.dumps({
+            "version": 1, "type": "pc.session.result",
+            "request_id": request_id,
+            "payload": {
+                "accepted": accepted, "state": state,
+                "generation": generation, "sequence": sequence,
+            },
+        }, separators=(",", ":")))
+        return self._messages.put_latest(packet) is True
 
     def publish_gesture_mic_state(self, state: str) -> None:
         """Display-only owned mic status; no frame, audio or transcript."""

@@ -98,6 +98,51 @@ try
     manager.ObservePointer(300, 300, 3000);
     Check(manager.State == CapriPcControlState.Off, "cursor cannot arm after STOP");
 
+    // H36-C2: immutable, bounded wire event; never an Agent Desktop action.
+    string nonce = new string('a', 64);
+    string session = new string('1', 32);
+    string? packet = CapriPcSessionWire.Packet(
+        nonce, session, "start", 1, 1, true);
+    Check(packet != null, "valid PC lifecycle packet is constructed");
+    using (var parsed = System.Text.Json.JsonDocument.Parse(packet!))
+    {
+        var root = parsed.RootElement;
+        Check(root.GetProperty("type").GetString() == "pc.session",
+              "PC lifecycle message has dedicated packet type");
+        var payload = root.GetProperty("payload");
+        Check(payload.GetProperty("session_id").GetString() == session,
+              "session ID is fixed length and preserved");
+        Check(payload.GetProperty("nonce").GetString() == nonce,
+              "private launch nonce is passed only over local pipe");
+        Check(payload.GetProperty("sequence").GetInt64() == 1 &&
+              payload.GetProperty("generation").GetInt64() == 1,
+              "version and event sequence are both monotonic");
+        Check(payload.GetProperty("confirmed").GetBoolean(),
+              "explicit session confirmation is preserved");
+        Check(root.GetProperty("request_id").GetString()!.StartsWith("pc-"),
+              "bounded PC request namespace");
+    }
+    Check(CapriPcSessionWire.Packet(nonce, session,
+              "resume", 2, 2, false) == null,
+          "resume cannot be emitted without new UI approval");
+    Check(CapriPcSessionWire.Packet(nonce, session,
+              "heartbeat", 2, 3, true) == null,
+          "heartbeat never carries approval");
+    Check(CapriPcSessionWire.Packet(nonce, session,
+              "execute", 2, 3, false) == null,
+          "no PC action commands in lifecycle channel");
+    Check(CapriPcSessionWire.Packet(nonce, session,
+              "start", 1, 0, true) == null,
+          "replay-prone sequence is invalid");
+    Check(CapriPcSessionWire.Packet("INVALID", session,
+              "start", 1, 1, true) == null,
+          "untrusted nonce is rejected");
+    Check(CapriPcSessionWire.Packet(nonce, session,
+              "pause", 2, 2, false) is not null,
+          "pointer takeover pause packet available");
+    Check(CapriPcSessionWire.Packet(nonce, session,
+              "stop", 3, 3, false) is not null,
+          "owner STOP revocation packet available");
     string file = CapriPcControlPreferences.PathFor(dir);
     File.WriteAllText(file,
         "{\"Enabled\":true,\"ApprovalMode\":\"automatic\",\"PauseOnPointerMotion\":false}");
