@@ -3,7 +3,7 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Branch: `feature/h39-ne1f3-capri-emotional-voice`
 Base: `feature/h39-ne1f2-avatar-presence-dialogue`
-Status: implementation (Python + Windows Voice Settings) committed; offline CI tracked separately; owner audible acceptance pending.
+Status: implementation (Python + Windows Voice Settings) committed; targeted offline CI is tracked separately; owner audible acceptance pending.
 
 ## User decision / dependency
 
@@ -43,6 +43,11 @@ The ONNX Supertonic worker actually accepts **text, language, style preset, infe
   microphone, file access or memory permission.
 - The existing Supertonic synthesis speed row and separate Volume/Studio
   controls remain independent; NE1F.3 never changes the stored baseline.
+- Native editor now restricts baseline speed to **0.7–1.5**, matching the
+  actual Supertonic worker instead of its outdated 0.5–2.0 UI hint.
+- Negated/hypothetical mood text such as `aku nggak senang`, `belum berhasil`
+  and `misalnya aku sedih` are intentionally **neutral**, avoiding simplistic
+  false emotional speed-up or slow-down.
 
 ## Tests
 
