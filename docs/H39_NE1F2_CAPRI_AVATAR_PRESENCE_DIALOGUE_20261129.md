@@ -3,7 +3,7 @@
 Date: 2026-11-29 Asia/Jakarta
 Branch: `feature/h39-ne1f2-avatar-presence-dialogue`
 Base: `feature/h39-ne1f1-capri-social-turn-calibration`
-Status: native + Python integration committed; CI and owner Windows acceptance tracked separately.
+Status: **CI PASS Windows + Ubuntu + native .NET build**; owner runtime scene-to-chat acceptance pending.
 
 ## User-observed problem
 
@@ -34,6 +34,34 @@ Use the **existing WinForms AvatarForm renderer state**, without a screenshot, O
 - No user-typed query is copied into a model system prompt by this local reply. No model receives real screen/camera/file data. Existing Groq opt-in, filters, fallback and manual memory consent do not change.
 - If renderer snapshot is missing, disconnected, or cannot be matched to the chat request, Python falls back to the existing normal chat, rather than fabricating a location.
 - If a local avatar reply is followed by an unrelated Groq conversation, that local-only answer is **not backfilled into cloud history**. This can limit model continuity, but is deliberate to avoid uploading desktop information.
+
+## Automated checkpoint — 2026-11-29
+
+**GitHub Actions run SUCCESS:** https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46217938327
+Verified source commit `73f416dbda04f2568f692470c9bdd64915d799a3`:
+
+| Gate | Result |
+| --- | --- |
+| Windows Python scene/voice/privacy and existing dialogue regressions | **81/81 PASS** (26 new + 17 NE1F.1 + 26 six-tone + 12 Groq conversation QA) |
+| Ubuntu same Python checks | **81/81 PASS** |
+| Windows .NET 10 WinForms desktop | **Build succeeded, 0 errors** (one pre-existing nonfatal CS0649 warning) |
+| Groq HTTP calls / personal memory updates | **0 / 0** |
+| Actual owner desktop interaction with different physical avatar poses | **Not yet accepted** |
+
+Only the deterministic renderer-snapshot → managed pipe → Python local
+response contract was tested. This is not evidence that a human-facing
+pose is always synchronized exactly at TTS playback; the snapshot is taken
+when the user sends the chat. The feature is currently **typed-chat only**
+(voice/F9 follow-up integration would require separate controlled design).
+
+### Prompt scope clarification
+
+The new presence classifier deliberately leaves bare `apa?` and `di mana?`
+alone unless the conversation already contains a recent local avatar answer.
+This avoids hijacking a normal clarification or a question about other
+entities. The Groq local cloud-inflight marker is not set when Python
+answers a first-party avatar status question locally. For unrelated chat,
+the opted-in Groq/Qwen route remains unchanged.
 
 ## Tests and acceptance
 
