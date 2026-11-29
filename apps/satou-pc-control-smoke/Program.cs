@@ -98,6 +98,38 @@ try
     manager.ObservePointer(300, 300, 3000);
     Check(manager.State == CapriPcControlState.Off, "cursor cannot arm after STOP");
 
+    // C3B.1: local GUI configuration is NOT a takeover or action grant.
+    var local = new CapriPcControlManager();
+    local.Start(saved, true, true, true, false, 1000);
+    local.ObservePointer(100, 100, 1800);
+    local.ObservePointer(260, 260, 1820,
+                         trustedPcSettingsNavigation: true);
+    Check(local.State == CapriPcControlState.ArmedReadOnly &&
+          !local.PcInputEnabled,
+          "moving within trusted PC Settings does not pause or authorize PC input");
+    local.ObservePointer(310, 270, 1850,
+                         trustedPcSettingsNavigation: true);
+    Check(local.State == CapriPcControlState.ArmedReadOnly,
+          "multiple trusted Settings movements remain read-only");
+    local.RebaselinePointer(420, 420);
+    local.ObservePointer(421, 421, 1860);
+    Check(local.State == CapriPcControlState.ArmedReadOnly,
+          "modal close rebaseline prevents retroactive pointer pause");
+    local.ObservePointer(450, 421, 1870);
+    Check(local.State == CapriPcControlState.PausedTakeover &&
+          !local.PcInputEnabled,
+          "movement after consent or outside Settings still revokes PC session");
+    local.ObservePointer(900, 900, 1900,
+                         trustedPcSettingsNavigation: true);
+    Check(local.State == CapriPcControlState.PausedTakeover,
+          "trusted Settings navigation cannot auto-resume PAUSED");
+    local.RebaselinePointer(1000, 1000);
+    Check(local.State == CapriPcControlState.PausedTakeover,
+          "pointer rebaseline cannot change a paused session");
+    local.Stop();
+    Check(!local.HasSession, "trusted Settings path still obeys STOP");
+
+
     // H36-C2: immutable, bounded wire event; never an Agent Desktop action.
     string nonce = new string('a', 64);
     string session = new string('1', 32);

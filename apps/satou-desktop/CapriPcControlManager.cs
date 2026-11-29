@@ -58,7 +58,8 @@ internal sealed class CapriPcControlManager
     /// application, in which case pausing is safer than claiming physical
     /// device attribution. This gate never automatically resumes PC control.
     /// </summary>
-    internal void ObservePointer(int x, int y, long nowMs)
+    internal void ObservePointer(int x, int y, long nowMs,
+        bool trustedPcSettingsNavigation = false)
     {
         if (state != CapriPcControlState.ArmedReadOnly) return;
         if (!pointerBaselineValid)
@@ -69,11 +70,26 @@ internal sealed class CapriPcControlManager
         }
         long dx = (long)x - lastX, dy = (long)y - lastY;
         lastX = x; lastY = y;
-        if (nowMs >= ignorePointerBeforeMs && dx * dx + dy * dy >= 36)
+        // Physical navigation inside the *focused, local PC Control Settings*
+        // can be used to select an action. It is not a tool grant. Outside
+        // this restricted UI, ordinary takeover still PAUSES immediately.
+        if (!trustedPcSettingsNavigation &&
+            nowMs >= ignorePointerBeforeMs && dx * dx + dy * dy >= 36)
         {
             state = CapriPcControlState.PausedTakeover;
             generation++;
         }
+    }
+
+    internal void RebaselinePointer(int x, int y)
+    {
+        // Called after native consent popup closes. The consent mouse
+        // movement has been observed; all subsequent motion is checked.
+        if (state != CapriPcControlState.ArmedReadOnly) return;
+        lastX = x;
+        lastY = y;
+        pointerBaselineValid = true;
+        ignorePointerBeforeMs = 0;
     }
 
     internal string Resume(bool approvedByUser, bool gestureRunning,

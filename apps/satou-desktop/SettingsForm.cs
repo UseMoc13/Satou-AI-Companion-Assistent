@@ -127,6 +127,13 @@ internal sealed partial class SettingsForm : Form
     private readonly Func<bool, string>? resumePcSession;
     private readonly Func<string>? stopPcSession;
     private readonly Func<string>? requestPcFocus;
+    private readonly Func<string>? readPcActionStatus;
+    private Panel? pcControlPage;
+
+    internal bool IsTrustedPcControlNavigation(Point screenCursor) =>
+        !IsDisposed && Visible && ContainsFocus &&
+        pcControlPage is { IsDisposed: false, Visible: true } &&
+        Bounds.Contains(screenCursor);
     // G16 presentation-only links: reuse the existing Capri ChatPanel and
     // managed Python VoiceEngine; never open a second audio/camera source.
     private readonly Action? openUnifiedChat;
@@ -379,7 +386,8 @@ internal sealed partial class SettingsForm : Form
         Func<bool, string>? onPcStart = null,
         Func<bool, string>? onPcResume = null,
         Func<string>? onPcStop = null,
-        Func<string>? onPcFocus = null)
+        Func<string>? onPcFocus = null,
+        Func<string>? onPcActionStatus = null)
     {
         projectRoot = root;
         requestCloudRoute = onCloudRoute;
@@ -426,6 +434,7 @@ internal sealed partial class SettingsForm : Form
         resumePcSession = onPcResume;
         stopPcSession = onPcStop;
         requestPcFocus = onPcFocus;
+        readPcActionStatus = onPcActionStatus;
         openUnifiedChat = onUnifiedChat;
         openUnifiedHistory = onUnifiedHistory;
         toggleUnifiedMic = onUnifiedMic;
@@ -4843,6 +4852,7 @@ internal sealed partial class SettingsForm : Form
     private Panel BuildCapriPcControl()
     {
         var page = NewPage("Capri PC Control");
+        pcControlPage = page;
         var panel = Stack(page);
         var saved = CapriPcControlPreferences.Load(projectRoot);
 
@@ -4898,12 +4908,13 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(saveLabel);
         panel.Controls.Add(TextLine("PHYSICAL MOUSE TAKEOVER", 34, true));
         panel.Controls.Add(TextLine(
-            "Pergeseran kursor signifikan (minimal 6 px per polling) menghentikan " +
-            "sementara sesi PC. Ini deteksi displacement konservatif, bukan sensor HID " +
-            "yang dapat membuktikan sumber gerak. Sesi PC TIDAK pulih otomatis. " +
-            "Open Palm hanya digunakan oleh Gesture Control. Untuk PC, klik " +
-            "LANJUTKAN dan berikan izin baru.",
-            106));
+            "Di luar halaman PC Control yang sedang aktif, gerakan mouse " +
+            "minimal 6 px per polling membuat PC PAUSED. Saat kamu bernavigasi " +
+            "di halaman ini atau dialog izin lokal, gerakan mouse diizinkan " +
+            "hanya untuk memilih dan menyetujui aksi. Setelah izin dikirim, " +
+            "gerakan baru kembali memicu PAUSE. Tidak pulih otomatis; " +
+            "klik LANJUTKAN dan setujui sesi baru.",
+            112));
 
         var status = TextLine("PC OFF", 48, true);
         status.ForeColor = Accent;
@@ -4923,7 +4934,12 @@ internal sealed partial class SettingsForm : Form
             actions.Controls.Add(button);
             return button;
         }
-        void Refresh() => status.Text = readPcStatus?.Invoke() ?? "PC OFF";
+        Action? refreshActionStatus = null;
+        void Refresh()
+        {
+            status.Text = readPcStatus?.Invoke() ?? "PC OFF";
+            refreshActionStatus?.Invoke();
+        }
         Add("MULAI READ-ONLY", 171, () => {
             if (MessageBox.Show(this,
                 "Mulai sesi PC read-only? Ini tidak memberi izin klik, ketik, " +
@@ -4951,10 +4967,10 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(actions);
         panel.Controls.Add(TextLine("H36-C3B // AKSI MANUAL NOTEPAD", 38, true));
         panel.Controls.Add(TextLine(
-            "Hanya fokus satu Notepad yang sudah terbuka. Python memeriksa " +
-            "identitas jendela, kemudian menampilkan izin sekali pakai. " +
-            "Untuk pilot ini, gunakan Tab/Enter tanpa menggerakkan mouse " +
-            "setelah PC READ-ONLY aktif, agar tidak memicu PAUSE.",
+            "Hanya fokus satu Notepad yang sudah terbuka. Navigasi mouse " +
+            "di halaman PC Control saat aktif diizinkan untuk memilih aksi " +
+            "dan menyetujui popup. Gerakkan mouse ke luar Settings atau " +
+            "setelah aksi disetujui untuk menguji PAUSE yang aman.",
             94));
         var focusButton = new Button {
             Text = "PRATINJAU FOKUS NOTEPAD", Width = 270, Height = 36,
@@ -4962,17 +4978,27 @@ internal sealed partial class SettingsForm : Form
             Cursor = Cursors.Hand,
         };
         focusButton.FlatAppearance.BorderColor = Border;
+        var actionStatus = TextLine(
+            "Notepad: siap jika PC READ-ONLY dan Python tersinkron.", 62, true);
+        actionStatus.ForeColor = Accent;
+        refreshActionStatus = () => actionStatus.Text =
+            readPcActionStatus?.Invoke() ?? actionStatus.Text;
         focusButton.Click += (_, _) => {
-            saveLabel.Text = requestPcFocus?.Invoke() ??
+            string message = requestPcFocus?.Invoke() ??
                 "Aksi Notepad tidak tersedia.";
+            actionStatus.Text = message;
             Refresh();
         };
-        if (requestPcFocus != null) panel.Controls.Add(focusButton);
+        if (requestPcFocus != null)
+        {
+            panel.Controls.Add(focusButton);
+            panel.Controls.Add(actionStatus);
+        }
         panel.Controls.Add(TextLine(
-            "Gesture harus STOP sebelum mode PC boleh aktif. Untuk kembali ke Gesture, " +
-            "STOP PC dahulu, lalu gunakan dialog Mulai Gesture. F12 tetap STOP " +
-            "darurat untuk Gesture. Mode PC belum membuat event input Windows.",
-            80));
+            "Gesture harus STOP sebelum mode PC aktif. Untuk kembali ke Gesture, " +
+            "STOP PC dahulu, lalu gunakan Mulai Gesture. F12 khusus STOP Gesture. " +
+            "Mode PC tidak mengetik atau klik; fokus Notepad hanya dengan izin aksi baru.",
+            84));
         Refresh();
 
         var refreshTimer = new System.Windows.Forms.Timer { Interval = 300 };
@@ -4984,6 +5010,7 @@ internal sealed partial class SettingsForm : Form
             else refreshTimer.Stop();
         };
         page.Disposed += (_, _) => {
+            if (ReferenceEquals(pcControlPage, page)) pcControlPage = null;
             refreshTimer.Stop();
             refreshTimer.Dispose();
         };

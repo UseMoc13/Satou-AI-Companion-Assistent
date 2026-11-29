@@ -232,6 +232,8 @@ public sealed class AvatarForm : Form
     private string? pcActionRequestId;
     private long pcActionStartedAt;
     private string pcActionMessage = "";
+    private bool pcActionConsentDialogOpen;
+    private bool pcActionExecutionDispatched;
     private readonly bool agentDesktopToolsAvailable =
         Environment.GetEnvironmentVariable("SATOU_DESKTOP_AGENT_TOOLS_AVAILABLE") == "1";
     private readonly bool companionEnabled =
@@ -415,7 +417,15 @@ public sealed class AvatarForm : Form
             }
             var now = Environment.TickCount64;
             var cursor = Cursor.Position;
-            pcControl.ObservePointer(cursor.X, cursor.Y, now);
+            // Manual navigation INSIDE the focused Capri PC Control page
+            // is not a takeover. The guard still PAUSES for movement outside
+            // that page and immediately after approved action dispatch.
+            bool localNavigation = !pcActionExecutionDispatched &&
+                (pcActionConsentDialogOpen ||
+                 settingsPanel is { IsDisposed: false } panel &&
+                 panel.IsTrustedPcControlNavigation(cursor));
+            pcControl.ObservePointer(cursor.X, cursor.Y, now,
+                trustedPcSettingsNavigation: localNavigation);
             if (pcControl.State == CapriPcControlState.PausedTakeover)
             {
                 InvalidatePcAction("Notepad: sesi PAUSED; persetujuan dibatalkan.");
@@ -4462,7 +4472,8 @@ public sealed class AvatarForm : Form
                 onPcStart: StartPcSession,
                 onPcResume: ResumePcSession,
                 onPcStop: StopPcSession,
-                onPcFocus: RequestPcFocusNotepad
+                onPcFocus: RequestPcFocusNotepad,
+                onPcActionStatus: ReadPcActionStatus
             );
             // A topmost Settings HWND (owned by the dock) must not obscure
             // Capri's sprite after activation. Avoid Activate/BringToFront on
@@ -4601,31 +4612,61 @@ public sealed class AvatarForm : Form
             return;
         }
         pcPythonConfirmed = true;
+        if (local == "read_only" && pcActionRequestId == null)
+            pcActionMessage = "Notepad: siap · klik pratinjau untuk meminta izin baru.";
     }
 
     private void InvalidatePcAction(string message)
     {
         pcActionRequestId = null;
         pcActionWatchdog.Stop();
+        pcActionExecutionDispatched = false;
         pcActionMessage = message;
+    }
+
+    private string ReadPcActionStatus() =>
+        pcActionMessage.Length > 0
+            ? pcActionMessage
+            : pcControl.State switch {
+                CapriPcControlState.ArmedReadOnly when pcPythonConfirmed =>
+                    "Notepad: siap · klik pratinjau untuk meminta izin baru.",
+                CapriPcControlState.PausedTakeover =>
+                    "Notepad: PC PAUSED · klik LANJUTKAN dan setujui sesi.",
+                _ => "Notepad: PC READ-ONLY tersinkron diperlukan."
+            };
+
+    private string PcActionRefusal(string message)
+    {
+        pcActionMessage = message;
+        ShowSurfaceHint(message);
+        return message;
     }
 
     private string RequestPcFocusNotepad()
     {
-        // This button is a local manual action, NOT chat/model/voice routing.
+        // Only a local Settings button may propose an action. Reject with
+        // an in-page reason, not a hidden saveLabel above the scroll viewport.
+        if (pcControl.State == CapriPcControlState.PausedTakeover)
+            return PcActionRefusal(
+                "Notepad: PC PAUSED · klik LANJUTKAN, lalu pratinjau lagi.");
+        if (pcControl.State != CapriPcControlState.ArmedReadOnly ||
+            !pcPythonConfirmed || pcPendingAckId != null)
+            return PcActionRefusal(
+                "Notepad: mulai PC READ-ONLY dan tunggu Python tersinkron.");
+        if (gestureProcess.IsRunning)
+            return PcActionRefusal("Notepad: hentikan Gesture dahulu.");
+        if (pcActionRequestId != null)
+            return PcActionRefusal("Notepad: permintaan sebelumnya masih berjalan.");
         if (closing || managedPack != "capri-desktop" ||
             characterName != "Capri" || !assistantEnabled ||
-            !agentDesktopToolsAvailable || !pcPythonConfirmed ||
-            pcPendingAckId != null ||
-            pcControl.State != CapriPcControlState.ArmedReadOnly ||
-            gestureProcess.IsRunning || pcActionRequestId != null ||
-            pendingCharacterSwitch != null || pendingStudioRequest != null ||
-            !voiceReady || voicePhase != "idle")
-            return "Notepad: PC READ-ONLY tersinkron, Gesture OFF, dan voice idle diperlukan.";
+            !agentDesktopToolsAvailable || pendingCharacterSwitch != null ||
+            pendingStudioRequest != null || !voiceReady || voicePhase != "idle")
+            return PcActionRefusal(
+                "Notepad: selesaikan Voice/Chat/pergantian karakter dahulu.");
         string? packet = CapriPcActionWire.Prepare(
             pcPipeNonce, pcSessionId, pcControl.Generation, out string? id);
         if (id == null || packet == null || !WriteGuiPacket(packet, 512))
-            return "Notepad: IPC tidak tersedia; tidak ada aksi.";
+            return PcActionRefusal("Notepad: IPC tidak tersedia; tidak ada aksi.");
         pcActionRequestId = id;
         pcActionStartedAt = Environment.TickCount64;
         pcActionMessage = "Notepad: menunggu pratinjau Python.";
@@ -4646,14 +4687,28 @@ public sealed class AvatarForm : Form
         // No private window title, ID or file text in this dialog.
         IWin32Window owner = settingsPanel is { IsDisposed: false }
             ? settingsPanel : this;
-        var choice = MessageBox.Show(owner,
-            "Python menemukan tepat satu Notepad.\n\n" +
-            "Izinkan Capri memindahkan fokus jendela SEKALI?\n" +
-            "Tidak membuka aplikasi, mengetik, klik, atau membaca isi dokumen.\n\n" +
-            "Gunakan keyboard untuk menyetujui tanpa menggerakkan mouse; " +
-            "pergerakan mouse akan otomatis PAUSE.",
-            "Capri · Izin satu aksi Notepad", MessageBoxButtons.YesNo,
-            MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+        pcActionConsentDialogOpen = true;
+        DialogResult choice;
+        try
+        {
+            choice = MessageBox.Show(owner,
+                "Python menemukan tepat satu Notepad.\n\n" +
+                "Izinkan Capri memindahkan fokus jendela SEKALI?\n" +
+                "Tidak membuka aplikasi, mengetik, klik, atau membaca isi dokumen.\n\n" +
+                "Gerakan mouse di dialog izin lokal ini tidak membatalkan " +
+                "sesi. Di luar Settings, mouse takeover tetap aktif.",
+                "Capri · Izin satu aksi Notepad", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+        }
+        finally
+        {
+            pcActionConsentDialogOpen = false;
+            // Do not treat the movement toward the modal Yes/No button as
+            // subsequent pointer takeover after the dialog has closed.
+            // New movement following this baseline is immediately observed.
+            var pointer = Cursor.Position;
+            pcControl.RebaselinePointer(pointer.X, pointer.Y);
+        }
         if (pcActionRequestId != id) return; // STOP/PAUSE while dialog open
         bool accepted = choice == DialogResult.Yes &&
             pcControl.State == CapriPcControlState.ArmedReadOnly &&
@@ -4667,6 +4722,7 @@ public sealed class AvatarForm : Form
             return;
         }
         pcActionStartedAt = Environment.TickCount64;
+        pcActionExecutionDispatched = accepted;
         pcActionMessage = accepted
             ? "Notepad: izin dikirim, menunggu verifikasi."
             : "Notepad: izin ditolak.";
