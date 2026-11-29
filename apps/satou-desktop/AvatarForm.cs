@@ -4690,9 +4690,9 @@ public sealed class AvatarForm : Form
         try
         {
             choice = MessageBox.Show(owner,
-                "Python menemukan tepat satu Notepad.\\n\\n" +
-                "Izinkan Capri memindahkan fokus jendela SEKALI?\\n" +
-                "Tidak membuka aplikasi, mengetik, klik, atau membaca isi dokumen.\\n\\n" +
+                "Python menemukan tepat satu Notepad.\n\n" +
+                "Izinkan Capri memindahkan fokus jendela SEKALI?\n" +
+                "Tidak membuka aplikasi, mengetik, klik, atau membaca isi dokumen.\n\n" +
                 "Gerakan mouse di dialog izin lokal ini tidak membatalkan " +
                 "sesi. Di luar Settings, mouse takeover tetap aktif.",
                 "Capri · Izin satu aksi Notepad", MessageBoxButtons.YesNo,
