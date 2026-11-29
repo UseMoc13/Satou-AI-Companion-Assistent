@@ -51,3 +51,12 @@ This first runs the headless `dotnet run --project apps/satou-desktop-smoke/Sato
 ## Next roadmap
 
 After C4.2, avoid uncontrolled accumulation of visual polish. Prioritize **C5: voice playback latency and interruptibility**, with measurements and optional shorter narration while keeping full chat text. Follow with **C6: companion dialogue quality** and finally **C7: integration/privacy/recovery checks**. C3.4 per-record memory review can stay deferred until user needs it.
+
+
+## Owner Windows acceptance — 2026-11-29
+
+Owner supplied `Pasted text(20261129-131333).txt`: PowerShell `scripts/c4_2_dock_chat_layout_qa.ps1` completed successfully. Headless desktop smoke **1001 checks, zero failures**; the C4.1 preview/gesture and C3.3/companion regressions were **308 tests passed, one Windows symlink test skipped, zero failed**. Final marker: `[C4.2] Dock/chat overlay geometry and full regression QA PASS.` WinForms build completed with the pre-existing non-blocking CS0649 warning.
+
+The owner subsequently shared screenshots showing **a remaining real dock obstruction**: the Chat/All Chat/Mic toolbar appears over the visible dock when Capri sits on it. Thus C4.2 passed its previous scripted checks but is **not accepted as full dock-obstruction visual QA**. The owner also reported that an old answer bubble can revive on avatar hover, and requested a selectable auto-clear timeout. They **explicitly required Always on Top enabled to keep the avatar in front under all normal desktop states**, including bubble-only. Do not implement an earlier suggestion to push Capri behind its own dock.
+
+**Status:** C4.2 regression accepted; dock overlap and bubble lifecycle defects handed off to C4.3. Tests are not a substitute for live visual acceptance.
