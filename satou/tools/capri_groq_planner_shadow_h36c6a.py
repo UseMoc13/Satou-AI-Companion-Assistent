@@ -47,7 +47,7 @@ def permitted_suggestions(registry_ids: set[str],
     """Independent local registry check; PC result is navigation-only."""
     if type(registry_ids) is not set or type(agent_opt_in) is not bool:
         raise TypeError("Trusted local catalog and opt-in are required")
-    names = (SHADOW_IDS - {_PC_ONLY}) & registry_ids
+    names = set((SHADOW_IDS - {_PC_ONLY}) & registry_ids)
     if agent_opt_in:
         names.add(_PC_ONLY)
     return tuple(sorted(names))
