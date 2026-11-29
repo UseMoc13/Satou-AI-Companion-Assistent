@@ -22,15 +22,16 @@ _OLD_DAYS = 90
 _DB_FILES = frozenset(("capri_manual_context.db", "satou.db"))
 _REQUIRED = {
     "capri_manual_facts": frozenset(
-        ("kind", "subject", "updated_at", "created_at", "revision", "share_with_groq")
+        ("id", "kind", "subject", "updated_at", "created_at", "revision", "share_with_groq")
     ),
     "managed_memory": frozenset(
-        ("scope", "character", "category", "title", "content", "updated_at", "created_at")
+        ("id", "scope", "character", "category", "title", "content",
+         "updated_at", "created_at")
     ),
     "companion_facts": frozenset(
-        ("owner", "key", "value", "created_at", "updated_at")
+        ("id", "owner", "key", "value", "created_at", "updated_at")
     ),
-    "memories": frozenset(("content", "created_at")),
+    "memories": frozenset(("id", "content", "created_at")),
 }
 _SOURCE_GROUPS = (
     "capri_manual", "managed_shared", "managed_capri",
