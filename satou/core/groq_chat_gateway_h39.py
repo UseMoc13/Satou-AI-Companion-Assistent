@@ -265,12 +265,26 @@ def _local_fallback(ai, text: str) -> str:
     hint = fixed_device_grounding_hint(text) if active else ""
     if hint:
         public_persona += " " + hint
+    from satou.core.capri_technical_style_h39ne1f5 import (
+        technical_delivery, technical_response_flags, safe_technical_flags,
+    )
+    technical_hint, technical_kind, token_budget = technical_delivery(
+        ai.settings, text)
+    if technical_hint:
+        # Local Ollama ONLY, after strict 127.0.0.1 check. This never
+        # touches opt-in Groq messages, history or desktop/tool context.
+        public_persona += "\n" + technical_hint
     reply = ai.local.chat(
         _LOCAL_MODEL,
         [{"role": "system", "content": public_persona},
          {"role": "user", "content": text}],
-        num_ctx=2048, max_tokens=160, keep_alive="10m",
+        num_ctx=2048, max_tokens=token_budget, keep_alive="10m",
     )
+    if technical_hint and getattr(ai.settings, "profile", False) is True:
+        # Fixed allowlisted labels, never echo either text or model answer.
+        print("[H39-NE1F5] Capri local technical style=" + technical_kind
+              + "; qa=" + safe_technical_flags(
+                  technical_response_flags(text, reply)))
     if active and needs_device_grounding(text):
         current.qwen_grounding_reviews += 1
         current.last_qwen_grounding_flags = review_qwen_device_claims(
