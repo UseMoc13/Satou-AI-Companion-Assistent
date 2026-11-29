@@ -1,3 +1,11 @@
+## H36-A.2 / H36-B0 — Agent Desktop audit crash repair + rectangular right-hold menu (2026-11-29)
+
+**Owner Windows evidence:** H36 11/11 local tests, Agent Desktop v1.3.1 UIA granted. Tool Palette was updated, but selecting a new Agent Desktop tool crashed Capri at `MemoryStore.audit_tool(..., "proposed")` with `ValueError: Tool tidak dikenal`. H36-A.2 registers the two exact new tool IDs in the audit allowlist and makes GUI proposal/decision audit errors fail closed rather than kill VoiceEngine; simulated tests use a real SQLite MemoryStore. H36-B0 adds a new **default rectangular dark Persona/Cyberpunk/Normal category + hover submenu** style for the 480ms right-hold, with **Settings → Appearance → Menu Klik Kanan Tahan** toggle to restore legacy radial. Existing category actions and tool approvals are reused, no new PC action authority.
+
+**Automated QA:** [GitHub Actions 46281978726](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46281978726) **3/3 PASS** — Windows and Ubuntu **141/141 Python tests each**, Windows .NET 10 build, and **7/7 preference smoke** (default, rollback, legacy JSON migration). **Native owner Windows GUI and Agent Desktop one-shot acceptance PENDING; no merge/tag/release.** See [H36-A.2 / B0 documentation](H36_A2_AUDIT_CRASH_AND_CASCADE_MENU_20261129.md).
+
+---
+
 ## H36-A.1 — Capri Tool Palette startup catalog repair (2026-11-29)
 
 **Owner report:** H36 10/10 Windows local tests passed and Agent Desktop 1.3.1 UIA granted, but new entries did not appear in Capri GUI. The outer radial Assistant Tools menu only opens ChatPanel's nested Tool Palette. Audit found `VisualVoiceFeed.launch` still gave WinForms the legacy three-entry `SATOU_DESKTOP_TOOL_MENU`, independent of the new engine-side catalog. H36-A.1 wires the trusted Capri opt-in at CLI startup to the child catalog and adds a synthetic regression test, without broadening any tool permissions. **Owner native GUI acceptance pending.** See [H36-A.1 documentation](H36_AGENT_DESKTOP_CAPRI_READONLY_TOOLS_20261129.md).

@@ -45,3 +45,11 @@ Interaction:
 - `dotnet run --project apps/satou-hold-menu-smoke/Satou.HoldMenu.Smoke.csproj --configuration Release` tests preference default, radial rollback, legacy JSON migration and invalid fallback without opening GUI.
 - **Owner Windows real GUI acceptance remains pending.** Confirm right-hold menu positioning, submenu hover/click, short-click Quick Input, ESC, dynamic disabled items, Tool Palette preview/deny/approve and no crash. Do not merge/release until observed.
 - Existing synthetic QA checkpoint branches remain immutable by convention. Do not clean or reset owner untracked workspace or `.env`.
+
+## Automated QA evidence (2026-11-29)
+
+- [H36 GitHub Actions #46281978726](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46281978726): **3/3 jobs PASS**.
+- Windows Python: H36-focused **13/13**, C16 G2 16/16, G3 16/16, G4 30/30, G5 31/31, G5.1 27/27, H34B approval 5/5, GUI catalog 3/3: **141/141**.
+- Ubuntu Python: same **141/141**; all mock/local only.
+- Windows .NET 10 desktop build **PASS**, non-GUI preference smoke **7/7 PASS**.
+- This verifies compiled UI and offline logic, not visual layout, hover interaction or actual Agent Desktop CLI permission popup; keep user acceptance pending.
