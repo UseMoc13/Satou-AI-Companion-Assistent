@@ -17,7 +17,7 @@ C1 reduced many replies, but tests had not yet covered the way generic follow-up
 - For those references with an available previous Groq-only response, inject a **fixed public cue** telling Capri to anchor its answer to the **last actual assistant reply**. This uses the already-consented, role-separated Groq-only history; no local memory, tool output, device state, or private transcription is interpolated into system instructions.
 - If a short ambiguous reference has no previous approved Groq reply, return a single brief local clarification, without Groq/Ollama/internet calls. This prevents an entirely unrelated answer from stale model knowledge.
 - For ordinary definition requests, give a fixed 1–2 sentence no-list cue to all Groq personality variants A/B/C, under the 550-character prompt cap. C1's existing direct-answer length safeguards remain in place.
-- After a completed web search reply, local avatar answer, or local dock acknowledgment, invalidate prior Groq-only conversation history while **preserving Groq enabled/disabled choice**, character identity, privacy opt-in and usage counters. This avoids resuming an unrelated cloud conversation behind an unseen tool response. Public web results themselves remain separate and unshared.
+- After a completed web search reply (typed Chat or F8-confirmed F9 voice), local avatar answer, or local dock acknowledgment, invalidate prior Groq-only conversation history while **preserving Groq enabled/disabled choice**, character identity, privacy opt-in and usage counters. This avoids resuming an unrelated cloud conversation behind an unseen tool response. Public web results themselves remain separate and unshared.
 - `Hasilnya?` after a recent model reply uses its short extractive conclusion, while `Hasilnya?` after a public web reply is handled by the existing web context first.
 - Keep the already-present instruction to provide respectful criticism rather than automatically agree, and discourage routine follow-up questions. C2 tests this in all variants; it does not guarantee Groq's semantic compliance.
 
@@ -37,7 +37,7 @@ git switch --track origin/feature/h39-c2-companion-dialogue-focus
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\h39_c2_dialogue_qa.ps1
 ```
 
-Runs **11 C2 tests** plus prior **67 C1/B-family tests** and syntax checks; **78/78 PASS is the target, not a verified result**. Unit tests use fake Groq and fake web provider objects; no API credentials or real request is needed. Failed tests require traceback and fix before avatar.
+Runs **12 C2 tests** plus prior **67 C1/B-family tests** and syntax checks; **79/79 PASS is the target, not a verified result**. Unit tests use fake Groq and fake web provider objects; no API credentials or real request is needed. Failed tests require traceback and fix before avatar.
 
 ## Manual acceptance after green offline QA
 
