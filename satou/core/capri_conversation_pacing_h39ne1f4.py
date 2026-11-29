@@ -1,0 +1,144 @@
+"""H39-NE1F.4 — Capri's privacy-safe conversational length and ambiguity cues.
+
+This is NOT a classifier of the user's mental state. It emits only prewritten
+public prompt fragments and a fixed output-token budget. It does not read
+avatar state, personal profile, device info, files, or local memories, and
+does not modify the model reply or bypass provider/privacy approval.
+"""
+from __future__ import annotations
+
+import re
+
+_BARE_EVALUATION = re.compile(
+    r"^(?:(?:menurutku|menurut\s+(?:aku|saya)|kayaknya|sepertinya)\s+)?"
+    r"(?:(?:kita\s+)?(?:perlu|harus|sebaiknya)\s+)?"
+    r"evaluasi(?:\s+(?:dulu|sebentar|lagi|aja|saja))?[.!? ]*$",
+    re.I,
+)
+_DOCK_CONTEXT = re.compile(
+    r"^(?:(?:aku|saya|kamu|capri)\s+)?"
+    r"(?:(?:lagi|sedang)\s+)?"
+    r"(?:duduk|rebahan|nangkring|bertengger)\s+"
+    r"(?:santai\s+)?di\s+(?:atas\s+)?dock(?:\s+(?:desktop|aplikasi))?"
+    r"[.!? ]*$",
+    re.I,
+)
+_SUGGESTION = re.compile(
+    r"^(?:(?:kamu|capri)\s+)?"
+    r"(?:ada\s+saran|punya\s+saran|ada\s+ide|punya\s+ide"
+    r"|saran\s+dong|ide\s+dong)(?:\s+(?:nih|nggak|gak|ga))?[!?. ]*$",
+    re.I,
+)
+_BORE = re.compile(r"\b(?:bosan|bosen|gabut|jenuh)\b", re.I)
+_CELEBRATE = re.compile(
+    r"^(?:hore|yeay|yay|akhirnya|asik|yes)[!,. ]+"
+    r"(?:akhirnya\s+)?(?:aku\s+)?(?:berhasil|selesai|beres|bisa)"
+    r"(?:\s+(?:juga|nih|dong))?[!,. ]*$",
+    re.I,
+)
+_COMFORT = re.compile(
+    r"^(?:(?:aku|saya)\s+)?(?:lagi|sedang|merasa)?\s*"
+    r"(?:sedih|capek|lelah|kecewa|cemas)(?:\s+(?:hari\s+ini|banget|nih))?"
+    r"[.!? ]*$",
+    re.I,
+)
+_TECHNICAL = re.compile(
+    r"\b(?:kode|python|database|server|error|bug|program|skrip|"
+    r"evaluasi\s+(?:sistem|aplikasi|kode|proyek|project|hasil)|"
+    r"analisis|penelitian|privasi|keamanan|kontrak|"
+    r"file|folder|password|token|rahasia|api)\b", re.I,
+)
+
+# All values below are CONSTANT, PUBLIC, and do not interpolate user text.
+_HINTS = {
+    "evaluate_target": (
+        "Objek evaluasi belum jelas. Jangan analisis topik sebelumnya "
+        "atau buat daftar. Tanyakan apa yang ingin dievaluasi dalam satu kalimat."
+    ),
+    "dock_ambiguous": (
+        "Kata 'dock' mungkin dock aplikasi desktop, bukan dermaga. "
+        "Jangan karang laut, cuaca, akses desktop atau posisi avatar. "
+        "Balas singkat; bila perlu tanyakan dock yang mana."
+    ),
+    "suggest_after_boredom": (
+        "Pengguna meminta saran setelah menyatakan bosan. "
+        "Berikan SATU kegiatan konkret yang bisa langsung dicoba, "
+        "bukan daftar atau menu topik. Cukup 1-2 kalimat."
+    ),
+    "celebration": (
+        "Balas kabar gembira dengan 1-2 kalimat hangat, "
+        "tanpa menu kegiatan, daftar, atau tanya berulang."
+    ),
+    "boredom": (
+        "Pengguna bosan: satu ajakan ringan atau ide kecil saja. "
+        "Balas 1-2 kalimat, bukan daftar atau wawancara."
+    ),
+    "comfort": (
+        "Balas dengan empati singkat; jangan mengarang sebab kesedihan. "
+        "Jangan paksa curhat, daftar solusi, atau bercanda soal kondisi rentan."
+    ),
+    "casual": (
+        "Untuk obrolan santai, jawab 1-2 kalimat natural, "
+        "tanpa daftar panjang dan tanpa pertanyaan rutin."
+    ),
+}
+
+# 192 is a soft provider generation budget; does not override safety policy.
+_SOCIAL_BUDGET = 192
+_NORMAL_BUDGET = 256
+
+
+def conversation_mode(text: str, *, previous_user: str = "") -> str:
+    """Return a fixed mode only for short, standalone conversational turns.
+
+    previous_user must originate from the SAME independently consented cloud
+    chat session, never local Satou history or manually saved user memories.
+    It is read for a boolean category only and is not echoed into prompts.
+    """
+    if type(text) is not str or not 1 <= len(text) <= 150:
+        return ""
+    t = text.strip()
+    if (not t or "\n" in t or "\r" in t
+            or t.startswith(("/", "!", ">", '"', "'", chr(96), "{", "["))):
+        return ""
+    if _BARE_EVALUATION.fullmatch(t):
+        return "evaluate_target"
+    if _DOCK_CONTEXT.fullmatch(t):
+        return "dock_ambiguous"
+    if _SUGGESTION.fullmatch(t):
+        if (type(previous_user) is str
+                and len(previous_user) <= 450
+                and _BORE.search(previous_user)):
+            return "suggest_after_boredom"
+        return ""
+    if _TECHNICAL.search(t):
+        return ""
+    if _COMFORT.fullmatch(t):
+        return "comfort"
+    if _CELEBRATE.fullmatch(t):
+        return "celebration"
+    if _BORE.search(t) and len(t) <= 75 and "?" not in t:
+        return "boredom"
+    from satou.core.social_turn_policy_h39 import social_turn_type
+    if social_turn_type(t, character_id="capri") in (
+            "greeting", "idle_chat", "presence_check", "shared_news"):
+        return "casual"
+    return ""
+
+
+def public_conversation_hint(text: str, *, previous_user: str = "") -> str:
+    """Never returns raw user input or derived private facts."""
+    return _HINTS.get(conversation_mode(text, previous_user=previous_user), "")
+
+
+def cloud_completion_budget(text: str, *, previous_user: str = "",
+                            character_id: str = "capri") -> int:
+    """Only Capri's short social turns have an optional smaller budget."""
+    if character_id != "capri":
+        return _NORMAL_BUDGET
+    mode = conversation_mode(text, previous_user=previous_user)
+    # Do not tighten completion budget for distress/support: avoid reducing
+    # potentially essential empathetic context or crisis signposting.
+    if mode == "comfort":
+        return _NORMAL_BUDGET
+    return _SOCIAL_BUDGET if mode else _NORMAL_BUDGET
