@@ -74,7 +74,7 @@ def locally_grounded_model_reply(text: str, *, character_id: str,
 
 
 def public_chat_persona(character_id: str, *, latest_text: str = "",
-                        previous_assistant: str = "",
+                        previous_assistant: str = "", previous_user: str = "",
                         dialogue_tone: str = "normal") -> str:
     """Only fixed public instructions. Never concatenate private user text."""
     if character_id not in ("satou", "capri"):
@@ -97,6 +97,26 @@ def public_chat_persona(character_id: str, *, latest_text: str = "",
         previous_assistant=previous_assistant,
     )
     result = base + (" " + hint if hint else "")
+    if character_id == "capri":
+        from satou.core.capri_conversation_pacing_h39ne1f4 import (
+            public_conversation_hint, conversation_mode,
+        )
+        pacing = public_conversation_hint(
+            latest_text, previous_user=previous_user)
+        if pacing:
+            candidate = result + " " + pacing
+            if len(candidate) <= 550:
+                result = candidate
+            elif conversation_mode(latest_text, previous_user=previous_user) in (
+                    "evaluate_target", "dock_ambiguous",
+                    "suggest_after_boredom", "comfort", "celebration"):
+                # High-priority ambiguity guidance replaces a conflicting
+                # generic opinion hint, never exceeds the fixed privacy cap.
+                alternate = base + " " + pacing
+                if len(alternate) <= 550:
+                    result = alternate
+            # For greeting/boredom, the prior specific social instructions
+            # already demand 1-2 sentences; don't drop them to save space.
     if len(result) > 550:
         raise ValueError("Public persona exceeds bounded Groq system prompt")
     return result
