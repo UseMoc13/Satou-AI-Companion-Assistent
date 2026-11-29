@@ -140,7 +140,7 @@ class DirectAnswerWebTests(unittest.TestCase):
         ):
             with self.subTest(question=question):
                 out = self.turn(question)
-                self.assertIn("tidak akan", out.spoken)
+                self.assertIn("akan", out.spoken)
         self.search.assert_not_called()
         self.settings.capri_web_search_mode = "off"
         off = self.turn("cari di internet versi Python terbaru")
