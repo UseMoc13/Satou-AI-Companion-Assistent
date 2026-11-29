@@ -40,7 +40,7 @@ def compact_companion_reply(user_text: str, answer: str, *, character_id: str = 
     """Return an existing complete short extract, or original on uncertainty.
 
     Never rewrite numeric claims. For ordinary explanations, use at most the
-    first 2-3 complete sentences. Never cut explicit detailed/code requests.
+    first 1-2 complete sentences. Never cut explicit detailed/code requests.
     """
     if (character_id != "capri" or type(user_text) is not str
             or type(answer) is not str or not answer.strip()
@@ -83,7 +83,7 @@ def compact_companion_reply(user_text: str, answer: str, *, character_id: str = 
         if len(candidate) > max_chars:
             break
         chosen.append(clean)
-        if len(chosen) >= (2 if max_chars <= 210 else 3):
+        if len(chosen) >= 2:
             break
     selected = " ".join(chosen).strip()
     if selected and len(selected) >= 40 and selected[-1] in ".!?":
