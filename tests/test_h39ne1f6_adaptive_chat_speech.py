@@ -134,7 +134,7 @@ class CapriChatSpeechTests(unittest.TestCase):
             '"SATOU_CAPRI_CHAT_SPEECH_MODE" => value is "full" or '
             '"smart_summary" or "chat_only"', safe_src,
         )
-        self.assertIn('new[] {"full", "smart_summary", "chat_only"}', ui_src)
+        self.assertIn('new[] {"full", "smart_summary", "chat_only", "guided"}', ui_src)
         self.assertIn('"SATOU_CAPRI_TECHNICAL_DEPTH", "auto"', settings_src)
         self.assertIn('["SATOU_CAPRI_TECHNICAL_DEPTH"] = "auto"', safe_src)
         self.assertIn(
