@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "feature/h36-agent-desktop-*"
+      - "feature/h36-b1-*"
   pull_request:
     paths:
       - "satou/tools/agent_desktop_readonly_h36.py"
@@ -12,6 +13,7 @@ on:
       - "satou/memory/store.py"
       - "satou/settings.py"
       - "apps/satou-desktop/**"
+      - "apps/satou-pc-control-smoke/**"
       - "apps/satou-hold-menu-smoke/**"
       - "tests/test_h36_agent_desktop_capri_tools.py"
       - ".github/workflows/h36-agent-desktop.yml"
@@ -67,3 +69,5 @@ jobs:
       - run: dotnet build apps/satou-desktop/Satou.Desktop.csproj
       - name: Right-hold layout preferences (headless synthetic)
         run: dotnet run --project apps/satou-hold-menu-smoke/Satou.HoldMenu.Smoke.csproj --configuration Release
+      - name: H36-B1 PC mode and physical takeover policy (headless)
+        run: dotnet run --project apps/satou-pc-control-smoke/Satou.PcControl.Smoke.csproj --configuration Release

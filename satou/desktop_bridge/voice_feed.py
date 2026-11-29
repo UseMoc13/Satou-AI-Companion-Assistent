@@ -351,6 +351,13 @@ class VisualVoiceFeed:
             capri_speech_mode if capri_speech_mode in {
                 "full", "smart_summary", "chat_only", "guided"} else "full")
 
+        # Visual capability hint only. This is NOT a desktop tool grant:
+        # Python's registry and one-shot approval remain authoritative.
+        env["SATOU_DESKTOP_AGENT_TOOLS_AVAILABLE"] = (
+            "1" if (character_id == "capri"
+                    and assistant_enabled is True
+                    and capri_agent_desktop_tools_enabled is True) else "0"
+        )
         env["SATOU_DESKTOP_TOOL_MENU"] = _avatar_tool_catalog(
             root,
             character_id=character_id,

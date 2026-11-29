@@ -211,6 +211,12 @@ public sealed class AvatarForm : Form
     private BehaviorPreferences behaviorPreferences = BehaviorPreferences.Default;
     private CapriGesturePreferences gesturePreferences = CapriGesturePreferences.Default;
     private readonly CapriGestureProcess gestureProcess = new();
+    // H36-B1: READ-ONLY session owner in the avatar process, OFF at startup.
+    // Display/coordination only; never an Agent Desktop action permission.
+    private readonly CapriPcControlManager pcControl = new();
+    private readonly System.Windows.Forms.Timer pcPointerPoll = new() { Interval = 100 };
+    private readonly bool agentDesktopToolsAvailable =
+        Environment.GetEnvironmentVariable("SATOU_DESKTOP_AGENT_TOOLS_AVAILABLE") == "1";
     private readonly bool companionEnabled =
         (Environment.GetEnvironmentVariable("SATOU_COMPANION_ENABLED") ?? "true")
         .ToLowerInvariant() is "true" or "1" or "yes" or "on";
@@ -352,6 +358,19 @@ public sealed class AvatarForm : Form
 
     public AvatarForm()
     {
+        // H36-B1 conservative physical-pointer handoff. No mouse/keyboard
+        // injection here; any significant displacement pauses PC mode.
+        pcPointerPoll.Tick += (_, _) => {
+            if (pcControl.State != CapriPcControlState.ArmedReadOnly)
+            {
+                pcPointerPoll.Stop();
+                return;
+            }
+            var cursor = Cursor.Position;
+            pcControl.ObservePointer(cursor.X, cursor.Y, Environment.TickCount64);
+            if (pcControl.State != CapriPcControlState.ArmedReadOnly)
+                pcPointerPoll.Stop();
+        };
         // G23.3i: only CapriGestureProcess' managed Process handle is
         // authoritative for this session lifecycle, never child stdout.
         gestureProcess.TrustedSessionStarted += (id, allowed, pose) =>
@@ -573,6 +592,7 @@ public sealed class AvatarForm : Form
             Program.LogDesktopLifecycle("avatar_form_closing_" +
                 args.CloseReason.ToString());
             gestureProcess.RequestShutdown();
+            StopPcSession();
             dock?.AllowClose();
             StopScene(true);
             SaveVisualPreferences();
@@ -583,6 +603,8 @@ public sealed class AvatarForm : Form
             characterSwitchWatchdog.Dispose();
             rightHold.Stop();
             rightHold.Dispose();
+            pcPointerPoll.Stop();
+            pcPointerPoll.Dispose();
             radialMenu?.Cancel();
             categoryMenu?.Close();
             // A native ToolStrip menu may still be closing through
@@ -4224,6 +4246,8 @@ public sealed class AvatarForm : Form
     private string StartGestureWithMicConsent(
         string? root, CapriGesturePreferences preferences, string confirmedToken)
     {
+        if (pcControl.HasSession)
+            return "PC Control masih aktif/PAUSED. Tekan STOP PC di Settings sebelum Start Gesture.";
         // G23.3n: the one human-clicked Start dialog explicitly displays
         // camera, desktop control AND optional per-session Mic access.
         // "MULAI + MIC" is the positive permission for this session only.
@@ -4367,7 +4391,11 @@ public sealed class AvatarForm : Form
                     ? RequestGroqToggle : null,
                 onCloudActive: () => groqModeActive,
                 onCorrection: managedPack == null ? null : RequestCorrection,
-                onCapriMemory: managedPack == "capri-desktop" ? RequestCapriMemory : null
+                onCapriMemory: managedPack == "capri-desktop" ? RequestCapriMemory : null,
+                onPcStatus: PcStatus,
+                onPcStart: StartPcSession,
+                onPcResume: ResumePcSession,
+                onPcStop: StopPcSession
             );
             // A topmost Settings HWND (owned by the dock) must not obscure
             // Capri's sprite after activation. Avoid Activate/BringToFront on
@@ -4381,6 +4409,50 @@ public sealed class AvatarForm : Form
         // Settings retains keyboard focus; only the avatar's HWND z-order
         // is repaired (SWP_NOACTIVATE) after opening the window.
         EnsureTopmost(force: true);
+    }
+
+    // H36-B1: These are local UI controls only. The Python owner remains
+    // authoritative for every Agent Desktop observation and approval.
+    private string PcStatus() =>
+        (agentDesktopToolsAvailable ? "Agent Desktop tersedia · " :
+         "Agent Desktop tidak diizinkan oleh konfigurasi · ") + pcControl.Status;
+
+    private string StartPcSession(bool consent)
+    {
+        var pref = CapriPcControlPreferences.Load(FindProjectRoot());
+        var result = pcControl.Start(
+            pref, approvedByUser: consent,
+            capriActive: packId == "capri-desktop" && characterName == "Capri" && !closing,
+            agentDesktopOptIn: agentDesktopToolsAvailable && assistantEnabled,
+            gestureRunning: gestureProcess.IsRunning,
+            nowMs: Environment.TickCount64);
+        if (pcControl.State == CapriPcControlState.ArmedReadOnly)
+            pcPointerPoll.Start();
+        return result;
+    }
+
+    private string ResumePcSession(bool consent)
+    {
+        if (!CapriPcControlPreferences.Load(FindProjectRoot()).Enabled ||
+            packId != "capri-desktop" || characterName != "Capri" ||
+            !agentDesktopToolsAvailable || !assistantEnabled || closing)
+        {
+            StopPcSession();
+            return "PC OFF · Opsi PC tidak diizinkan.";
+        }
+        var result = pcControl.Resume(consent, gestureProcess.IsRunning,
+            buttonsReleased: Control.MouseButtons == MouseButtons.None,
+            nowMs: Environment.TickCount64);
+        if (pcControl.State == CapriPcControlState.ArmedReadOnly)
+            pcPointerPoll.Start();
+        return result;
+    }
+
+    private string StopPcSession()
+    {
+        pcPointerPoll.Stop();
+        pcControl.Stop();
+        return pcControl.Status;
     }
 
     private string RequestCharacterSwitch(string target)
@@ -4415,7 +4487,10 @@ public sealed class AvatarForm : Form
             try
             {
                 if (nextName != "Capri")
+                {
                     gestureProcess.RequestShutdown();
+                    StopPcSession();
+                }
                 CancelHoldRest();
                 CancelDockHide();
                 StopScene(true);
@@ -4784,7 +4859,10 @@ public sealed class AvatarForm : Form
     {
         if (managedPack != null && id != managedPack) return false;
         if (packId == "capri-desktop" && id != "capri-desktop")
+        {
             gestureProcess.RequestShutdown();
+            StopPcSession();
+        }
         StopScene(true);
         CancelDockHide();
         var root = FindProjectRoot();

@@ -1,3 +1,19 @@
+## H36-B1 — Owner Windows GUI acceptance (partial; 2026-11-29)
+
+**Direct owner evidence on `feature/h36-b1-pc-control-mode-manager`:** local headless PC smoke **34/34 PASS**; Capri launched successfully to F9-ready, with no new crash in the supplied console. Three sequential screenshots demonstrate **(1)** Gesture active + attempted MULAI READ-ONLY/LANJUTKAN → explicit denial `PC ditolak · Gesture atau sesi PC lain masih aktif`, **PC OFF**; **(2)** Gesture not running + approved PC start → **PC READ-ONLY**; **(3)** physical mouse motion → **PC PAUSED**. This validates the local PC mode/Gesture start interlock and conservative pointer takeover path in a live Windows UI.
+
+**Not yet evidenced:** DENY at resume popup, approved LANJUTKAN after PAUSED, STOP PC to OFF, Gesture restart after STOP, and restart reverting runtime to OFF. Additionally PC manager is currently a **WinForms local state** and does NOT block or authorize the independent Python H36-A read-only tools; future active PC executor must enforce cross-process lease, G7 lock, target identity and per-action permission. **Do not mark entire H36-B1 accepted or merge PR #74 yet.** [Milestone QA record](H36_B1_PC_CONTROL_MODE_MANAGER_20261129.md).
+
+---
+
+## H36-B1 — Capri PC Control Manager + physical pointer handoff (2026-11-29)
+
+**New feature branch:** `feature/h36-b1-pc-control-mode-manager`, based on owner-accepted H36-A read-only. Added **Settings → ASSISTANT TOOLS → PC Control** (Capri-only) with default-OFF local preferences, `ask_first`/`manual`, explicit per-session Yes/No approval, state `OFF / ARMED READ-ONLY / PAUSED`, STOP and resume requiring new approval. A local 100ms cursor displacement check (>=6px after 700ms click-settle) pauses the PC read-only state on likely physical handoff; it does **not** prove physical-device provenance and cannot auto resume on `open_palm`. Gesture's existing physical takeover/open-palm re-arm is retained. PC start/resume refuses while Gesture runs, Gesture Start refuses while PC session is active or paused; STOP required to switch. Character/pack/exit cleanup. **No Agent Desktop mutation, autonomous action, new Python tool grant, cloud content or .env change.**
+
+**Automated CI:** [H36 GitHub Actions #46284394821](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46284394821) **3/3 PASS** — WinForms .NET 10 build, headless PC state/preferences smoke **34/34**, hold-menu smoke **7/7**, Windows and Ubuntu Python focused + C16 regression **144/144 each**. **Owner Windows live Settings page, pointer takeover, per-button behavior and gesture coexistence acceptance pending.** PR #74 remains Draft. [Detailed milestone and QA steps](H36_B1_PC_CONTROL_MODE_MANAGER_20261129.md).
+
+---
+
 ## H36-A Read-Only Agent Desktop — Owner Windows acceptance (2026-11-29)
 
 **OWNER ACCEPTED for two read-only tools:** On branch `feature/h36-agent-desktop-capri-readonly-tools`, the owner pulled H36-A.3 (`d2beeaa2`), ran **16/16 H36 focused tests PASS**, started Capri successfully, and received `agent_desktop_status` with `ready: true` and `agent_desktop_notepad_summary` with `ok: true, element_count: 75`. The owner confirmed previous `command_failed` occurred when Notepad had not been opened. No tool crash or desktop IPC disconnect appeared in the current run. Previous [H36 CI 46283387142](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46283387142): Windows/Ubuntu **144/144 Python tests per OS** plus WinForms build. **Acceptance limited to the two read-only tools.** Rectangular menu repeated-interaction QA, actual-denial negative case, and all PC action/gesture-handoff milestones remain unaccepted. [Owner acceptance record](H36_A_READONLY_OWNER_ACCEPTANCE_20261129.md).

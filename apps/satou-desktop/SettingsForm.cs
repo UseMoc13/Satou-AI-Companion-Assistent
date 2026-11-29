@@ -121,6 +121,11 @@ internal sealed partial class SettingsForm : Form
     private readonly Func<string>? gestureInputDiagnostic;
     private readonly Func<string>? diagnoseGestureStartup;
     private readonly Func<string>? diagnoseG15Parity;
+    // H36-B1 local owner-managed PC read-only state. No tool action grants.
+    private readonly Func<string>? readPcStatus;
+    private readonly Func<bool, string>? startPcSession;
+    private readonly Func<bool, string>? resumePcSession;
+    private readonly Func<string>? stopPcSession;
     // G16 presentation-only links: reuse the existing Capri ChatPanel and
     // managed Python VoiceEngine; never open a second audio/camera source.
     private readonly Action? openUnifiedChat;
@@ -368,7 +373,11 @@ internal sealed partial class SettingsForm : Form
                         Func<string, bool>? onCloudRoute = null,
                         Func<bool>? onCloudActive = null,
                         Func<Dictionary<string, object>, string?>? onCorrection = null,
-        Func<Dictionary<string, object>, string?>? onCapriMemory = null)
+        Func<Dictionary<string, object>, string?>? onCapriMemory = null,
+        Func<string>? onPcStatus = null,
+        Func<bool, string>? onPcStart = null,
+        Func<bool, string>? onPcResume = null,
+        Func<string>? onPcStop = null)
     {
         projectRoot = root;
         requestCloudRoute = onCloudRoute;
@@ -410,6 +419,10 @@ internal sealed partial class SettingsForm : Form
         gestureInputDiagnostic = onGestureInputDiagnostic;
         diagnoseGestureStartup = onDiagnoseGestureStartup;
         diagnoseG15Parity = onDiagnoseG15Parity;
+        readPcStatus = onPcStatus;
+        startPcSession = onPcStart;
+        resumePcSession = onPcResume;
+        stopPcSession = onPcStop;
         openUnifiedChat = onUnifiedChat;
         openUnifiedHistory = onUnifiedHistory;
         toggleUnifiedMic = onUnifiedMic;
@@ -566,6 +579,9 @@ internal sealed partial class SettingsForm : Form
                 AddPage(BuildCapriGesture());
             if (readGesture != null && saveGesture != null)
                 AddPage(BuildCapriGestureMapping());
+            if (readPcStatus != null && startPcSession != null &&
+                resumePcSession != null && stopPcSession != null)
+                AddPage(BuildCapriPcControl());
             AddPage(BuildPoseCalibration());
             AddPage(BuildBehavior());
             AddPage(BuildRandomEvents());
@@ -4816,6 +4832,140 @@ internal sealed partial class SettingsForm : Form
                         MessageBoxButtons.OK,
                         saved ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         return saved;
+    }
+
+    // H36-B1: PC mode is explicitly a local READ-ONLY session indicator.
+    // Settings cannot grant clicks/typing, and neither a saved preference nor
+    // the gesture Open Palm may resume Agent Desktop without fresh consent.
+    private Panel BuildCapriPcControl()
+    {
+        var page = NewPage("Capri PC Control");
+        var panel = Stack(page);
+        var saved = CapriPcControlPreferences.Load(projectRoot);
+
+        panel.Controls.Add(TextLine("CAPRI // PC CONTROL MANAGER", 36, true));
+        panel.Controls.Add(TextLine(
+            "Agent Desktop sudah tersedia untuk tool baca-saja yang punya popup izin sendiri. " +
+            "Mode PC di halaman ini hanya mengatur sesi dan handoff, BUKAN izin klik, " +
+            "ketik, clipboard, screenshot atau instruksi otomatis. OFF saat startup.",
+            95));
+
+        var enabled = new CheckBox {
+            Text = "Izinkan sesi PC read-only manual (default OFF)",
+            Checked = saved.Enabled,
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground
+        };
+        var modeChoice = MakeChoice(
+            new[] { "Ask First · selalu minta izin", "Manual · tindakan eksplisit saja" },
+            saved.ApprovalMode == "manual" ? 1 : 0);
+        var saveLabel = TextLine("Preferensi tersimpan secara lokal. Sesi tetap OFF.", 46);
+        saveLabel.ForeColor = Muted;
+
+        void Persist(CapriPcControlPreferences next)
+        {
+            if (!CapriPcControlPreferences.Save(projectRoot, next))
+            {
+                saveLabel.Text = "Gagal menyimpan preferensi PC. Perubahan dibatalkan.";
+                enabled.CheckedChanged -= ToggleEnabled;
+                enabled.Checked = saved.Enabled;
+                enabled.CheckedChanged += ToggleEnabled;
+                modeChoice.SelectedIndexChanged -= ToggleMode;
+                modeChoice.SelectedIndex = saved.ApprovalMode == "manual" ? 1 : 0;
+                modeChoice.SelectedIndexChanged += ToggleMode;
+                return;
+            }
+            saved = next;
+            if (!saved.Enabled) stopPcSession?.Invoke();
+            saveLabel.Text = "Tersimpan lokal; tidak memberikan izin PC otomatis.";
+        }
+        void ToggleEnabled(object? _, EventArgs __) =>
+            Persist(saved with { Enabled = enabled.Checked });
+        void ToggleMode(object? _, EventArgs __) =>
+            Persist(saved with { ApprovalMode = modeChoice.SelectedIndex == 1
+                ? "manual" : "ask_first" });
+
+        enabled.CheckedChanged += ToggleEnabled;
+        modeChoice.SelectedIndexChanged += ToggleMode;
+        panel.Controls.Add(SettingRow("PC Control (opt-in)",
+            "Pengaturan ini hanya memungkinkan sesi manual. Belum ada aksi Agent Desktop baru.",
+            enabled, 92));
+        panel.Controls.Add(SettingRow("Mode persetujuan",
+            "Keduanya tetap memerlukan konfirmasi setiap tool. Automatic tidak tersedia.",
+            modeChoice, 90));
+        panel.Controls.Add(saveLabel);
+        panel.Controls.Add(TextLine("PHYSICAL MOUSE TAKEOVER", 34, true));
+        panel.Controls.Add(TextLine(
+            "Pergeseran kursor signifikan (minimal 6 px per polling) menghentikan " +
+            "sementara sesi PC. Ini deteksi displacement konservatif, bukan sensor HID " +
+            "yang dapat membuktikan sumber gerak. Sesi PC TIDAK pulih otomatis. " +
+            "Open Palm hanya digunakan oleh Gesture Control. Untuk PC, klik " +
+            "LANJUTKAN dan berikan izin baru.",
+            106));
+
+        var status = TextLine("PC OFF", 48, true);
+        status.ForeColor = Accent;
+        panel.Controls.Add(status);
+        var actions = new FlowLayoutPanel {
+            Width = 560, Height = 46, WrapContents = false, BackColor = Background,
+        };
+        Button Add(string text, int width, Action handler)
+        {
+            var button = new Button {
+                Text = text, Width = width, Height = 34,
+                FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground,
+                Cursor = Cursors.Hand, Margin = new Padding(0, 0, 6, 0)
+            };
+            button.FlatAppearance.BorderColor = Border;
+            button.Click += (_, _) => handler();
+            actions.Controls.Add(button);
+            return button;
+        }
+        void Refresh() => status.Text = readPcStatus?.Invoke() ?? "PC OFF";
+        Add("MULAI READ-ONLY", 171, () => {
+            if (MessageBox.Show(this,
+                "Mulai sesi PC read-only? Ini tidak memberi izin klik, ketik, " +
+                "atau pengendalian aplikasi. Setiap tool masih meminta izin sendiri.",
+                "Capri · Persetujuan PC", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+            saveLabel.Text = startPcSession?.Invoke(true) ?? "PC tidak tersedia.";
+            Refresh();
+        });
+        Add("LANJUTKAN", 146, () => {
+            if (MessageBox.Show(this,
+                "Lanjutkan sesi PC setelah mouse takeover? Tidak ada aksi klik/ketik " +
+                "otomatis yang diizinkan.",
+                "Capri · Re-arm PC", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+            saveLabel.Text = resumePcSession?.Invoke(true) ?? "PC tidak tersedia.";
+            Refresh();
+        });
+        Add("STOP PC", 109, () => {
+            saveLabel.Text = stopPcSession?.Invoke() ?? "PC OFF";
+            Refresh();
+        });
+        panel.Controls.Add(actions);
+        panel.Controls.Add(TextLine(
+            "Gesture harus STOP sebelum mode PC boleh aktif. Untuk kembali ke Gesture, " +
+            "STOP PC dahulu, lalu gunakan dialog Mulai Gesture. F12 tetap STOP " +
+            "darurat untuk Gesture. Mode PC belum membuat event input Windows.",
+            80));
+        Refresh();
+
+        var refreshTimer = new System.Windows.Forms.Timer { Interval = 300 };
+        refreshTimer.Tick += (_, _) => {
+            if (!page.IsDisposed && page.Visible && Visible) Refresh();
+        };
+        page.VisibleChanged += (_, _) => {
+            if (page.Visible && Visible) { Refresh(); refreshTimer.Start(); }
+            else refreshTimer.Stop();
+        };
+        page.Disposed += (_, _) => {
+            refreshTimer.Stop();
+            refreshTimer.Dispose();
+        };
+        return page;
     }
 
     private Panel BuildCapriGesture()
