@@ -103,7 +103,7 @@ class ReadOnlyCapriProvenanceTests(unittest.TestCase):
         report = self._audit()
         self.assertEqual(report["stage"], "audit")
         self.assertTrue(report["read_only"])
-        self.assertEqual(report["scope"], "capri_and_shared_only")
+        self.assertEqual(report["scope"], "capri_shared_plus_unscoped_counts")
         self.assertEqual(report["verification"], "source_known_fact_unverified")
         sources = {s["source"]: s for s in report["sources"]}
         self.assertEqual(len(sources), 6)
