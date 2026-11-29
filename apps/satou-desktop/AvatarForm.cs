@@ -182,6 +182,12 @@ public sealed class AvatarForm : Form
     private CapriAnswerBox? capriAnswerBox;
     private CapriVoiceConfirmationPopup? capriVoiceConfirmation;
     private CapriGuidedChoicesPopup? capriGuidedChoices;
+    // Per-session display only. Config is explicitly copied from Python
+    // settings into the child env; never used as authorization for tools.
+    private readonly bool capriSuggestionButtonsEnabled =
+        Environment.GetEnvironmentVariable("SATOU_CAPRI_SUGGESTION_BUTTONS") == "true";
+    private readonly bool capriGuidedSpeechEnabled =
+        Environment.GetEnvironmentVariable("SATOU_CAPRI_CHAT_SPEECH_MODE") == "guided";
     // Voice review is transient UI only, never inserted into Chat/All Chat
     // or the remembered final answer.
     private bool capriReviewBubbleActive;
@@ -422,6 +428,7 @@ public sealed class AvatarForm : Form
             SendToolRequest, SendToolDecision,
             StartCapriGestureFromPalette);
         chatPanel.CapriAnswerChanged += OnCapriAnswerChanged;
+        chatPanel.CapriSuggestionChoicesReady += ShowCapriSuggestedChoices;
         chatPanel.ApplyCapriNightCityTheme(dockPrefs.Theme);
         capriHoverTimer.Tick += (_, _) => {
             TickCapriHover();
@@ -655,6 +662,36 @@ public sealed class AvatarForm : Form
             capriAnswerBox is { Visible: true } ? capriAnswerBox.Bounds
                                                 : Rectangle.Empty,
             dock is { Visible: true } ? dock.Bounds : Rectangle.Empty);
+    }
+
+    private CapriGuidedChoicesPopup GetCapriChoicePopup()
+    {
+        return capriGuidedChoices ??= new CapriGuidedChoicesPopup(
+            dockPrefs.Theme,
+            option => chatPanel?.TrySubmitGuidedChoice(option) == true,
+            (sourceId, index) => chatPanel?.TrySubmitSuggestedChoice(sourceId, index) == true);
+    }
+
+    private void ShowCapriSuggestedChoices(string sourceId,
+        IReadOnlyList<ChatChoices.Choice> choices, int answerLength)
+    {
+        if (!capriSuggestionButtonsEnabled || packId != "capri-desktop" ||
+            characterName != "Capri" || closing || !Visible ||
+            pendingCharacterSwitch != null || pendingGroqRequestId != null ||
+            chatPanel == null || choices.Count is < 2 or > 3 ||
+            // Guided responses present their own authoritative options.
+            (capriGuidedSpeechEnabled && answerLength is >= 480 and <= 4000) ||
+            (capriGuidedChoices is { Visible: true } popup &&
+             popup.Stage is "choose" or "full_offer"))
+            return;
+        var chooser = GetCapriChoicePopup();
+        chooser.PresentSuggestions(sourceId, choices,
+            HoverVisualBounds(), Screen.FromControl(this).WorkingArea,
+            capriAnswerBox is { Visible: true } ? capriAnswerBox.Bounds
+                                                : Rectangle.Empty,
+            dock is { Visible: true } ? dock.Bounds : Rectangle.Empty);
+        chooser.SetReady(voicePhase == "idle" && chatPanel.CanSwitchCharacter);
+        EnsureTopmost(force: true);
     }
 
     private void FollowCapriGuidedChoices()
@@ -4517,11 +4554,15 @@ public sealed class AvatarForm : Form
             });
             if (!WriteGuiPacket(observation, 512)) return false;
         }
-        return WriteGuiPacket(JsonSerializer.Serialize(new {
+        bool sent = WriteGuiPacket(JsonSerializer.Serialize(new {
             version = 1, type = catalog ? "tools.catalog" : "chat.submit",
             request_id = requestId,
             payload = new { text = question },
         }));
+        // Hiding the surface never cancels the Python-owned Guided session.
+        // The next stage can be offered again after this local response.
+        if (sent) capriGuidedChoices?.Dismiss();
+        return sent;
     }
 
     private bool SendToolRequest(string requestId, string tool, Dictionary<string, string> arguments)
@@ -5236,16 +5277,14 @@ public sealed class AvatarForm : Form
                                 pendingCharacterSwitch != null ||
                                 pendingGroqRequestId != null ||
                                 chatPanel == null) return;
-                            capriGuidedChoices ??= new CapriGuidedChoicesPopup(
-                                dockPrefs.Theme,
-                                option => chatPanel?.TrySubmitGuidedChoice(option) == true);
-                            capriGuidedChoices.Present(optionId, optionStage,
+                            var chooser = GetCapriChoicePopup();
+                            chooser.Present(optionId, optionStage,
                                 HoverVisualBounds(), Screen.FromControl(this).WorkingArea,
                                 capriAnswerBox is { Visible: true }
                                     ? capriAnswerBox.Bounds : Rectangle.Empty,
                                 dock is { Visible: true }
                                     ? dock.Bounds : Rectangle.Empty);
-                            capriGuidedChoices.SetReady(voicePhase == "idle");
+                            chooser.SetReady(voicePhase == "idle");
                             EnsureTopmost(force: true);
                         }));
                     continue;
