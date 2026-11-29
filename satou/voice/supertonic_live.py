@@ -76,6 +76,9 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
     first_audio = None
     started = time.perf_counter()
     last_playback_end = None
+    queue_wait_total_ms = 0.0
+    queue_wait_peak_ms = 0.0
+    queue_underruns = 0
 
     def offer(item):
         while not cancel.is_set():
@@ -202,10 +205,15 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                     if profile:
                         print(f"[Profile] Ollama-to-Supertonic first audio: {first_audio:.2f}s")
                 t0 = time.perf_counter()
-                if last_playback_end is not None and profile:
+                if last_playback_end is not None:
                     wait_ms = max(0.0, (t0 - last_playback_end) * 1000)
-                    print(f"[Profile] Supertonic inter-chunk queue wait: {wait_ms:.0f}ms "
-                          f"(chunk {index + 1}; excludes WAV edge padding)")
+                    queue_wait_total_ms += wait_ms
+                    queue_wait_peak_ms = max(queue_wait_peak_ms, wait_ms)
+                    if wait_ms >= 1000:
+                        queue_underruns += 1
+                    if profile:
+                        print(f"[Profile] Supertonic inter-chunk queue wait: {wait_ms:.0f}ms "
+                              f"(chunk {index + 1}; excludes WAV edge padding)")
                 def audio_started():
                     if index == 0 and on_speaking:
                         on_speaking()
@@ -235,6 +243,9 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
     if errors and not cancel.is_set():
         raise RuntimeError(f"Supertonic live streaming failed: {type(errors[0]).__name__}: {errors[0]}") from errors[0]
     if profile:
+        print(f"[Profile] Supertonic queue health: underruns_ge_1s={queue_underruns}; "
+              f"peak_wait_ms={queue_wait_peak_ms:.0f}; "
+              f"total_wait_ms={queue_wait_total_ms:.0f}")
         print(f"[Profile] Supertonic stream chunks: {played}/{produced}; "
               f"synth={stats['synthesis']:.2f}s; dsp={stats['dsp']:.2f}s; playback={stats['playback']:.2f}s; "
               f"elapsed={time.perf_counter()-started:.2f}s")
