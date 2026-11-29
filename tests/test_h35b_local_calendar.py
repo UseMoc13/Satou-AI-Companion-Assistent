@@ -3,6 +3,7 @@ from contextlib import closing
 from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
+import os
 import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
@@ -46,7 +47,7 @@ class LocalCalendarTests(unittest.TestCase):
         created = change.confirm(change.preview, accepted=True)
         self.assertIsNone(change.confirm(change.preview, accepted=True))
         self.assertEqual(LocalCalendar(self.root).list_period(DAY, "day", zone="WIB"), (created,))
-        self.assertEqual(self.calendar.path, self.root / "productivity" / "productivity.db")
+        self.assertTrue(os.path.samefile(self.calendar.path, self.root / "productivity" / "productivity.db"))
         with closing(sqlite3.connect(self.calendar.path)) as db:
             self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 1)
 
