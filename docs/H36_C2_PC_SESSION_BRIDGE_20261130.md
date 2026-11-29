@@ -56,3 +56,9 @@ Automatic mode must mean **automatic tool suggestion/selection**, not silent exe
 7. Do not run active Agent Desktop focus or mouse/keyboard experiments at the same time as Gesture for this milestone.
 
 Only mark native acceptance after actual owner evidence; keep PR Draft before release.
+
+## CI result — synthetic only
+
+**Automated QA:** [H36 CI run 46288010171](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46288010171) **3/3 PASS**: Python **202/202 tests each on Windows and Ubuntu** (32 H36-C2 + 26 C1 + 16 A + 128 prior C16/H34B/catalog), Windows .NET 10 desktop build **PASS**, PC manager + wire smoke **48/48 PASS**, hold-menu prefs **7/7 PASS**. **Native Windows PC session ACK, pause, resume, STOP and restart owner acceptance PENDING.**
+
+The 32 focused session tests run with fake events/VoiceEngine; no real window focus, click, type, or agent-desktop command executes in CI. The 48 PC-manager smoke checks include 14 new bounded wire-format assertions. GUI IPC ACK handling and real cursor takeover still require the owner's Windows acceptance.

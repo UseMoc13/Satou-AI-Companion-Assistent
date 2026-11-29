@@ -2,6 +2,8 @@
 
 **New feature branch:** `feature/h36-c2-pc-session-python-bridge`. WinForms PC Control now sends per-launch nonce-bound, bounded `start/pause/resume/stop/heartbeat` events through the existing private GUI pipe to Python VoiceEngine, with per-process session ID, monotonic generation and wire sequence. Python mirrors `OFF / READ-ONLY / PAUSED`, rejects stale/replayed/out-of-order events and Gesture collision, and expires any active lease after 2.5s without heartbeat or on GUI disconnect. Python sends correlation-bound ACK on transitions; WinForms fails OFF on reject/missing ACK after 2.2s. **NO PC action tool is enabled, no cloud model or screen content gains access.** H36-A and standalone C1 focus remain separately consented (not governed by the bridge). [Detailed implementation, acceptance and slash/voice/NL tool roadmap](H36_C2_PC_SESSION_BRIDGE_20261130.md). **Owner live Windows ACK/pointer/STOP acceptance pending; keep Draft.**
 
+**Automated QA:** [H36 CI run 46288010171](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46288010171) **3/3 PASS**: Python **202/202 tests each on Windows and Ubuntu** (32 H36-C2 + 26 C1 + 16 A + 128 prior C16/H34B/catalog), Windows .NET 10 desktop build **PASS**, PC manager + wire smoke **48/48 PASS**, hold-menu prefs **7/7 PASS**. **Native Windows PC session ACK, pause, resume, STOP and restart owner acceptance PENDING.**
+
 ---
 
 ## H36-C1 owner Windows acceptance — 2026-11-29
