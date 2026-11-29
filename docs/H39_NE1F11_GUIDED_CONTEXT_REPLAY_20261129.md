@@ -22,6 +22,10 @@ Recognize exact short choices "Jelaskan secara lengkap", "Jelaskan dengan lengka
 
 If a short context-dependent full-request phrase arrives without an active, unexpired Guided session, answer with a fixed LOCAL clarification asking which topic to continue. Do NOT send the ambiguous request to Groq/Qwen, preventing a stale unrelated topic from being invented. Both Chat and confirmed F9 use the guard, after the existing Whisper review gate. Full explicit requests with a named topic still follow the normal provider privacy routing.
 
+### Stable full replay UI and accurate backend label
+
+The trusted Python owner marks only a resolved full choice with a display-only guided_replay=true flag in the existing chat.result payload. ChatPanel stores this on the appropriate ChatTurn. During speaking/sync reveal, the full original remains visible; voice.partial chunks still update lip sync but do not replace the final answer. Other non-replay reveal settings remain unchanged. The marker does not originate from model text or permit a tool or network request. Guided replay/context clarification are labelled local rather than a new Qwen inference.
+
 ### Bounded long reply display
 
 - Python MAX_GUI_RESULT_CHARS changed from 4000 to 12000 code points, with a matching in-memory Guided session cap of 12000.
