@@ -79,6 +79,10 @@ class Settings:
     supertonic_voice: str = os.getenv("SATOU_SUPERTONIC_VOICE", "F1").strip().upper()
     supertonic_language: str = os.getenv("SATOU_SUPERTONIC_LANGUAGE", "auto").strip().lower()
     supertonic_steps: int = int(os.getenv("SATOU_SUPERTONIC_STEPS", "8"))
+    # C5.3: explicitly opted-in Capri-only A/B trial; default OFF.
+    # Experimental inference steps can change voice quality.
+    capri_supertonic_step_experiment: str = os.getenv(
+        "SATOU_CAPRI_SUPERTONIC_STEP_EXPERIMENT", "off").strip().lower()
     supertonic_speed: float = float(os.getenv("SATOU_SUPERTONIC_SPEED", "1.05"))
     # NE1F.3: Capri-only, opt-out, speed-only Supertonic speech delivery.
     # off | subtle | expressive. No emotion embeddings or audio content logging.
