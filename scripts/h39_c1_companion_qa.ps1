@@ -22,6 +22,7 @@ try {
     }
     $files = @(
         'satou/core/capri_companion_compact_c1.py',
+        'satou/core/groq_chat_gateway_h39.py',
         'satou/tools/capri_web_chat_h39ne1f14b.py',
         'satou/voice/engine.py'
     )
