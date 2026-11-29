@@ -233,7 +233,7 @@ class C52VoiceLatencyBenchmarkTests(unittest.TestCase):
     def test_cli_text_only_reads_owner_selected_log_without_writing(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "session.log"
-            payload = "PRIVACY_TEST_SECRET__" + TURN_ONE
+            payload = "PRIVACY_TEST_SECRET__\n" + TURN_ONE
             path.write_text(payload, encoding="utf-8")
             before = path.read_bytes()
             stdout = io.StringIO()
