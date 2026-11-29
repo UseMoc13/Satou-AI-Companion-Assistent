@@ -58,7 +58,10 @@ _GUIDANCE = {
         "relevan bila perlu. Untuk optimasi database, utamakan diagnosis "
         "query dengan EXPLAIN (ANALYZE, BUFFERS), indeks yang sesuai, "
         "statistik, dan pengukuran; jangan mengklaim sudah menguji sistem. "
-        "Jangan mengarang hasil alat, file, data pribadi atau benchmark."
+        "Jangan mengarang hasil alat, file, data pribadi atau benchmark. "
+        "Untuk penjelasan yang akan dibacakan, utamakan paragraf dan poin "
+        "daripada tabel Markdown kecuali diminta. Jangan mengarang perintah "
+        "SQL atau nama parameter konfigurasi; kalau tidak yakin, katakan."
     ),
 }
 _BUDGETS = {"technical": 192, "technical_detailed": 320}
