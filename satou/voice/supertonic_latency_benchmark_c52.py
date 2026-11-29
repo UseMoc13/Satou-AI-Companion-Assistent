@@ -53,6 +53,7 @@ _METRICS = (
 _PUBLIC_KEYS = set(_METRICS) | {
     "chunks_played", "chunks_produced", "underruns_ge_1s",
     "peak_queue_wait_ms", "total_queue_wait_ms",
+    "timestamp_order_inconsistent",
 }
 
 
@@ -165,10 +166,13 @@ def analyze_profile_lines(lines: Iterable[str]) -> dict:
             ready = pending.get("first_audio_ready_ms")
             playing = pending.get("first_playback_callback_ms")
             if ready is not None and playing is not None:
-                # Log timestamps are rounded to 0.01s: tiny gaps are not
-                # proof of actual device latency.
-                pending["queue_to_playback_ms"] = max(
-                    0.0, round(playing - ready, 3))
+                # Log timestamps are rounded to 0.01s: tiny negative gaps
+                # may be rounding; a larger reversed order is inconsistent.
+                if playing + 20.0 < ready:
+                    pending["timestamp_order_inconsistent"] = True
+                else:
+                    pending["queue_to_playback_ms"] = max(
+                        0.0, round(playing - ready, 3))
             # Strictly whitelist output keys, even if parser evolves.
             completed.append({
                 k: v for k, v in pending.items() if k in _PUBLIC_KEYS
@@ -207,6 +211,9 @@ def analyze_profile_lines(lines: Iterable[str]) -> dict:
             "played": sum(x.get("chunks_played", 0) for x in completed),
             "produced": sum(x.get("chunks_produced", 0) for x in completed),
         },
+        "timing_order_inconsistent_turns": sum(
+            x.get("timestamp_order_inconsistent") is True for x in completed
+        ),
         "sample_quality": (
             "no_complete_turns" if not completed
             else "small_sample_descriptive_only" if len(completed) < 5
@@ -288,6 +295,11 @@ def _text_report(report: dict) -> str:
                 f"| p90={row['p90_ms']:.0f}ms | min={row['min_ms']:.0f}ms"
                 f" | max={row['max_ms']:.0f}ms"
             )
+    if report["timing_order_inconsistent_turns"]:
+        out.append(
+            "Peringatan: ada timestamp callback lebih awal dari WAV siap "
+            "di luar toleransi pembulatan. Periksa sesi/log yang bercampur."
+        )
     queue = report["queue"]
     out.append(
         f"Antrean: underrun ≥1s={queue['underruns_ge_1s_total']}"
