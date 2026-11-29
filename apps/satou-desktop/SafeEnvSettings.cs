@@ -48,6 +48,8 @@ internal static class SafeEnvSettings
             ["SATOU_VOICE_WARMUP"] = "true",
             ["SATOU_TTS_CHUNKED"] = "true",
             ["SATOU_SUPERTONIC_SPEED"] = "1.05",
+            // Capri-only voice tempo, no cloud or expression asset permissions.
+            ["SATOU_CAPRI_EMOTIONAL_VOICE_MODE"] = "subtle",
             ["SATOU_SUPERTONIC_STEPS"] = "8",
             ["SATOU_SUPERTONIC_VOICE"] = "F1",
             ["SATOU_SUPERTONIC_LANGUAGE"] = "auto",
@@ -126,6 +128,7 @@ internal static class SafeEnvSettings
                 => value is "formal" or "normal" or "santai" or "tegas" or "playful" or "sarkastis",
             "SATOU_LANGUAGE" => value is "id" or "en",
             "SATOU_STT_LANGUAGE_MODE" => value is "fixed" or "auto",
+            "SATOU_CAPRI_EMOTIONAL_VOICE_MODE" => value is "off" or "subtle" or "expressive",
             "SATOU_SUPERTONIC_VOICE" => value is "F1" or "F2" or "F3" or "F4" or "F5",
             "SATOU_SUPERTONIC_LANGUAGE" => value is "auto" or "id" or "en" or "na",
             "SATOU_NUM_CTX" => IsNumber(value, 1024, 32768),
