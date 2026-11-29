@@ -66,3 +66,12 @@ The QA runs mock audio only. The Windows owner will still need a manual real-dev
 - **C6** natural dialogue and **C7** integration/privacy/gesture recovery remain next major workstreams.
 
 No auto merge, tag, cloud fact upload or permission broadening.
+
+
+## Windows QA feedback — 2026-11-29: two-sentence fixture correction
+
+The owner's first run of `scripts/c5_1_supertonic_qa.ps1` stopped at **12/13 PASS, one FAIL**, in `test_first_playback_timestamp_is_distinct_from_queued_audio`. Assertion `result["chunks"] == 1` was incorrect for synthetic input `Halo! Selamat datang di Capri.`: the actual Supertonic sentence splitter legitimately emits **2 chunks**. The TTS code was not reported to crash; the failure is in the test's chunk-count expectation, so the regression chain never ran.
+
+**Fix:** expect two chunks and assert exactly one `on_speaking` callback plus one text callback for **each** chunk. Keep the playback-start timestamp ordering assertion intact. No production audio, model, mixer or network behavior was changed by this fix. Commit on the **same branch**, no destructive reset.
+
+**Verification pending:** rerun the PowerShell QA on Windows after `git pull --ff-only origin feature/c5-1-supertonic-playback-responsiveness`. The target remains **13/13 new C5.1 tests, then 41 voice regressions, then the C4.3 suite**, for **369 passed with at most one symlink privilege skip**. Do not mark C5.1 accepted until this rerun and real playback/ESC smoke succeed.
