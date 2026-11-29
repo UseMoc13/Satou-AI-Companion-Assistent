@@ -124,6 +124,22 @@ class NotepadFocusTests(unittest.TestCase):
         self.assertEqual(len(fake.calls), 4)
         self.assertEqual(fake.calls[2][1], "focus-window")
 
+    def test_malformed_focus_app_name_is_bounded_failure_not_crash(self):
+        fake = _Fake(version="2.6")
+        def corrupted(args, **kwargs):
+            value = fake(args, **kwargs)
+            if args[1] == "focus-window":
+                return _envelope("focus-window", {
+                    "focused": {"id": args[3], "is_focused": True,
+                                "app_name": ["notepad.exe"]}}, version="2.6")
+            return value
+        first = preview_notepad(platform="win32", runner=corrupted,
+                                locate=lambda _: "FAKE_BIN", lock_factory=_Lock)
+        outcome = focus_notepad_once(first, confirmed=True, platform="win32",
+                                     runner=corrupted, locate=lambda _: "FAKE_BIN",
+                                     lock_factory=_Lock)
+        self.assertEqual(outcome.reason, "delivery_unknown")
+
     def test_legacy_2_6_rejects_contradictory_receipt(self):
         fake = _Fake(version="2.6", delivery="delivered_unverified")
         self.assertEqual(_focus(fake, _preview(fake)).reason, "delivery_unknown")
