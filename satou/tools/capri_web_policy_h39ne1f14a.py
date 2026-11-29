@@ -93,21 +93,9 @@ def _is_public_query(query: str) -> bool:
     return query in _PUBLIC_WEATHER_QUERIES or any(
         query == safe_query for _, _, safe_query in _TOPICS)
 
-def _knowledge_first_intro(public_query: str) -> str:
-    """Useful timeless context; never pretend the latest value is already known."""
-    if public_query in _PUBLIC_WEATHER_QUERIES:
-        return ("Cuaca bisa berubah dalam hitungan jam. Untuk kondisi hari ini, "
-                "aku perlu informasi prakiraan yang masih berlaku. ")
-    if public_query.startswith("Python "):
-        return ("Python memiliki jalur rilis stabil dan pengembangan. "
-                "Nomor versi paling baru dapat berubah, jadi aku perlu "
-                "memeriksa sumber resmi sebelum menyebut angka pasti. ")
-    if public_query.startswith("PostgreSQL "):
-        return ("PostgreSQL memiliki versi mayor dan pembaruan minor. "
-                "Nomor rilis terbaru perlu diverifikasi supaya tidak "
-                "tertukar dengan dokumentasi lama. ")
-    return ""
-
+# Preflight must not pretend to know an answer. If no usable grounded
+# answer is available, ask briefly. A later owner-controlled chat path may
+# prepend a *separate* model answer before this invitation.
 _REQUEST_ID = re.compile(r"^chat-[a-zA-Z0-9-]{4,72}$")
 _YES = frozenset({
     "iya", "ya", "yes", "boleh", "silakan", "ok", "oke", "lanjut",
@@ -122,9 +110,11 @@ _NO = frozenset({
 })
 _PUNCT = re.compile(r"[\s.,!?]+")
 _CHOICES = (
-    "Aku punya gambaran umumnya, tapi untuk detail terbaru aku perlu memeriksa sumber resmi. Mau aku cek internet?",
-    "Informasi ini mungkin sudah berubah. Daripada menebak, boleh aku verifikasi di internet?",
-    "Ada detail yang perlu dipastikan lagi. Kamu mau aku cari dari sumber resminya?",
+    "Informasiku belum cukup untuk memastikan jawabannya. Mau aku cari di internet?",
+    "Aku belum punya data terbarunya. Mau aku cek di internet?",
+    "Aku belum yakin informasi ini masih berlaku. Boleh aku periksa sumbernya?",
+    "Untuk memastikan jawabannya, mau aku cek internet dulu?",
+
 )
 
 
@@ -249,8 +239,7 @@ def create_web_offer(
     # Phrases vary deterministically by turn, without a model making up
     # a reason or repeating the same question every time.
     digest = hashlib.sha256(request_id.encode("ascii")).digest()
-    prompt = (_knowledge_first_intro(decision.public_query)
-              + _CHOICES[digest[0] % len(_CHOICES)])
+    prompt = _CHOICES[digest[0] % len(_CHOICES)]
     return WebOffer(request_id, decision.public_query,
                     decision.provider, float(now) + OFFER_TTL_SECONDS, prompt)
 
