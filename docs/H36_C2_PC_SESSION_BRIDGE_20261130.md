@@ -62,3 +62,7 @@ Only mark native acceptance after actual owner evidence; keep PR Draft before re
 **Automated QA:** [H36 CI run 46288010171](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46288010171) **3/3 PASS**: Python **202/202 tests each on Windows and Ubuntu** (32 H36-C2 + 26 C1 + 16 A + 128 prior C16/H34B/catalog), Windows .NET 10 desktop build **PASS**, PC manager + wire smoke **48/48 PASS**, hold-menu prefs **7/7 PASS**. **Native Windows PC session ACK, pause, resume, STOP and restart owner acceptance PENDING.**
 
 The 32 focused session tests run with fake events/VoiceEngine; no real window focus, click, type, or agent-desktop command executes in CI. The 48 PC-manager smoke checks include 14 new bounded wire-format assertions. GUI IPC ACK handling and real cursor takeover still require the owner's Windows acceptance.
+
+## Owner Windows partial-to-live acceptance — 2026-11-30
+
+Local user testing showed H36-C2 unit tests **32/32 PASS**, .NET PC manager and wire smoke **48/48 PASS**, and managed Capri startup to ready. Three screenshots show live **Python tersinkron** in PC READ-ONLY, PAUSED after mouse takeover, and READ-ONLY again after an approved resume. User explicitly confirmed behavior “sudah sesuai.” **Accept the live start, pause and resume + ACK path.** Evidence does not independently demonstrate STOP/restart or cross-process cancellation of an in-flight action (which does not exist yet). Those remain dedicated checks in H36-C3. No change to Agent Desktop action authority.
