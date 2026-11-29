@@ -40,6 +40,11 @@ internal sealed class ChatPanel : Form
     // Presentation-only stream: current ChatPanel remains the sole owner
     // of chat history, pending requests, and tool confirmation.
     internal event Action<string, bool, bool>? CapriAnswerChanged;
+    // H39-NE1F9: model suggestions are display hints, never tool grants.
+    // Actual submission remains a deliberate user action on the guarded
+    // chat.submit route; matching source/turn ID prevents stale clicks.
+    internal event Action<string, IReadOnlyList<ChatChoices.Choice>, int>?
+        CapriSuggestionChoicesReady;
     private void PublishCapriAnswer(ChatTurn? turn)
     {
         if (characterName != "Capri" || turn == null) return;
@@ -1183,6 +1188,21 @@ internal sealed class ChatPanel : Form
         return TrySubmitQuick(option);
     }
 
+    internal bool TrySubmitSuggestedChoice(string sourceId, int index)
+    {
+        if (!IsCapriPanel || !CanSwitchCharacter || pathTool != null ||
+            input.TextLength != 0 || turns.LastOrDefault() is not { } source ||
+            source.Id != sourceId || !source.Finished || source.IsError ||
+            source.Choices.Count is < 2 or > 3 ||
+            source.Choices.Any(choice => choice.OpenTool != ChatChoices.Tool.None) ||
+            index < 0 || index >= source.Choices.Count)
+            return false;
+        var followUp = source.Choices[index].FollowUp;
+        if (followUp.Length > 500) return false;
+        SendQuestion(followUp, clearDraft: false);
+        return awaitingId != null && awaitingId != sourceId;
+    }
+
     private void ShowSurfaceDraftNotice()
     {
         if (Visible)
@@ -1575,6 +1595,11 @@ internal sealed class ChatPanel : Form
         }
         PublishCapriAnswer(turns.FirstOrDefault(x => x.Id == requestId &&
             x == turns.LastOrDefault()));
+        if (IsCapriPanel && !isError && turn != null &&
+            ReferenceEquals(turn, turns.LastOrDefault()) &&
+            turn.Choices.Count is >= 2 and <= 3 &&
+            turn.Choices.All(choice => choice.OpenTool == ChatChoices.Tool.None))
+            CapriSuggestionChoicesReady?.Invoke(requestId, turn.Choices, answer.Length);
         RenderConversation(true);
         FitWindow();
     }
