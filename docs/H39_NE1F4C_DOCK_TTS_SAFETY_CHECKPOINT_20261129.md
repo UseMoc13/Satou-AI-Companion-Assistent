@@ -3,7 +3,7 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Branch: `feature/h39-ne1f4c-dock-response-tts-safety`
 Base: `feature/h39-ne1f4b-dock-tts-queue-audit`
-Status: implementation committed; Windows owner audible acceptance pending.
+Status: **offline CI PASS (Windows/Linux + .NET 10)**; Windows owner audible acceptance pending.
 
 ## Real owner test driving this checkpoint
 
@@ -63,6 +63,19 @@ The Qwen response was also overly playful/verbose for PostgreSQL technical conte
 - Workflow: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/workflows/h39-capri-dock-tts-safety.yml
 
 **CI cannot simulate CPU inference or prove the audible pause is fixed.** An actual local owner profile is required.
+
+## Verified CI checkpoint — 2026-11-29
+
+- Final executable commit: `f3b08770a702a97816fd1756bc5fc17c31ca4d1d`.
+- GitHub Actions **SUCCESS**: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46229688853
+- **Windows: 107/107 Python tests PASS** (13 new NE1F.4C, 15 NE1F.4B, 21 NE1F.4, 26 NE1F.2 avatar, 18 NE1F.3 emotional voice, 14 memory/cloud privacy).
+- **Ubuntu: 107/107 Python tests PASS**, same suites.
+- **Windows .NET 10 native desktop build PASS**.
+- The only later commit updates documentation and does not alter code.
+- Independent older Natural Voice and Social Dialogue workflows passed on the code preceding the final log-marker-only change (which does not alter routing logic).
+- A fixed log `[H39-NE1F4C] typed Capri dock acknowledgement backend=local` makes the local route visible without logging chat text.
+
+These tests prove deterministic logic/permission boundaries and successful desktop compilation. They **do not** prove real ONNX throughput or that a 6-step synthetic voice is acceptable. Keep owner live audio acceptance open.
 
 ## Single owner acceptance
 
