@@ -204,6 +204,8 @@ class EngineTests(unittest.TestCase):
         self.assertIn('"SATOU_CAPRI_EMOTIONAL_VOICE_MODE" => value is "off" or "subtle" or "expressive"', safe)
         self.assertIn('"SATOU_CAPRI_EMOTIONAL_VOICE_MODE", "subtle"', settings)
         self.assertNotIn("emotion_embedding", ui)
+        self.assertIn('"SATOU_SUPERTONIC_SPEED" => IsDecimal(value, 0.7, 1.5)', safe)
+        self.assertIn("Kecepatan worker Supertonic 0.7–1.5", ui)
 
     def test_real_onnx_worker_accepts_speed_not_style_emotion_parameters(self):
         root = Path(__file__).resolve().parents[1]
