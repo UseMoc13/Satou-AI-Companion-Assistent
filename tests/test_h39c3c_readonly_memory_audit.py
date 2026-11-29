@@ -6,6 +6,7 @@ No user's DB, Groq, web, avatar, TTS or local LLM is accessed.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -44,13 +45,13 @@ class ReadOnlyCapriProvenanceTests(unittest.TestCase):
             {"character": "capri", "action": "confirm",
              "token": review["token"], "challenge": review["challenge"]},
             character="capri")
-        with sqlite3.connect(self.data_dir / "capri_manual_context.db") as db:
+        with closing(sqlite3.connect(self.data_dir / "capri_manual_context.db")) as db, db:
             db.execute(
                 "UPDATE capri_manual_facts SET updated_at=?,created_at=? "
                 "WHERE subject=?", (_date(1), _date(3), subject))
 
     def _legacy_schema(self):
-        with sqlite3.connect(self.data_dir / "satou.db") as db:
+        with closing(sqlite3.connect(self.data_dir / "satou.db")) as db, db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS managed_memory("
                 "id INTEGER PRIMARY KEY,scope TEXT,character TEXT,"
@@ -68,7 +69,7 @@ class ReadOnlyCapriProvenanceTests(unittest.TestCase):
             )
 
     def _managed(self, scope, character, category, content, days=100):
-        with sqlite3.connect(self.data_dir / "satou.db") as db:
+        with closing(sqlite3.connect(self.data_dir / "satou.db")) as db, db:
             db.execute(
                 "INSERT INTO managed_memory "
                 "(scope,character,category,title,content,created_at,updated_at)"
@@ -77,7 +78,7 @@ class ReadOnlyCapriProvenanceTests(unittest.TestCase):
                  _date(days), _date(days)))
 
     def _legacy(self, owner, key, value, days=7):
-        with sqlite3.connect(self.data_dir / "satou.db") as db:
+        with closing(sqlite3.connect(self.data_dir / "satou.db")) as db, db:
             db.execute(
                 "INSERT INTO companion_facts "
                 "(owner,key,value,created_at,updated_at) VALUES (?,?,?,?,?)",
@@ -96,7 +97,7 @@ class ReadOnlyCapriProvenanceTests(unittest.TestCase):
         self._legacy("assistant:capri", "project", "Aku belajar coding")
         self._legacy("assistant", "likes", "RAHASIA HANYA SATOU")
         self._managed("character", "satou", "note", "RAHASIA LAIN SATOU")
-        with sqlite3.connect(self.data_dir / "satou.db") as db:
+        with closing(sqlite3.connect(self.data_dir / "satou.db")) as db, db:
             db.execute(
                 "INSERT INTO memories(content,created_at) VALUES (?,?)",
                 ("UNSCOPED PRIVATE VALUE", _date(15)))
@@ -147,8 +148,9 @@ class ReadOnlyCapriProvenanceTests(unittest.TestCase):
 
     def test_missing_individual_table_reported_not_created(self):
         self._add_manual()
-        with sqlite3.connect(self.data_dir / "satou.db") as db:
+        with closing(sqlite3.connect(self.data_dir / "satou.db")) as db, db:
             db.execute("CREATE TABLE companion_facts("
+                       "id INTEGER PRIMARY KEY,"
                        "owner TEXT,key TEXT,value TEXT,"
                        "created_at TEXT,updated_at TEXT)")
         report = self._audit()
@@ -157,13 +159,13 @@ class ReadOnlyCapriProvenanceTests(unittest.TestCase):
         self.assertEqual(sources["managed_capri"]["status"], "missing_table")
         self.assertEqual(sources["legacy_user"]["status"], "ok")
         self.assertEqual(sources["legacy_unscoped"]["status"], "missing_table")
-        with sqlite3.connect(self.data_dir / "satou.db") as db:
+        with closing(sqlite3.connect(self.data_dir / "satou.db")) as db, db:
             names = {row[0] for row in db.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'")}
         self.assertEqual(names, {"companion_facts"})
 
     def test_incomplete_schema_rejected_instead_of_inventing_result(self):
-        with sqlite3.connect(self.data_dir / "satou.db") as db:
+        with closing(sqlite3.connect(self.data_dir / "satou.db")) as db, db:
             db.execute("CREATE TABLE managed_memory(id INTEGER PRIMARY KEY)")
         with self.assertRaisesRegex(ValueError, "memory_audit_unavailable"):
             self._audit()
@@ -195,7 +197,7 @@ class ReadOnlyCapriProvenanceTests(unittest.TestCase):
     def test_age_unknown_future_and_no_guess_about_truth(self):
         self._legacy_schema()
         self._legacy("user", "project", "Stale unknown date")
-        with sqlite3.connect(self.data_dir / "satou.db") as db:
+        with closing(sqlite3.connect(self.data_dir / "satou.db")) as db, db:
             db.execute("UPDATE companion_facts SET updated_at='not a date'")
             db.execute(
                 "INSERT INTO companion_facts "
@@ -209,7 +211,7 @@ class ReadOnlyCapriProvenanceTests(unittest.TestCase):
 
     def test_scan_cap_marks_partial_and_does_not_claim_all_rows(self):
         self._legacy_schema()
-        with sqlite3.connect(self.data_dir / "satou.db") as db:
+        with closing(sqlite3.connect(self.data_dir / "satou.db")) as db, db:
             db.executemany(
                 "INSERT INTO companion_facts "
                 "(owner,key,value,created_at,updated_at) VALUES (?,?,?,?,?)",
