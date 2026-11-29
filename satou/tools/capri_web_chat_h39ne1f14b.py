@@ -236,13 +236,14 @@ class CapriWebChat:
         if cancel.is_set():
             return WebReply("Pencarian dibatalkan.")
 
-        def local_only(topic: str, fact: str) -> str:
-            if cancel.is_set() or not callable(local_rephrase):
-                raise RuntimeError("cancelled_or_unavailable")
-            return local_rephrase(topic, fact)
-
+        rephrase = None
+        if callable(local_rephrase):
+            def rephrase(topic: str, fact: str) -> str:
+                if cancel.is_set():
+                    raise RuntimeError("cancelled")
+                return local_rephrase(topic, fact)
         answer = compose_grounded_web_answer(
-            decision.public_query, sources, local_rephrase=local_only)
+            decision.public_query, sources, local_rephrase=rephrase)
         if cancel.is_set():
             return WebReply("Pencarian dibatalkan.")
         print(f"[H39-NE1F14B2] Capri web evidence={answer.status}")
