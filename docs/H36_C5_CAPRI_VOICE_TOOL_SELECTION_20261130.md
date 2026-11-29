@@ -1,5 +1,7 @@
 # H36-C5 — Capri Voice Tool Selection (2026-11-30)
 
+> **Owner status (2026-11-30): H36-C5 GUI/Voice Windows NOT TESTED.** The owner explicitly deferred native testing. Verified locally: Python focused tests **23/23 PASS**, .NET voice smoke **33/33 PASS**, WinForms build PASS (pre-existing CS0649 warning). Do not treat these as F9/F8, GUI popup or Agent Desktop acceptance. Draft PR #81 must remain Draft.
+
 ## Baseline and scope
 
 Parent: `feature/h36-c4-inline-slash-catalog`; owner accepted the H36-C4 main Windows GUI path, with local Slash smoke **26/26 PASS** and WinForms build PASS. H36-C3B.1 manual Notepad focus was independently accepted for its happy path. This H36-C5 milestone adds an **optional voice entry point to the existing LOCAL tool picker**, not Agent Desktop autonomy or Groq Function Calling.
