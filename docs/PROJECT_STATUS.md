@@ -1,3 +1,9 @@
+## H36-C2 — PC Session ↔ Python Bridge (2026-11-30)
+
+**New feature branch:** `feature/h36-c2-pc-session-python-bridge`. WinForms PC Control now sends per-launch nonce-bound, bounded `start/pause/resume/stop/heartbeat` events through the existing private GUI pipe to Python VoiceEngine, with per-process session ID, monotonic generation and wire sequence. Python mirrors `OFF / READ-ONLY / PAUSED`, rejects stale/replayed/out-of-order events and Gesture collision, and expires any active lease after 2.5s without heartbeat or on GUI disconnect. Python sends correlation-bound ACK on transitions; WinForms fails OFF on reject/missing ACK after 2.2s. **NO PC action tool is enabled, no cloud model or screen content gains access.** H36-A and standalone C1 focus remain separately consented (not governed by the bridge). [Detailed implementation, acceptance and slash/voice/NL tool roadmap](H36_C2_PC_SESSION_BRIDGE_20261130.md). **Owner live Windows ACK/pointer/STOP acceptance pending; keep Draft.**
+
+---
+
 ## H36-C1 owner Windows acceptance — 2026-11-29
 
 **SCOPED OWNER ACCEPTED:** After pulling H36-C1.1 protocol fix `26ff2723`, the owner ran **26/26** Python tests on Windows. Two initial local focus attempts returned `notepad_missing` **because Notepad had not yet been opened**. After opening one Notepad and entering exact `SETUJU`, the terminal reported **`focus_verified; verified=yes`**. Previous explicit cancellation was also confirmed. This accepts the **manual, Notepad-only terminal focus** and Agent Desktop v1.3.1 compatibility; it does **not** accept Capri GUI tool actions, generalized PC automation, or H36-C2 session bridge. [Owner evidence](H36_C1_OWNER_WINDOWS_ACCEPTANCE_20261129.md).
