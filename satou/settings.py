@@ -80,6 +80,10 @@ class Settings:
     supertonic_language: str = os.getenv("SATOU_SUPERTONIC_LANGUAGE", "auto").strip().lower()
     supertonic_steps: int = int(os.getenv("SATOU_SUPERTONIC_STEPS", "8"))
     supertonic_speed: float = float(os.getenv("SATOU_SUPERTONIC_SPEED", "1.05"))
+    # NE1F.3: Capri-only, opt-out, speed-only Supertonic speech delivery.
+    # off | subtle | expressive. No emotion embeddings or audio content logging.
+    capri_emotional_voice_mode: str = os.getenv(
+        "SATOU_CAPRI_EMOTIONAL_VOICE_MODE", "subtle").strip().lower()
     supertonic_timeout: int = int(os.getenv("SATOU_SUPERTONIC_TIMEOUT", "90"))
     # S8.3-C experimental: play each language segment immediately, default OFF.
     supertonic_progressive: bool = _flag("SATOU_SUPERTONIC_PROGRESSIVE", False)
