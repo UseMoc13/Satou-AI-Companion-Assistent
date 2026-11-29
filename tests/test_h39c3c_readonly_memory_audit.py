@@ -262,6 +262,37 @@ class ReadOnlyCapriProvenanceTests(unittest.TestCase):
         self.assertEqual(
             report["summary"]["cross_source_exact_overlap_groups"], 0)
 
+    def test_first_desktop_audit_does_not_initialize_a_database(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from satou.voice.engine import VoiceEngine, VoicePhase
+
+        empty = tempfile.TemporaryDirectory()
+        self.addCleanup(empty.cleanup)
+        root = Path(empty.name)
+        engine = object.__new__(VoiceEngine)
+        engine.settings = SimpleNamespace(
+            character_id="capri", data_dir=root)
+        engine._phase = VoicePhase.IDLE
+        engine._terminal_editing = False
+        engine._pending_transcript = None
+        engine._pending_correction = None
+        engine._worker = None
+        engine._confirmation_worker = None
+        engine._visual_feed = Mock()
+        ident = "caprimem-" + "0" * 32
+        engine._handle_capri_manual_memory(
+            (ident, {"character": "capri", "action": "audit"},
+             engine._visual_feed))
+        engine._visual_feed.publish_capri_memory_result.assert_called_once()
+        call = engine._visual_feed.publish_capri_memory_result.call_args.args
+        self.assertEqual(call[0], ident)
+        self.assertTrue(call[1])
+        self.assertEqual(call[3]["stage"], "audit")
+        self.assertEqual(call[3]["summary"]["source_gaps"], 6)
+        self.assertFalse(list(root.iterdir()))
+        self.assertFalse(hasattr(engine, "_capri_manual_memory_ui"))
+
     def test_missing_manual_file_is_not_counted_as_verified(self):
         self._legacy_schema()
         (self.data_dir / "capri_manual_context.db").unlink()
