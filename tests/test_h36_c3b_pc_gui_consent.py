@@ -201,6 +201,7 @@ class PcActionOwnerLoopTests(unittest.TestCase):
         e._avatar_tool = None
         e._managed_gesture_session = SimpleNamespace(session_id=None)
         e._gesture_mic_adapter = SimpleNamespace(owner=None)
+        e._pc_action_preparing = None
         e._pc_action_pending = None
         e._pc_action_running = None
         e.events = queue.Queue()
@@ -225,6 +226,9 @@ class PcActionOwnerLoopTests(unittest.TestCase):
     def _prepare(self):
         self.engine._handle_gui_pc_action(
             (PcActionEvent("prepare", RID, SID, 1), self.feed))
+        action, payload = self.engine.events.get(timeout=3.0)
+        self.assertEqual(action, "gui_pc_action_prepared")
+        self.engine._handle(action, payload)
         self.assertEqual(len(self.feed.previews), 1)
         self.assertIn("Notepad", self.feed.previews[0][2])
         return self.feed.previews[0][1]
