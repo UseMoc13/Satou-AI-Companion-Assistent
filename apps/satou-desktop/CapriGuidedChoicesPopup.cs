@@ -5,21 +5,24 @@ using System.Windows.Forms;
 namespace Satou.Desktop;
 
 /// <summary>
-/// H39-NE1F.8: display-only guided Capri response choices.
-/// Reuses the same CapriVoiceActionButton skin as the uncertain-Mic popup.
-/// Clicks submit ordinary chat text through the existing guarded ChatPanel;
-/// they are NOT voice-confirmation actions, tool approval or cloud consent.
+/// H39-NE1F.8a: Guided choice popup uses the EXACT compact visual pattern
+/// of CapriVoiceConfirmationPopup: 144px wide, stacked 132x28 buttons,
+/// same magenta CapriVoiceActionButton, matching borders and accent.
+/// Choice details live in spoken options and hover tooltips, not extra rows.
+/// Buttons submit plain chat text, NEVER a tool/voice/cloud approval.
 /// </summary>
 internal sealed class CapriGuidedChoicesPopup : Form
 {
     private readonly DockVisualStyle palette;
     private readonly Func<string, bool> submitChoice;
     private readonly System.Windows.Forms.Timer expiry = new() { Interval = 240000 };
-    private readonly Label heading;
+    private readonly ToolTip hints = new() {
+        InitialDelay = 350, AutoPopDelay = 6500, ReshowDelay = 150
+    };
     private readonly CapriVoiceActionButton[] buttons = new CapriVoiceActionButton[3];
-    private readonly Label[] descriptions = new Label[3];
     private string stage = "";
     private bool ready;
+
     internal string PendingId { get; private set; } = "";
     internal string Stage => stage;
 
@@ -34,50 +37,38 @@ internal sealed class CapriGuidedChoicesPopup : Form
         ShowInTaskbar = false;
         TopMost = true;
         AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(144, 102);
         BackColor = palette.ShellBase;
         ForeColor = palette.Text;
         Font = new Font("Segoe UI", 8f);
-        ClientSize = new Size(308, 252);
         DoubleBuffered = true;
-        heading = new Label {
-            Text = "CAPRI // PILIH PENJELASAN",
-            Location = new Point(14, 10),
-            Size = new Size(280, 22),
-            ForeColor = palette.Text,
-            Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-            TextAlign = ContentAlignment.MiddleLeft
-        };
-        Controls.Add(heading);
-        for (int i = 0; i < 3; i++)
+
+        // Same coordinates and dimensions as Bicara Lagi / Ketik Ulang /
+        // Benar / Batal in the existing voice confirmation popup.
+        for (int i = 0; i < buttons.Length; i++)
         {
-            int index = i;
-            var button = new CapriVoiceActionButton("Opsi " + (i + 1), palette) {
-                Location = new Point(12, 38 + i * 69),
-                Size = new Size(284, 30),
-                AccessibleName = "Opsi " + (i + 1)
+            int choice = i;
+            var button = new CapriVoiceActionButton("", palette, i == 2) {
+                Location = new Point(6, 5 + i * 32),
+                Size = new Size(132, 28)
             };
-            button.Click += (_, _) => ClickChoice(index);
-            var explanation = new Label {
-                Location = new Point(17, 70 + i * 69),
-                Size = new Size(276, 30),
-                ForeColor = palette.Text,
-                Font = new Font("Segoe UI", 7.8f),
-                TextAlign = ContentAlignment.TopLeft
-            };
+            button.Click += (_, _) => ClickChoice(choice);
             buttons[i] = button;
-            descriptions[i] = explanation;
             Controls.Add(button);
-            Controls.Add(explanation);
         }
         expiry.Tick += (_, _) => Dismiss();
         Paint += (_, e) =>
         {
             using var border = new Pen(palette.ButtonBorder, 1f);
-            using var rail = new Pen(palette.RailPrimary, 2f);
+            using var accent = new Pen(palette.RailPrimary, 2f);
             e.Graphics.DrawRectangle(border, 1, 1, Width - 3, Height - 3);
-            e.Graphics.DrawLine(rail, 6, 5, 6, 19);
+            e.Graphics.DrawLine(accent, 6, 4, 39, 4);
+            e.Graphics.DrawLine(accent, 6, 4, 6, 17);
         };
-        FormClosed += (_, _) => expiry.Dispose();
+        FormClosed += (_, _) => {
+            expiry.Dispose();
+            hints.Dispose();
+        };
         SetStage("choose");
         SetReady(false);
     }
@@ -85,34 +76,32 @@ internal sealed class CapriGuidedChoicesPopup : Form
     private void SetStage(string selected)
     {
         stage = selected;
-        heading.Text = stage == "choose"
-            ? "CAPRI // PILIH PENJELASAN"
-            : "CAPRI // LANJUT KE VERSI LENGKAP?";
-        var names = stage == "choose"
-            ? new[] { "Opsi 1 · Kesimpulan", "Opsi 2 · Lengkap", "Opsi 3 · Cuplikan" }
-            : new[] { "Opsi 1 · Ya, lanjut", "Opsi 2 · Tidak, cukup", "" };
-        var details = stage == "choose"
+        var names = selected == "choose"
+            ? new[] { "Kesimpulan", "Lengkap", "Cuplikan" }
+            : new[] { "Ya, lanjut", "Tidak, cukup", "" };
+        var details = selected == "choose"
             ? new[] {
-                "Inti jawaban jika ada; jika tidak, poin pembuka.",
-                "Baca seluruh penjelasan yang sudah ada di chat.",
-                "Baca bagian awal, lalu tawarkan versi lengkap."
+                "Opsi 1: Inti jawaban bila ada, atau poin pembuka.",
+                "Opsi 2: Bacakan penjelasan lengkap yang sudah ada di chat.",
+                "Opsi 3: Bacakan cuplikan, lalu tawarkan versi lengkap."
             }
             : new[] {
-                "Bacakan seluruh penjelasan yang tadi.",
-                "Akhiri pembacaan, jawaban tetap tersimpan di chat.",
+                "Opsi 1: Bacakan seluruh jawaban sebelumnya.",
+                "Opsi 2: Selesai. Jawaban lengkap tetap tersedia di chat.",
                 ""
             };
         for (int i = 0; i < buttons.Length; i++)
         {
-            bool active = names[i].Length > 0;
-            buttons[i].Visible = active;
-            descriptions[i].Visible = active;
+            bool visible = names[i].Length > 0;
             buttons[i].Text = names[i];
-            buttons[i].AccessibleName = names[i];
-            descriptions[i].Text = details[i];
-            buttons[i].Enabled = ready && active;
+            buttons[i].AccessibleName = visible
+                ? names[i] + " — " + details[i] : "";
+            hints.SetToolTip(buttons[i], visible ? details[i] : "");
+            buttons[i].Visible = visible;
+            buttons[i].Enabled = ready && visible;
         }
-        ClientSize = new Size(308, stage == "choose" ? 252 : 185);
+        // Exactly one button-height per option; no title or description rows.
+        ClientSize = new Size(144, selected == "choose" ? 102 : 70);
     }
 
     private void ClickChoice(int index)
@@ -121,11 +110,14 @@ internal sealed class CapriGuidedChoicesPopup : Form
             stage is not ("choose" or "full_offer") ||
             index < 0 || index >= buttons.Length || !buttons[index].Visible)
             return;
-        // Only the fixed chat choices may cross the existing chat.submit
-        // route. The owner still checks its actual current guided state.
+        string captured = PendingId;
+        ready = false; // prevent double-click while an answer is dispatched
+        SetReady(false);
         string answer = "opsi " + (index + 1);
         if (submitChoice(answer))
             Dismiss();
+        else if (PendingId == captured)
+            SetReady(true);
     }
 
     internal void Present(string requestId, string selected, Rectangle avatar,
