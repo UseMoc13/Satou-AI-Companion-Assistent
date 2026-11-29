@@ -81,6 +81,10 @@ class VoiceEngine:
         self._pc_action_preparing = None
         self._pc_action_pending = None
         self._pc_action_running = None
+        # H36-C5: Python owner-only, ephemeral voice tool selection; never
+        # a Groq/Qwen tool call or desktop action authorization.
+        self._capri_voice_tool_mode = None
+        self._capri_voice_tool_delivery = None
         self._gesture_mic_seen_signals: set[str] = set()
         self._gesture_mic_started_ms: int | None = None
         self._gesture_mic_owner_key = object()
@@ -363,6 +367,58 @@ class VoiceEngine:
             if changed:
                 print(f"[Satou] Koreksi transkrip: {transcript!r} -> {corrected!r}")
                 transcript = corrected
+            # H36-C5 exact opt-in trigger / second-turn selection. A
+            # confirmed F8 transcript ONLY chooses a known tool for the
+            # existing local GUI consent flow, never grants execution.
+            # Intercept before web, model and generic voice tool routing:
+            # recognized voice-tool requests must never fall into Groq.
+            from satou.voice.capri_tool_voice_h36c5 import (
+                is_trigger as is_capri_tool_trigger, classify as classify_capri_tool,
+                offered_ids as capri_voice_offered_ids,
+            )
+            tool_session = getattr(self, "_capri_voice_tool_mode", None)
+            if (getattr(self.settings, "character_id", "") == "capri"
+                    and self._visual_feed is not None
+                    and (tool_session is not None or
+                         is_capri_tool_trigger(transcript))):
+                if (getattr(self.settings, "capri_voice_tool_selection_enabled",
+                            False) is not True or
+                        getattr(self.settings, "voice_confirmation", True)
+                            is not True or
+                        getattr(self.settings, "assistant_enabled", True)
+                            is not True):
+                    print("[H36-C5] Capri tool belum diaktifkan di Settings "
+                          "atau konfirmasi F8 tidak tersedia. Tidak ada aksi.")
+                    return
+                if confirmed_text is None:
+                    # Even a very confident STT transcript cannot enter the
+                    # mode or select a tool without existing F8 review.
+                    self.events.put(("confirm_required", transcript))
+                    return
+                from satou.tools.registry import SafeToolRegistry
+                from satou.tools.agent_desktop_readonly_h36 import (
+                    capri_agent_desktop_enabled,
+                )
+                agent_opt_in = capri_agent_desktop_enabled(self.settings)
+                registry = SafeToolRegistry(
+                    self.settings.workspace, enable_agent_desktop=agent_opt_in)
+                allowed = capri_voice_offered_ids(
+                    agent_opt_in=agent_opt_in,
+                    permitted_read_tools={
+                        spec.name for spec in registry.list_tools()
+                        if spec.read_only
+                    })
+                result = classify_capri_tool(
+                    transcript, session=tool_session,
+                    now=time.monotonic(), allowed=allowed)
+                if result is not None and not cancel.is_set():
+                    stage, target_id = result
+                    previous_token = (tool_session.token
+                        if tool_session is not None else "")
+                    self.events.put(("capri_voice_tool_intent",
+                                     (cancel, stage, target_id,
+                                      previous_token)))
+                return
             web_chat = getattr(self, "_capri_web_chat", None)
             if (web_chat is not None and web_chat.pending is not None
                     and self._visual_feed is not None
@@ -2581,7 +2637,81 @@ class VoiceEngine:
             # Never use cloud if its activation cannot be acknowledged to GUI.
             stop_groq(self.assistant)
 
+    def _handle_capri_voice_tool_intent(self, payload) -> None:
+        """Owner loop applies exact voice mode / choice AFTER F8 transcript."""
+        if (type(payload) is not tuple or len(payload) != 4 or
+                payload[0] is not self._cancel or self._cancel.is_set() or
+                self.phase != VoicePhase.PROCESSING or
+                getattr(self.settings, "character_id", "") != "capri" or
+                getattr(self.settings, "capri_voice_tool_selection_enabled",
+                        False) is not True or
+                getattr(self.settings, "voice_confirmation", True) is not True or
+                getattr(self.settings, "assistant_enabled", True) is not True or
+                self._visual_feed is None or
+                getattr(self._visual_feed, "_closed", True)):
+            return
+        from satou.voice.capri_tool_voice_h36c5 import (
+            VoiceToolSession, offered_ids, SELECTABLE_TOOLS,
+        )
+        stage, tool_id, old_token = payload[1:]
+        if (type(stage) is not str or type(tool_id) is not str or
+                type(old_token) is not str):
+            return
+        now = time.monotonic()
+        existing = getattr(self, "_capri_voice_tool_mode", None)
+        if stage == "start":
+            if tool_id or (existing is None and old_token):
+                return
+            # The trigger does NOT approve any tool; it only creates a
+            # fresh, expiring choice window bound to this voice owner loop.
+            self._capri_voice_tool_mode = VoiceToolSession(
+                uuid.uuid4().hex, now + 30.0)
+            self._capri_voice_tool_delivery = ("choose", "")
+            return
+        if (existing is None or existing.token != old_token or
+                not existing.active(now=now)):
+            self._capri_voice_tool_mode = None
+            self._capri_voice_tool_delivery = ("expired", "")
+            return
+        self._capri_voice_tool_mode = None  # consume on every outcome
+        if stage != "select":
+            self._capri_voice_tool_delivery = (
+                stage if stage in {"cancel", "expired", "unknown", "blocked"}
+                else "off", "")
+            return
+        if tool_id not in SELECTABLE_TOOLS:
+            self._capri_voice_tool_delivery = ("blocked", "")
+            return
+        # Re-evaluate the current local registry and opt-in, not an old
+        # planner/model proposal or cached display catalog.
+        from satou.tools.registry import SafeToolRegistry
+        from satou.tools.agent_desktop_readonly_h36 import (
+            capri_agent_desktop_enabled,
+        )
+        agent = capri_agent_desktop_enabled(self.settings)
+        available = offered_ids(
+            agent_opt_in=agent,
+            permitted_read_tools={
+                spec.name for spec in SafeToolRegistry(
+                    self.settings.workspace,
+                    enable_agent_desktop=agent).list_tools()
+                if spec.read_only
+            })
+        self._capri_voice_tool_delivery = (
+            ("selected", tool_id) if tool_id in available
+            else ("blocked", ""))
+
     def _handle(self, action: str, payload: object = None) -> bool:
+        # Voice tool choice never outlives explicit interruption, identity
+        # change, another GUI conversation or an independent control path.
+        if action in {"character_switch", "quit", "esc", "gui_chat",
+                      "gui_tool_prepare", "gui_gesture_session",
+                      "gui_pc_disconnect", "gui_groq_control"}:
+            self._capri_voice_tool_mode = None
+            self._capri_voice_tool_delivery = None
+        if action == "capri_voice_tool_intent":
+            self._handle_capri_voice_tool_intent(payload)
+            return True
         if action in {"character_switch", "quit", "gui_gesture_disconnect",
                       "gui_chat", "gui_tool_prepare", "gui_voice_control",
                       "gui_groq_control", "f9", "esc", "gui_pc_disconnect"}:
@@ -3390,6 +3520,15 @@ class VoiceEngine:
                 return True
             self._worker = None
             self.phase = VoicePhase.IDLE
+            pending_voice_tool = getattr(self, "_capri_voice_tool_delivery", None)
+            self._capri_voice_tool_delivery = None
+            if pending_voice_tool is not None and not self._cancel.is_set():
+                stage, target = pending_voice_tool
+                # FIFO after voice.phase=idle; WinForms independently
+                # validates tool IDs against its local read-only catalog.
+                self._visual("publish_capri_voice_tool",
+                             "vtool-" + uuid.uuid4().hex,
+                             "off" if stage == "cancel" else stage, target)
             print("[Satou] Siap. F9 untuk bicara.")
         return True
 
