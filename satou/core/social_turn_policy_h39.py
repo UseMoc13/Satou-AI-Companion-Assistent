@@ -20,6 +20,39 @@ _TOPIC_MENU = re.compile(
     r"\b(?:kalau\s+mau|bisa\s+juga|mau\s+(?:bahas|ngobrol)|"
     r"pilih\s+(?:salah\s+satu|topik)|kita\s+ngobrol\s+tentang)\b", re.I
 )
+# NE1F.1: exact, low-risk social cues; never read model/private context.
+# Restrict them to a short standalone utterance. Technical, quoted, or
+# multi-line messages deliberately fall back to ordinary model handling.
+_PRESENCE_CHECK = re.compile(
+    r"^(?:(?:hai|halo|hei)[, ]+)?(?:(?:kamu|capri|satou)\s+)?"
+    r"(?:lagi|sedang)\s+(?:apa|ngapain)(?:\s+(?:nih|sih))?[!?. ]*$",
+    re.I,
+)
+_IDLE_CHAT = re.compile(
+    r"^(?:(?:aku|saya|gue|gw|gua)\s+)?(?:(?:lagi|sedang)\s+)?"
+    r"(?:(?:ga|gak|nggak|tidak)\s+ngapa(?:[\s-]*)ngapain"
+    r"|santai(?:\s+(?:aja|saja|doang))?|rebahan)[!., ]*$",
+    re.I,
+)
+_OPINION_START = re.compile(
+    r"^(?:menurutku|menurut\s+(?:aku|saya)|sepertinya|kayaknya"
+    r"|aku\s+(?:rasa|pikir|yakin)|saya\s+(?:rasa|pikir|yakin)"
+    r"|setuju\s+(?:nggak|gak|ga|tidak)|aku\s+berpendapat)\b",
+    re.I,
+)
+_UNGROUNDED_ACTIVITY = re.compile(
+    r"\b(?:aku|saya)\s+(?:tadi\s+|lagi\s+|sedang\s+|baru\s+)?"
+    r"(?:nonton(?:in)?\s+(?:video|film)|memutar(?:kan)?\s+musik"
+    r"|jalan-jalan\s+di\s+dunia\s+maya|berkeliling\s+di\s+dunia\s+maya"
+    r"|menjelajah\s+internet)\b",
+    re.I,
+)
+_UNREASONED_AGREEMENT = re.compile(
+    r"^\s*(?:iya|ya|betul|benar|setuju)"
+    r"(?:[!,.\s]+(?:benar|banget|sekali|setuju))*[!.,\s]*$",
+    re.I,
+)
+
 _REPEATED_PROMPT = re.compile(
     r"\b(?:apa\s+kabar|ada\s+yang\s+bisa|mau\s+(?:ngobrol|bahas|cerita)|"
     r"apa\s+yang\s+(?:mau|ingin)\s+dibahas|film\s+atau\s+game)\b",
@@ -48,6 +81,12 @@ def social_turn_type(text: str, *, character_id: str) -> str:
     if (_SIMPLE_GREETING.fullmatch(stripped)
             and re.search(r"\b" + other_name + r"\b", stripped, re.I)):
         return "wrong_greeting"
+    if _PRESENCE_CHECK.fullmatch(stripped):
+        return "presence_check"
+    if _IDLE_CHAT.fullmatch(stripped):
+        return "idle_chat"
+    if _OPINION_START.match(stripped) and "?" not in stripped:
+        return "opinion"
     if _BORED.search(stripped) and _SELF.search(stripped) and "?" not in stripped:
         return "boredom"
     if _NEWS.search(stripped) and _NEWS_CONTEXT.search(stripped) and "?" not in stripped:
@@ -75,6 +114,18 @@ _PUBLIC_HINTS = {
         "Pengguna berbagi kabar sesuatu selesai. Tanggapi detail "
         "kelegaan atau pencapaiannya singkat; tak perlu wawancara lanjutan."
     ),
+    "presence_check": (
+        "Jawab singkat bahwa kamu sedang merespons di chat. "
+        "Jangan mengaku sedang menonton, memutar musik atau menjelajah internet."
+    ),
+    "idle_chat": (
+        "Pengguna sedang santai; tanggapi natural dan singkat. "
+        "Jangan memberi menu topik atau melempar pertanyaan rutin."
+    ),
+    "opinion": (
+        "Tinjau alasan pendapatnya: bila lemah kritik spesifik, "
+        "bila masuk akal setujui dengan alasan. Jangan otomatis kontra."
+    ),
 }
 
 
@@ -99,7 +150,7 @@ def public_turn_hint(text: str, *, character_id: str,
     """Only pre-authored public instructions, never quotes from user input."""
     kind = social_turn_type(text, character_id=character_id)
     hint = _PUBLIC_HINTS.get(kind, "")
-    if (kind in {"greeting", "boredom", "shared_news"}
+    if (kind in {"greeting", "boredom", "shared_news", "idle_chat"}
             and type(previous_assistant) is str
             and 0 < len(previous_assistant) <= 550
             and (previous_assistant.count("?") >= 1
@@ -115,7 +166,7 @@ def social_reply_review(text: str, reply: str, *,
     if type(reply) is not str:
         return ("invalid_reply",)
     flags = []
-    if kind in {"greeting", "boredom", "shared_news"}:
+    if kind in {"greeting", "boredom", "shared_news", "idle_chat"}:
         if _REPEATED_PROMPT.search(reply):
             flags.append("generic_followup")
         if kind == "boredom" and reply.count("?") >= 2:
@@ -127,6 +178,14 @@ def social_reply_review(text: str, reply: str, *,
                 and re.search(r"\b(?:atau|pilih|mau)\b", reply, re.I))
         ):
             flags.append("topic_menu")
+    # Diagnostic flags are descriptive heuristics; not proof of dishonesty
+    # or logical incorrectness, and never rewrite the provider response.
+    if kind == "presence_check" and _UNGROUNDED_ACTIVITY.search(reply):
+        flags.append("invented_self_activity")
+    if kind == "idle_chat" and "?" in reply:
+        flags.append("idle_followup_question")
+    if kind == "opinion" and _UNREASONED_AGREEMENT.fullmatch(reply):
+        flags.append("unreasoned_agreement")
     if kind == "wrong_greeting" and character_id.lower() not in reply.lower():
         flags.append("missing_name_correction")
     return tuple(flags)
