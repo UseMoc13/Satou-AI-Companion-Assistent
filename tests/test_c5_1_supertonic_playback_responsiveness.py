@@ -197,12 +197,18 @@ class SupertonicPlaybackStartTests(unittest.TestCase):
             on_speaking=lambda: seen.append("speaking"),
             on_chunk=lambda chunk: seen.append(chunk))
         self.assertTrue(result["complete"])
-        self.assertEqual(result["chunks"], 1)
+        # A single token containing two completed sentences becomes two
+        # valid TTS chunks. The playback-start callback must still fire
+        # only once, while each audio chunk emits its own text callback.
+        self.assertEqual(result["chunks"], 2)
         self.assertIsNotNone(result["first_audio"])
         self.assertIsNotNone(result["first_playback"])
         self.assertGreaterEqual(result["first_playback"], result["first_audio"])
         self.assertEqual(seen.count("speaking"), 1)
-        self.assertEqual(len(seen), 2)
+        self.assertEqual(seen[0], "speaking")
+        self.assertEqual(len(seen), result["chunks"] + 1)
+        self.assertTrue(all(type(piece) is str and piece.strip()
+                            for piece in seen[1:]))
 
     def test_duplicate_player_callback_never_duplicates_chunk_or_voice_start(self):
         events = []
