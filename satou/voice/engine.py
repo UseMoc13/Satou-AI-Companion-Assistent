@@ -1019,7 +1019,8 @@ class VoiceEngine:
                     start_guided_speech,
                 )
                 prepared = start_guided_speech(
-                    self.settings, answer, now=time.monotonic())
+                    self.settings, answer, now=time.monotonic(),
+                    user_text=user_text)
                 if prepared is not None:
                     spoken, self._capri_guided_speech_pending = prepared
                     self._publish_guided_options(
