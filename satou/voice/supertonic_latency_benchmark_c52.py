@@ -348,13 +348,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         chosen = _explicit_input(args.log, _MAX_INPUT_BYTES)
-        with chosen.open("r", encoding="utf-8", errors="replace") as handle:
+        with chosen.open("r", encoding="utf-8-sig", errors="replace") as handle:
             report = analyze_profile_lines(handle)
         if report["completed_turns"] == 0:
             raise ValueError("voice_benchmark_no_complete_sample")
         if args.baseline is not None:
             baseline_path = _explicit_input(args.baseline, 100_000)
-            with baseline_path.open("r", encoding="utf-8") as handle:
+            with baseline_path.open("r", encoding="utf-8-sig") as handle:
                 baseline = json.load(handle)
             report["comparison"] = compare_reports(report, baseline)
     except (OSError, UnicodeError, ValueError, json.JSONDecodeError):
