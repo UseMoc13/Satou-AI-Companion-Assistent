@@ -2366,9 +2366,8 @@ class VoiceEngine:
         running = self._pc_action_running
         if event.kind == "prepare":
             preparing = getattr(self, "_pc_action_preparing", None)
-            if ((preparing is not None and preparing[2].is_alive())
-                    or self._pc_action_pending is not None
-                    or (running is not None and running[2].is_alive())):
+            if (preparing is not None or self._pc_action_pending is not None
+                    or running is not None):
                 feed.publish_pc_action_result(event.request_id, False, "busy")
                 return
             revoked = threading.Event()
