@@ -896,9 +896,15 @@ public sealed class AvatarForm : Form
             chatPanel == null) return;
         capriReviewBubbleActive = true;
         if (capriAnswerBox == null || capriAnswerBox.IsDisposed)
+        {
             capriAnswerBox = new CapriAnswerBox(dockPrefs.Theme,
                 chatPanel.Preferences.AnswerHideSeconds, OpenAllChatPanel,
                 chatPanel.Preferences);
+            // Bubble-only show/timeout/Hide must NEVER demote Capri
+            // behind its dock while owner Always On Top is enabled.
+            capriAnswerBox.VisibleChanged += (_, _) =>
+                EnsureTopmost(force: true);
+        }
         // Non-final review remains visible until the voice phase changes;
         // no answer history is updated and the final answer is untouched.
         if (message == "Sedang Mendengar..." && gestureMicListening)
@@ -1182,9 +1188,15 @@ public sealed class AvatarForm : Form
             return;
         }
         if (capriAnswerBox == null || capriAnswerBox.IsDisposed)
+        {
             capriAnswerBox = new CapriAnswerBox(dockPrefs.Theme,
                 chatPanel.Preferences.AnswerHideSeconds, OpenAllChatPanel,
                 chatPanel.Preferences);
+            // Bubble-only show/timeout/Hide must NEVER demote Capri
+            // behind its dock while owner Always On Top is enabled.
+            capriAnswerBox.VisibleChanged += (_, _) =>
+                EnsureTopmost(force: true);
+        }
         capriAnswerBox.ApplyAnswer(answer, final, error,
             chatPanel.Preferences.AnswerHideSeconds);
         var visual = HoverVisualBounds();
