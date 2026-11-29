@@ -395,6 +395,7 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
     clock = monotonic() if now is None else now
     if clock < current.cooldown_until:
         return _local_fallback(ai, text), "qwen-local-cooldown"
+    native_provider = cloud is None
     if cloud is None:
         from satou.providers.groq_chat_h39 import groq_chat
         cloud = groq_chat
@@ -434,8 +435,25 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
             current.history.clear()  # prior replies may echo revoked facts
             current.last_memory_consent_digest = ""
         messages = _bounded_messages(ai, text)
+    # The previous user utterance is already in this isolated, approved
+    # Groq-only payload. Convert it to a fixed public category (never expose
+    # the raw text in instructions or use local Satou conversation history).
+    from satou.core.capri_conversation_pacing_h39ne1f4 import cloud_completion_budget
+    last_cloud_user = (
+        messages[-3]["content"] if len(messages) >= 4
+        and messages[-3]["role"] == "user" else ""
+    )
+    budget = cloud_completion_budget(
+        text, previous_user=last_cloud_user,
+        character_id=getattr(ai.settings, "character_id", ""),
+    )
     try:
-        result = cloud(messages)
+        # Keep mocked clients / existing non-native transports unchanged.
+        # Real provider receives a bounded, enumerated per-turn token cap.
+        if native_provider and budget != 256:
+            result = cloud(messages, max_completion_tokens=budget)
+        else:
+            result = cloud(messages)
         reply = result["answer"]
         if type(reply) is not str or not reply.strip():
             raise GroqPreviewError("invalid_response")
