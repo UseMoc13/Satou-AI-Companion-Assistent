@@ -189,6 +189,19 @@ class CapriMemoryConsent:
             for ident, kind, subject, share, revision in rows
         ], "count": len(rows)}
 
+    def _review_candidate(self, db, kind, subject):
+        """Review only locally owner-typed facts; no memory/model auto-promotion."""
+        from satou.memory.capri_fact_validation_c3a import review_memory_candidate
+
+        existing = tuple(db.execute(
+            "SELECT kind,subject FROM capri_manual_facts LIMIT ?",
+            (_MAX_ITEMS,),
+        ).fetchall())
+        review = review_memory_candidate(kind, subject, existing)
+        if review.blocked:
+            raise ValueError("memory_review_" + review.reason)
+        return review
+
     def _prepare(self, action, *, kind="", subject="", record_id="", revision=0):
         self.clear()
         token = secrets.token_hex(16)
@@ -226,6 +239,10 @@ class CapriMemoryConsent:
             if item.action == "add":
                 if not valid_subject(item.subject) or item.kind not in _CATEGORIES:
                     raise ValueError("invalid_memory_subject")
+                # Re-check inside the write transaction. A candidate's
+                # provenance or conflicting owner preference may have changed
+                # since the review dialog was opened.
+                self._review_candidate(db, item.kind, item.subject)
                 fingerprint = self._fingerprint(item.kind, item.subject)
                 if db.execute(
                     "SELECT 1 FROM capri_manual_tombstones WHERE fingerprint=?",
@@ -288,7 +305,18 @@ class CapriMemoryConsent:
         if action == "prepare_add":
             if not valid_subject(data.get("subject")) or data.get("kind") not in _CATEGORIES:
                 raise ValueError("invalid_memory_subject")
-            return self._prepare("add", kind=data["kind"], subject=data["subject"])
+            with self._db() as db:
+                review = self._review_candidate(
+                    db, data["kind"], data["subject"])
+            preview = self._prepare(
+                "add", kind=data["kind"], subject=data["subject"])
+            preview["fact_review"] = {
+                "provenance": review.provenance,
+                "verification": "not_independently_verified",
+                "requires_owner_confirmation": True,
+                "cloud_share": False,
+            }
+            return preview
         if action in ("prepare_share", "prepare_revoke", "prepare_delete"):
             kind, subject, shared, revision = self._lookup(data["record_id"], data["revision"])
             operation = action.removeprefix("prepare_")
