@@ -356,6 +356,29 @@ class VoiceEngine:
             if changed:
                 print(f"[Satou] Koreksi transkrip: {transcript!r} -> {corrected!r}")
                 transcript = corrected
+            web_chat = getattr(self, "_capri_web_chat", None)
+            if (web_chat is not None and web_chat.pending is not None
+                    and self._visual_feed is not None
+                    and getattr(self.settings, "character_id", "") == "capri"):
+                voice_review = getattr(self.settings, "voice_confirmation", True)
+                if confirmed_text is None and voice_review:
+                    self.events.put(("confirm_required", transcript))
+                    return
+                if not voice_review:
+                    web_chat.pending = None
+                else:
+                    web_id = "chat-voice-" + uuid.uuid4().hex[:24]
+                    web_reply = web_chat.reply(
+                        self.settings, web_id, confirmed_text, cancel,
+                        source="f9", transcript_confirmed=True,
+                    )
+                    if web_reply is not None:
+                        if not cancel.is_set():
+                            visual_id = web_id
+                            self._visual("publish_voice_text", "voice.question",
+                                         visual_id, transcript)
+                            visual_answer(web_reply)
+                        return
             # A recording salvaged from uncertain acoustic activity is NOT
             # automatically a trusted human command or even a real spoken
             # sentence. Whisper already filters silence; any text it returns
@@ -2229,8 +2252,7 @@ class VoiceEngine:
     def _handle(self, action: str, payload: object = None) -> bool:
         web_chat = getattr(self, "_capri_web_chat", None)
         if web_chat is not None and action in {
-            "esc", "f9", "character_switch", "quit", "gui_research",
-            "gui_voice_control", "gui_voice_confirmation", "workspace_voice",
+            "esc", "character_switch", "quit", "gui_research", "workspace_voice",
         }:
             web_chat.pending = None
         # A manual memory-correction challenge is valid only while the

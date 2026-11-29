@@ -1,6 +1,6 @@
 ## H39-NE1F14-B — Capri Web Retrieval via Desktop Chat
 
-Active branch: `feature/h39-ne1f14b-capri-web-retrieval`, based on A at `bebd1d91`. Windows A smoke testing covered Automatic and Ask First; full owner acceptance remains deferred. This B increment dispatches allowlisted Python/PostgreSQL queries via configured Tavily or SerpApi. Ask First shows the exact public query and provider, and requires a one-shot typed approval. Automatic can dispatch eligible public questions directly. Results show official-domain URLs and indexed excerpts. See [B scope and verification](H39_NE1F14B_CAPRI_WEB_RETRIEVAL.md).
+Active branch: `feature/h39-ne1f14b-capri-web-retrieval`, based on A at `bebd1d91`. Windows A smoke testing covered Automatic and Ask First; full owner acceptance remains deferred. This B increment dispatches allowlisted Python/PostgreSQL queries via configured Tavily or SerpApi. Ask First shows the exact public query and provider, and requires one-shot approval by typing or confirming the recorded choice through F9/F8. Automatic can dispatch eligible public questions directly. Results show official-domain URLs and indexed excerpts. See [B scope and verification](H39_NE1F14B_CAPRI_WEB_RETRIEVAL.md).
 
 ---
 

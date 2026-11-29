@@ -26,7 +26,7 @@ Architecture policy: **one local evidence ecosystem; no new personal-memory data
 - Mode OFF denies; Manual requires explicit user instruction; Ask First requires explicit approval; Automatic only applies to reviewed public-only query strings once the B capability exists. In mode A **NO LIVE WEB RETRIEVAL, NO PROMPT, NO HTTP, NO DATA PERSISTENCE**. The selected setting is only a preference, never a permission receipt or provider key.
 - Existing Satou web settings are unchanged, preventing backward-compatibility and permission bypass.
 
-### B — Controlled Retrieval & Natural Capri Interaction (typed Chat implemented)
+### B — Controlled Retrieval & Natural Capri Interaction (typed Chat and confirmed voice approval implemented)
 
 - Wire the owner VoiceEngine and desktop UI to a *trusted* explicit request/approval state, reusing existing F9 confidence confirmation and request-id turn guards. A fresh user offer must carry a sealed public query/provider, consent and TTL. Clicking/typing/speaking **Ya, cari / Tidak dulu** is accepted only in a current pending web context.
 - Only after an explicit approval in Ask First/Manual, or a conservative public-only Automatic preflight, the owner invokes the existing `web_manager`/`search_web` adapter. Must re-check the EXACT allowed public query, provider, cancellation, budget and privacy before HTTP. Automatic must never pick a paid fallback without a fresh independent approval.
@@ -63,4 +63,4 @@ Architecture policy: **one local evidence ecosystem; no new personal-memory data
 
 ## Current status
 
-A and B typed Chat have source code on the B branch. Native web choice buttons and voice approval remain open in B. Provider calls were tested using mocks; live provider and owner Windows acceptance remain open. C, D and E remain planned.
+A and B typed Chat have source code on the B branch. Native web choice buttons remain open in B. Confirmed voice approval can resolve an existing Chat offer. Provider calls were tested using mocks; live provider and owner Windows acceptance remain open. C, D and E remain planned.

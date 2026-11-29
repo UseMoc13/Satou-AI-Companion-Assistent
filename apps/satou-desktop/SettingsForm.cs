@@ -617,8 +617,8 @@ internal sealed partial class SettingsForm : Form
                 "Web Search · Capri Chat (H39-NE1F14-B)",
                 "Pencarian web tersedia untuk pertanyaan publik Python dan PostgreSQL melalui Chat teks. Gunakan Tavily atau SerpApi dengan API key yang sudah diatur. Restart diperlukan.",
                 new[] {
-                    ("SATOU_CAPRI_WEB_SEARCH_MODE", "Capri · Search Mode", "ASK_FIRST: minta izin lewat teks. AUTOMATIC: pencarian otomatis untuk pertanyaan publik yang memenuhi syarat. MANUAL: permintaan eksplisit dengan konfirmasi. OFF: pencarian Capri mati.", new[] {"ask_first", "automatic", "manual", "off"}),
-                    ("SATOU_CAPRI_WEB_CHOICE_BUTTONS", "Capri · Tombol Konfirmasi Web", "Preferensi untuk dukungan tombol mendatang. Saat ini balas Ya, cari atau Tidak dulu di Chat.", new[] {"true", "false"}),
+                    ("SATOU_CAPRI_WEB_SEARCH_MODE", "Capri · Search Mode", "ASK_FIRST: minta izin lewat teks atau F9 dengan konfirmasi transkrip. AUTOMATIC: pencarian otomatis untuk pertanyaan publik yang memenuhi syarat. MANUAL: permintaan eksplisit dengan konfirmasi. OFF: pencarian Capri mati.", new[] {"ask_first", "automatic", "manual", "off"}),
+                    ("SATOU_CAPRI_WEB_CHOICE_BUTTONS", "Capri · Tombol Konfirmasi Web", "Preferensi untuk dukungan tombol mendatang. Balas Ya, cari atau Tidak dulu di Chat, atau lewat F9 dengan konfirmasi transkrip.", new[] {"true", "false"}),
                 }));
         AddPage(BuildModes());
         AddPage(BuildFields("Runtime",

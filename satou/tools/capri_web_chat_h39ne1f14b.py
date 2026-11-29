@@ -23,14 +23,19 @@ class CapriWebChat:
     pending: tuple[WebOffer, str] | None = None
     requests: int = 0
 
-    def reply(self, settings, request_id, text, cancel, *, search=search_web):
-        """Handle one trusted desktop typed turn, returning None for ordinary chat."""
+    def reply(self, settings, request_id, text, cancel, *, source="chat", transcript_confirmed=False, search=search_web):
+        """Handle a typed turn or confirmation of an existing offer by voice."""
+        if source != "chat" and (source != "f9" or not transcript_confirmed):
+            return None
         previous, self.pending = self.pending, None
         if cancel.is_set() or not getattr(settings, "assistant_enabled", True):
             return None
         if previous:
             offer, original = previous
-            resolution = resolve_web_offer(offer, text, now=time.monotonic())
+            resolution = resolve_web_offer(
+                offer, text, now=time.monotonic(), source=source,
+                transcript_confirmed=transcript_confirmed,
+            )
             if resolution.status == "declined":
                 return "Baik, pencarian web dibatalkan."
             if resolution.status == "approved":
@@ -45,7 +50,7 @@ class CapriWebChat:
                     == "approved"):
                 return "Izin pencarian sudah kedaluwarsa. Silakan ajukan pertanyaan lagi."
 
-        if _OPTOUT.search(text):
+        if source != "chat" or _OPTOUT.search(text):
             return None
         decision = plan_capri_web_search(settings, text, capability_ready=True)
         if decision.action == "execute_when_ready":
@@ -58,7 +63,9 @@ class CapriWebChat:
                 self.pending = (offer, text)
                 return (f"{offer.prompt}\n\n"
                         f"Provider: {offer.provider}\n\nKueri publik: {offer.public_query}\n\n"
-                        "Ketik **Ya, cari** atau **Tidak dulu**.")
+                        "Ketik **Ya, cari** atau **Tidak dulu**. "
+                        "Jika konfirmasi suara aktif, kamu juga bisa memakai F9 "
+                        "dan mengonfirmasi transkrip dengan F8.")
         return None
 
     def _availability(self, settings, provider):

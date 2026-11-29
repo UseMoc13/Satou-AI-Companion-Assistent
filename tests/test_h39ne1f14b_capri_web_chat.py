@@ -123,3 +123,45 @@ class CapriWebChatTests(TestCase):
             api_key="test-serpapi-key", provider="serpapi",
             tavily_depth="basic", count=4, timeout=10,
         )
+
+    def test_confirmed_voice_can_consume_but_cannot_create_an_offer(self):
+        self.settings.capri_web_search_mode = "ask_first"
+        question = "Versi Python terbaru sekarang apa?"
+        voice = dict(source="f9", transcript_confirmed=True, search=self.search)
+        self.assertIsNone(self.chat.reply(self.settings, "chat-voice-01", question,
+                                          self.cancel, **voice))
+        self.turn(question)
+        self.assertIsNone(self.chat.reply(self.settings, "chat-voice-02", "Ya, cari",
+                                          self.cancel, source="f9", search=self.search))
+        self.search.assert_not_called()
+        self.assertIn("Hasil pencarian", self.chat.reply(
+            self.settings, "chat-voice-03", "Ya, cari", self.cancel, **voice))
+        self.assertIsNone(self.chat.reply(self.settings, "chat-voice-04", "Ya, cari",
+                                          self.cancel, **voice))
+        self.search.assert_called_once()
+
+    def test_voice_engine_waits_for_transcript_confirmation_before_dispatch(self):
+        from queue import Queue
+        from satou.voice.engine import VoiceEngine
+
+        self.settings.capri_web_search_mode = "ask_first"
+        self.settings.profile = False
+        self.turn("Versi Python terbaru sekarang apa?")
+        engine = object.__new__(VoiceEngine)
+        engine.settings = self.settings
+        engine._visual_feed = Mock()
+        engine._visual = Mock()
+        engine._transcribe = Mock(return_value="Ya, cari")
+        engine.events = Queue()
+        engine._capri_web_chat = self.chat
+        original_reply = self.chat.reply
+        with patch.object(self.chat, "reply", side_effect=lambda *args, **kwargs:
+                          original_reply(*args, **kwargs, search=self.search)):
+            engine._process_turn(b"synthetic audio", self.cancel)
+            self.search.assert_not_called()
+            self.assertEqual(engine.events.get_nowait(), ("confirm_required", "Ya, cari"))
+            engine._process_turn(None, self.cancel, confirmed_text="Ya, cari")
+        self.search.assert_called_once()
+        self.assertTrue(any(call.args[0] == "publish_result"
+                            and "python.org" in call.args[2]
+                            for call in engine._visual.call_args_list))
