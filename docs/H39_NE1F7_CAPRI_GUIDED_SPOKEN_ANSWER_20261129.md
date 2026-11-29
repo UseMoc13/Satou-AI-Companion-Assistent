@@ -10,7 +10,7 @@ Status: source implemented, CI and live Windows acceptance separate.
 The fourth setting in Settings > Voice > Capri · Typed Chat Speech is **guided**.
 The three original settings (full, smart_summary, chat_only) remain unchanged.
 
-For a managed Capri typed-chat answer 480–12000 characters long, the ENTIRE original response is still published to ChatPanel. Rather than speaking it immediately, Capri asks:
+For a managed Capri typed-chat answer 480–4000 characters long, the ENTIRE original response is still published to ChatPanel. Rather than speaking it immediately, Capri asks:
 
 "Jawabannya sudah ada di chat. Mau aku bacakan kesimpulan, penjelasan lengkap, atau cuplikannya?"
 
@@ -23,7 +23,7 @@ Normal short casual replies under 480 characters are spoken normally without an 
 
 ## Contracts, privacy and safety
 
-- New pure, deterministic module: satou/voice/capri_guided_speech_h39ne1f7.py. One pending answer is held ONLY in RAM for up to 240 seconds, capped at 12000 characters; no database, log, transcript persistence, network access or second AI inference.
+- New pure, deterministic module: satou/voice/capri_guided_speech_h39ne1f7.py. One pending answer is held ONLY in RAM for up to 240 seconds, capped at 4000 characters (ChatPanel wire limit); no database, log, transcript persistence, network access or second AI inference.
 - VoiceEngine intercepts ONLY a short, exact user choice during an outstanding local guided session. Choices are resolved BEFORE Groq/Qwen/assistant tool routing. Unknown user text discards the session and continues normal chat. Choices are not permission, approval or command authorization.
 - Original chat text always remains visible before spoken choices. Any full reading is the same original string with no model replay.
 - Pending offer is cleared on unrelated new message, expiry, ESC, quit, character switch and explicit Groq ON/OFF action. No pending content is forwarded to a cloud request. Existing strict Groq privacy guard, consent, context isolation and Qwen local fallback stay unchanged.
