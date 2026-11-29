@@ -876,7 +876,7 @@ class VoiceEngine:
         print("[Satou] S7.2 selesai: tool baca-saja dijalankan.")
 
     def _speak_gui_answer(self, request_id, answer, cancel, feed,
-                          *, user_text=None):
+                          *, user_text=None, reply_backend=None):
         # Already-generated text remains authoritative; only the supported
         # Supertonic speed is adjusted in a per-turn read-only overlay.
         from satou.voice.tts import tts_backend
@@ -887,6 +887,18 @@ class VoiceEngine:
             audio_settings, cue = delivery_plan(self.settings, user_text)
             if cue not in ("neutral", "off") and getattr(self.settings, "profile", False):
                 print("[H39-NE1F3] Capri speech delivery cue=" + cue)
+        if reply_backend is not None:
+            # This is a text-preserving, per-turn-only overlay for
+            # unusually long Qwen privacy-local replies; never applied to
+            # Groq, Satou, system confirmation, or short social chat.
+            from satou.voice.local_reply_audio_pacing_h39ne1f4b import (
+                smooth_local_capri_audio,
+            )
+            smoothed = smooth_local_capri_audio(
+                audio_settings, reply_backend, answer)
+            if smoothed is not audio_settings and getattr(self.settings, "profile", False):
+                print("[H39-NE1F4B] Long local Capri audio: short chunks coalesced")
+            audio_settings = smoothed
         if not getattr(audio_settings, "llm_streaming", False):
             if audio_settings is self.settings:
                 self._speak(answer, cancel)
@@ -1000,7 +1012,8 @@ class VoiceEngine:
                 try:
                     if not cancel.is_set() and self._await_confirmation_audio_idle():
                         if not cancel.is_set():
-                            self._speak_gui_answer(request_id, answer, cancel, feed, user_text=text)
+                            self._speak_gui_answer(request_id, answer, cancel, feed,
+                                                   user_text=text, reply_backend=backend)
                 except Exception as exc:
                     if not cancel.is_set():
                         self.events.put(("warning", "TTS chat Groq gagal: "
