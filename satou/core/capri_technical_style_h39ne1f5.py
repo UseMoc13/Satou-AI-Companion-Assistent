@@ -62,6 +62,16 @@ _GUIDANCE = {
     ),
 }
 _BUDGETS = {"technical": 192, "technical_detailed": 320}
+# H39-NE1F.6: opt-in local token-budget headroom; not a cloud switch.
+_DEPTH_BUDGETS = {
+    "auto": _BUDGETS,
+    "focused": {"technical": 160, "technical_detailed": 240},
+    "extended": {"technical": 256, "technical_detailed": 480},
+}
+_DEPTH_HINTS = {
+    "focused": " Rangkum tindakan terpenting secara hemat kata; tetap jawab pertanyaan inti.",
+    "extended": " Beri konteks, contoh dan batasan tambahan yang relevan tanpa mengarang hasil pengujian.",
+}
 
 # Diagnostic-only labels; never rewrite or block a model answer.
 _SHOWY_OPENING = re.compile(
@@ -108,7 +118,11 @@ def technical_delivery(settings, text: str) -> tuple[str, str, int]:
     kind = technical_turn_kind(text)
     if not kind:
         return "", "ordinary", 160
-    return _GUIDANCE[kind], kind, _BUDGETS[kind]
+    depth = getattr(settings, "capri_technical_depth", "auto")
+    if type(depth) is not str or depth not in _DEPTH_BUDGETS:
+        depth = "auto"
+    return (_GUIDANCE[kind] + _DEPTH_HINTS.get(depth, ""),
+            kind, _DEPTH_BUDGETS[depth][kind])
 
 
 def technical_response_flags(user_text: str, answer: str) -> tuple[str, ...]:
