@@ -51,6 +51,8 @@ internal static class SafeEnvSettings
             // Capri-only voice tempo, no cloud or expression asset permissions.
             ["SATOU_CAPRI_EMOTIONAL_VOICE_MODE"] = "subtle",
             ["SATOU_CAPRI_CHAT_SPEECH_MODE"] = "full",
+            ["SATOU_CAPRI_EXPLANATION_BUTTONS"] = "true",
+            ["SATOU_CAPRI_SUGGESTION_BUTTONS"] = "false",
             ["SATOU_CAPRI_LOCAL_TTS_SMOOTH"] = "false",
             // Local Qwen technical reply style only; no provider changes.
             ["SATOU_CAPRI_TECHNICAL_STYLE"] = "adaptive",
@@ -135,6 +137,8 @@ internal static class SafeEnvSettings
             "SATOU_STT_LANGUAGE_MODE" => value is "fixed" or "auto",
             "SATOU_CAPRI_EMOTIONAL_VOICE_MODE" => value is "off" or "subtle" or "expressive",
             "SATOU_CAPRI_CHAT_SPEECH_MODE" => value is "full" or "smart_summary" or "chat_only" or "guided",
+            "SATOU_CAPRI_EXPLANATION_BUTTONS" or "SATOU_CAPRI_SUGGESTION_BUTTONS"
+                => value is "true" or "false",
             "SATOU_CAPRI_TECHNICAL_STYLE" => value is "off" or "adaptive",
             "SATOU_CAPRI_TECHNICAL_DEPTH" => value is "auto" or "focused" or "extended",
             "SATOU_SUPERTONIC_VOICE" => value is "F1" or "F2" or "F3" or "F4" or "F5",
