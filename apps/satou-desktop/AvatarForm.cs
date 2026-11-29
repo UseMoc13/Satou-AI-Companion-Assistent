@@ -5779,16 +5779,7 @@ public sealed class AvatarForm : Form
                     string voiceId = voiceToolId.GetString() ?? "";
                     string stage = choiceStage.GetString() ?? "";
                     string target = choiceTool.GetString() ?? "";
-                    if (!System.Text.RegularExpressions.Regex.IsMatch(
-                            voiceId, "^vtool-[a-f0-9]{32}$") ||
-                        stage is not ("choose" or "selected" or "off" or
-                                      "expired" or "unknown" or "blocked") ||
-                        (stage == "selected" &&
-                         target is not ("system_status" or "workspace_files" or
-                                        "agent_desktop_status" or
-                                        "agent_desktop_notepad_summary" or
-                                        "pc_control")) ||
-                        (stage != "selected" && target.Length > 0))
+                    if (!CapriVoiceToolChoice.ValidPacket(voiceId, stage, target))
                         continue;
                     if (!closing && !IsDisposed && IsHandleCreated)
                         BeginInvoke((Action)(() => {
