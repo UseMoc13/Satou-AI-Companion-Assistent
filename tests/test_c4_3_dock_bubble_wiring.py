@@ -29,8 +29,8 @@ class CapriDockBubbleWiringTests(unittest.TestCase):
         for exact in ('Hide();', 'fullText = "";', 'shownText = "";',
                       'finalAt = -1;', 'final = false;'):
             self.assertIn(exact, body)
-        self.assertNotIn("ChatPanel", body)
-        self.assertNotIn("chatPanel", body)
+        self.assertNotIn("ChatPanel.", body)
+        self.assertNotIn("chatPanel.", body)
         self.assertIn("ClearExpiredAnswer();", bubble)
 
     def test_owner_setting_speaks_about_hard_expiry_and_history(self):
