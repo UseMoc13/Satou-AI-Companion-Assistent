@@ -151,6 +151,14 @@ class AdaptiveFastWebTests(unittest.TestCase):
         self.assertIsNone(self.chat.pending)
         self.assertIsNone(self.chat.declined)
 
+    def test_local_persona_discourages_invented_projects_and_fake_web(self):
+        from satou.core.persona import system_prompt
+        prompt = system_prompt(
+            "Capri", character_id="", use_saved_style=False)
+        self.assertIn("Jangan menyelipkan cerita fiktif", prompt)
+        self.assertIn("Bila tidak cukup yakin", prompt)
+        self.assertIn("jangan menawarkan pencarian internet", prompt)
+
     def test_web_engine_does_not_start_qwen_rephrase_or_groq(self):
         from satou.voice.engine import VoiceEngine
         self.settings.capri_web_search_mode = "automatic"
