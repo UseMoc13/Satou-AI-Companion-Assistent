@@ -40,7 +40,7 @@ _SOURCE_GROUPS = (
 
 def _open_readonly(base: Path, filename: str):
     """Missing means no database is created; symlinks and invalid DBs fail."""
-    if filename not in _DB_FILES or type(base) is not Path:
+    if filename not in _DB_FILES or not isinstance(base, Path):
         raise ValueError("memory_audit_unavailable")
     target = base / filename
     if target.is_symlink():
@@ -143,7 +143,7 @@ def audit_capri_memory_sources(data_dir: Path, *, now: datetime | None = None) -
     Not a personal fact verifier. Old means time since last *record update*,
     including a share-permission change, not when a fact became untrue.
     """
-    if type(data_dir) is not Path or data_dir.is_symlink():
+    if not isinstance(data_dir, Path) or data_dir.is_symlink():
         raise ValueError("memory_audit_unavailable")
     timestamp = now if now is not None else datetime.now(timezone.utc)
     if type(timestamp) is not datetime or timestamp.tzinfo is None:
