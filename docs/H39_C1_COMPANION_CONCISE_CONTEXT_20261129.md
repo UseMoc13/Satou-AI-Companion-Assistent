@@ -18,7 +18,7 @@ Capri remains a personal desktop assistant and companion first, **not** a search
 ## C1 changes
 
 1. Add `satou/core/capri_companion_compact_c1.py`. Extractively reduce ordinary, short Capri chat answers to up to 2–3 complete existing sentences (target at most 390 characters, casual at most 180); **never** ask an extra model to summarize, inject new claims, or cut an unfinished technical sentence into a false fact. Do not compact explicit in-depth, code, structured, or emotional-crisis requests, or Satou answers. If a safe, complete extract is unavailable, keep the original.
-2. Apply the same compacted answer **before ChatPanel publication, local follow-up context, and Supertonic narration**, in both opt-in Groq/local-only path and legacy Ollama typed-chat path. For legacy Capri, use its existing `voice_concise` generation budget on ordinary typed turns (explicit detailed requests are exempt). Avoid the old direct streaming path that could bypass completed-answer compaction in non-Guided Capri modes. Satou's streaming behavior is unchanged.
+2. Apply the same compacted answer **before ChatPanel publication, local follow-up context, and Supertonic narration**, in both opt-in Groq/local-only path and legacy Ollama typed-chat path. Groq's consented session history also stores the compacted answer so it cannot refer to invisible details from a longer raw model output. For legacy Capri, use its existing `voice_concise` generation budget on ordinary typed turns (explicit detailed requests are exempt). Avoid the old direct streaming path that could bypass completed-answer compaction in non-Guided Capri modes. Satou's streaming behavior is unchanged.
 3. Resolve the specific bounded public follow-up **"jelaskan lebih detail tentang versi yang ditemukan"** from the existing five-minute public Python.org result in RAM, instead of asking a separately isolated Groq model that never received that web turn. The reply describes only what is grounded by the previously found version and admits when changelog details were unavailable; it sends no new search and doesn't save the result as memory.
 4. Do not change cloud consent, privacy guarding, model selection, personal memory permission or persisted memories.
 
@@ -32,7 +32,7 @@ git switch --track origin/feature/h39-c1-companion-concise-context
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\h39_c1_companion_qa.ps1
 ```
 
-This runs seven new C1 offline tests plus the previous 57 B-family tests (**target 64/64 PASS**), then Python syntax checks. Neither live Groq, Ollama, Tavily, microphone, avatar nor TTS is invoked. **The new results have not been run on the owner's Windows laptop.**
+This runs eight new C1 offline tests plus the previous 57 B-family tests (**target 65/65 PASS**), then Python syntax checks. Neither live Groq, Ollama, Tavily, microphone, avatar nor TTS is invoked. **The new results have not been run on the owner's Windows laptop.**
 
 ## Avatar acceptance after green QA
 
