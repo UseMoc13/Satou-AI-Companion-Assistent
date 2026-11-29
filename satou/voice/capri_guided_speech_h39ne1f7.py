@@ -196,6 +196,30 @@ def _conclusion_from_answer(answer: str) -> str:
     return ""
 
 
+def extract_companion_conclusion(answer: str) -> str:
+    """Short extractive answer, no model, no invented facts or follow-up offer."""
+    if type(answer) is not str or not answer.strip():
+        return ""
+    explicit = _conclusion_from_answer(answer)
+    if explicit:
+        return explicit[:280]
+    for line in reversed(answer.splitlines()):
+        clean = _WHITESPACE.sub(" ", line.strip().strip("*_# ")).strip()
+        if (re.match(r"(?i)^(?:jadi|singkatnya|intinya|kesimpulannya|"
+                     r"secara ringkas|secara keseluruhan)\\b", clean)
+                and 20 <= len(clean) <= 300
+                and "https://" not in clean):
+            return clean
+    # Keep the wording of the existing answer rather than asking the model
+    # to invent a fresh 'conclusion' or reading a disclaimer aloud.
+    preview = _spoken_preview(answer)
+    sentences = re.split(r"(?<=[.!?])\\s+", preview)
+    short = " ".join(sentences[:2]).strip()
+    if len(short) > 260:
+        short = short[:260].rsplit(" ", 1)[0].rstrip(" ,;:.") + "."
+    return short
+
+
 def resolve_guided_speech(settings, session, text: str, *, now: float):
     """Consume a short, exact human choice; None lets normal chat proceed.
 
@@ -225,9 +249,5 @@ def resolve_guided_speech(settings, session, text: str, *, now: float):
     if choice == "preview":
         message = _spoken_preview(session.answer)
     else:
-        message = _conclusion_from_answer(session.answer)
-        if not message:
-            # Extractive and modest: do not invent a conclusion not present
-            # in the answer, but never burden Capri's speech with meta-talk.
-            message = _spoken_preview(session.answer)
+        message = extract_companion_conclusion(session.answer)
     return GuidedSpeechResolution(message, message, None, choice)
