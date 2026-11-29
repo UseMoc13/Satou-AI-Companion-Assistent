@@ -21,6 +21,18 @@ _OPTOUT = re.compile(
     re.IGNORECASE,
 )
 _SESSION_LIMIT = 10
+_RECENT_TTL = 300.0
+_DECLINE_TTL = 300.0
+_SUMMARY_FOLLOWUPS = frozenset({
+    "hasilnya", "hasilnya apa", "apa hasilnya", "gimana hasilnya",
+    "bagaimana hasilnya", "jadi hasilnya", "kesimpulannya",
+    "jadi kesimpulannya", "ringkasnya", "hasil pencariannya",
+    "apa hasil pencariannya", "terus hasilnya",
+})
+_SOURCE_FOLLOWUPS = frozenset({
+    "sumbernya", "mana sumbernya", "lihat sumbernya", "link sumbernya",
+    "tautan sumbernya", "sumber hasilnya",
+})
 _FAILURE = "Pencarian web gagal. Aku belum bisa memverifikasi informasi terbarunya."
 
 
@@ -33,10 +45,35 @@ class WebReply(str):
         return result
 
 
+@dataclass(frozen=True)
+class RecentWebResult:
+    public_query: str
+    displayed: str
+    spoken: str
+    captured_at: float
+
+
+def _web_followup(text: str) -> str:
+    if type(text) is not str or not 1 <= len(text) <= 80:
+        return ""
+    normalized = " ".join(text.casefold().strip(" \t\r\n.,!?").split())
+    if normalized in _SUMMARY_FOLLOWUPS:
+        return "summary"
+    return "sources" if normalized in _SOURCE_FOLLOWUPS else ""
+
+
 @dataclass
 class CapriWebChat:
     pending: tuple[WebOffer, str] | None = None
+    recent: RecentWebResult | None = None
+    declined: tuple[str, float] | None = None
     requests: int = 0
+
+    def clear_context(self):
+        """Forget transient web state on character switch or owner shutdown."""
+        self.pending = None
+        self.recent = None
+        self.declined = None
 
     def reply(self, settings, request_id, text, cancel, *, source="chat",
               transcript_confirmed=False, search=search_web, local_rephrase=None):
@@ -53,6 +90,7 @@ class CapriWebChat:
                 transcript_confirmed=transcript_confirmed,
             )
             if resolution.status == "declined":
+                self.declined = (offer.public_query, time.monotonic() + _DECLINE_TTL)
                 return WebReply("Baik, pencarian web dibatalkan.")
             if resolution.status == "approved":
                 decision = plan_capri_web_search(
@@ -70,7 +108,26 @@ class CapriWebChat:
                 return WebReply(
                     "Izin pencariannya sudah kedaluwarsa. Mau ajukan lagi?")
 
-        if source != "chat" or _OPTOUT.search(text):
+        if source != "chat":
+            return None
+
+        # A one-shot follow-up reuses only the immediately preceding public
+        # result, in RAM, without invoking a model, Tavily or saved memory.
+        followup = _web_followup(text)
+        recent = self.recent
+        now = time.monotonic()
+        if (followup and recent is not None
+                and 0 <= now - recent.captured_at <= _RECENT_TTL):
+            spoken = (recent.spoken if followup == "summary"
+                      else "Sumbernya ada di jawaban sebelumnya, di chat.")
+            return WebReply(recent.displayed, spoken=spoken)
+        if followup:
+            return None
+
+        # Any unrelated turn ends the web follow-up context; the next model
+        # turn cannot accidentally resurrect a stale weather/search topic.
+        self.recent = None
+        if _OPTOUT.search(text):
             return None
         decision = plan_capri_web_search(
             settings, text, capability_ready=True)
@@ -78,6 +135,13 @@ class CapriWebChat:
             return self._search(
                 settings, decision, cancel, search, local_rephrase=local_rephrase)
         if decision.action == "ask":
+            from satou.tools.capri_web_policy_h39ne1f14a import _EXPLICIT_WEB
+            suppressed = self.declined
+            if (suppressed is not None and suppressed[0] == decision.public_query
+                    and now < suppressed[1] and not _EXPLICIT_WEB.search(text)):
+                return WebReply(
+                    "Aku belum bisa memastikan info terbaru tanpa pencarian. "
+                    "Kita lanjut tanpa web dulu, ya.")
             if problem := self._availability(settings, decision.provider):
                 return WebReply(problem)
             offer = create_web_offer(decision, request_id, now=time.monotonic())
@@ -109,6 +173,7 @@ class CapriWebChat:
         if problem := self._availability(settings, decision.provider):
             return WebReply(problem)
         self.requests += 1
+        self.recent = None
         print(f"[H39-NE1F14B] Capri web dispatch provider={decision.provider}")
         try:
             rows = search(
@@ -167,6 +232,11 @@ class CapriWebChat:
         if cancel.is_set():
             return WebReply("Pencarian dibatalkan.")
         print(f"[H39-NE1F14B2] Capri web evidence={answer.status}")
+        self.recent = RecentWebResult(
+            decision.public_query, answer.displayed, answer.spoken,
+            time.monotonic(),
+        )
+        self.declined = None
         return WebReply(answer.displayed, spoken=answer.spoken)
 
 
