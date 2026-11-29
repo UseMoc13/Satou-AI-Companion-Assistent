@@ -187,6 +187,12 @@ class Settings:
     # S13-D2D3B: optional neutral context hints, never forced questions.
     # Mode OFF by default. Requires Topic Tracking; Perception is optional.
     initiative_mode: str = os.getenv("SATOU_INITIATIVE_MODE", "off").strip().lower()
+    # H39-NE1F14-A: staged Capri preference, NOT a web egress grant.
+    # The existing Satou/terminal SATOU_WEB_SEARCH_MODE remains independent.
+    capri_web_search_mode: str = os.getenv(
+        "SATOU_CAPRI_WEB_SEARCH_MODE", "ask_first").strip().lower()
+    capri_web_choice_buttons: bool = _flag(
+        "SATOU_CAPRI_WEB_CHOICE_BUTTONS", True)
     # v5.4: explicit read-only Brave search, no automatic network access
     web_search_mode: str = os.getenv("SATOU_WEB_SEARCH_MODE", "off").strip().lower()
     # v5.5: suggest (legacy), smart (local Qwen classifier + consent prompt)
