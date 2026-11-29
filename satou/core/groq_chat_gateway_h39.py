@@ -471,6 +471,15 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         reply = result["answer"]
         if type(reply) is not str or not reply.strip():
             raise GroqPreviewError("invalid_response")
+        # Use the same short text for the visible answer AND the consented
+        # Groq-only history. Never let a later reply reference a long hidden
+        # section that was compacted away in the desktop view.
+        if getattr(ai.settings, "character_id", "") == "capri":
+            from satou.core.capri_companion_compact_c1 import (
+                compact_companion_reply,
+            )
+            reply = compact_companion_reply(
+                text, reply, character_id="capri")
     except GroqPreviewError as exc:
         with _GROQ_SESSION_LOCK:
             if (not current.active or current.session_epoch != epoch
