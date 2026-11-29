@@ -34,8 +34,9 @@ public sealed class AvatarForm : Form
 
     private void EnsureTopmost(bool force = false)
     {
-        // Capri Desktop is a user-controlled desktop pet: always keep it
-        // in the topmost band, even while seated on taskbar/dock/windows.
+        // Always On Top follows the explicit owner setting. When ON,
+        // keep Capri in the topmost band regardless of bubble/hover state
+        // and whether it sits on taskbar, dock, or another window.
         bool effective = packId == "capri-desktop"
             ? requestedTopmost
             : CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
