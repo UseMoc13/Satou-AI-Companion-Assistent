@@ -3,7 +3,7 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Branch: feature/h39-ne1f4-natural-voice-conversation
 Base: feature/h39-ne1f3-capri-emotional-voice
-Status: implemented; offline CI + native .NET build must be confirmed; real owner dialogue acceptance pending.
+Status: **focused offline CI PASS Windows/Linux and .NET 10 PASS**; real owner Groq/voice conversation acceptance PENDING.
 
 ## Why this milestone
 
@@ -51,6 +51,30 @@ Tests are implemented in tests/test_h39ne1f4_natural_voice_conversation.py:
 
 Cross-platform workflow: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/workflows/h39-capri-natural-conversation.yml
 Includes Windows/Linux NE1F.4 + legacy persona/social/voice regressions, and Windows .NET 10 build. No live Groq HTTP calls in CI. A full 5,745-test memory regression is not required for dialogue-only changes.
+
+## Automated acceptance checkpoint — 2026-11-29
+
+Run: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46222567952
+
+At source commit `d9548462dc90fe47a9da7148540709e7df6ef107`:
+- Windows Python: **136/136 PASS** across 21 NE1F.4 targeted tests, 16
+  Groq A/B/C history tests, 12 conversation quality tests, 26 six-tone tests,
+  17 earlier social calibration tests, 26 local avatar/privacy tests, and
+  18 Supertonic/emotional voice tests.
+- Ubuntu Python: **136/136 PASS** across the same seven groups.
+- Windows native .NET 10 WinForms build: **PASS**.
+- No live Groq call, no real audio ONNX synthesis, no personal data export,
+  no new permissions or SQLite modification during CI.
+- The older initial NE1F.4 CI correctly detected two failures where B/C
+  prompts silently dropped long hints at the 550-character limit. Corrected
+  via shorter fixed public instructions and condensed public continuity for
+  context-aware Capri. These corrected checks now pass on both OSes.
+
+The entire 5,745-test historical regression was NOT rerun for this
+dialogue-only change. Previous full memory acceptance remains separate.
+A lower completion token budget is not proof that real generated responses
+will always fit 1–2 sentences or be more natural. Real owner acceptance
+and actual Supertonic duration/chunk measurement are still needed.
 
 ## One owner acceptance (after CI)
 
