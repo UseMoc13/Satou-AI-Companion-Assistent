@@ -225,7 +225,8 @@ class GuidedSpeechPolicyTests(unittest.TestCase):
         self.assertIn("if force_full:", engine)
         self.assertIn('if command in {"on", "off"}:', engine)
         self.assertIn('self._capri_guided_speech_pending = None', engine)
-        self.assertIn("if (not guided_enabled(self.settings)", engine)
+        self.assertIn("and not guided_enabled(self.settings)", engine)
+        self.assertIn("not technical_prose_required(self.settings, text)", engine)
 
 
 if __name__ == "__main__":
