@@ -59,7 +59,7 @@ class CapriWebChatTests(TestCase):
 
     def test_private_unsupported_optout_and_off_do_not_dispatch(self):
         for text in ("Cek internet versi Python di laptopku",
-                     "Cari di internet cuaca Tangerang",
+                     "Cari di internet jadwal konser Atlantis",
                      "Versi Python terbaru, jangan cari di web",
                      "Jelaskan konsep dasar Python"):
             self.assertIsNone(self.turn(text), text)
