@@ -172,16 +172,19 @@ internal sealed class CapriQuickComposer : Form
 
     internal void UpdateTimeout(int seconds) => timeoutSeconds = seconds;
 
-    internal void Follow(Rectangle visual, Rectangle workingArea)
+    internal void Follow(Rectangle visual, Rectangle workingArea,
+        Rectangle dockObstacle = default)
     {
-        var target = CapriChatPlacement.Composer(visual, Size, workingArea);
+        var target = CapriChatPlacement.Composer(
+            visual, Size, workingArea, dockObstacle);
         if (Location != target) Location = target;
     }
 
-    internal void ShowNear(Rectangle visual, Rectangle workingArea, Form owner)
+    internal void ShowNear(Rectangle visual, Rectangle workingArea,
+        Form owner, Rectangle dockObstacle = default)
     {
         Touch();
-        Follow(visual, workingArea);
+        Follow(visual, workingArea, dockObstacle);
         if (!Visible) Show(owner);
         BringToFront();
         Activate();
