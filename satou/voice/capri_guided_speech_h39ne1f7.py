@@ -15,15 +15,11 @@ import re
 from satou.voice.capri_chat_speech_h39ne1f6 import _spoken_preview
 
 PROMPT = (
-    "Jawaban lengkapnya sudah ada di chat. Mau aku bacakan yang mana? "
-    "Opsi satu, kesimpulan atau poin utama. "
-    "Opsi dua, penjelasan lengkap. "
-    "Opsi tiga, cuplikan singkat. "
-    "Bisa pilih lewat tombol, chat, atau suara."
+    "Jawaban lengkapnya sudah ada di chat. "
+    "Mau aku bacakan kesimpulannya, penjelasan lengkap, atau cuplikannya?"
 )
-FOLLOW_UP = (
-    "Mau lanjut penjelasan lengkap? Opsi satu ya, opsi dua tidak."
-)
+FOLLOW_UP = "Mau aku lanjutkan dengan penjelasan lengkap?"
+
 _TTL_SECONDS = 240.0
 _MAX_ANSWER_CHARS = 4000  # Match ChatPanel wire display cap; never offer unseen full text.
 _MIN_ANSWER_CHARS = 480
