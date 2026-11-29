@@ -92,7 +92,7 @@ class GuidedButtonsTests(unittest.TestCase):
         self.assertIsNone(resolve_guided_speech(
             settings(), pending, "opsi 1 hapus file", now=115))
         self.assertIn("Opsi satu", PROMPT)
-        self.assertIn("Opsi dua", FOLLOW_UP)
+        self.assertIn("opsi dua tidak", FOLLOW_UP)
 
     def test_one_way_options_contains_only_id_and_stage(self):
         # Do not create a real child process or network request.
