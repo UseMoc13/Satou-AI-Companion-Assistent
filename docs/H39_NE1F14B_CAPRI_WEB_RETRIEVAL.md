@@ -11,6 +11,8 @@ Based on milestone A commit `bebd1d91`. Owner exercised Automatic and Ask First 
 
 ## Verification
 
-Windows Python 3.12 offline tests use a mock provider, including a typed VoiceEngine turn. WinForms build and native Markdown renderer smoke check run locally. Live search and owner Windows UI acceptance remain pending.
+Windows Python 3.12: 93 focused tests passed, including a typed VoiceEngine turn and simulated Tavily/SerpApi. WinForms .NET 10 built with the existing CS0649 warning. Native Markdown renderer smoke passed all nine checks.
+
+The full regression during development reported 5,952 tests, 16 failures and six skips on B. The isolated A baseline (`bebd1d91`) reported 5,945 tests, 17 failures and six skips. All 16 B failure names also appeared on A. The final PostgreSQL/SerpApi case was included in the 93 focused tests. Live search and owner Windows UI acceptance remain pending.
 
 For a later UI run, configure a provider key, restart with `Start-Capri-Full.cmd`, and use `Versi Python terbaru sekarang apa?`. In Automatic, look for a provider dispatch and official results. In Ask First, verify no dispatch before typing `Ya, cari`. Repeat and decline with `Tidak dulu`. The terminal markers begin with `[H39-NE1F14B]` and omit chat text and API keys.
