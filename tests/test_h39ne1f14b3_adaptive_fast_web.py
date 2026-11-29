@@ -95,14 +95,15 @@ class AdaptiveFastWebTests(unittest.TestCase):
         self.assertIsNone(self.turn("Versi Python terbaru sekarang apa?"))
         self.search.assert_not_called()
         requested = self.turn("Cari di internet versi Python terbaru")
-        self.assertIsNotNone(requested)
-        self.assertIsNotNone(self.chat.pending)
-        self.search.assert_not_called()
+        self.assertIn("3.15.2", requested.spoken)
+        self.assertIsNone(self.chat.pending)
+        self.search.assert_called_once()
         self.chat.clear_context()
         self.settings.capri_web_search_mode = "off"
-        self.assertIsNone(self.turn("Cari di internet versi Python terbaru"))
+        off_reply = self.turn("Cari di internet versi Python terbaru")
+        self.assertIn("dimatikan", off_reply.spoken)
         self.assertIsNone(self.chat.pending)
-        self.search.assert_not_called()
+        self.search.assert_called_once()
 
     def test_declined_search_does_not_nag_same_topic(self):
         with patch("satou.tools.capri_web_chat_h39ne1f14b.time.monotonic",
@@ -115,8 +116,9 @@ class AdaptiveFastWebTests(unittest.TestCase):
             self.assertIsNone(self.chat.pending)
             self.search.assert_not_called()
             new_explicit_request = self.turn("Cari di internet versi Python terbaru")
-            self.assertTrue(new_explicit_request.spoken.endswith("?"))
-            self.assertIsNotNone(self.chat.pending)
+            self.assertIn("3.15.2", new_explicit_request.spoken)
+            self.assertIsNone(self.chat.pending)
+            self.search.assert_called_once()
 
     def test_decline_cooldown_expires_then_new_offer_is_allowed(self):
         question = "Versi Python terbaru sekarang apa?"
@@ -158,8 +160,8 @@ class AdaptiveFastWebTests(unittest.TestCase):
 
     def test_private_scope_and_switch_revoke_transient_state(self):
         self.settings.capri_web_search_mode = "automatic"
-        self.assertIsNone(self.turn(
-            "Cek internet versi Python di laptopku"))
+        denied = self.turn("Cek internet versi Python di laptopku")
+        self.assertIn("pribadi atau perangkat", denied.spoken)
         self.search.assert_not_called()
         self.turn("Versi Python terbaru sekarang apa?")
         self.assertIsNotNone(self.chat.recent)
