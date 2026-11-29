@@ -36,8 +36,9 @@ public sealed class AvatarForm : Form
     {
         // Capri Desktop is a user-controlled desktop pet: always keep it
         // in the topmost band, even while seated on taskbar/dock/windows.
-        bool effective = packId == "capri-desktop" ||
-            CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
+        bool effective = packId == "capri-desktop"
+            ? requestedTopmost
+            : CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
         if (!closing && TopMost != effective) TopMost = effective;
         // G21.1: native ComboBox and mapping ToolStrip popups are separate
         // HWNDs. Reasserting Capri's topmost z-order while one is open can
@@ -74,8 +75,8 @@ public sealed class AvatarForm : Form
             if (packId == "capri-desktop" &&
                 dock is { Visible: true, IsDisposed: false,
                           IsHandleCreated: true, TopMost: true } &&
-                CompanionScenePolicy.CapriSeatAboveDock(
-                    true, sceneSeated, Visible && Opacity > 0.1,
+                CompanionScenePolicy.AvatarAboveOwnDock(
+                    true, requestedTopmost, Visible && Opacity > 0.1,
                     HoverVisualBounds(), dock.Bounds))
             {
                 SetWindowPos(dock.Handle, Handle, 0, 0, 0, 0,
@@ -199,7 +200,6 @@ public sealed class AvatarForm : Form
     private readonly System.Windows.Forms.Timer capriHoverTimer = new() { Interval = 120 };
     private long capriHoverLastAt;
     private bool capriHoverWasOnAvatar;
-    private bool capriHasLastAnswer;
     private string capriLastAnswer = "";
     private bool capriLastAnswerFinal;
     private bool capriLastAnswerError;
@@ -636,6 +636,10 @@ public sealed class AvatarForm : Form
             Bounds, mirror, out var visual) ? visual : Bounds;
     }
 
+    private Rectangle VisibleCapriDockObstacle() =>
+        dock is { Visible: true, IsDisposed: false }
+            ? dock.Bounds : Rectangle.Empty;
+
     private Rectangle ActiveCapriOverlayReservation() =>
         CapriOverlayReservationPolicy.Active(
             capriHoverBar?.Bounds ?? Rectangle.Empty,
@@ -868,7 +872,8 @@ public sealed class AvatarForm : Form
         SendCapriVoiceConfirmation("pause", "");
         capriHoverBar?.Hide();
         capriComposer.ShowNear(HoverVisualBounds(),
-            Screen.FromControl(this).WorkingArea, (Form?)dock ?? this);
+            Screen.FromControl(this).WorkingArea, this,
+            VisibleCapriDockObstacle());
     }
 
     private void FollowCapriAnswerBubble()
@@ -903,8 +908,9 @@ public sealed class AvatarForm : Form
             capriAnswerBox.ApplyVoiceReview(message,
                 chatPanel.Preferences.AnswerHideSeconds);
         capriAnswerBox.ShowAnswerNear(HoverVisualBounds(),
-            Screen.FromControl(this).WorkingArea, (Form?)dock ?? this,
+            Screen.FromControl(this).WorkingArea, this,
             ActiveCapriOverlayReservation());
+        EnsureTopmost(force: true);
         FollowCapriVoiceConfirmation();
     }
 
@@ -928,27 +934,6 @@ public sealed class AvatarForm : Form
         capriReviewBubbleActive = false;
         capriAnswerBox?.Hide();
         capriAnswerBox?.FinishVoiceReview();
-    }
-
-    private void ShowRememberedCapriAnswer()
-    {
-        // Do not resurrect yesterday's answer while a new Mic capture is
-        // waiting for a validated question/response.
-        if (guiMicBubblePending || capriReviewBubbleActive) return;
-        if (!capriHasLastAnswer || chatPanel == null || chatPanel.IsDisposed ||
-            !CanShowPassiveCapriAnswer() || capriGravity.Falling ||
-            capriComposer?.Visible == true) return;
-        if (capriAnswerBox == null || capriAnswerBox.IsDisposed)
-            capriAnswerBox = new CapriAnswerBox(dockPrefs.Theme,
-                chatPanel.Preferences.AnswerHideSeconds, OpenAllChatPanel,
-                chatPanel.Preferences);
-        capriAnswerBox.ApplyAnswer(capriLastAnswer, capriLastAnswerFinal,
-            capriLastAnswerError, chatPanel.Preferences.AnswerHideSeconds);
-        capriAnswerBox.RestartDisplay();
-        var visual = HoverVisualBounds();
-        var screen = Screen.FromControl(this).WorkingArea;
-        capriAnswerBox.ShowAnswerNear(visual, screen,
-            (Form?)dock ?? this, ActiveCapriOverlayReservation());
     }
 
     private void TickCapriHover()
@@ -1033,7 +1018,8 @@ public sealed class AvatarForm : Form
             if (CanKeepCapriQuickInput())
             {
                 capriComposer.Follow(HoverVisualBounds(),
-                    Screen.FromControl(this).WorkingArea);
+                    Screen.FromControl(this).WorkingArea,
+                    VisibleCapriDockObstacle());
                 FollowCapriAnswerBubble();
                 return;
             }
@@ -1059,7 +1045,6 @@ public sealed class AvatarForm : Form
         }
         var pointer = Control.MousePosition;
         bool onAvatar = Bounds.Contains(pointer);
-        bool enteringAvatar = onAvatar && !capriHoverWasOnAvatar;
         capriHoverWasOnAvatar = onAvatar;
         bool onBar = capriHoverBar is { Visible: true } &&
             capriHoverBar.Bounds.Contains(pointer);
@@ -1080,7 +1065,8 @@ public sealed class AvatarForm : Form
                     EnsureTopmost(force: true);
             }
             capriHoverBar.SetVoicePhase(voicePhase, phaseStartedAt);
-            capriHoverBar.Follow(HoverVisualBounds(), Screen.FromControl(this).WorkingArea);
+            capriHoverBar.Follow(HoverVisualBounds(),
+                Screen.FromControl(this).WorkingArea, VisibleCapriDockObstacle());
             if (!capriHoverBar.Visible)
             {
                 // Do not use dock as toolbar owner: showing a dock-owned
@@ -1093,11 +1079,8 @@ public sealed class AvatarForm : Form
             now - capriHoverLastAt >= (chatPanel?.Preferences.HoverHideSeconds ?? 2) * 1000L)
             capriHoverBar.Hide();
 
-        // First commit the toolbar's actual visibility, then revive the
-        // answer if this is a fresh avatar hover. This avoids a one-frame
-        // jump from the unreserved position to the raised position.
-        if (enteringAvatar) ShowRememberedCapriAnswer();
-
+        // A completed answer never reappears on avatar hover after its
+        // fixed lifetime. Only an incoming new reply can show a bubble.
         // After the toolbar appears/disappears, lift or lower the bubble
         // using only visible overlay bounds. Keeps the original speech tail
         // aligned to the same visible Capri sprite silhouette.
@@ -1184,7 +1167,6 @@ public sealed class AvatarForm : Form
         capriLastAnswer = answer;
         capriLastAnswerFinal = final;
         capriLastAnswerError = error;
-        capriHasLastAnswer = true;
         // Do not animate hidden/suppressed overlays during a modal or full Chat.
         if (firstFinal && Visible && CanShowPassiveCapriAnswer())
             TriggerVisual(error ? "chat.reply.error" : "chat.reply.final");
@@ -1210,8 +1192,9 @@ public sealed class AvatarForm : Form
             chatPanel.Preferences.AnswerHideSeconds);
         var visual = HoverVisualBounds();
         var screen = Screen.FromControl(this).WorkingArea;
-        capriAnswerBox.ShowAnswerNear(visual, screen, (Form?)dock ?? this,
+        capriAnswerBox.ShowAnswerNear(visual, screen, this,
             ActiveCapriOverlayReservation());
+        EnsureTopmost(force: true);
     }
 
     private bool SubmitCapriQuick(string message)
@@ -4372,7 +4355,6 @@ public sealed class AvatarForm : Form
                 capriAnswerBox?.Dispose();
                 capriAnswerBox = null;
                 capriComposerDraft = null;
-                capriHasLastAnswer = false;
                 groqModeActive = false;
                 pendingGroqRequestId = null;
                 pendingGroqAction = null;
