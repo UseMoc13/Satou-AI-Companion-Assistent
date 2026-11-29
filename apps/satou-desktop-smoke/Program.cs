@@ -265,6 +265,11 @@ var cannotFitEitherSide = CapriChatPlacement.Hover(
     new Rectangle(80, 30, 100, 990), hoverSize, constrainedArea);
 Verify(constrainedArea.Contains(new Rectangle(cannotFitEitherSide, hoverSize)),
        "no impossible side placement escapes a physically constrained monitor");
+var temporarilyOffscreenAvatar = new Rectangle(2050, 30, 100, 990);
+var offscreenGuardedHover = CapriChatPlacement.Hover(
+    temporarilyOffscreenAvatar, hoverSize, hoverArea);
+Verify(hoverArea.Contains(new Rectangle(offscreenGuardedHover, hoverSize)),
+       "transient off-monitor sprite coordinates never place side toolbar off-screen");
 // The same 12px clearance must be measured from visible body pixels,
  // regardless of the transparent avatar HWND size or pose sheet dimensions.
 var visualIdle = new Rectangle(900, 300, 58, 184);
