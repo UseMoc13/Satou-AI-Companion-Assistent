@@ -641,6 +641,7 @@ internal sealed partial class SettingsForm : Form
                 ("SATOU_SUPERTONIC_STEPS", "Supertonic steps", "1–32, bergantung kualitas dan beban CPU.", Array.Empty<string>()),
                 ("SATOU_PIPER_SPEED", "Piper fallback speed", "Khusus backend Piper lama jika masih digunakan; tidak memengaruhi Supertonic.", Array.Empty<string>()),
                 ("SATOU_SUPERTONIC_LIVE_STREAM", "Live Supertonic streaming", "Memainkan audio secara bertahap.", new[] {"false", "true"}),
+                ("SATOU_CAPRI_VOICE_TOOL_SELECTION", "Capri tool · Voice Selection", "OFF (default): tidak memproses frasa pemicu. ON: ucapkan 'Capri tool' melalui F9, konfirmasi F8, lalu F9 lagi untuk memilih status komputer, status agent desktop, ringkasan Notepad, daftar file workspace, atau fokus Notepad (Settings saja). Pilihan kedua juga perlu F8, lalu izin GUI terpisah. Tidak mengaktifkan Groq atau eksekusi otomatis; restart.", new[] {"false", "true"}),
                 ("SATOU_VOICE_CONCISE", "Concise voice", "Jawaban suara lebih singkat.", new[] {"false", "true"}),
                 ("SATOU_VOICE_MAX_TOKENS", "Voice max tokens", "Batas panjang jawaban suara.", Array.Empty<string>()),
             }));
