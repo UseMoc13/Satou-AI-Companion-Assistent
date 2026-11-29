@@ -580,8 +580,15 @@ class VoiceEngine:
             from satou.voice.voice_profiles import selected_piper_model
             active_piper_model = selected_piper_model(self.settings)
             streaming = bool(getattr(self.settings, "llm_streaming", False))
+            from satou.core.capri_technical_prose_h39ne1f12 import (
+                technical_prose_required, prose_for_capri_technical_answer,
+            )
+            requires_prose = technical_prose_required(self.settings, transcript)
             is_piper = tts_backend(self.settings.tts_backend, active_piper_model) == "piper"
-            if streaming and is_piper and bool(getattr(self.settings, "tts_chunked", True)):
+            # Technical F9 replies must be complete BEFORE the first TTS
+            # chunk, or model-emitted pipe tables would already be spoken.
+            if (streaming and not requires_prose and is_piper and
+                    bool(getattr(self.settings, "tts_chunked", True))):
                 from satou.voice.live_stream import speak_token_stream
                 from satou.voice.piper_backend import PIPER_ENGINE
 
@@ -609,7 +616,7 @@ class VoiceEngine:
 
             # S8.3-E: opt-in streaming for Supertonic (leave Piper unchanged).
             backend_name = tts_backend(self.settings.tts_backend, active_piper_model)
-            if (streaming and backend_name == "supertonic"
+            if (streaming and not requires_prose and backend_name == "supertonic"
                     and bool(getattr(self.settings, "supertonic_live_stream", False))):
                 from satou.voice.supertonic_live import speak_supertonic_stream
 
@@ -640,6 +647,9 @@ class VoiceEngine:
             # v3 fallback for non-Piper backends or disabled streaming.
             started = time.perf_counter()
             reply, backend = self.assistant.reply(transcript)
+            if not cancel.is_set():
+                reply = prose_for_capri_technical_answer(
+                    self.settings, transcript, reply)
             if self.settings.profile:
                 print(f'[Profile] AI end-to-end: {time.perf_counter()-started:.2f}s')
             if cancel.is_set():
