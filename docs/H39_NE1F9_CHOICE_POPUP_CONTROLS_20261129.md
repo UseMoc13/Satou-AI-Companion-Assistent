@@ -3,7 +3,16 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Branch: feature/h39-ne1f9-choice-popup-controls
 Base: feature/h39-ne1f8a-compact-guided-buttons (owner visually accepted)
-Status: implementation committed; automated QA and live Windows acceptance separate.
+Status: **GitHub Actions 3/3 PASS** (Ubuntu/Windows Python and Windows .NET 10 WinForms build); real Windows UI/audio acceptance PENDING.
+
+## Automated QA evidence
+
+Verified run: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46239791393
+- Ubuntu Python 3.12: PASS
+- Windows Python 3.12: PASS
+- Windows .NET 10 Desktop build: PASS
+- Tested executable head: aaf829090af50ce124e2dee1aca15bc1ee64a378. Later documentation commits are not executable changes.
+- These tests are synthetic and do not verify actual popup position, F9 transcription quality, or Supertonic playback on the owner's Windows PC.
 
 ## Owner request
 
