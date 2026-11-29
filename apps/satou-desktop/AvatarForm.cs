@@ -91,6 +91,7 @@ public sealed class AvatarForm : Form
             {
                 ReassertCapriOverlay(capriAnswerBox);
                 ReassertCapriOverlay(capriVoiceConfirmation);
+                ReassertCapriOverlay(capriGuidedChoices);
                 ReassertCapriOverlay(capriHoverBar);
             }
         }
@@ -180,6 +181,7 @@ public sealed class AvatarForm : Form
     private string? capriComposerDraft;
     private CapriAnswerBox? capriAnswerBox;
     private CapriVoiceConfirmationPopup? capriVoiceConfirmation;
+    private CapriGuidedChoicesPopup? capriGuidedChoices;
     // Voice review is transient UI only, never inserted into Chat/All Chat
     // or the remembered final answer.
     private bool capriReviewBubbleActive;
@@ -421,7 +423,10 @@ public sealed class AvatarForm : Form
             StartCapriGestureFromPalette);
         chatPanel.CapriAnswerChanged += OnCapriAnswerChanged;
         chatPanel.ApplyCapriNightCityTheme(dockPrefs.Theme);
-        capriHoverTimer.Tick += (_, _) => TickCapriHover();
+        capriHoverTimer.Tick += (_, _) => {
+            TickCapriHover();
+            FollowCapriGuidedChoices();
+        };
         capriHoverTimer.Start();
         characterSwitchWatchdog.Tick += (_, _) => {
             characterSwitchWatchdog.Stop();
@@ -575,6 +580,7 @@ public sealed class AvatarForm : Form
             capriComposer?.Dispose();
             capriAnswerBox?.Dispose();
             capriVoiceConfirmation?.Dispose();
+            capriGuidedChoices?.Dispose();
             windowFollowTimer.Dispose();
             animation.Dispose();
             dock?.Dispose();
@@ -645,6 +651,16 @@ public sealed class AvatarForm : Form
     {
         if (capriVoiceConfirmation is not { Visible: true }) return;
         capriVoiceConfirmation.Follow(HoverVisualBounds(),
+            Screen.FromControl(this).WorkingArea,
+            capriAnswerBox is { Visible: true } ? capriAnswerBox.Bounds
+                                                : Rectangle.Empty,
+            dock is { Visible: true } ? dock.Bounds : Rectangle.Empty);
+    }
+
+    private void FollowCapriGuidedChoices()
+    {
+        if (capriGuidedChoices is not { Visible: true }) return;
+        capriGuidedChoices.Follow(HoverVisualBounds(),
             Screen.FromControl(this).WorkingArea,
             capriAnswerBox is { Visible: true } ? capriAnswerBox.Bounds
                                                 : Rectangle.Empty,
@@ -1270,6 +1286,8 @@ public sealed class AvatarForm : Form
             capriAnswerBox = null;
             capriVoiceConfirmation?.Dispose();
             capriVoiceConfirmation = null;
+            capriGuidedChoices?.Dispose();
+            capriGuidedChoices = null;
             chatPanel?.ApplyCapriNightCityTheme(dockPrefs.Theme);
         }
         if (wasDocked) Location = HomeLocation();
@@ -5188,6 +5206,50 @@ public sealed class AvatarForm : Form
                         }));
                     continue;
                 }
+                if (packetType == "voice.guided.options")
+                {
+                    // Fixed one-way options from Python owner only. No raw
+                    // answer, secrets, model prompts or tool approval in IPC.
+                    if (!root.TryGetProperty("request_id", out var guidedId) ||
+                        guidedId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("stage", out var guidedStage) ||
+                        guidedStage.ValueKind != JsonValueKind.String)
+                        continue;
+                    var optionId = guidedId.GetString() ?? "";
+                    var optionStage = guidedStage.GetString() ?? "";
+                    if (optionId.Length is < 6 or > 45 ||
+                        !optionId.StartsWith("chat-", StringComparison.Ordinal) ||
+                        optionId.AsSpan(5).IndexOfAnyExcept(
+                            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") >= 0 ||
+                        optionStage is not ("choose" or "full_offer" or "off"))
+                        continue;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => {
+                            if (closing || IsDisposed) return;
+                            if (optionStage == "off")
+                            {
+                                capriGuidedChoices?.Dismiss();
+                                return;
+                            }
+                            if (packId != "capri-desktop" ||
+                                characterName != "Capri" ||
+                                pendingCharacterSwitch != null ||
+                                pendingGroqRequestId != null ||
+                                chatPanel == null) return;
+                            capriGuidedChoices ??= new CapriGuidedChoicesPopup(
+                                dockPrefs.Theme,
+                                option => chatPanel?.TrySubmitGuidedChoice(option) == true);
+                            capriGuidedChoices.Present(optionId, optionStage,
+                                HoverVisualBounds(), Screen.FromControl(this).WorkingArea,
+                                capriAnswerBox is { Visible: true }
+                                    ? capriAnswerBox.Bounds : Rectangle.Empty,
+                                dock is { Visible: true }
+                                    ? dock.Bounds : Rectangle.Empty);
+                            capriGuidedChoices.SetReady(voicePhase == "idle");
+                            EnsureTopmost(force: true);
+                        }));
+                    continue;
+                }
                 if (packetType is "chat.result" or "chat.error" or "voice.question" or "voice.partial" or "voice.preview")
                 {
                     if (!root.TryGetProperty("request_id", out var id) ||
@@ -5411,6 +5473,7 @@ public sealed class AvatarForm : Form
                     if (value != "idle") { CancelHoldRest(); introStartedAt = -1; }
                     behavior.UpdateVoicePhase(value, Environment.TickCount64);
                     chatPanel?.NotifyVoicePhase(value);
+                    capriGuidedChoices?.SetReady(value == "idle");
                     bool autoOpen = chatPanel?.TakeVoiceAutoOpen(value) == true;
                     // GUI Mic routes its reply through the same passive Capri
                     // bubble as text answers. An explicitly opened Chat/All
