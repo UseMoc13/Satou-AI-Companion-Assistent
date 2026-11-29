@@ -19,7 +19,7 @@ def smooth_local_capri_audio(settings, backend: str, answer: str):
         type(answer) is not str or len(answer) < 400 or
         getattr(settings, "character_id", None) != "capri" or
         getattr(settings, "tts_backend", None) != "supertonic" or
-        getattr(settings, "capri_local_tts_smooth", True) is not True or
+        getattr(settings, "capri_local_tts_smooth", False) is not True or
         getattr(settings, "llm_streaming", False) is not True or
         getattr(settings, "supertonic_live_stream", False) is not True):
         return settings
