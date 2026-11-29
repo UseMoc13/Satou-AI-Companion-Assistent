@@ -3,7 +3,7 @@
 Date: 2026-11-29 (Asia/Jakarta), project Satou AI Assistant & Companion.  
 Base: `feature/h39-c1-companion-concise-context`  
 Branch: `feature/h39-c2-companion-dialogue-focus`  
-**Status: candidate, owner PowerShell and avatar acceptance pending.**
+**Status: accepted for the four-turn focus scenario after owner PowerShell and avatar QA; broader conversational quality remains ongoing.**
 
 ## Owner's latest evidence
 
@@ -58,3 +58,21 @@ Start `Start-Capri-Full.cmd` and use typed Capri Chat:
 3. **C5 Voice Playback UX** — short-answer defaults, interruptibility and measurable TTS latency, especially for 40s detailed answers.
 
 Do not re-open Web Search expansion, mark production-ready, merge or tag until these quality gates are met.
+
+
+## Owner Acceptance — 2026-11-29, 12:21 local log
+
+Owner ran `scripts/h39_c2_dialogue_qa.ps1`: C2 **12/12 PASS** and previous C1/B family **67/67 PASS**, total **79/79**, including Python syntax checks.
+
+Owner then launched `Start-Capri-Full.cmd`; Groq typed chat was active. A four-turn visible avatar conversation was tested:
+
+1. `Apa itu Python?` → concise Python definition, no tutorial.
+2. `Contohnya?` → relevant Python examples: Hello World and `sum(range(1, 11))`.
+3. `Apa itu PostgreSQL?` → concise database definition, replacing the Python topic.
+4. `Maksudnya?` → simpler PostgreSQL explanation using tables and SQL, not returning to Python.
+
+Supertonic playback durations for those turns, in log order, were **11.36s, 11.67s, 14.55s, 16.59s**. End-to-end stream elapsed: **14.57s, 15.06s, 20.26s, 19.60s**. These are TTS stream measurements, not API completion latency.
+
+One non-fatal desktop compiler warning remains: `SettingsForm.receiveFacts` CS0649; and Python requests showed urllib3 / charset dependency compatibility warnings. Neither caused QA failure. Do not equate the four-turn acceptance with full stress, privacy or performance acceptance for all chat modes.
+
+**C2 checkpoint:** accepted for tested topic continuity. Keep code as reference baseline. Next workstream C3 read-only/owner-reviewed local memory integrity, without Web Search expansion.
