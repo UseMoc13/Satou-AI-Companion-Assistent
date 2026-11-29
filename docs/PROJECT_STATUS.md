@@ -1,3 +1,9 @@
+## H36-C1 owner Windows acceptance — 2026-11-29
+
+**SCOPED OWNER ACCEPTED:** After pulling H36-C1.1 protocol fix `26ff2723`, the owner ran **26/26** Python tests on Windows. Two initial local focus attempts returned `notepad_missing` **because Notepad had not yet been opened**. After opening one Notepad and entering exact `SETUJU`, the terminal reported **`focus_verified; verified=yes`**. Previous explicit cancellation was also confirmed. This accepts the **manual, Notepad-only terminal focus** and Agent Desktop v1.3.1 compatibility; it does **not** accept Capri GUI tool actions, generalized PC automation, or H36-C2 session bridge. [Owner evidence](H36_C1_OWNER_WINDOWS_ACCEPTANCE_20261129.md).
+
+---
+
 ## H36-C1.1 — Agent Desktop 1.3.1 focus response compatibility (2026-11-29)
 
 **Owner:** 19/19 C1 local tests PASS, Cancel path PASS, approved focus twice reported `delivery_unknown; verified=no`. This did **not** establish focus failure. **Exact tag verification:** Agent Desktop v1.3.1 (JSON envelope 2.6) reports `data.focused` without `data.disposition` and does not require `--headed`, unlike current upstream 2.7. Code now branches by exact supported protocol, preserves target identity checks and an independent readback, and rejects unknown/contradictory deliveries without automatic retry. **Native Windows re-test pending.** [Audit and versioned upstream reference](H36_C1_AGENT_DESKTOP_NOTEPAD_FOCUS_20261129.md).

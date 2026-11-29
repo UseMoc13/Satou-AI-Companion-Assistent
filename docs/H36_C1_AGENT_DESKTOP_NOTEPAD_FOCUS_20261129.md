@@ -56,3 +56,7 @@ H36-C2: synchronize WinForms PC-control session stop/pause and Python ownership 
 **Scope stays restricted:** hardcoded one Notepad, manual terminal exact `SETUJU`, no Capri/Groq/Qwen PC tool wiring, no keyboard/click/launch/clipboard/file/screenshot operations, no changed H36-B1 WinForms session semantics. The already committed owner-accepted H36-A read-only tools are unchanged.
 
 **Windows native acceptance still pending** after applying this patch, since synthetic success cannot establish actual Agent Desktop v1.3.1 focus behavior. Compare a fresh approved run, confirm actual Notepad foreground, and only then close H36-C1.
+
+## Owner live Windows acceptance — 2026-11-29
+
+The owner pulled H36-C1.1 `26ff2723`, obtained **26/26** local focus tests PASS, then verified two absent-Notepad attempts both returned `notepad_missing` without execution. The owner specifically stated Notepad was opened only afterwards. With a single Notepad available, the prompt accepted exact `SETUJU` and the helper returned **`focus_verified; verified=yes`** using the post-action readback. The earlier explicit denial case had already returned no action. **H36-C1 manual local focus: owner ACCEPTED**, strictly limited to this action and environment. The WinForms↔Python PC action bridge, Gesture handoff and future general window control remain pending. [Owner acceptance record](H36_C1_OWNER_WINDOWS_ACCEPTANCE_20261129.md).
