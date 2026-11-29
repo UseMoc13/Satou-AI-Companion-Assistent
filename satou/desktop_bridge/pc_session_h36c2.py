@@ -104,6 +104,11 @@ class PcSessionOwner:
     def generation(self) -> int:
         return self._generation
 
+    @property
+    def session_id(self) -> str | None:
+        """Identity only, not permission; callers must require fresh()."""
+        return self._session_id
+
     def revoke(self) -> None:
         """Disconnect/character switch/STOP invalidates the current session."""
         self._state = "off"
