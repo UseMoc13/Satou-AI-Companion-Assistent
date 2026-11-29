@@ -61,6 +61,8 @@ def safe_quality_summary(counts: dict[str, int]) -> str:
         "missing_name_correction", "invalid_reply",
         "generic_greeting_question", "generic_topic_question",
         "unsolicited_help_offer", "multiple_ideas_for_single_request",
+        "invented_self_activity", "idle_followup_question",
+        "unreasoned_agreement",
     }
     if type(counts) is not dict:
         return "none"
