@@ -53,7 +53,7 @@ class CapriWebChat:
                 transcript_confirmed=transcript_confirmed,
             )
             if resolution.status == "declined":
-                return WebReply("Baik, kita nggak perlu cari dulu.")
+                return WebReply("Baik, pencarian web dibatalkan.")
             if resolution.status == "approved":
                 decision = plan_capri_web_search(
                     settings, original, capability_ready=True)
