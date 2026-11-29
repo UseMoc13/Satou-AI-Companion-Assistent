@@ -203,25 +203,28 @@ def persistent_wav_player():
             if cancel.is_set():
                 return 0.0
             pygame.mixer.music.load(str(path))
-            if cancel.is_set():
-                pygame.mixer.music.unload()
-                return 0.0
-            if on_speaking:
-                on_speaking()
-            pygame.mixer.music.play()
             try:
+                if cancel.is_set():
+                    return 0.0
+                # C5.1: first-audio callback represents a successful
+                # playback start, never merely an audio file being loaded.
+                pygame.mixer.music.play()
+                if on_speaking:
+                    on_speaking()
+                # A 10 ms interrupt poll (was 20 ms) reduces the
+                # scheduling delay for ESC without touching synthesis,
+                # waveform, phonemes or the persistent mixer session.
                 while pygame.mixer.music.get_busy():
                     if cancel.is_set():
-                        pygame.mixer.music.stop()
                         break
-                    time.sleep(0.02)
+                    time.sleep(0.01)
+                return time.perf_counter() - start
             finally:
                 pygame.mixer.music.stop()
                 try:
                     pygame.mixer.music.unload()
                 except (AttributeError, pygame.error):
                     pass
-            return time.perf_counter() - start
 
         yield play
     finally:
