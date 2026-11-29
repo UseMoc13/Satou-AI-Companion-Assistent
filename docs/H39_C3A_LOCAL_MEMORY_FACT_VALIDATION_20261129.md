@@ -3,7 +3,7 @@
 Date: 2026-11-29 (Asia/Jakarta).  
 Base: `feature/h39-c2-companion-dialogue-focus` (C2 owner QA **79/79 PASS** and four-turn topic-continuity avatar acceptance).  
 Branch: `feature/h39-c3a-memory-fact-validation`  
-**Status: candidate; C3.1 Windows PowerShell QA and new owner acceptance have not yet been run.**
+**Status: 2026-11-29 Windows owner PowerShell QA 92/92 PASS; no GUI memory acceptance has been reported yet.**
 
 ## Why this milestone
 
@@ -59,3 +59,10 @@ In the Capri local memory UI:
 - Web Search: maintenance-only.
 
 No merge/tag or production-ready label before owner QA, GUI acceptance and privacy regression.
+
+
+## Owner QA checkpoint — 2026-11-29
+
+Owner supplied `Pasted text(20261129-122538).txt`: command `scripts/h39_c3a_memory_qa.ps1` completed on the C3.1 branch. **13/13 C3.1 fact-integrity tests passed**, **79/79 C2/C1/B regression tests passed** and the final markers were `[C2] Offline companion dialogue QA PASS.` and `[C3.1] Offline memory and companion QA PASS.`.
+
+This is evidence of local PowerShell QA only. Owner did **not** include a Capri Memory Settings GUI interaction in that log. Therefore C3.1 is accepted at the offline QA gate, not yet declared real-avatar or GUI acceptance. C3.2 begins from this checkpoint to improve error explanations and explicit replacement review; it does not retroactively modify older memory records.
