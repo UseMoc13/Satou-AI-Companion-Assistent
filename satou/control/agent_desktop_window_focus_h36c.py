@@ -125,7 +125,7 @@ def preview_notepad(*, locate=shutil.which, runner=subprocess.run,
 
 def focus_notepad_once(preview, *, confirmed, locate=shutil.which,
                        runner=subprocess.run, platform=None,
-                       lock_factory=DesktopInputLock):
+                       lock_factory=DesktopInputLock, authorized=None):
     if (sys.platform if platform is None else platform) != "win32":
         return Outcome(False, "unsupported_platform")
     if (confirmed is not True or type(preview) is not Outcome or
@@ -135,7 +135,17 @@ def focus_notepad_once(preview, *, confirmed, locate=shutil.which,
     if type(binary) is not str or not binary:
         return Outcome(False, "not_installed")
 
+    def still_authorized():
+        if authorized is None:  # standalone H36-C1 exact terminal consent
+            return True
+        try:
+            return authorized() is True
+        except Exception:
+            return False
+
     def act():
+        if not still_authorized():
+            return Outcome(False, "session_revoked")
         before, _ = _window(binary, runner)
         if not before.ok:
             return Outcome(False, before.reason)
@@ -149,6 +159,10 @@ def focus_notepad_once(preview, *, confirmed, locate=shutil.which,
         args = (["focus-window"] if before.protocol == "2.6"
                 else ["--headed", "focus-window"])
         args += ["--window-id", before.target.ident, "--app", _APP]
+        # H36-C3B: STOP, PAUSE, Gesture or lease expiry must be checked
+        # immediately before the only OS-mutating command (no retry).
+        if not still_authorized():
+            return Outcome(False, "session_revoked")
         data, reason, action_protocol = _cli(
             binary, args, "focus-window", runner)
         if reason != "ok":

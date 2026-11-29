@@ -126,6 +126,7 @@ internal sealed partial class SettingsForm : Form
     private readonly Func<bool, string>? startPcSession;
     private readonly Func<bool, string>? resumePcSession;
     private readonly Func<string>? stopPcSession;
+    private readonly Func<string>? requestPcFocus;
     // G16 presentation-only links: reuse the existing Capri ChatPanel and
     // managed Python VoiceEngine; never open a second audio/camera source.
     private readonly Action? openUnifiedChat;
@@ -377,7 +378,8 @@ internal sealed partial class SettingsForm : Form
         Func<string>? onPcStatus = null,
         Func<bool, string>? onPcStart = null,
         Func<bool, string>? onPcResume = null,
-        Func<string>? onPcStop = null)
+        Func<string>? onPcStop = null,
+        Func<string>? onPcFocus = null)
     {
         projectRoot = root;
         requestCloudRoute = onCloudRoute;
@@ -423,6 +425,7 @@ internal sealed partial class SettingsForm : Form
         startPcSession = onPcStart;
         resumePcSession = onPcResume;
         stopPcSession = onPcStop;
+        requestPcFocus = onPcFocus;
         openUnifiedChat = onUnifiedChat;
         openUnifiedHistory = onUnifiedHistory;
         toggleUnifiedMic = onUnifiedMic;
@@ -4946,6 +4949,25 @@ internal sealed partial class SettingsForm : Form
             Refresh();
         });
         panel.Controls.Add(actions);
+        panel.Controls.Add(TextLine("H36-C3B // AKSI MANUAL NOTEPAD", 38, true));
+        panel.Controls.Add(TextLine(
+            "Hanya fokus satu Notepad yang sudah terbuka. Python memeriksa " +
+            "identitas jendela, kemudian menampilkan izin sekali pakai. " +
+            "Untuk pilot ini, gunakan Tab/Enter tanpa menggerakkan mouse " +
+            "setelah PC READ-ONLY aktif, agar tidak memicu PAUSE.",
+            94));
+        var focusButton = new Button {
+            Text = "PRATINJAU FOKUS NOTEPAD", Width = 270, Height = 36,
+            FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground,
+            Cursor = Cursors.Hand,
+        };
+        focusButton.FlatAppearance.BorderColor = Border;
+        focusButton.Click += (_, _) => {
+            saveLabel.Text = requestPcFocus?.Invoke() ??
+                "Aksi Notepad tidak tersedia.";
+            Refresh();
+        };
+        if (requestPcFocus != null) panel.Controls.Add(focusButton);
         panel.Controls.Add(TextLine(
             "Gesture harus STOP sebelum mode PC boleh aktif. Untuk kembali ke Gesture, " +
             "STOP PC dahulu, lalu gunakan dialog Mulai Gesture. F12 tetap STOP " +

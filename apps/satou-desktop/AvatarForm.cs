@@ -216,6 +216,7 @@ public sealed class AvatarForm : Form
     private readonly CapriPcControlManager pcControl = new();
     private readonly System.Windows.Forms.Timer pcPointerPoll = new() { Interval = 100 };
     private readonly System.Windows.Forms.Timer pcAckWatchdog = new() { Interval = 200 };
+    private readonly System.Windows.Forms.Timer pcActionWatchdog = new() { Interval = 200 };
     // H36-C2: volatile managed-child session identity. The nonce is supplied
     // only through the existing private parent-to-child launch environment.
     private readonly string? pcPipeNonce =
@@ -228,6 +229,9 @@ public sealed class AvatarForm : Form
     private long pcPendingAckSequence;
     private long pcAckRequestedAt;
     private bool pcPythonConfirmed;
+    private string? pcActionRequestId;
+    private long pcActionStartedAt;
+    private string pcActionMessage = "";
     private readonly bool agentDesktopToolsAvailable =
         Environment.GetEnvironmentVariable("SATOU_DESKTOP_AGENT_TOOLS_AVAILABLE") == "1";
     private readonly bool companionEnabled =
@@ -385,6 +389,22 @@ public sealed class AvatarForm : Form
                 ShowSurfaceHint("PC OFF · Python tidak mengonfirmasi sesi; coba lagi.");
             }
         };
+        // A missing/late preview never authorizes action. A prepared proposal
+        // times out locally; Python separately expires the one-shot grant.
+        pcActionWatchdog.Tick += (_, _) => {
+            if (pcActionRequestId is null)
+            {
+                pcActionWatchdog.Stop();
+                return;
+            }
+            if (Environment.TickCount64 - pcActionStartedAt > 35000)
+            {
+                pcActionRequestId = null;
+                pcActionWatchdog.Stop();
+                pcActionMessage = "Notepad: permintaan kedaluwarsa. Tidak ada retry.";
+                ShowSurfaceHint(pcActionMessage);
+            }
+        };
         // H36-B1 conservative physical-pointer handoff. No mouse/keyboard
         // injection here; any significant displacement pauses PC mode.
         pcPointerPoll.Tick += (_, _) => {
@@ -398,6 +418,7 @@ public sealed class AvatarForm : Form
             pcControl.ObservePointer(cursor.X, cursor.Y, now);
             if (pcControl.State == CapriPcControlState.PausedTakeover)
             {
+                InvalidatePcAction("Notepad: sesi PAUSED; persetujuan dibatalkan.");
                 pcPointerPoll.Stop();
                 // Revoke immediately on mouse takeover; send failure means
                 // local state also goes OFF while Python expires its lease.
@@ -648,6 +669,8 @@ public sealed class AvatarForm : Form
             pcPointerPoll.Dispose();
             pcAckWatchdog.Stop();
             pcAckWatchdog.Dispose();
+            pcActionWatchdog.Stop();
+            pcActionWatchdog.Dispose();
             radialMenu?.Cancel();
             categoryMenu?.Close();
             // A native ToolStrip menu may still be closing through
@@ -4438,7 +4461,8 @@ public sealed class AvatarForm : Form
                 onPcStatus: PcStatus,
                 onPcStart: StartPcSession,
                 onPcResume: ResumePcSession,
-                onPcStop: StopPcSession
+                onPcStop: StopPcSession,
+                onPcFocus: RequestPcFocusNotepad
             );
             // A topmost Settings HWND (owned by the dock) must not obscure
             // Capri's sprite after activation. Avoid Activate/BringToFront on
@@ -4462,7 +4486,7 @@ public sealed class AvatarForm : Form
         (pcControl.HasSession
             ? pcPythonConfirmed ? " · Python tersinkron"
                 : " · Menunggu konfirmasi Python"
-            : "");
+            : "") + (pcActionMessage.Length > 0 ? " · " + pcActionMessage : "");
 
     // The private pipe carries no screen content or commands. The Python
     // VoiceEngine re-validates every generation; messages never grant
@@ -4542,6 +4566,7 @@ public sealed class AvatarForm : Form
 
     private string StopPcSession()
     {
+        InvalidatePcAction("Notepad: sesi dihentikan.");
         pcPointerPoll.Stop();
         pcAckWatchdog.Stop();
         pcPendingAckId = null;
@@ -4576,6 +4601,93 @@ public sealed class AvatarForm : Form
             return;
         }
         pcPythonConfirmed = true;
+    }
+
+    private void InvalidatePcAction(string message)
+    {
+        pcActionRequestId = null;
+        pcActionWatchdog.Stop();
+        pcActionMessage = message;
+    }
+
+    private string RequestPcFocusNotepad()
+    {
+        // This button is a local manual action, NOT chat/model/voice routing.
+        if (closing || managedPack != "capri-desktop" ||
+            characterName != "Capri" || !assistantEnabled ||
+            !agentDesktopToolsAvailable || !pcPythonConfirmed ||
+            pcPendingAckId != null ||
+            pcControl.State != CapriPcControlState.ArmedReadOnly ||
+            gestureProcess.IsRunning || pcActionRequestId != null ||
+            pendingCharacterSwitch != null || pendingStudioRequest != null ||
+            !voiceReady || voicePhase != "idle")
+            return "Notepad: PC READ-ONLY tersinkron, Gesture OFF, dan voice idle diperlukan.";
+        string? packet = CapriPcActionWire.Prepare(
+            pcPipeNonce, pcSessionId, pcControl.Generation, out string? id);
+        if (id == null || packet == null || !WriteGuiPacket(packet, 512))
+            return "Notepad: IPC tidak tersedia; tidak ada aksi.";
+        pcActionRequestId = id;
+        pcActionStartedAt = Environment.TickCount64;
+        pcActionMessage = "Notepad: menunggu pratinjau Python.";
+        pcActionWatchdog.Start();
+        return pcActionMessage;
+    }
+
+    private void ApplyPcActionPreview(string id, string token)
+    {
+        if (pcActionRequestId != id || closing || IsDisposed)
+            return;
+        if (pcControl.State != CapriPcControlState.ArmedReadOnly ||
+            !pcPythonConfirmed || pcPendingAckId != null || gestureProcess.IsRunning)
+        {
+            InvalidatePcAction("Notepad: preview batal karena sesi berubah.");
+            return;
+        }
+        // No private window title, ID or file text in this dialog.
+        IWin32Window owner = settingsPanel is { IsDisposed: false }
+            ? settingsPanel : this;
+        var choice = MessageBox.Show(owner,
+            "Python menemukan tepat satu Notepad.\n\n" +
+            "Izinkan Capri memindahkan fokus jendela SEKALI?\n" +
+            "Tidak membuka aplikasi, mengetik, klik, atau membaca isi dokumen.\n\n" +
+            "Gunakan keyboard untuk menyetujui tanpa menggerakkan mouse; " +
+            "pergerakan mouse akan otomatis PAUSE.",
+            "Capri · Izin satu aksi Notepad", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+        if (pcActionRequestId != id) return; // STOP/PAUSE while dialog open
+        bool accepted = choice == DialogResult.Yes &&
+            pcControl.State == CapriPcControlState.ArmedReadOnly &&
+            pcPythonConfirmed && pcPendingAckId == null &&
+            !gestureProcess.IsRunning && !closing;
+        var decision = CapriPcActionWire.Decision(pcPipeNonce, pcSessionId,
+            pcControl.Generation, id, token, accepted);
+        if (decision == null || !WriteGuiPacket(decision, 512))
+        {
+            InvalidatePcAction("Notepad: keputusan tidak terkirim; tidak ada retry.");
+            return;
+        }
+        pcActionStartedAt = Environment.TickCount64;
+        pcActionMessage = accepted
+            ? "Notepad: izin dikirim, menunggu verifikasi."
+            : "Notepad: izin ditolak.";
+    }
+
+    private void ApplyPcActionResult(string id, bool ok, string reason)
+    {
+        if (pcActionRequestId != id || closing || IsDisposed) return;
+        InvalidatePcAction(ok && reason == "focus_verified"
+            ? "Notepad: fokus terverifikasi."
+            : reason switch {
+                "notepad_missing" => "Notepad: belum ada jendela.",
+                "ambiguous_notepad" => "Notepad: lebih dari satu jendela.",
+                "denied" => "Notepad: dibatalkan.",
+                "busy" => "Notepad: aksi lain masih berjalan.",
+                "session_revoked" or "session_revoked_during_action" or
+                "session_changed" or "pc_session_unavailable" or "cancelled" =>
+                    "Notepad: sesi dibatalkan / PAUSED.",
+                _ => "Notepad: gagal atau belum terverifikasi (" + reason + ")."
+            });
+        ShowSurfaceHint(pcActionMessage);
     }
 
     private string RequestCharacterSwitch(string target)
@@ -5352,6 +5464,49 @@ public sealed class AvatarForm : Form
                     payload.ValueKind != JsonValueKind.Object)
                     continue;
                 var packetType = type.GetString();
+                if (packetType is "pc.action.preview" or "pc.action.result")
+                {
+                    if (!root.TryGetProperty("request_id", out var actionId) ||
+                        actionId.ValueKind != JsonValueKind.String)
+                        continue;
+                    string? id = actionId.GetString();
+                    if (id == null || !System.Text.RegularExpressions.Regex.IsMatch(
+                            id, "^pca-[a-f0-9]{32}$"))
+                        continue;
+                    if (packetType == "pc.action.preview")
+                    {
+                        if (!payload.TryGetProperty("action", out var action) ||
+                            action.ValueKind != JsonValueKind.String ||
+                            action.GetString() != CapriPcActionWire.Action ||
+                            !payload.TryGetProperty("description", out var desc) ||
+                            desc.ValueKind != JsonValueKind.String ||
+                            desc.GetString() != CapriPcActionWire.Description ||
+                            !payload.TryGetProperty("token", out var token) ||
+                            token.ValueKind != JsonValueKind.String ||
+                            !System.Text.RegularExpressions.Regex.IsMatch(
+                                token.GetString() ?? "", "^[a-f0-9]{32}$"))
+                            continue;
+                        string approvedToken = token.GetString()!;
+                        if (!closing && !IsDisposed && IsHandleCreated)
+                            BeginInvoke((Action)(() =>
+                                ApplyPcActionPreview(id, approvedToken)));
+                    }
+                    else
+                    {
+                        if (!payload.TryGetProperty("ok", out var success) ||
+                            success.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+                            !payload.TryGetProperty("reason", out var reason) ||
+                            reason.ValueKind != JsonValueKind.String ||
+                            !System.Text.RegularExpressions.Regex.IsMatch(
+                                reason.GetString() ?? "", "^[a-z_]{1,60}$"))
+                            continue;
+                        bool ok = success.GetBoolean();
+                        string code = reason.GetString()!;
+                        if (!closing && !IsDisposed && IsHandleCreated)
+                            BeginInvoke((Action)(() => ApplyPcActionResult(id, ok, code)));
+                    }
+                    continue;
+                }
                 if (packetType == "pc.session.result")
                 {
                     if (!root.TryGetProperty("request_id", out var pcId) ||

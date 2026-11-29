@@ -305,6 +305,7 @@ class VisualVoiceFeed:
         self._on_groq_control = None
         self._on_gesture_session = None
         self._on_pc_session = None
+        self._on_pc_action = None
         self._on_gesture_mic_signal = None
         self._on_voice_confirmation = None
         self._on_character = None
@@ -424,6 +425,10 @@ class VisualVoiceFeed:
     def bind_pc_session_callback(self, callback) -> None:
         """H36-C2: managed child lifetime hints, not PC action authorization."""
         self._on_pc_session = callback
+
+    def bind_pc_action_callback(self, callback) -> None:
+        """C3B reader only queues trusted, nonce-checked local PC action packets."""
+        self._on_pc_action = callback
 
     def bind_voice_confirmation_callback(self, callback) -> None:
         """Reader only queues; the owner VoiceEngine validates every action."""
@@ -720,6 +725,19 @@ class VisualVoiceFeed:
                         except Exception:
                             pass
                         continue
+                pc_action_callback = getattr(self, "_on_pc_action", None)
+                if pc_action_callback is not None:
+                    from satou.desktop_bridge.pc_action_wire_h36c3b import (
+                        validate_pc_action_packet,
+                    )
+                    event = validate_pc_action_packet(
+                        line, expected_nonce=self._pc_session_nonce)
+                    if event is not None:
+                        try:
+                            pc_action_callback(event)
+                        except Exception:
+                            pass
+                        continue
                 gesture_callback = getattr(self, "_on_gesture_session", None)
                 if gesture_callback is not None:
                     from satou.desktop_bridge.gesture_session_g233i import (
@@ -975,6 +993,48 @@ class VisualVoiceFeed:
                 "accepted": accepted, "state": state,
                 "generation": generation, "sequence": sequence,
             },
+        }, separators=(",", ":")))
+        return self._messages.put_latest(packet) is True
+
+    def publish_pc_action_preview(self, request_id: str, token: str,
+                                  description: str) -> bool:
+        """Private managed child only: no title, PID, HWND or raw tool output."""
+        from satou.desktop_bridge.pc_action_wire_h36c3b import _ID, _TOKEN
+        from satou.control.pc_action_gateway_h36c3a import _DESCRIPTION
+        if (self._closed or self._process.poll() is not None
+                or type(request_id) is not str or not _ID.fullmatch(request_id)
+                or type(token) is not str or not _TOKEN.fullmatch(token)
+                or description != _DESCRIPTION):
+            return False
+        packet = _VoiceControlAck(json.dumps({
+            "version": 1, "type": "pc.action.preview",
+            "request_id": request_id,
+            "payload": {"action": "focus_notepad", "description": _DESCRIPTION,
+                        "token": token},
+        }, ensure_ascii=False, separators=(",", ":")))
+        return self._messages.put_latest(packet) is True
+
+    def publish_pc_action_result(self, request_id: str, ok: bool, reason: str) -> bool:
+        from satou.desktop_bridge.pc_action_wire_h36c3b import _ID
+        allowed = {
+            "preview_failed", "pc_session_unavailable", "session_changed",
+            "notepad_missing", "ambiguous_notepad", "unsupported_platform",
+            "not_installed", "desktop_input_busy", "preflight_failed",
+            "approved", "denied", "request_already_used", "not_pending",
+            "not_approved", "session_revoked", "session_revoked_during_action",
+            "operation_failed", "stale_target", "verification_failed",
+            "delivery_unknown", "command_failed", "timeout",
+            "unsupported_protocol", "focus_verified", "busy", "cancelled",
+        }
+        if (self._closed or self._process.poll() is not None
+                or type(request_id) is not str or not _ID.fullmatch(request_id)
+                or type(ok) is not bool or type(reason) is not str
+                or reason not in allowed):
+            return False
+        packet = _VoiceControlAck(json.dumps({
+            "version": 1, "type": "pc.action.result",
+            "request_id": request_id,
+            "payload": {"ok": ok, "reason": reason},
         }, separators=(",", ":")))
         return self._messages.put_latest(packet) is True
 

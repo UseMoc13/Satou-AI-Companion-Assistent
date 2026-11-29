@@ -9,5 +9,6 @@
     <Compile Include="../satou-desktop/CapriPcControlPreferences.cs" Link="CapriPcControlPreferences.cs" />
     <Compile Include="../satou-desktop/CapriPcControlManager.cs" Link="CapriPcControlManager.cs" />
     <Compile Include="../satou-desktop/CapriPcSessionWire.cs" Link="CapriPcSessionWire.cs" />
+    <Compile Include="../satou-desktop/CapriPcActionWire.cs" Link="CapriPcActionWire.cs" />
   </ItemGroup>
 </Project>
