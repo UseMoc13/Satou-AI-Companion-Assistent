@@ -1081,7 +1081,7 @@ internal sealed class ChatPanel : Form
         }
         AddLine(CapriConversationTurnPolicy.AssistantLabel, palette.RailPrimary);
         var answer = VisibleAnswer(turn);
-        AddLine(answer, turn.IsError ? Color.FromArgb(240, 160, 168)
+        AddMarkdownAnswer(answer, turn.IsError ? Color.FromArgb(240, 160, 168)
             : answer == "Menyiapkan jawaban…" ? Muted : palette.Text);
     }
 
@@ -1091,9 +1091,17 @@ internal sealed class ChatPanel : Form
         AddLine(turn.Question, Accent, question: true);
         AddLine("", Muted);
         string displayed = VisibleAnswer(turn);
-        AddLine(displayed, turn.IsError ? Color.FromArgb(240, 160, 168)
+        AddMarkdownAnswer(displayed, turn.IsError ? Color.FromArgb(240, 160, 168)
             : displayed == "Menyiapkan jawaban…" ? Muted : Foreground);
         AddLine("", Muted);
+    }
+
+    private void AddMarkdownAnswer(string value, Color color)
+    {
+        // Only answers use the presentation renderer. Requests, context,
+        // tool confirmation and ChatTurn source text stay unchanged.
+        ChatMarkdownRenderer.Append(conversation, value, color,
+            IsCapriPanel ? capriAnswerFont : messageFont);
     }
 
     private void AddLine(string value, Color color, bool question = false)
@@ -1586,7 +1594,11 @@ internal sealed class ChatPanel : Form
             turn.Final = true;
             turn.TextElements = StringInfo.ParseCombiningCharacters(answer);
             turn.IsError = isError;
-            turn.PreserveFinalDuringSpeech = guidedReplay && !isError;
+            // Natural spoken Markdown is a separate representation from
+            // the visual answer. Never replace a rendered table with spoken
+            // TTS partial text while audio synchronization is active.
+            turn.PreserveFinalDuringSpeech = !isError &&
+                (guidedReplay || ChatMarkdownRenderer.HasRichMarkup(answer));
             turn.Choices = isError ? Array.Empty<ChatChoices.Choice>() : ChatChoices.FromAnswer(answer);
             if (isError || voicePhase == "idle") turn.Finished = true;
         }
