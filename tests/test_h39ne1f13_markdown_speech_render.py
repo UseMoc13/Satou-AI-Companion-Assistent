@@ -101,6 +101,14 @@ class MarkdownSpeechTests(TestCase):
         self.assertEqual(markdown_to_speech("aku bosan nih"), "aku bosan nih")
         self.assertEqual(markdown_to_speech("2 + 2 = 4"), "2 + 2 = 4")
 
+    def test_plain_stream_keeps_original_pacing_whitespace(self):
+        from satou.voice.markdown_speech_h39ne1f13 import needs_markdown_narration
+        self.assertFalse(needs_markdown_narration("halo, lagi apa?  "))
+        self.assertFalse(needs_markdown_narration("Optimasi SQL dimulai dari pengukuran. "))
+        self.assertTrue(needs_markdown_narration(TABLE))
+        self.assertTrue(needs_markdown_narration("## Python\n- Pustaka"))
+        self.assertTrue(needs_markdown_narration("**Halo**"))
+
     def test_guided_full_streams_narrative_not_raw_table(self):
         import satou.voice.supertonic_live as live
         import satou.voice.tts as tts
