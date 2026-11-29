@@ -270,6 +270,50 @@ var offscreenGuardedHover = CapriChatPlacement.Hover(
     temporarilyOffscreenAvatar, hoverSize, hoverArea);
 Verify(hoverArea.Contains(new Rectangle(offscreenGuardedHover, hoverSize)),
        "transient off-monitor sprite coordinates never place side toolbar off-screen");
+// C4.3: the actual dock footprint is NOT safe free space merely because
+// the toolbar fits inside the monitor. Keep Chat/All/Mic and Quick Input
+// completely outside the dock while preserving the existing 12px gap.
+var raisedDock = new Rectangle(610, 830, 700, 175);
+var nearDockCapri = new Rectangle(900, 590, 100, 225);
+var normalDockOverlap = CapriChatPlacement.Hover(
+    nearDockCapri, hoverSize, hoverArea);
+var dockSafeHover = CapriChatPlacement.Hover(
+    nearDockCapri, hoverSize, hoverArea, dockObstacle: raisedDock);
+Verify(new Rectangle(normalDockOverlap, hoverSize).IntersectsWith(raisedDock) &&
+       !new Rectangle(dockSafeHover, hoverSize).IntersectsWith(raisedDock) &&
+       dockSafeHover.Y + hoverSize.Height + 12 == nearDockCapri.Top,
+       "hover bar moves above Capri when preferred below position intersects dock");
+var dockSafeComposer = CapriChatPlacement.Composer(
+    nearDockCapri, new Size(290, 46), hoverArea, raisedDock);
+Verify(!new Rectangle(dockSafeComposer, new Size(290, 46))
+            .IntersectsWith(raisedDock) &&
+       dockSafeComposer.Y + 46 + 12 == nearDockCapri.Top,
+       "Quick Input avoids dock independently of hover toolbar visibility");
+Verify(CapriChatPlacement.Hover(
+           nearDockCapri, hoverSize, hoverArea, dockObstacle: Rectangle.Empty) ==
+       normalDockOverlap,
+       "empty dock obstacle preserves all prior ordinary hover positions");
+var tallBehindDock = new Rectangle(900, 30, 100, 990);
+var dockSideHover = CapriChatPlacement.Hover(
+    tallBehindDock, hoverSize, hoverArea, dockObstacle: raisedDock);
+Verify(!new Rectangle(dockSideHover, hoverSize).IntersectsWith(raisedDock) &&
+       !new Rectangle(dockSideHover, hoverSize).IntersectsWith(tallBehindDock) &&
+       dockSideHover.X + hoverSize.Width + 12 == tallBehindDock.Left,
+       "when vertical space is blocked, dock-aware hover falls back to a full-fitting side");
+var overlaidAvatar = new Rectangle(900, 825, 95, 160);
+Verify(CompanionScenePolicy.AvatarAboveOwnDock(
+           true, true, true, overlaidAvatar, raisedDock) &&
+       !CompanionScenePolicy.AvatarAboveOwnDock(
+           true, false, true, overlaidAvatar, raisedDock) &&
+       !CompanionScenePolicy.AvatarAboveOwnDock(
+           false, true, true, overlaidAvatar, raisedDock),
+       "Always On Top keeps Capri over dock in any visible pose; OFF/other character do not");
+Verify(CompanionScenePolicy.AvatarAboveOwnDock(
+           true, true, true, overlaidAvatar, raisedDock) &&
+       !CompanionScenePolicy.CapriSeatAboveDock(
+           true, false, true, overlaidAvatar, raisedDock),
+       "C4.3 avatar z-order applies even idle/bubble-only, not only while seated");
+
 // The same 12px clearance must be measured from visible body pixels,
  // regardless of the transparent avatar HWND size or pose sheet dimensions.
 var visualIdle = new Rectangle(900, 300, 58, 184);
@@ -427,25 +471,27 @@ Verify(CapriHoverVisibilityPolicy.CanShowDuringMotion(false, false) &&
        !CapriHoverVisibilityPolicy.CanShowDuringMotion(true, true),
        "Chat, All and Mic hover buttons are disabled during falling or dragging");
 
-// C4 square answer: streaming is non-expiring, final answers time out
-// only after their own timer, and reading/hover pauses auto-hide.
+// C4.3: only a completed reply expires; simply hovering or keeping
+// the pointer inside must not grant infinite reappearance / extra time.
 Verify(!CapriAnswerVisibilityPolicy.ShouldHide(true, false, -1, 50000, 20, false) &&
        !CapriAnswerVisibilityPolicy.ShouldHide(true, true, 1000, 20500, 20, false) &&
        CapriAnswerVisibilityPolicy.ShouldHide(true, true, 1000, 21000, 20, false) &&
-       !CapriAnswerVisibilityPolicy.ShouldHide(true, true, 1000, 30000, 20, true) &&
+       CapriAnswerVisibilityPolicy.ShouldHide(true, true, 1000, 30000, 20, true) &&
        !CapriAnswerVisibilityPolicy.ShouldHide(true, true, 1000, 30000, 0, false) &&
        !CapriAnswerVisibilityPolicy.ShouldHide(false, true, 1000, 30000, 20, false),
-       "Capri square answer does not disappear mid-stream or while hovered");
+       "fixed Capri bubble lifetime expires even if pointer still hovers");
 Verify(!CapriAnswerVisibilityPolicy.ShouldHide(
            true, true, 1000, 6999,
            ChatPreferences.Default.AnswerHideSeconds, false) &&
        CapriAnswerVisibilityPolicy.ShouldHide(
            true, true, 1000, 7000,
            ChatPreferences.Default.AnswerHideSeconds, false) &&
-       !CapriAnswerVisibilityPolicy.ShouldHide(
+       CapriAnswerVisibilityPolicy.ShouldHide(
            true, true, 1000, 9000,
-           ChatPreferences.Default.AnswerHideSeconds, true),
-       "default 6-second speech bubble timeout starts at final answer and pauses on hover");
+           ChatPreferences.Default.AnswerHideSeconds, true) &&
+       CapriAnswerVisibilityPolicy.ShouldHide(
+           true, true, 1000, 601000, 600, true),
+       "default 6-second timeout and selectable ten-minute timeout clear without hover pause");
 var shortBubble = CapriAnswerBubblePolicy.Measure("Halo!",
     (s, width) => 18);
 Verify(shortBubble.Size.Width == CapriAnswerBubblePolicy.MinWidth &&
