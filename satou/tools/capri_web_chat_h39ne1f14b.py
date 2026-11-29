@@ -131,11 +131,20 @@ class CapriWebChat:
             return None
         decision = plan_capri_web_search(
             settings, text, capability_ready=True)
+        # Reuse a short-lived response only for the SAME vetted public query.
+        # Explicit "cari di internet" always requests a fresh search.
+        from satou.tools.capri_web_policy_h39ne1f14a import _EXPLICIT_WEB
+        if (decision.action in {"ask", "execute_when_ready"}
+                and recent is not None
+                and 0 <= now - recent.captured_at <= _RECENT_TTL
+                and recent.public_query == decision.public_query
+                and not _EXPLICIT_WEB.search(text)):
+            self.recent = recent
+            return WebReply(recent.displayed, spoken=recent.spoken)
         if decision.action == "execute_when_ready":
             return self._search(
                 settings, decision, cancel, search, local_rephrase=local_rephrase)
         if decision.action == "ask":
-            from satou.tools.capri_web_policy_h39ne1f14a import _EXPLICIT_WEB
             suppressed = self.declined
             if (suppressed is not None and suppressed[0] == decision.public_query
                     and now < suppressed[1] and not _EXPLICIT_WEB.search(text)):
