@@ -21,7 +21,7 @@ PROMPT = (
 FOLLOW_UP = "Mau aku lanjutkan dengan penjelasan lengkap?"
 
 _TTL_SECONDS = 240.0
-_MAX_ANSWER_CHARS = 4000  # Match ChatPanel wire display cap; never offer unseen full text.
+_MAX_ANSWER_CHARS = 12000  # Match managed ChatPanel wire display cap.
 _MIN_ANSWER_CHARS = 480
 _HEADING = re.compile(
     r"^\s*(?:#{1,6}\s*)?(?:\d{1,2}[.)]\s*)?"
@@ -50,6 +50,14 @@ _FULL = frozenset({
     "baca semuanya", "mau lengkap", "versi lengkap", "lanjut lengkap",
     "aku mau lengkap", "saya mau lengkap", "yang lengkap",
     "penjelasan lengkapnya", "jelaskan semuanya", "yang full",
+    "jelaskan secara lengkap", "jelaskan dengan lengkap",
+    "jelaskan lebih lengkap", "jelaskan selengkapnya",
+    "tolong jelaskan secara lengkap", "tolong jelaskan dengan lengkap",
+    "bacakan secara lengkap", "bacakan penjelasan lengkapnya",
+    "bacakan semuanya", "bacakan versi lengkap",
+    "baca seluruh penjelasan", "jelaskan seluruhnya",
+    "uraikan secara lengkap", "terangkan secara lengkap",
+    "lebih lengkap", "jelaskan lebih rinci", "penjelasan lebih lengkap",
 })
 _YES = frozenset({
     "ya", "iya", "yes", "boleh", "boleh lanjut", "lanjut",
@@ -170,9 +178,11 @@ def resolve_guided_speech(settings, session, text: str, *, now: float):
         message = "Oke, penjelasan lengkapnya tetap ada di chat."
         return GuidedSpeechResolution(message, message, None, choice)
     if choice == "full":
+        # The selected old answer IS the visible reply. Do not overwrite the
+        # detailed technical text/markdown with an unrelated "Oke, aku
+        # bacakan..." acknowledgement. No provider/model request is needed.
         return GuidedSpeechResolution(
-            "Oke, aku bacakan penjelasan lengkap yang tadi. Teksnya tetap ada di chat.",
-            session.answer, None, choice,
+            session.answer, session.answer, None, choice,
         )
     if choice == "preview":
         piece = _spoken_preview(session.answer)
