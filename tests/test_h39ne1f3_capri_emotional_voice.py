@@ -1,5 +1,6 @@
 """NE1F.3: offline Capri Supertonic emotional-tempo acceptance tests."""
 from dataclasses import FrozenInstanceError, dataclass
+from pathlib import Path
 from types import SimpleNamespace
 import queue
 import threading
@@ -180,6 +181,32 @@ class EngineTests(unittest.TestCase):
                        speeds.append(settings.supertonic_speed) or "supertonic"):
             self.engine._speak("Tekan F8 untuk konfirmasi", self.cancel)
         self.assertEqual(speeds, [1.05])
+
+    def test_native_voice_settings_expose_secure_enum_dropdown(self):
+        root = Path(__file__).resolve().parents[1]
+        ui = (root / "apps/satou-desktop/SettingsForm.cs").read_text(
+            encoding="utf-8")
+        safe = (root / "apps/satou-desktop/SafeEnvSettings.cs").read_text(
+            encoding="utf-8")
+        settings = (root / "satou/settings.py").read_text(encoding="utf-8")
+        self.assertIn('("SATOU_CAPRI_EMOTIONAL_VOICE_MODE"', ui)
+        self.assertIn('new[] {"off", "subtle", "expressive"}', ui)
+        self.assertIn('["SATOU_CAPRI_EMOTIONAL_VOICE_MODE"] = "subtle"', safe)
+        self.assertIn('"SATOU_CAPRI_EMOTIONAL_VOICE_MODE" => value is "off" or "subtle" or "expressive"', safe)
+        self.assertIn('"SATOU_CAPRI_EMOTIONAL_VOICE_MODE", "subtle"', settings)
+        self.assertNotIn("emotion_embedding", ui)
+
+    def test_real_onnx_worker_accepts_speed_not_style_emotion_parameters(self):
+        root = Path(__file__).resolve().parents[1]
+        worker = (root / "satou/voice/supertonic_worker.py").read_text(
+            encoding="utf-8")
+        backend = (root / "satou/voice/supertonic_backend.py").read_text(
+            encoding="utf-8")
+        self.assertIn('speed = request.get("speed")', worker)
+        self.assertIn("0.7 <= speed <= 1.5", worker)
+        self.assertIn('"speed": speed', backend)
+        self.assertNotIn('request.get("emotion")', worker)
+        self.assertNotIn('request.get("pitch")', worker)
 
 
 if __name__ == "__main__":
