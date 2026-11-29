@@ -182,6 +182,37 @@ class CompanionDialogueFocusTests(unittest.TestCase):
         engine._speak_gui_answer.assert_called_once()
         self.assertEqual(engine.events.get_nowait(), ("done", self.cancel))
 
+    def test_local_avatar_dock_turn_invalidates_old_groq_topic(self):
+        from satou.voice.engine import VoiceEngine
+        engine = object.__new__(VoiceEngine)
+        engine.settings = self.settings
+        engine.assistant = self.ai
+        engine._visual_feed = Mock()
+        engine.events = Queue()
+        engine._capri_web_chat = CapriWebChat()
+        engine._publish_guided_options = Mock()
+        engine._await_confirmation_audio_idle = Mock(return_value=True)
+        engine._speak_gui_answer = Mock()
+
+        current = state(self.ai)
+        current.active = True
+        current.history[:] = list(self.history)
+        with (
+            patch("satou.core.capri_avatar_presence_h39ne1f2.grounded_avatar_reply",
+                  return_value=None),
+            patch("satou.core.capri_dock_ack_h39ne1f4c.local_dock_ack",
+                  return_value="Oke, aku nemenin di dock."),
+        ):
+            engine._process_gui_chat(
+                "chat-c2-003", "aku duduk di dock",
+                self.cancel, engine._visual_feed)
+        self.assertTrue(current.active)
+        self.assertEqual(current.history, [])
+        self.assertEqual(
+            engine._visual_feed.publish_result.call_args.args[1],
+            "Oke, aku nemenin di dock.")
+        self.assertEqual(engine.events.get_nowait(), ("done", self.cancel))
+
     def test_hasilnya_after_model_reply_reuses_last_model_answer(self):
         from satou.voice.engine import VoiceEngine
         engine = object.__new__(VoiceEngine)
