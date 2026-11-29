@@ -238,6 +238,41 @@ class PcActionOwnerLoopTests(unittest.TestCase):
         self.assertEqual(action, "gui_pc_action_complete")
         self.engine._handle(action, payload)
 
+    def test_slow_preflight_can_process_heartbeat_then_cancel_on_pause(self):
+        from satou.control.pc_action_gateway_h36c3a import PcActionGateway
+        entered = threading.Event()
+        release = threading.Event()
+        def slow_preview():
+            entered.set()
+            release.wait(2)
+            return Outcome(True, "ready", Window("private-window", 9, "p"),
+                           "2.6")
+        class SlowGateway(PcActionGateway):
+            def __init__(self, *args, **kwargs):
+                kwargs["preview"] = slow_preview
+                kwargs["focus"] = lambda value, *, confirmed: Outcome(
+                    True, "focus_verified")
+                super().__init__(*args, **kwargs)
+        with patch("satou.control.pc_action_gateway_h36c3a.PcActionGateway",
+                   SlowGateway):
+            self.engine._handle_gui_pc_action(
+                (PcActionEvent("prepare", RID, SID, 1), self.feed))
+            self.assertTrue(entered.wait(2))
+            # The owner event loop is not blocked in agent-desktop preflight.
+            self.assertTrue(self.engine._pc_session.accept(PcSessionEvent(
+                "heartbeat", SID, 1, "pc-" + "0"*31 + "2", False, 2),
+                now=time.monotonic()))
+            self.engine._revoke_pc_action()
+            self.assertTrue(self.engine._pc_session.accept(PcSessionEvent(
+                "pause", SID, 2, "pc-" + "0"*31 + "3", False, 3),
+                now=time.monotonic()))
+            release.set()
+            action, payload = self.engine.events.get(timeout=3)
+            self.assertEqual(action, "gui_pc_action_prepared")
+            self.engine._handle(action, payload)
+            self.assertEqual(self.feed.previews, [])
+            self.assertEqual(self.feed.results[-1], (RID, False, "cancelled"))
+
     def test_gui_prepare_is_read_only_and_approval_is_distinct(self):
         with self._fake():
             token = self._prepare()
