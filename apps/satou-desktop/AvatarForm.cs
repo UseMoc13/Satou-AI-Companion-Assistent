@@ -5312,7 +5312,7 @@ public sealed class AvatarForm : Form
                         continue;
                     var requestId = root.GetProperty("request_id").GetString();
                     var response = textPart.GetString() ?? "";
-                    if (requestId == null || response.Length > 5000) continue;
+                    if (requestId == null || response.Length > 12000) continue;
                     if (!IsDisposed && !closing && IsHandleCreated)
                         BeginInvoke((Action)(() => {
                             if (closing || IsDisposed) return;
