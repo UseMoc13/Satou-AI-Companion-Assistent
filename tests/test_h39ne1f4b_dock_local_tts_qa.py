@@ -53,7 +53,7 @@ class DockResponseTests(unittest.TestCase):
 
     def test_compact_bc_hint_is_not_platform_interrogation(self):
         hint = public_compact_hint("sedang duduk di dock")
-        self.assertIn("Dock aplikasi desktop", hint)
+        self.assertIn("dock aplikasi desktop", hint)
         self.assertIn("bukan dermaga", hint)
         self.assertIn("tanya OS/lokasi", hint)
         self.assertIn("posisi avatar", hint)
