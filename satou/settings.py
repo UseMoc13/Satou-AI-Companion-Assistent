@@ -268,6 +268,9 @@ class Settings:
     )
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
     assistant_enabled: bool = _flag("SATOU_ASSISTANT_ENABLED", True)
+    # H36: Capri-only, OFF by default; enables only consent-gated local read tools.
+    capri_agent_desktop_tools_enabled: bool = _flag(
+        "SATOU_CAPRI_AGENT_DESKTOP_TOOLS_ENABLED", False)
     # H39-B3.20: optional in-memory /mode-preview, no production routing changes.
     interaction_mode_preview_enabled: bool = _flag("SATOU_INTERACTION_MODE_PREVIEW_ENABLED", False)
     # H39-B3.24: off by default; local chat only, never changes tool permissions.

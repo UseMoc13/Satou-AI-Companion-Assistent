@@ -1,3 +1,9 @@
+## H36-A — Capri Agent Desktop read-only GUI Tools (2026-11-29, implementation QA pending)
+
+**New branch:** `feature/h36-agent-desktop-capri-readonly-tools`, based on C5.3. Previous C16 PC G1–G5.2 already completed read-only Notepad observation and a separately authorized synthetic SetValue experiment; do not repeat. H36-A adds two opt-in, consent-gated Capri Avatar read-only tools (`agent_desktop_status`, `agent_desktop_notepad_summary`), with local-only bounded results, a PC lease and cooperative input lock for Notepad. Default OFF via `SATOU_CAPRI_AGENT_DESKTOP_TOOLS_ENABLED`; no model-initiated PC control, no real writes, no cloud desktop data. **Owner Windows tool-popup and UIA acceptance pending.** [H36-A scope, tests and rollback](H36_AGENT_DESKTOP_CAPRI_READONLY_TOOLS_20261129.md).
+
+---
+
 ## H39-NE1F14-B — Capri Web Retrieval via Desktop Chat
 
 Active branch: `feature/h39-ne1f14b-capri-web-retrieval`, based on A at `bebd1d91`. Windows A smoke testing covered Automatic and Ask First; full owner acceptance remains deferred. This B increment dispatches allowlisted Python/PostgreSQL queries via configured Tavily or SerpApi. Ask First shows the exact public query and provider, and requires one-shot approval by typing or confirming the recorded choice through F9/F8. Automatic can dispatch eligible public questions directly. Results show official-domain URLs and indexed excerpts. See [B scope and verification](H39_NE1F14B_CAPRI_WEB_RETRIEVAL.md).

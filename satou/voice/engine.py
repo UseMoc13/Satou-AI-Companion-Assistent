@@ -2211,6 +2211,7 @@ class VoiceEngine:
     def _prepare_gui_tool(self, payload) -> None:
         from satou.tools.permission_gateway import ToolPermissionGateway
         from satou.tools.registry import SafeToolRegistry
+        from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled
 
         if not isinstance(payload, tuple) or len(payload) != 5:
             return
@@ -2233,8 +2234,11 @@ class VoiceEngine:
             feed.publish_result(request_id, "Tool tidak tersedia pada sesi ini.", error=True)
             return
         try:
-            gateway = ToolPermissionGateway(SafeToolRegistry(settings.workspace), tool,
-                                            arguments, available=available)
+            gateway = ToolPermissionGateway(
+                SafeToolRegistry(
+                    settings.workspace,
+                    enable_agent_desktop=capri_agent_desktop_enabled(settings)),
+                tool, arguments, available=available)
         except (ValueError, TypeError):
             feed.publish_result(request_id, "Tool atau parameter tidak valid.", error=True)
             return
@@ -2838,6 +2842,7 @@ class VoiceEngine:
             from satou.desktop_bridge.voice_feed import GUI_CATALOG_COMMANDS, MAX_GUI_RESULT_CHARS
             from satou.tools.catalog import format_tool_catalog
             from satou.tools.registry import SafeToolRegistry
+            from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled
 
             if not isinstance(payload, tuple) or len(payload) != 3:
                 return True
@@ -2849,8 +2854,11 @@ class VoiceEngine:
             elif self.phase != VoicePhase.IDLE or (self._worker is not None and self._worker.is_alive()):
                 feed.publish_result(request_id, "Selesaikan percakapan yang sedang berlangsung.", error=True)
             else:
-                catalog = format_tool_catalog(SafeToolRegistry(self.settings.workspace),
-                                              as_json=command == "/tools --json")
+                catalog = format_tool_catalog(
+                    SafeToolRegistry(
+                        self.settings.workspace,
+                        enable_agent_desktop=capri_agent_desktop_enabled(self.settings)),
+                    as_json=command == "/tools --json")
                 if len(catalog) > MAX_GUI_RESULT_CHARS:
                     feed.publish_result(request_id, "Katalog terlalu panjang. Buka katalog lewat CLI.", error=True)
                 else:

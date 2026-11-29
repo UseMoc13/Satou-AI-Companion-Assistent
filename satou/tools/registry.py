@@ -8,6 +8,7 @@ import platform
 
 from satou.tools.contracts import BaseTool, PermissionTier, ToolContract, ToolSpec, ToolValidationError
 from satou.tools.pc import read_text
+from satou.tools.agent_desktop_readonly_h36 import DESKTOP_READONLY_HANDLERS
 
 
 def _object_schema(properties, *, required=None):
@@ -92,20 +93,30 @@ SPECS: tuple[ToolSpec, ...] = tuple(tool.contract.summary() for tool in _TOOLS.v
 class SafeToolRegistry:
     """Single allowlist. Authorization stays with the existing callers."""
 
-    def __init__(self, workspace: Path):
+    def __init__(self, workspace: Path, *, enable_agent_desktop: bool = False):
+        if type(enable_agent_desktop) is not bool:
+            raise TypeError("Trusted Agent Desktop tool flag required")
         self.workspace = Path(workspace).resolve()
+        self._tools = dict(_TOOLS)
+        if enable_agent_desktop:
+            for tool in DESKTOP_READONLY_HANDLERS:
+                if (tool.contract.tool_id in self._tools
+                        or tool.contract.permission_tier != PermissionTier.LOCAL_READ
+                        or tool.contract.side_effects):
+                    raise RuntimeError("Agent Desktop tools must be unique and read-only")
+                self._tools[tool.contract.tool_id] = tool
 
     def list_tools(self) -> tuple[ToolSpec, ...]:
-        return SPECS
+        return tuple(tool.contract.summary() for tool in self._tools.values())
 
     def list_contracts(self) -> tuple[ToolContract, ...]:
         # Give clients independent schema copies so browsing cannot change validation.
-        return tuple(deepcopy(tool.contract) for tool in _TOOLS.values())
+        return tuple(deepcopy(tool.contract) for tool in self._tools.values())
 
     def _resolve(self, name: str) -> BaseTool:
-        if name not in _TOOLS:
+        if name not in self._tools:
             raise ToolValidationError(f"Tool tidak dikenal atau tidak diizinkan: {name}")
-        return _TOOLS[name]
+        return self._tools[name]
 
     def validate(self, name: str, args: dict | None = None) -> None:
         """Validate a proposal without performing the read."""

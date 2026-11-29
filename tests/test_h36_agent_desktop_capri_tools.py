@@ -1,0 +1,142 @@
+"""H36 offline QA: GUI opt-in Agent Desktop never grants PC input or leaks UI text."""
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled
+from satou.tools.permission_gateway import ToolPermissionGateway
+from satou.tools.registry import SafeToolRegistry, ToolValidationError
+
+
+class CapriDesktopReadOnlyToolsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = self.enterContext(TemporaryDirectory())
+        self.workspace = Path(self.tmp)
+
+    def reg(self, enabled=False):
+        return SafeToolRegistry(self.workspace, enable_agent_desktop=enabled)
+
+    def test_optin_requires_capri_assistant_and_literal_true(self):
+        for character, assistant, flag, expected in (
+            ("capri", True, True, True),
+            ("satou", True, True, False),
+            ("capri", False, True, False),
+            ("capri", True, False, False),
+            ("capri", True, "true", False),
+            ("capri", True, 1, False),
+        ):
+            with self.subTest(character=character, assistant=assistant, flag=flag):
+                settings = SimpleNamespace(character_id=character,
+                    assistant_enabled=assistant,
+                    capri_agent_desktop_tools_enabled=flag)
+                self.assertIs(capri_agent_desktop_enabled(settings), expected)
+
+    def test_default_registry_unchanged_even_with_installed_cli(self):
+        self.assertEqual([s.name for s in self.reg().list_tools()],
+                         ["system_status", "workspace_files", "read_workspace_file"])
+        for name in ("agent_desktop_status", "agent_desktop_notepad_summary"):
+            with self.assertRaises(ToolValidationError):
+                self.reg().execute(name, {})
+
+    def test_optin_adds_only_two_local_read_closed_schema_tools(self):
+        reg = self.reg(True)
+        names = [spec.name for spec in reg.list_tools()]
+        self.assertEqual(names[-2:], ["agent_desktop_status",
+                                       "agent_desktop_notepad_summary"])
+        for contract in reg.list_contracts()[-2:]:
+            self.assertEqual(contract.permission_tier.value, "local_read")
+            self.assertEqual(contract.side_effects, ())
+            self.assertFalse(contract.parameter_schema["additionalProperties"])
+        with self.assertRaises(ToolValidationError):
+            reg.execute("agent_desktop_status", {"command": "click"})
+        with self.assertRaises(TypeError):
+            self.reg("true")
+
+    def test_other_platform_never_spawns_tool(self):
+        with patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "linux"), \
+             patch("satou.control.agent_desktop_probe_c16.probe_agent_desktop") as probe, \
+             patch("satou.control.agent_desktop_observer_c16.observe_notepad") as observe:
+            a = self.reg(True).execute("agent_desktop_status", {})
+            b = self.reg(True).execute("agent_desktop_notepad_summary", {})
+        probe.assert_not_called()
+        observe.assert_not_called()
+        self.assertFalse(a["ready"])
+        self.assertFalse(b["ok"])
+
+    def test_probe_returns_only_bounded_safe_codes(self):
+        with patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "win32"), \
+             patch("satou.control.agent_desktop_probe_c16.probe_agent_desktop",
+                   return_value=SimpleNamespace(ready=True, reason="read_only_ok")):
+            self.assertEqual(self.reg(True).execute("agent_desktop_status", {}),
+                             {"ready": True, "reason": "read_only_ok"})
+        with patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "win32"), \
+             patch("satou.control.agent_desktop_probe_c16.probe_agent_desktop",
+                   return_value=SimpleNamespace(ready=False, reason="PRIVATE_DOC_NAME")):
+            response = self.reg(True).execute("agent_desktop_status", {})
+        self.assertFalse(response["ready"])
+        self.assertNotIn("PRIVATE", repr(response))
+
+    def test_notepad_summary_requires_pc_lease_and_return_count_only(self):
+        from satou.control.exclusive_modes_c16 import ControlMode
+        from satou.control.agent_desktop_observer_c16 import ObservationSummary, ObservationKind
+        calls = []
+        def observe(kind, *, control, lease):
+            self.assertIs(kind, ObservationKind.SNAPSHOT)
+            self.assertIs(control.mode, ControlMode.PC)
+            self.assertTrue(control.allows(lease))
+            calls.append(1)
+            return ObservationSummary(kind, True, 75, "read_only_ok")
+        with patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "win32"), \
+             patch("satou.control.desktop_input_lock_g7.run_with_input_lock",
+                   side_effect=lambda fn: fn()), \
+             patch("satou.control.agent_desktop_observer_c16.observe_notepad",
+                   side_effect=observe):
+            response = self.reg(True).execute("agent_desktop_notepad_summary", {})
+        self.assertEqual(calls, [1])
+        self.assertEqual(response, {"ok": True, "element_count": 75,
+                                    "reason": "read_only_ok"})
+
+    def test_notepad_busy_fails_closed_before_observation(self):
+        from satou.control.desktop_input_lock_g7 import InputLockDenied
+        with patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "win32"), \
+             patch("satou.control.desktop_input_lock_g7.run_with_input_lock",
+                   side_effect=InputLockDenied()), \
+             patch("satou.control.agent_desktop_observer_c16.observe_notepad") as observe:
+            response = self.reg(True).execute("agent_desktop_notepad_summary", {})
+        observe.assert_not_called()
+        self.assertEqual(response["reason"], "desktop_input_busy")
+        self.assertFalse(response["ok"])
+
+    def test_private_observation_codes_and_bad_counts_are_never_reflected(self):
+        from satou.control.agent_desktop_observer_c16 import ObservationSummary, ObservationKind
+        for status, number in (("Patient Jane Doe", 10), ("read_only_ok", 20001),
+                               ("read_only_ok", True)):
+            with self.subTest(status=status, number=number), \
+                 patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "win32"), \
+                 patch("satou.control.desktop_input_lock_g7.run_with_input_lock",
+                       side_effect=lambda fn: fn()), \
+                 patch("satou.control.agent_desktop_observer_c16.observe_notepad",
+                       return_value=ObservationSummary(ObservationKind.SNAPSHOT,
+                                                        True, number, status)):
+                out = self.reg(True).execute("agent_desktop_notepad_summary", {})
+            self.assertEqual(out["element_count"], 0)
+            self.assertFalse(out["ok"])
+            self.assertNotIn("Patient", repr(out))
+
+    def test_avatar_gateway_denies_without_approval_and_consumes_once(self):
+        reg = self.reg(True)
+        gate = ToolPermissionGateway(reg, "agent_desktop_status", {},
+                                     available=lambda: True)
+        with self.assertRaises(ToolValidationError):
+            gate.execute(gate.preview)
+        with patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "linux"):
+            self.assertTrue(gate.approve_avatar(gate.preview, accepted=True))
+            self.assertIn("reason", gate.execute(gate.preview))
+        with self.assertRaises(ToolValidationError):
+            gate.execute(gate.preview)
+
+
+if __name__ == "__main__":
+    unittest.main()
