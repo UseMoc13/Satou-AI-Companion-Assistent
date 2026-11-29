@@ -45,7 +45,7 @@ class ShadowProposal:
 def permitted_suggestions(registry_ids: set[str],
                           *, agent_opt_in: bool) -> tuple[str, ...]:
     """Independent local registry check; PC result is navigation-only."""
-    if type(registry_ids) is not set or type(agent_opt_in) is not bool:
+    if type(registry_ids) not in (set, frozenset) or type(agent_opt_in) is not bool:
         raise TypeError("Trusted local catalog and opt-in are required")
     names = set((SHADOW_IDS - {_PC_ONLY}) & registry_ids)
     if agent_opt_in:
