@@ -42,6 +42,11 @@ _PYTHON_FACT_VERSION = re.compile(
     r"\bPython\s+(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?\b",
     re.I,
 )
+_REFERENTIAL_VERSION_DETAIL = re.compile(
+    r"(?i)\b(?:jelaskan|terangkan|bahas|detail|rinci|perubahan|fitur)\b"
+    r".{0,100}\b(?:versi\s+(?:yang\s+)?(?:ditemukan|tadi|tersebut|itu)|"
+    r"rilis\s+(?:yang\s+)?(?:ditemukan|tadi|tersebut|itu))\b"
+)
 _AFTER_WEB_NO = frozenset({"tidak dulu", "gak dulu", "nggak dulu", "ngga dulu", "nanti saja"})
 
 
@@ -72,10 +77,11 @@ def _detail_from_recent(text: str, recent) -> WebReply | None:
     if recent is None or not recent.public_query.startswith("Python "):
         return None
     requested = _EXPLICIT_VERSION_DETAIL.search(text)
+    refers_to_last_version = bool(_REFERENTIAL_VERSION_DETAIL.search(text))
     verified = _PYTHON_FACT_VERSION.search(recent.spoken)
-    if requested is None or verified is None:
+    if verified is None or (requested is None and not refers_to_last_version):
         return None
-    if requested.groups() != verified.groups():
+    if requested is not None and requested.groups() != verified.groups():
         return None
     major, minor, patch = verified.groups()
     version = f"{major}.{minor}" + (f".{patch}" if patch is not None else "")
