@@ -110,11 +110,20 @@ def public_chat_persona(character_id: str, *, latest_text: str = "",
             elif conversation_mode(latest_text, previous_user=previous_user) in (
                     "evaluate_target", "dock_ambiguous",
                     "suggest_after_boredom", "comfort", "celebration"):
-                # High-priority ambiguity guidance replaces a conflicting
-                # generic opinion hint, never exceeds the fixed privacy cap.
-                alternate = base + " " + pacing
-                if len(alternate) <= 550:
-                    result = alternate
+                # Never silently lose a high-priority dock/evaluation cue
+                # because the six-tone public persona reached 550 chars.
+                # Use an independently authored SHORT public instruction.
+                from satou.core.capri_conversation_pacing_h39ne1f4 import (
+                    public_compact_hint,
+                )
+                compact = public_compact_hint(
+                    latest_text, previous_user=previous_user)
+                if compact and len(result) + len(compact) + 1 <= 550:
+                    result += " " + compact
+                elif compact and len(base) + len(compact) + 1 <= 550:
+                    # The compact cue is more relevant than a generic
+                    # social hint, while fixed tone and critical policy stay.
+                    result = base + " " + compact
             # For greeting/boredom, the prior specific social instructions
             # already demand 1-2 sentences; don't drop them to save space.
     if len(result) > 550:
