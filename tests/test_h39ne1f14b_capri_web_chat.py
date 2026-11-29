@@ -67,13 +67,16 @@ class CapriWebChatTests(TestCase):
         self.search.assert_not_called()
 
     def test_private_unsupported_optout_and_off_do_not_dispatch(self):
-        for text in ("Cek internet versi Python di laptopku",
-                     "Cari di internet jadwal konser Atlantis",
-                     "Versi Python terbaru, jangan cari di web",
+        private = self.turn("Cek internet versi Python di laptopku")
+        self.assertIn("pribadi atau perangkat", private)
+        unsupported = self.turn("Cari di internet jadwal konser Atlantis")
+        self.assertIn("belum bisa mencari", unsupported)
+        for text in ("Versi Python terbaru, jangan cari di web",
                      "Jelaskan konsep dasar Python"):
             self.assertIsNone(self.turn(text), text)
         self.settings.capri_web_search_mode = "off"
-        self.assertIsNone(self.turn("Cari di internet versi Python terbaru"))
+        off = self.turn("Cari di internet versi Python terbaru")
+        self.assertIn("dimatikan", off)
         self.search.assert_not_called()
 
     def test_missing_key_and_failure_do_not_fallback_to_another_provider(self):
