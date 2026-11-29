@@ -218,12 +218,17 @@ def plan_capri_web_search(
     # No user-facing promise and no provider request in the A milestone.
     if not capability_ready:
         return WebPolicyDecision(mode, "staged", "retrieval_not_connected")
-    # Automatic already opts in to fixed, public-only queries. An explicit
-    # search request in this mode must not ask for redundant permission.
-    # Ask First and Manual still require one-shot search confirmation.
-    if mode == "automatic":
-        return WebPolicyDecision(mode, "execute_when_ready", "safe_public_auto",
-                                 query, provider, False)
+    # A deliberate, TYPED instruction to search is itself authorization
+    # for one fixed PUBLIC query. Never copy the raw prompt to the provider.
+    # Ask First remains opt-in for IMPLICIT freshness questions.
+    # Off, privacy veto, unsupported subjects and invalid providers above
+    # remain hard stops. F9 voice stays separately transcript-confirmed.
+    if explicit or mode == "automatic":
+        return WebPolicyDecision(
+            mode, "execute_when_ready",
+            "explicit_public_request" if explicit else "safe_public_auto",
+            query, provider, False,
+        )
     return WebPolicyDecision(mode, "ask", "consent_required",
                              query, provider, True)
 
