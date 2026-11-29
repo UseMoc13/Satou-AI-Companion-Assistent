@@ -35,9 +35,11 @@ internal static class CapriChatPlacement
                 workArea.Top, workArea.Bottom - overlay.Height);
             int left = avatar.Left - overlay.Width - gap;
             int right = avatar.Right + gap;
-            if (left >= workArea.Left)
+            if (left >= workArea.Left &&
+                left + overlay.Width <= workArea.Right)
                 return new Point(left, centeredY);
-            if (right + overlay.Width <= workArea.Right)
+            if (right >= workArea.Left &&
+                right + overlay.Width <= workArea.Right)
                 return new Point(right, centeredY);
         }
 
