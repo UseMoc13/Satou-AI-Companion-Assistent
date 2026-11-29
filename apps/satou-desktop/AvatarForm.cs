@@ -215,6 +215,7 @@ public sealed class AvatarForm : Form
     // Display/coordination only; never an Agent Desktop action permission.
     private readonly CapriPcControlManager pcControl = new();
     private readonly System.Windows.Forms.Timer pcPointerPoll = new() { Interval = 100 };
+    private readonly System.Windows.Forms.Timer pcAckWatchdog = new() { Interval = 200 };
     // H36-C2: volatile managed-child session identity. The nonce is supplied
     // only through the existing private parent-to-child launch environment.
     private readonly string? pcPipeNonce =
@@ -222,6 +223,11 @@ public sealed class AvatarForm : Form
     private string? pcSessionId;
     private long pcWireSequence;
     private long pcLastHeartbeatMs;
+    private string? pcPendingAckId;
+    private long pcPendingAckGeneration;
+    private long pcPendingAckSequence;
+    private long pcAckRequestedAt;
+    private bool pcPythonConfirmed;
     private readonly bool agentDesktopToolsAvailable =
         Environment.GetEnvironmentVariable("SATOU_DESKTOP_AGENT_TOOLS_AVAILABLE") == "1";
     private readonly bool companionEnabled =
@@ -365,6 +371,20 @@ public sealed class AvatarForm : Form
 
     public AvatarForm()
     {
+        // Fail closed if Python did not acknowledge a lifecycle transition:
+        // a delivered GUI packet is never proof of Python PC session state.
+        pcAckWatchdog.Tick += (_, _) => {
+            if (pcPendingAckId is null)
+            {
+                pcAckWatchdog.Stop();
+                return;
+            }
+            if (Environment.TickCount64 - pcAckRequestedAt >= 2200)
+            {
+                StopPcSession();
+                ShowSurfaceHint("PC OFF · Python tidak mengonfirmasi sesi; coba lagi.");
+            }
+        };
         // H36-B1 conservative physical-pointer handoff. No mouse/keyboard
         // injection here; any significant displacement pauses PC mode.
         pcPointerPoll.Tick += (_, _) => {
@@ -626,6 +646,8 @@ public sealed class AvatarForm : Form
             rightHold.Dispose();
             pcPointerPoll.Stop();
             pcPointerPoll.Dispose();
+            pcAckWatchdog.Stop();
+            pcAckWatchdog.Dispose();
             radialMenu?.Cancel();
             categoryMenu?.Close();
             // A native ToolStrip menu may still be closing through
@@ -4436,7 +4458,11 @@ public sealed class AvatarForm : Form
     // authoritative for every Agent Desktop observation and approval.
     private string PcStatus() =>
         (agentDesktopToolsAvailable ? "Agent Desktop tersedia · " :
-         "Agent Desktop tidak diizinkan oleh konfigurasi · ") + pcControl.Status;
+         "Agent Desktop tidak diizinkan oleh konfigurasi · ") + pcControl.Status +
+        (pcControl.HasSession
+            ? pcPythonConfirmed ? " · Python tersinkron"
+                : " · Menunggu konfirmasi Python"
+            : "");
 
     // The private pipe carries no screen content or commands. The Python
     // VoiceEngine re-validates every generation; messages never grant
@@ -4451,7 +4477,18 @@ public sealed class AvatarForm : Form
         string? packet = CapriPcSessionWire.Packet(
             pcPipeNonce, pcSessionId, action, pcControl.Generation,
             ++pcWireSequence, confirmed);
-        return packet != null && WriteGuiPacket(packet, 512);
+        if (packet == null || !WriteGuiPacket(packet, 512)) return false;
+        if (action is "start" or "pause" or "resume")
+        {
+            using var doc = JsonDocument.Parse(packet);
+            pcPendingAckId = doc.RootElement.GetProperty("request_id").GetString();
+            pcPendingAckGeneration = pcControl.Generation;
+            pcPendingAckSequence = pcWireSequence;
+            pcAckRequestedAt = Environment.TickCount64;
+            pcPythonConfirmed = false;
+            pcAckWatchdog.Start();
+        }
+        return true;
     }
 
     private string StartPcSession(bool consent)
@@ -4506,6 +4543,9 @@ public sealed class AvatarForm : Form
     private string StopPcSession()
     {
         pcPointerPoll.Stop();
+        pcAckWatchdog.Stop();
+        pcPendingAckId = null;
+        pcPythonConfirmed = false;
         bool hadSession = pcControl.HasSession;
         pcControl.Stop();
         // STOP always revokes the local session, even if the GUI pipe dies.
@@ -4513,6 +4553,29 @@ public sealed class AvatarForm : Form
         if (hadSession) SendPcLifecycle("stop", false);
         pcSessionId = null;
         return pcControl.Status;
+    }
+
+    private void ApplyPcSessionResult(string id, bool accepted,
+        string state, long generation, long sequence)
+    {
+        if (closing || IsDisposed || pcPendingAckId != id ||
+            generation != pcPendingAckGeneration ||
+            sequence != pcPendingAckSequence)
+            return; // stale ACK must not re-arm after takeover or STOP.
+        pcPendingAckId = null;
+        pcAckWatchdog.Stop();
+        string local = pcControl.State switch {
+            CapriPcControlState.ArmedReadOnly => "read_only",
+            CapriPcControlState.PausedTakeover => "paused",
+            _ => "off"
+        };
+        if (!accepted || local != state)
+        {
+            StopPcSession();
+            ShowSurfaceHint("PC OFF · Sinkronisasi sesi ditolak Python.");
+            return;
+        }
+        pcPythonConfirmed = true;
     }
 
     private string RequestCharacterSwitch(string target)
@@ -5289,6 +5352,34 @@ public sealed class AvatarForm : Form
                     payload.ValueKind != JsonValueKind.Object)
                     continue;
                 var packetType = type.GetString();
+                if (packetType == "pc.session.result")
+                {
+                    if (!root.TryGetProperty("request_id", out var pcId) ||
+                        pcId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("accepted", out var pcAccepted) ||
+                        pcAccepted.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+                        !payload.TryGetProperty("state", out var pcState) ||
+                        pcState.ValueKind != JsonValueKind.String ||
+                        pcState.GetString() is not ("off" or "read_only" or "paused") ||
+                        !payload.TryGetProperty("generation", out var pcGen) ||
+                        !pcGen.TryGetInt64(out long pcGeneration) ||
+                        !payload.TryGetProperty("sequence", out var pcSeq) ||
+                        !pcSeq.TryGetInt64(out long pcSequence))
+                        continue;
+                    string? ident = pcId.GetString();
+                    if (ident == null || ident.Length != 35 ||
+                        !ident.StartsWith("pc-", StringComparison.Ordinal) ||
+                        !System.Text.RegularExpressions.Regex.IsMatch(
+                            ident, "^pc-[a-f0-9]{32}$"))
+                        continue;
+                    bool accepted = pcAccepted.GetBoolean();
+                    string state = pcState.GetString()!;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() =>
+                            ApplyPcSessionResult(ident, accepted, state,
+                                                 pcGeneration, pcSequence)));
+                    continue;
+                }
                 if (packetType == "productivity.result")
                 {
                     if (!root.TryGetProperty("request_id", out var prodId) ||
