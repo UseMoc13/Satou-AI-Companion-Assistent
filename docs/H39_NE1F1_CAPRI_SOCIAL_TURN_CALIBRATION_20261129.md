@@ -3,7 +3,7 @@
 Date: 2026-11-29 Asia/Jakarta
 Branch: `feature/h39-ne1f1-capri-social-turn-calibration`
 Base: accepted `feature/h39-ne1e7-roadmap-closure-qa`
-Status: implementation and offline tests committed; Windows owner dialogue acceptance PENDING.
+Status: **offline CI PASS on Windows and Ubuntu**; owner real dialogue acceptance PENDING.
 
 ## Prior roadmap officially closed within its accepted scope
 
@@ -57,6 +57,22 @@ python -m unittest discover -s tests -p "test_h39ne1f1*.py" -q
 ```
 
 Use `git switch feature/h39-ne1f1-capri-social-turn-calibration` when a local branch already exists. Do not reset or delete local .env/workspace/memory.
+
+## CI verification — 2026-11-29
+
+GitHub Actions run: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46216361110
+
+On code/workflow commit `f635a5721d72c23f30c009d9e1049c6dac6f6a63`:
+- **Windows latest: SUCCESS**.
+- **Ubuntu latest: SUCCESS**.
+- Each job passed **17 new NE1F.1 tests**, **9 existing social-turn tests**,
+  **26 six-tone regressions**, and **12 Groq conversation QA tests**:
+  **64 tests per OS**.
+- No API key was supplied to CI, and no live Groq calls were made.
+- The later documentation-only commit does not change tested code.
+
+This establishes deterministic prompt, privacy and QA regression behavior,
+not actual conversational quality or the result of a native Capri session.
 
 ## One compact real-dialogue QA later (no repeated full memory suite)
 
