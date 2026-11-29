@@ -877,6 +877,17 @@ class VoiceEngine:
 
     def _speak_gui_answer(self, request_id, answer, cancel, feed,
                           *, user_text=None, reply_backend=None):
+        # ChatPanel has already received the FULL original answer.
+        # Only the spoken copy may be a deterministic preview or be skipped.
+        # No model re-run, model context change or Groq/privacy route change.
+        from satou.voice.capri_chat_speech_h39ne1f6 import plan_capri_chat_speech
+        spoken, applied_mode = plan_capri_chat_speech(self.settings, answer)
+        if (applied_mode in ("smart_summary", "chat_only")
+                and getattr(self.settings, "profile", False) is True):
+            print("[H39-NE1F6] Capri typed chat speech=" + applied_mode)
+        if not spoken or cancel.is_set():
+            return
+        answer = spoken
         # Already-generated text remains authoritative; only the supported
         # Supertonic speed is adjusted in a per-turn read-only overlay.
         from satou.voice.tts import tts_backend
