@@ -3,7 +3,17 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Branch: feature/h39-ne1f6-adaptive-chat-speech-delivery
 Base: feature/h39-ne1f5-contextual-technical-personality at fe0b61b31f97825ea0c54bd22ca66fd7e2cd9ac9
-Status: implementation committed; CI/real Windows audio acceptance must be checked independently.
+Status: GitHub Actions Windows/Ubuntu Python + Windows .NET 10 PASS (run 46232037692); real Windows owner audio/UI/content acceptance PENDING.
+
+## Verified CI evidence
+
+GitHub Actions: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46232037692
+
+- Windows Python 3.12: **PASS** — NE1F6 and selected legacy tests.
+- Ubuntu Python 3.12: **PASS** — identical selections.
+- Windows .NET 10 WinForms build: **PASS**.
+- Tested executable-source head: aadf988199b2d9c949a483e1d3a15cac6956753b. Following commits are documentation-only.
+- No real Groq, Qwen, STT/TTS audio or user device exposure occurred in CI.
 
 ## Owner evidence and problem
 
