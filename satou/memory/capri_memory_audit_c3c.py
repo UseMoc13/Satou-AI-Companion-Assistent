@@ -216,7 +216,7 @@ def audit_capri_memory_sources(data_dir: Path, *, now: datetime | None = None) -
     # SQL errors, or source excerpts appear in the result.
     return {
         "stage": "audit", "read_only": True,
-        "scope": "capri_and_shared_only",
+        "scope": "capri_shared_plus_unscoped_counts",
         "verification": "source_known_fact_unverified",
         "age_basis": "last_record_update",
         "age_review_days": _OLD_DAYS,
