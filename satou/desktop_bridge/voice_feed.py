@@ -1014,8 +1014,13 @@ class VisualVoiceFeed:
                 not (request_id == "voice-preview" if kind == "voice.preview"
                      else _REQUEST_ID.fullmatch(request_id))):
             return
+        # Full Guided replay may expose up to 12k characters in ChatPanel.
+        # Keep subtitle synchronization aligned with that SAME visible text,
+        # rather than freezing the partial subtitle at the former 4k cap.
+        # Uncertain transcript/review streams retain their old 4k bound.
+        limit = MAX_GUI_RESULT_CHARS if kind == "voice.partial" else 4000
         self._enqueue(json.dumps({"version": 1, "type": kind,
-            "request_id": request_id, "payload": {"text": text[:4000]}},
+            "request_id": request_id, "payload": {"text": text[:limit]}},
             ensure_ascii=False, separators=(",", ":")))
 
     def _enqueue(self, line: str) -> None:
