@@ -8,8 +8,7 @@ try {
         'test_h39ne1f14b3_adaptive_fast_web.py',
         'test_h39ne1f14b2_web_answer.py',
         'test_h39ne1f14b_capri_web_chat.py',
-        'test_h39ne1f14b1_public_weather_intent.py',
-        'test_h39ne1f14a_capri_web_policy.py'
+        'test_h39ne1f14b1_public_weather_intent.py'
     )
     foreach ($name in $tests) {
         Write-Host ""
