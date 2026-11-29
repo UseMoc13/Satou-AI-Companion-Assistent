@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import tempfile
 import unittest
 import wave
@@ -45,7 +46,7 @@ class LocalSttAudioBenchmarkTests(unittest.TestCase):
         data = load_audio_manifest(self.manifest)
         self.assertEqual(len(data), 1)
         self.assertAlmostEqual(data[0]["_duration"], 1, places=2)
-        self.assertEqual(data[0]["_wav"], self.audio)
+        self.assertTrue(os.path.samefile(data[0]["_wav"], self.audio))
 
     def test_windows_powershell_utf8_bom_manifest_is_accepted(self):
         data = self.manifest.read_text(encoding="utf-8")
