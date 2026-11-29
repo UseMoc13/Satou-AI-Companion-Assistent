@@ -99,6 +99,29 @@ class CapriChatSpeechTests(unittest.TestCase):
         self.assertIn("if not cloud_text_allowed(text):", gateway)
         self.assertNotIn("plan_capri_chat_speech", gateway)
 
+    def test_local_technical_depth_respects_privacy_and_user_intent(self):
+        from satou.core.capri_technical_style_h39ne1f5 import technical_delivery
+        prompt = "jelaskan optimasi database PostgreSQL secara rinci"
+        cfg = settings()
+        _, kind, budget = technical_delivery(cfg, prompt)
+        self.assertEqual((kind, budget), ("technical_detailed", 320))
+        for depth, cap in (("focused", 240), ("auto", 320),
+                           ("extended", 480), ("invalid", 320)):
+            cfg.capri_technical_depth = depth
+            hint, kind, budget = technical_delivery(cfg, prompt)
+            self.assertEqual((kind, budget), ("technical_detailed", cap))
+            self.assertIn("EXPLAIN (ANALYZE, BUFFERS)", hint)
+        cfg.capri_technical_depth = "extended"
+        self.assertEqual(
+            technical_delivery(cfg, "jelaskan Python")[2], 256)
+        self.assertEqual(
+            technical_delivery(cfg, "aku bosan nih")[2], 160)
+        cfg.capri_technical_style = "off"
+        self.assertEqual(technical_delivery(cfg, prompt), ("", "off", 160))
+        cfg.capri_technical_style = "adaptive"
+        cfg.character_id = "satou"
+        self.assertEqual(technical_delivery(cfg, prompt), ("", "off", 160))
+
     def test_native_settings_use_closed_enum(self):
         settings_src = (ROOT / "satou/settings.py").read_text(encoding="utf-8")
         safe_src = (ROOT / "apps/satou-desktop/SafeEnvSettings.cs").read_text(
@@ -112,6 +135,13 @@ class CapriChatSpeechTests(unittest.TestCase):
             '"smart_summary" or "chat_only"', safe_src,
         )
         self.assertIn('new[] {"full", "smart_summary", "chat_only"}', ui_src)
+        self.assertIn('"SATOU_CAPRI_TECHNICAL_DEPTH", "auto"', settings_src)
+        self.assertIn('["SATOU_CAPRI_TECHNICAL_DEPTH"] = "auto"', safe_src)
+        self.assertIn(
+            '"SATOU_CAPRI_TECHNICAL_DEPTH" => value is "auto" or '
+            '"focused" or "extended"', safe_src,
+        )
+        self.assertIn('new[] {"auto", "focused", "extended"}', ui_src)
 
 
 if __name__ == "__main__":
