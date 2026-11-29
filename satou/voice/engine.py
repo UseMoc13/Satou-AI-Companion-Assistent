@@ -927,7 +927,10 @@ class VoiceEngine:
         if type(request_id) is not str or session.stage not in {"choose", "full_offer"}:
             return
         self._capri_guided_offer_id = request_id
-        if callable(sender):
+        # Display toggles must NEVER disable the underlying Guided session.
+        # Users may still type an answer or confirm a F9 transcript.
+        if (callable(sender) and
+                getattr(self.settings, "capri_explanation_buttons", True) is True):
             sender(request_id, session.stage)
 
     def _speak_gui_answer(self, request_id, answer, cancel, feed,
