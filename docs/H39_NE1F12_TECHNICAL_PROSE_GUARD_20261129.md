@@ -42,6 +42,10 @@ and BEFORE the Supertonic TTS step:
    The legacy model-to-audio streaming shortcut is bypassed only for
    technical turns that require deterministic formatting, to prevent
    speaking an unformatted table before the complete reply is ready.
+3. Direct F9 technical explanation after normal Whisper confirmation/tool
+   gates: both Piper/Supertonic live token streams are bypassed only if
+   deterministic prose formatting is required. The complete local answer
+   is formatted BEFORE the matching ChatPanel result and spoken audio.
 
 Therefore the text shown in Chat, the cached Guided answer, and the
 subsequent "Lengkap" replay use the SAME formatted text. All other
@@ -69,7 +73,10 @@ F9 Guided selections, and cloud-consent boundaries are not changed.
 7. Ask for an explanation including a fenced SQL/Python code block with
    a pipe expression, or paste an explicit table request. These must not
    be converted inside code fences.
-8. Verify F9 and existing low-confidence Mic confirmation are unaffected.
+8. Ask "jelaskan Python secara rinci" with F9 (after the usual
+   transcript confirmation). The native voice ChatPanel answer and audio
+   should contain the same bullet version, not a Markdown table.
+   Verify the low-confidence Mic review remains unchanged.
 9. Check subjective Supertonic readability, first-audio latency and long
    guided replies directly on Windows. A complete-response formatting
    pass can delay first audio for technical explanations in the legacy
@@ -88,6 +95,8 @@ Checks:
 - Formatter idempotence and bounded input handling
 - One-shot typed Capri Groq/Qwen route publishing the same formatted
   answer to Chat and Guided; local legacy route and TTS parity
+- Confirmed F9 technical answer with live streaming enabled: waits for the
+  complete answer, formats once, and shares it with voice ChatPanel and TTS
 - Regression suites NE1F5–NE1F11, Groq privacy, voice playback and
   Windows .NET 10 desktop build
 
