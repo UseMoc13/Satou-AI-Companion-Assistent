@@ -15,7 +15,8 @@ internal sealed record RadialMenuPreferences(
     int BoxWidthPx = 210,
     int BoxHeightPx = 250,
     int MenuLayoutVersion = 2,
-    string Theme = "persona")
+    string Theme = "persona",
+    string HoldMenuLayout = "cascade")
 {
     internal static RadialMenuPreferences Default => new();
 
@@ -25,7 +26,8 @@ internal sealed record RadialMenuPreferences(
         BoxWidthPx is >= 180 and <= 400 &&
         BoxHeightPx is >= 200 and <= 480 &&
         MenuLayoutVersion == 2 &&
-        Theme is "normal" or "cyberpunk" or "persona" or "persona_shatter";
+        (Theme is "normal" or "cyberpunk" or "persona" or "persona_shatter") &&
+        (HoldMenuLayout is "cascade" or "radial");
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "radial-menu-preferences.json");
@@ -65,6 +67,10 @@ internal sealed record RadialMenuPreferences(
             // saved opacity or geometry customization.
             if (!doc.RootElement.TryGetProperty(nameof(Theme), out _))
                 value = value with { Theme = "persona" };
+            // Existing UI-R files did not have a right-hold layout setting.
+            // Migrate to the owner's new rectangular category menu.
+            if (!doc.RootElement.TryGetProperty(nameof(HoldMenuLayout), out _))
+                value = value with { HoldMenuLayout = "cascade" };
             // UI-R2C had no version marker. Upgrade its untouched default
             // dimensions only, preserving custom width/height and opacity.
             // New saves include MenuLayoutVersion and are never re-migrated.

@@ -4485,9 +4485,22 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(SettingRow("Mode animasi",
             "Eco mengurangi redraw. Static tetap berubah saat fase voice berganti.", motion, 90));
 
-        // UI-R2C: independent actual per-pixel fill alpha; text remains opaque.
-        // A valid number persists locally to workspace/avatar, never .env.
-        panel.Controls.Add(TextLine("Radial Menu", 30, true));
+        // H36: presentation-only right-hold menu mode. The old ring remains.
+        panel.Controls.Add(TextLine("Menu Klik Kanan Tahan", 30, true));
+        var holdLayoutNames = new[] { "cascade", "radial" };
+        var holdLayoutChoice = MakeChoice(
+            new[] { "Menu Kotak / Kategori & Submenu", "Menu Radial / Lingkaran" },
+            Math.Max(0, Array.IndexOf(holdLayoutNames, getRadial().HoldMenuLayout)));
+        holdLayoutChoice.SelectedIndexChanged += (_, _) => {
+            if (holdLayoutChoice.SelectedIndex >= 0)
+                setRadial(getRadial() with {
+                    HoldMenuLayout = holdLayoutNames[holdLayoutChoice.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Tipe menu",
+            "Klik kanan singkat tetap membuka Quick Input. Tahan 480 ms membuka menu dengan kategori dan submenu; tidak memberi izin tools.", holdLayoutChoice, 100));
+
+        // UI-R2C: independent fill alpha, persisted locally (never .env).
         panel.Controls.Add(TextLine("Tema radial & menu", 30, true));
         var radialThemeNames = new[] { "normal", "cyberpunk", "persona", "persona_shatter" };
         var radialThemeChoice = MakeChoice(

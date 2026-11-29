@@ -60,7 +60,8 @@ public sealed class AvatarForm : Form
                 packId == "capri-desktop",
                 settingsPanel?.Visible == true,
                 chatPanel?.Visible == true,
-                radialMenu?.Visible == true || categoryMenu?.Visible == true))
+                radialMenu?.Visible == true || categoryMenu?.Visible == true ||
+                cascadeMenu?.Visible == true))
             return;
         long now = Environment.TickCount64;
         if (!force && now - lastTopmostCheck < 330) return;
@@ -255,6 +256,7 @@ public sealed class AvatarForm : Form
     private ContextMenuStrip? emoteMenu;
     private AvatarRadialMenu? radialMenu;
     private AvatarCategoryMenu? categoryMenu;
+    private AvatarCascadeMenu? cascadeMenu;
     private ProductivityWorkspace? productivityWorkspace;
     private ReminderNotifications? reminderNotifications;
     private bool rightPending, rightHeld;
@@ -456,7 +458,7 @@ public sealed class AvatarForm : Form
                 (Control.MouseButtons & MouseButtons.Right) == 0) return;
             rightPending = false;
             rightHeld = true;
-            OpenRadialMenu(rightPressScreen);
+            OpenHoldMenu(rightPressScreen);
         };
         windowFollowTimer.Tick += (_, _) => {
             if (!CapriPhysicsActive || !WindowRest || dragging || closing || !Visible)
@@ -583,6 +585,7 @@ public sealed class AvatarForm : Form
             rightHold.Dispose();
             radialMenu?.Cancel();
             categoryMenu?.Close();
+            cascadeMenu?.Dispose();
             emoteMenu?.Dispose();
             surfaceHint.Dispose();
             CancelSceneTeleport();
@@ -652,7 +655,7 @@ public sealed class AvatarForm : Form
             packId == "capri-desktop", Visible, dragging,
             sceneTeleportStartedAt >= 0, transit.Active, dockExit.Active,
             chatPanel?.Visible == true, settingsPanel?.Visible == true,
-            radialMenu?.Visible == true,
+            radialMenu?.Visible == true || cascadeMenu?.Visible == true,
             categoryMenu?.Visible == true || emoteMenu?.Visible == true);
 
     private bool CanKeepCapriQuickInput() =>
@@ -660,7 +663,7 @@ public sealed class AvatarForm : Form
             packId == "capri-desktop", Visible, dragging,
             sceneTeleportStartedAt >= 0, transit.Active, dockExit.Active,
             chatPanel?.Visible == true, settingsPanel?.Visible == true,
-            radialMenu?.Visible == true,
+            radialMenu?.Visible == true || cascadeMenu?.Visible == true,
             categoryMenu?.Visible == true || emoteMenu?.Visible == true);
 
     private void FollowCapriVoiceConfirmation()
@@ -1039,7 +1042,8 @@ public sealed class AvatarForm : Form
             Opacity > 0.1 && !transit.Active &&
             !dockExit.Active && sceneTeleportStartedAt < 0 &&
             radialMenu?.Visible != true && categoryMenu?.Visible != true &&
-            emoteMenu?.Visible != true && settingsPanel?.Visible != true &&
+            cascadeMenu?.Visible != true && emoteMenu?.Visible != true &&
+            settingsPanel?.Visible != true &&
             chatPanel?.Visible != true;
         if (!eligible)
         {
@@ -1779,6 +1783,41 @@ public sealed class AvatarForm : Form
         BeginDockHide(recall: true);
     }
 
+
+    // Rectangular right-hold is presentation-only: same guarded action
+    // callbacks as the ring, and no action simply from releasing Right.
+    private void OpenHoldMenu(Point press)
+    {
+        if (radialPreferences.HoldMenuLayout == "radial")
+        {
+            OpenRadialMenu(press);
+            return;
+        }
+        if (closing || IsDisposed) return;
+        radialMenu?.Cancel();
+        categoryMenu?.Close();
+        emoteMenu?.Close();
+        cascadeMenu?.Dispose();
+        cascadeMenu = null;
+        AvatarCascadeMenu? popup = null;
+        try
+        {
+            popup = new AvatarCascadeMenu(DeviceDpi, radialPreferences,
+                BuildRadialCategoryItems);
+            cascadeMenu = popup;
+            popup.Closed += (_, _) => {
+                if (ReferenceEquals(cascadeMenu, popup)) cascadeMenu = null;
+                popup.Dispose();
+            };
+            popup.OpenAt(press);
+        }
+        catch (Exception ex) when (ex is ArgumentException or
+            InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            popup?.Dispose();
+            cascadeMenu = null;
+        }
+    }
 
     // UI-R1: the radial overlay only navigates local UI. It never sends
     // tool requests, interprets user text, or bypasses the Python gate.
@@ -5767,6 +5806,7 @@ public sealed class AvatarForm : Form
         {
             radialMenu?.Cancel();
             categoryMenu?.Close();
+            cascadeMenu?.Close();
             rightPressScreen = PointToScreen(e.Location);
             rightPending = true;
             rightHeld = false;
