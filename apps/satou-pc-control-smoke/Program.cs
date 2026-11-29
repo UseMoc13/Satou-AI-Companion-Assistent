@@ -143,6 +143,46 @@ try
     Check(CapriPcSessionWire.Packet(nonce, session,
               "stop", 3, 3, false) is not null,
           "owner STOP revocation packet available");
+    // H36-C3B: separate typed action channel; never a lifecycle ACK.
+    string? proposal = CapriPcActionWire.Prepare(nonce, session, 3, out string? actionId);
+    Check(proposal != null && actionId?.StartsWith("pca-") == true,
+          "manual Notepad preview gets a new one-shot action request id");
+    using (var doc = System.Text.Json.JsonDocument.Parse(proposal!))
+    {
+        var body = doc.RootElement;
+        Check(body.GetProperty("type").GetString() == "pc.action.prepare",
+              "Notepad request cannot be mistaken for PC session");
+        var actionBody = body.GetProperty("payload");
+        Check(actionBody.GetProperty("action").GetString() == "focus_notepad" &&
+              actionBody.GetProperty("arguments").EnumerateObject().Count() == 0,
+              "fixed action and zero arguments");
+        Check(actionBody.GetProperty("nonce").GetString() == nonce &&
+              actionBody.GetProperty("generation").GetInt64() == 3,
+              "action proposal binds private child nonce and session generation");
+    }
+    string approvalToken = new string('f', 32);
+    string? decision = CapriPcActionWire.Decision(
+        nonce, session, 3, actionId, approvalToken, true);
+    Check(decision != null, "one decision can be bound to an exact token");
+    using (var doc = System.Text.Json.JsonDocument.Parse(decision!))
+    {
+        var body = doc.RootElement;
+        Check(body.GetProperty("type").GetString() == "pc.action.decision" &&
+              body.GetProperty("request_id").GetString() == actionId,
+              "decision must refer to original request id");
+        Check(body.GetProperty("payload").GetProperty("accepted").GetBoolean(),
+              "decision is explicit boolean, not a remembered preference");
+    }
+    Check(CapriPcActionWire.Decision(nonce, session, 3,
+              "pc-" + new string('0', 32), approvalToken, true) == null,
+          "lifecycle namespace can never approve action");
+    Check(CapriPcActionWire.Decision(nonce, session, 3,
+              actionId, "UNSAFE", true) == null,
+          "token is exact 32 lowercase hexadecimal chars");
+    Check(CapriPcActionWire.Prepare("WRONG", session, 3, out _) == null,
+          "no action packet without managed launch nonce");
+    Check(CapriPcActionWire.Prepare(nonce, session, 0, out _) == null,
+          "zero generation cannot arm a focus preview");
     string file = CapriPcControlPreferences.PathFor(dir);
     File.WriteAllText(file,
         "{\"Enabled\":true,\"ApprovalMode\":\"automatic\",\"PauseOnPointerMotion\":false}");
