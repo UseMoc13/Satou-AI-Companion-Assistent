@@ -134,8 +134,10 @@ def _guided_preview(answer: str) -> str:
     Only this Guided path gets the bounded text fallback. Never read links,
     source code, shell commands or machine-formatted content as speech.
     """
+    if type(answer) is not str:
+        return ""
     original = _spoken_preview(answer)
-    if original or type(answer) is not str:
+    if original:
         return original
     if ("\n" in answer or "http://" in answer.lower()
             or "https://" in answer.lower()
