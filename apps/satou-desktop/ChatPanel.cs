@@ -108,6 +108,10 @@ internal sealed class ChatPanel : Form
     private string draftBeforePath = "";
     private ContextMenuStrip? toolMenu;
     private readonly IReadOnlyList<AvatarToolMenu.Entry> menuTools;
+    // H36-C4 inline local slash search. This list never reaches the model.
+    private readonly ListBox slashList;
+    private readonly RowStyle slashRow = new(SizeType.Absolute, 0);
+    private readonly Action? openPcControl;
     private readonly Func<string, string, Dictionary<string, string>, bool> submitTool;
     private ContextMenuStrip? choiceMenu;
     private readonly Label pageIndicator;
@@ -157,13 +161,14 @@ internal sealed class ChatPanel : Form
         Func<string, string, string, bool> submitResearch, string toolCatalog,
         Func<string, string, Dictionary<string, string>, bool> submitTool,
         Func<string, string, bool, bool> submitToolDecision,
-        Action? openGestureControl = null)
+        Action? openGestureControl = null, Action? openPcControl = null)
     {
         projectRoot = root;
         this.characterName = characterName;
         preferences = ChatPreferences.Load(root);
         openSettings = settings;
         openLocalGestureControl = openGestureControl;
+        this.openPcControl = openPcControl;
         submitChat = submit;
         this.openChoiceTool = openChoiceTool;
         this.researchProvider = researchProvider;
@@ -191,7 +196,7 @@ internal sealed class ChatPanel : Form
 
         var layout = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5,
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6,
             BackColor = Background, Margin = Padding.Empty, Padding = Padding.Empty,
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -199,6 +204,7 @@ internal sealed class ChatPanel : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(toolConfirmationRow);
         layout.RowStyles.Add(capriNavigationRow);
+        layout.RowStyles.Add(slashRow);
         layout.RowStyles.Add(composerRow);
         Controls.Add(layout);
         mainLayout = layout;
@@ -354,6 +360,42 @@ internal sealed class ChatPanel : Form
         toolConfirmation.Controls.Add(allowTool, 2, 1);
         layout.Controls.Add(toolConfirmation, 0, 2);
 
+        slashList = new ListBox {
+            Dock = DockStyle.Fill, Visible = false, TabStop = false,
+            IntegralHeight = false, DrawMode = DrawMode.OwnerDrawFixed,
+            ItemHeight = (int)Math.Round(44 * DeviceDpi / 96d),
+            BorderStyle = BorderStyle.FixedSingle,
+            BackColor = Color.FromArgb(32, 36, 46),
+            ForeColor = Foreground, Margin = new Padding(0, 4, 0, 1),
+            AccessibleName = "Pencarian tool lokal Capri",
+        };
+        slashList.DrawItem += (_, e) => {
+            if (e.Index < 0 || e.Index >= slashList.Items.Count) return;
+            if (slashList.Items[e.Index] is not CapriSlashCatalog.Entry entry) return;
+            using var fill = new SolidBrush(e.Index == slashList.SelectedIndex
+                ? Color.FromArgb(62, 75, 106) : Color.FromArgb(32, 36, 46));
+            e.Graphics.FillRectangle(fill, e.Bounds);
+            using var bold = new Font(Font, FontStyle.Bold);
+            var headingColor = entry.Kind == "hint" ? Muted : Foreground;
+            TextRenderer.DrawText(e.Graphics, entry.Label, bold,
+                new Rectangle(e.Bounds.X + 12, e.Bounds.Y + 2,
+                    e.Bounds.Width - 24, e.Bounds.Height / 2),
+                headingColor, TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(e.Graphics, entry.Description, Font,
+                new Rectangle(e.Bounds.X + 12, e.Bounds.Y + e.Bounds.Height / 2,
+                    e.Bounds.Width - 24, e.Bounds.Height / 2 - 2),
+                Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        };
+        slashList.MouseClick += (_, e) => {
+            int index = slashList.IndexFromPoint(e.Location);
+            if (index < 0) return;
+            slashList.SelectedIndex = index;
+            SelectSlashChoice();
+        };
+        layout.Controls.Add(slashList, 0, 4);
+
         var composer = new RoundedPanel(ComposerSurface)
         {
             Dock = DockStyle.Fill, Padding = new Padding(12, 10, 12, 8),
@@ -371,6 +413,7 @@ internal sealed class ChatPanel : Form
         };
         input.KeyDown += (_, args) =>
         {
+            if (HandleSlashKey(args)) return;
             if (args.KeyCode == Keys.Escape && pathTool != null)
             {
                 args.SuppressKeyPress = true;
@@ -435,7 +478,7 @@ internal sealed class ChatPanel : Form
         capriNavigation.Controls.Add(capriPageIndicator, 1, 0);
         capriNavigation.Controls.Add(capriNext, 2, 0);
         layout.Controls.Add(capriNavigation, 0, 3);
-        layout.Controls.Add(composer, 0, 4);
+        layout.Controls.Add(composer, 0, 5);
         ApplyCapriPanelMode();
 
         // Auto-hide is passive and never discards an unsent draft,
@@ -453,7 +496,10 @@ internal sealed class ChatPanel : Form
         inactivityTimer.Start();
         MouseMove += (_, _) => TouchInteraction();
         KeyDown += (_, _) => TouchInteraction();
-        input.TextChanged += (_, _) => TouchInteraction();
+        input.TextChanged += (_, _) => {
+            TouchInteraction();
+            RefreshSlashSuggestions();
+        };
         input.KeyDown += (_, _) => TouchInteraction();
         // RichEdit and the custom scrollbar are child windows: interaction
         // inside them does not necessarily raise the Form's MouseMove.
@@ -872,6 +918,7 @@ internal sealed class ChatPanel : Form
     {
         choiceMenu?.Close();
         toolMenu?.Close();
+        CloseSlashSuggestions();
         if (toolPreviewToken != null) ReplyToToolPreview(false);
         if (pathTool != null) ExitPathInput();
         Hide();
@@ -1172,7 +1219,8 @@ internal sealed class ChatPanel : Form
     internal bool TrySubmitQuick(string question)
     {
         if (IsDisposed || !CanSwitchCharacter || question.Length == 0 ||
-            question.Length > 500 || question.Any(char.IsControl))
+            question.Length > 500 || question.Any(char.IsControl) ||
+            (IsCapriPanel && question.StartsWith('/')))
             return false;
         // A draft opened in the full chat panel must never be overwritten.
         if (input.TextLength != 0 && input.Text != question)
@@ -1237,6 +1285,13 @@ internal sealed class ChatPanel : Form
             SendTool(tool, new Dictionary<string, string> { ["path"] = question });
             return;
         }
+        // Inline search never enters ordinary chat or the Groq prompt.
+        if (IsCapriPanel && CapriSlashCatalog.TryQuery(question, out _))
+        {
+            if (slashList.Visible) SelectSlashChoice();
+            else hints.Show("Ketik / untuk mencari tool.", input, 0, -32, 2500);
+            return;
+        }
         if (question == "/" && CanSwitchCharacter)
         {
             OpenToolMenu();
@@ -1262,6 +1317,103 @@ internal sealed class ChatPanel : Form
     {
         if (IsDisposed || !Visible || !CanSwitchCharacter) return;
         OpenToolMenu();
+    }
+
+    private bool HandleSlashKey(KeyEventArgs args)
+    {
+        if (!IsCapriPanel || !slashList.Visible) return false;
+        if (args.KeyCode == Keys.Escape)
+        {
+            args.SuppressKeyPress = true;
+            input.Clear();
+            CloseSlashSuggestions();
+            return true;
+        }
+        if (args.KeyCode is Keys.Up or Keys.Down)
+        {
+            args.SuppressKeyPress = true;
+            int count = slashList.Items.Count;
+            if (count > 0)
+                slashList.SelectedIndex = Math.Clamp(slashList.SelectedIndex +
+                    (args.KeyCode == Keys.Down ? 1 : -1), 0, count - 1);
+            return true;
+        }
+        if (args.KeyCode != Keys.Enter) return false;
+        args.SuppressKeyPress = true;
+        SelectSlashChoice();
+        return true;
+    }
+
+    private void CloseSlashSuggestions()
+    {
+        slashRow.Height = 0;
+        slashList.Visible = false;
+    }
+
+    private void RefreshSlashSuggestions()
+    {
+        if (!IsCapriPanel || !CanSwitchCharacter || pathTool != null ||
+            toolPreviewToken != null || (IsCapriPanel && capriHistoryView) ||
+            !CapriSlashCatalog.TryQuery(input.Text, out _))
+        {
+            CloseSlashSuggestions();
+            return;
+        }
+        // Only names/short descriptions from the already-validated local
+        // read-only catalog. Focus Notepad is a Settings navigation item,
+        // NEVER a SafeToolRegistry action from this panel.
+        var offered = menuTools.Select(item => new CapriSlashCatalog.Entry(
+            item.Id, item.Id, item.Description, "tool")).ToList();
+        if (openPcControl != null)
+            offered.Add(new CapriSlashCatalog.Entry(
+                "pc_control", "PC Control · Fokus Notepad",
+                "Buka pengaturan untuk izin aksi Notepad yang terpisah.",
+                "settings"));
+        var found = CapriSlashCatalog.Search(input.Text, offered);
+        slashList.BeginUpdate();
+        slashList.Items.Clear();
+        foreach (var entry in found) slashList.Items.Add(entry);
+        if (found.Count == 0)
+            slashList.Items.Add(new CapriSlashCatalog.Entry(
+                "", "Tidak ada tool yang cocok",
+                "Gunakan nama lain atau hapus pencarian.", "hint"));
+        slashList.SelectedIndex = 0;
+        slashList.EndUpdate();
+        slashRow.Height = (float)Math.Min(182, 6 +
+            slashList.Items.Count * slashList.ItemHeight);
+        slashList.Visible = true;
+    }
+
+    private void SelectSlashChoice()
+    {
+        if (!CanSwitchCharacter || !IsCapriPanel ||
+            !CapriSlashCatalog.TryQuery(input.Text, out _) ||
+            slashList.SelectedItem is not CapriSlashCatalog.Entry selection ||
+            selection.Kind == "hint")
+        {
+            hints.Show("Tool tidak ditemukan. Ubah kata pencarian.",
+                input, 0, -32, 2500);
+            return;
+        }
+        // A stale selection must not be allowed to create a tool request.
+        var allowed = CapriSlashCatalog.Search(input.Text,
+            menuTools.Select(item => new CapriSlashCatalog.Entry(
+                item.Id, item.Id, item.Description, "tool")).Concat(
+                openPcControl is null ? Array.Empty<CapriSlashCatalog.Entry>() :
+                new[] { new CapriSlashCatalog.Entry(
+                    "pc_control", "PC Control · Fokus Notepad",
+                    "Buka pengaturan untuk izin aksi Notepad yang terpisah.",
+                    "settings") }));
+        if (!allowed.Contains(selection)) return;
+        CloseSlashSuggestions();
+        input.Clear();
+        if (selection.Kind == "settings")
+        {
+            openPcControl?.Invoke(); // navigation only; no PC action
+            return;
+        }
+        var match = menuTools.FirstOrDefault(entry => entry.Id == selection.Id);
+        if (match != null) RequestTool(match); // existing consent flow
     }
 
     private void OpenToolMenu()

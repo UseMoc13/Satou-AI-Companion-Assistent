@@ -9,6 +9,7 @@ on:
       - "feature/h36-c2-*"
       - "feature/h36-c3a-*"
       - "feature/h36-c3b-*"
+      - "feature/h36-c4-*"
   pull_request:
     paths:
       - "satou/tools/agent_desktop_readonly_h36.py"
@@ -28,6 +29,7 @@ on:
       - "satou/settings.py"
       - "apps/satou-desktop/**"
       - "apps/satou-pc-control-smoke/**"
+      - "apps/satou-slash-catalog-smoke/**"
       - "apps/satou-hold-menu-smoke/**"
       - "tests/test_h36_agent_desktop_capri_tools.py"
       - ".github/workflows/h36-agent-desktop.yml"
@@ -93,3 +95,5 @@ jobs:
         run: dotnet run --project apps/satou-hold-menu-smoke/Satou.HoldMenu.Smoke.csproj --configuration Release
       - name: H36-B1/C2 PC mode, lifecycle IPC and takeover policy (headless)
         run: dotnet run --project apps/satou-pc-control-smoke/Satou.PcControl.Smoke.csproj --configuration Release
+      - name: H36-C4 slash discovery catalog (headless, local only)
+        run: dotnet run --project apps/satou-slash-catalog-smoke/Satou.SlashCatalog.Smoke.csproj --configuration Release

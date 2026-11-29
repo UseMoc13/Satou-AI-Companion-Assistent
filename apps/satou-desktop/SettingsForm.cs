@@ -149,6 +149,8 @@ internal sealed partial class SettingsForm : Form
     private readonly Dictionary<string, string> initialValues;
     // G20: local slash action navigates to Gesture Control; never starts camera.
     private Action? selectGestureControlPage;
+    private Action? selectPcControlPage;
+    internal void ShowPcControlPage() => selectPcControlPage?.Invoke();
 
     // Shared selector model: Capri and the non-Capri visual profiles
     // have DIFFERENT persisted preferences. Keep every Capri editor
@@ -543,6 +545,8 @@ internal sealed partial class SettingsForm : Form
             int index = pages.Count;
             if (page.Name == "Capri Gesture" && theme.IsCapri)
                 selectGestureControlPage = () => SelectPage(index);
+            if (page.Name == "Capri PC Control" && theme.IsCapri)
+                selectPcControlPage = () => SelectPage(index);
             var button = new Button {
                 Text = SettingsPageRegistry.Label(page.Name),
                 Width = 158, Height = 32, FlatStyle = FlatStyle.Flat,
