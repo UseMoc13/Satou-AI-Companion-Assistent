@@ -1,0 +1,174 @@
+"""H39-NE1F.7: local, bounded, one-shot Capri guided speech interaction.
+
+The full original answer is displayed before the initial spoken question.
+An existing answer is held in RAM for at most four minutes. A short human
+choice via typed chat or verified F9 transcript chooses a spoken rendition;
+it NEVER authorizes tools, calls a provider, reads files, or uploads content.
+No invented conclusions: prefer a labelled conclusion in the answer and
+otherwise explicitly call the extractive beginning a 'poin pembuka'.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import re
+
+from satou.voice.capri_chat_speech_h39ne1f6 import _spoken_preview
+
+PROMPT = (
+    "Jawabannya sudah ada di chat. Mau aku bacakan kesimpulan, "
+    "penjelasan lengkap, atau cuplikannya?"
+)
+FOLLOW_UP = "Mau aku bacakan penjelasan lengkapnya juga?"
+_TTL_SECONDS = 240.0
+_MAX_ANSWER_CHARS = 12000
+_MIN_ANSWER_CHARS = 480
+_HEADING = re.compile(
+    r"^\s*(?:#{1,6}\s*)?(?:\d{1,2}[.)]\s*)?"
+    r"(?:kesimpulan|ringkasan|intinya|conclusion)"
+    r"\s*(?::|[-–—])?\s*(.*)$", re.I,
+)
+_NEXT_HEADING = re.compile(r"^\s*#{1,6}\s+")
+_WHITESPACE = re.compile(r"\s+")
+
+_CONCLUSION = frozenset({
+    "kesimpulan", "kesimpulannya", "hasil kesimpulan",
+    "hasil kesimpulannya", "ringkasan", "ringkasannya",
+    "singkat", "yang singkat", "mau kesimpulan", "pilih kesimpulan",
+})
+_PREVIEW = frozenset({
+    "cuplikan", "cuplikannya", "mau cuplikan", "pilih cuplikan",
+    "jelaskan cuplikan", "cuplikan saja", "sekilas",
+})
+_FULL = frozenset({
+    "lengkap", "full", "semua", "selengkapnya", "penjelasan lengkap",
+    "jelaskan lengkap", "jelaskan full", "baca lengkap", "baca semua",
+    "baca semuanya", "mau lengkap", "versi lengkap", "lanjut lengkap",
+})
+_YES = frozenset({
+    "ya", "iya", "yes", "boleh", "boleh lanjut", "lanjut",
+    "mau", "mau full", "mau lengkap", "iya mau", "ya mau",
+    "iya boleh", "oke", "ok", "silakan",
+})
+_NO = frozenset({
+    "tidak", "nggak", "gak", "ga", "ngga", "enggak",
+    "tidak usah", "nggak usah", "gak usah", "cukup",
+    "udah cukup", "sudah cukup", "nanti", "skip", "batal",
+})
+
+
+@dataclass(frozen=True)
+class GuidedSpeechSession:
+    answer: str
+    stage: str
+    expires_at: float
+
+
+@dataclass(frozen=True)
+class GuidedSpeechResolution:
+    displayed: str
+    spoken: str
+    next_session: GuidedSpeechSession | None
+    choice: str
+
+
+def guided_enabled(settings) -> bool:
+    return (
+        getattr(settings, "character_id", None) == "capri"
+        and getattr(settings, "capri_chat_speech_mode", "") == "guided"
+    )
+
+
+def start_guided_speech(settings, answer: str, *, now: float):
+    """Return (fixed opening question, bounded RAM-only session), or None."""
+    if (not guided_enabled(settings) or type(answer) is not str or
+            not _MIN_ANSWER_CHARS <= len(answer) <= _MAX_ANSWER_CHARS or
+            type(now) not in (int, float) or now < 0):
+        return None
+    if not _spoken_preview(answer):
+        return None
+    return PROMPT, GuidedSpeechSession(answer, "choose", float(now) + _TTL_SECONDS)
+
+
+def _choice(text: str, stage: str) -> str:
+    if type(text) is not str or not 1 <= len(text) <= 90 or "\n" in text or "\r" in text:
+        return ""
+    choice = _WHITESPACE.sub(" ", text.strip().casefold().strip(" \t.,!?"))
+    if stage == "choose":
+        if choice in _CONCLUSION:
+            return "conclusion"
+        if choice in _PREVIEW:
+            return "preview"
+        if choice in _FULL:
+            return "full"
+        if choice in _NO:
+            return "decline"
+    elif stage == "full_offer":
+        if choice in _FULL or choice in _YES:
+            return "full"
+        if choice in _NO:
+            return "decline"
+    return ""
+
+
+def _conclusion_from_answer(answer: str) -> str:
+    """Only extract explicit conclusion/ringkasan heading from original text."""
+    lines = answer.splitlines()
+    for index, raw in enumerate(lines):
+        match = _HEADING.fullmatch(raw)
+        if match is None:
+            continue
+        selected = [match.group(1)] if match.group(1).strip() else []
+        for line in lines[index + 1:index + 7]:
+            if _NEXT_HEADING.match(line):
+                break
+            if line.strip():
+                selected.append(line)
+            if len(selected) >= 3:
+                break
+        result = _spoken_preview("\n".join(selected))
+        if result:
+            return result
+    return ""
+
+
+def resolve_guided_speech(settings, session, text: str, *, now: float):
+    """Consume a short, exact human choice; None lets normal chat proceed.
+
+    Caller ALWAYS clears the old pending session when this returns None.
+    A non-matching utterance is a fresh user request, not an instruction.
+    No session survives expiration, config opt-out or character switch.
+    """
+    if (not guided_enabled(settings) or
+            not isinstance(session, GuidedSpeechSession) or
+            session.stage not in {"choose", "full_offer"} or
+            type(now) not in (int, float) or
+            now > session.expires_at or now < 0):
+        return None
+    choice = _choice(text, session.stage)
+    if not choice:
+        return None
+    if choice == "decline":
+        message = "Oke, penjelasan lengkapnya tetap ada di chat."
+        return GuidedSpeechResolution(message, message, None, choice)
+    if choice == "full":
+        return GuidedSpeechResolution(
+            "Oke, aku bacakan penjelasan lengkap yang tadi. Teksnya tetap ada di chat.",
+            session.answer, None, choice,
+        )
+    if choice == "preview":
+        piece = _spoken_preview(session.answer)
+        message = "Ini cuplikannya. " + piece + " " + FOLLOW_UP
+    else:
+        explicit = _conclusion_from_answer(session.answer)
+        if explicit:
+            message = "Ini bagian kesimpulan dari jawaban tadi. " + explicit + " " + FOLLOW_UP
+        else:
+            message = (
+                "Aku belum menulis kesimpulan khusus di jawaban tadi. "
+                "Ini poin pembukanya, bukan kesimpulan baru. "
+                + _spoken_preview(session.answer) + " " + FOLLOW_UP
+            )
+    renewed = GuidedSpeechSession(
+        session.answer, "full_offer", float(now) + _TTL_SECONDS,
+    )
+    return GuidedSpeechResolution(message, message, renewed, choice)
