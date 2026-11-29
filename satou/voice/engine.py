@@ -2315,11 +2315,11 @@ class VoiceEngine:
 
     def _revoke_pc_action(self) -> None:
         """Owner STOP/PAUSE/disconnect/gesture/character change burns consent."""
-        pending = self._pc_action_pending
+        pending = getattr(self, "_pc_action_pending", None)
         self._pc_action_pending = None
         if pending is not None:
             pending[1].cancel()
-        running = self._pc_action_running
+        running = getattr(self, "_pc_action_running", None)
         if running is not None:
             running[1].set()
 
@@ -3477,6 +3477,10 @@ class VoiceEngine:
                     self._pc_session.fresh(now=time.monotonic(),
                                            connected=self._visual_feed is not None
                                            and not getattr(self._visual_feed, "_closed", False))
+                    pending = getattr(self, "_pc_action_pending", None)
+                    if (pending is not None and
+                            time.monotonic() - pending[2]._issued_at > 30):
+                        self._revoke_pc_action()
                     # Hard 20s cap for a gesture-owned recorder, even if
                     # the pose or camera process stops reporting edges.
                     started = self._gesture_mic_started_ms
