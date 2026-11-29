@@ -5048,6 +5048,66 @@ internal sealed partial class SettingsForm : Form
             "Mengubah frame kamera, label LIVE/F12, status pose/aksi " +
             "dan warna judul Windows (jika didukung). Tidak mengubah " +
             "tema avatar atau tampilan Settings lain.", previewTheme, 115));
+        // C4.1: camera-free sample for the selected HighGUI palette.
+        // Paint only on Settings invalidation; never opens a camera,
+        // changes gesture session/pointer, or starts another process.
+        var previewThemeSample = new Panel {
+            Width = 540, Height = 88, BackColor = Surface,
+            Margin = new Padding(0, 0, 0, 12),
+        };
+        previewThemeSample.Paint += (_, args) => {
+            (Color backdrop, Color plate, Color outline,
+             Color glow, Color ink, string title) colors =
+                previewTheme.SelectedIndex switch {
+                    1 => (
+                        Color.FromArgb(13, 13, 13),
+                        Color.FromArgb(29, 29, 29),
+                        Color.FromArgb(74, 74, 74),
+                        Color.FromArgb(214, 214, 214),
+                        Color.FromArgb(248, 248, 248),
+                        "MODERN BLACK"),
+                    2 => (
+                        Color.FromArgb(19, 11, 20),
+                        Color.FromArgb(42, 14, 37),
+                        Color.FromArgb(232, 59, 169),
+                        Color.FromArgb(245, 46, 192),
+                        Color.FromArgb(249, 232, 244),
+                        "NIGHT CITY / DOCK"),
+                    _ => (
+                        Color.FromArgb(13, 12, 21),
+                        Color.FromArgb(20, 18, 34),
+                        Color.FromArgb(77, 137, 206),
+                        Color.FromArgb(45, 211, 241),
+                        Color.FromArgb(237, 241, 244),
+                        "NIGHT CITY"),
+                };
+            var g = args.Graphics;
+            var w = previewThemeSample.ClientSize.Width;
+            var h = previewThemeSample.ClientSize.Height;
+            if (w < 30 || h < 30) return;
+            g.Clear(colors.backdrop);
+            using var fill = new SolidBrush(colors.plate);
+            using var line = new Pen(colors.outline, 1);
+            using var accent = new Pen(colors.glow, 2);
+            using var ink = new SolidBrush(colors.ink);
+            using var indicator = new SolidBrush(colors.glow);
+            using var caption = new Font("Segoe UI", 9f, FontStyle.Bold);
+            using var hintFont = new Font("Segoe UI", 8f, FontStyle.Regular);
+            g.FillRectangle(fill, 1, 1, w - 2, 37);
+            g.DrawRectangle(line, 1, 1, w - 3, h - 3);
+            g.DrawLine(accent, 2, 39, w - 3, 39);
+            g.DrawString("CAPRI  /  " + colors.title, caption, ink,
+                new PointF(12, 10));
+            g.DrawString("LIVE  ·  F12 STOP", hintFont, indicator,
+                new PointF(Math.Max(14, w - 138), 12));
+            g.DrawString("CONTOH WARNA  /  kamera tidak aktif", hintFont,
+                ink, new PointF(12, 52));
+        };
+        previewTheme.SelectedIndexChanged += (_, _) =>
+            previewThemeSample.Invalidate();
+        panel.Controls.Add(TextLine(
+            "CONTOH TEMA PREVIEW (tanpa menyalakan kamera)", 30, true));
+        panel.Controls.Add(previewThemeSample);
         panel.Controls.Add(TextLine(
             "NIGHT CITY: bingkai neon, indikator cyan dan panel HUD. " +
             "MODERN BLACK: graphite, putih netral dan layout minimal. " +
