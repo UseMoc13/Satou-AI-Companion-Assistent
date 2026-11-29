@@ -38,8 +38,6 @@ internal sealed class CapriGuidedChoicesPopup : Form
         ForeColor = palette.Text;
         Font = new Font("Segoe UI", 8f);
         ClientSize = new Size(308, 252);
-        MinimumSize = Size;
-        MaximumSize = Size;
         DoubleBuffered = true;
         heading = new Label {
             Text = "CAPRI // PILIH PENJELASAN",
