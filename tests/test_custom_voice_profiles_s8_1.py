@@ -6,6 +6,7 @@ import threading
 import unittest
 from dataclasses import replace
 from pathlib import Path
+import os
 from unittest.mock import Mock, patch
 
 from satou.settings import Settings
@@ -31,13 +32,13 @@ class CustomVoiceProfilesTests(unittest.TestCase):
         )
 
     def test_default_selection_preserves_existing_model(self):
-        self.assertEqual(selected_piper_model(self.settings), str(self.default_model))
-        self.assertEqual(validate_selected_voice(self.settings), self.default_model)
+        self.assertTrue(os.path.samefile(selected_piper_model(self.settings), self.default_model))
+        self.assertTrue(os.path.samefile(validate_selected_voice(self.settings), self.default_model))
 
     def test_custom_selection_uses_separate_model(self):
         selected = replace(self.settings, voice_profile="custom")
-        self.assertEqual(selected_piper_model(selected), str(self.custom_model))
-        self.assertEqual(validate_selected_voice(selected), self.custom_model)
+        self.assertTrue(os.path.samefile(selected_piper_model(selected), self.custom_model))
+        self.assertTrue(os.path.samefile(validate_selected_voice(selected), self.custom_model))
 
     def test_custom_missing_never_falls_back_to_old_voice(self):
         selected = replace(self.settings, voice_profile="custom", piper_custom_model="")
@@ -67,7 +68,7 @@ class CustomVoiceProfilesTests(unittest.TestCase):
         args = playback.call_args.args
         self.assertEqual(args[1].tts_backend, "piper")
         self.assertEqual(args[1].voice_profile, "custom")
-        self.assertEqual(selected_piper_model(args[1]), str(self.custom_model))
+        self.assertTrue(os.path.samefile(selected_piper_model(args[1]), self.custom_model))
         self.assertFalse(args[2].is_set())
 
     def test_audition_rejects_blank_and_oversized_text(self):
