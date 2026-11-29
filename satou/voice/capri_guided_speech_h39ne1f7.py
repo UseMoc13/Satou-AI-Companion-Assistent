@@ -65,6 +65,35 @@ _YES = frozenset({
     "iya boleh", "oke", "ok", "silakan",
     "ya boleh", "iya lanjutkan", "iya jelaskan lengkap",
 })
+# Fail closed if the user references an explanation after its bounded
+# Guided session has expired/not been created. Never let an ungrounded
+# "jelaskan secara lengkap" be answered from unrelated cloud/persona history.
+_ORPHAN_FULL = frozenset({
+    "jelaskan secara lengkap", "jelaskan dengan lengkap",
+    "jelaskan lebih lengkap", "jelaskan selengkapnya",
+    "tolong jelaskan secara lengkap", "tolong jelaskan dengan lengkap",
+    "penjelasan lengkap", "penjelasan lengkapnya", "jelaskan lengkap",
+    "versi lengkap", "versi lengkapnya", "lebih lengkap",
+    "bacakan penjelasan lengkapnya", "bacakan secara lengkap",
+})
+_ORPHAN_REPLY = (
+    "Aku perlu tahu topik yang mau dilanjutkan supaya tidak salah sambung. "
+    "Mau penjelasan lengkap tentang apa?"
+)
+
+
+def contextless_guided_followup(settings, text: str) -> str:
+    """Fixed local clarification for an orphaned, exact full-answer request.
+
+    Caller MUST first attempt the active Guided session. Not a new model
+    prompt, not memory retrieval, and never an authorization to use tools.
+    """
+    if not guided_enabled(settings) or type(text) is not str or len(text) > 110:
+        return ""
+    normalized = _WHITESPACE.sub(" ", text.strip().casefold().strip(" \t.,!?"))
+    return _ORPHAN_REPLY if normalized in _ORPHAN_FULL else ""
+
+
 _NO = frozenset({
     "tidak", "nggak", "gak", "ga", "ngga", "enggak",
     "tidak usah", "nggak usah", "gak usah", "cukup",
