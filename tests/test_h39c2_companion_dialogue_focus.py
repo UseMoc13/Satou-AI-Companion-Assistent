@@ -182,6 +182,44 @@ class CompanionDialogueFocusTests(unittest.TestCase):
         engine._speak_gui_answer.assert_called_once()
         self.assertEqual(engine.events.get_nowait(), ("done", self.cancel))
 
+    def test_f8_confirmed_public_voice_answer_clears_old_groq_context(self):
+        from satou.voice.engine import VoiceEngine
+        engine = object.__new__(VoiceEngine)
+        self.settings.profile = False
+        self.settings.voice_confirmation = True
+        self.settings.stt_phrase_correction = False
+        engine.settings = self.settings
+        engine.assistant = self.ai
+        engine.events = Queue()
+        engine._visual_feed = Mock()
+        engine._visual = Mock()
+        engine._await_confirmation_audio_idle = Mock(return_value=True)
+        engine._speak_gui_answer = Mock()
+        engine._capri_web_chat = CapriWebChat()
+        current = state(self.ai)
+        current.active = True
+        current.history[:] = list(self.history)
+        search = Mock(return_value=[
+            SearchResult(
+                "Welcome to Python.org", "https://www.python.org/",
+                "Latest: Python 3.15.2"),
+        ])
+        original = engine._capri_web_chat.reply
+        with patch.object(
+            engine._capri_web_chat, "reply",
+            side_effect=lambda *args, **kwargs: original(
+                *args, **kwargs, search=search),
+        ):
+            engine._process_turn(
+                None, self.cancel,
+                confirmed_text="cari di internet versi Python terbaru",
+            )
+        search.assert_called_once()
+        self.assertTrue(current.active)
+        self.assertEqual(current.history, [])
+        engine._speak_gui_answer.assert_called_once()
+        self.assertEqual(engine.events.get_nowait(), ("done", self.cancel))
+
     def test_local_avatar_dock_turn_invalidates_old_groq_topic(self):
         from satou.voice.engine import VoiceEngine
         engine = object.__new__(VoiceEngine)
