@@ -1,0 +1,66 @@
+name: H39 Capri Natural Voice Conversation QA
+
+on:
+  push:
+    branches:
+      - "feature/h39-ne1f4*"
+    paths:
+      - "satou/core/capri_conversation_pacing_h39ne1f4.py"
+      - "satou/core/groq_dialogue_grounding_h39.py"
+      - "satou/core/groq_personality_ab_h39.py"
+      - "satou/core/groq_chat_gateway_h39.py"
+      - "satou/providers/groq_chat_h39.py"
+      - "tests/test_h39ne1f4*.py"
+      - ".github/workflows/h39-capri-natural-conversation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: h39-ne1f4-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused:
+    name: Natural conversation/privacy (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    env:
+      GROQ_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install core Python requirements
+        run: python -m pip install -r requirements.txt
+      - name: NE1F4 pacing, previous-turn, token and privacy QA
+        run: python -m unittest discover -s tests -p "test_h39ne1f4*.py" -v
+      - name: Existing Groq persona A/B/C and consented history
+        run: python -m unittest discover -s tests -p "test_h39b327e_personality_ab.py" -q
+      - name: Existing Groq conversation QA
+        run: python -m unittest discover -s tests -p "test_h39b327f_conversation_qa.py" -q
+      - name: Existing six-tone dialogue control
+        run: python -m unittest discover -s tests -p "test_h39ne1c_dialogue_tones.py" -q
+      - name: Existing social turn calibration
+        run: python -m unittest discover -s tests -p "test_h39ne1f1*.py" -q
+      - name: Existing local avatar grounding isolation
+        run: python -m unittest discover -s tests -p "test_h39ne1f2*.py" -q
+      - name: Existing emotional Supertonic delivery
+        run: python -m unittest discover -s tests -p "test_h39ne1f3*.py" -q
+
+  desktop:
+    name: Native Capri Desktop compatibility (.NET 10)
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build apps/satou-desktop/Satou.Desktop.csproj --nologo
