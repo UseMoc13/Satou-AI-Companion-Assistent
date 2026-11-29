@@ -186,6 +186,10 @@ def analyze_profile_lines(lines: Iterable[str]) -> dict:
 
     metrics = {name: _aggregate(completed, name) for name in _METRICS}
     seen_queue = [x for x in completed if "underruns_ge_1s" in x]
+    measured_peak_waits = [
+        x["peak_queue_wait_ms"] for x in completed
+        if "peak_queue_wait_ms" in x
+    ]
     output = {
         "schema": _SCHEMA,
         "source": "owner_selected_local_profile_log",
@@ -202,10 +206,7 @@ def analyze_profile_lines(lines: Iterable[str]) -> dict:
             "underruns_ge_1s_total": sum(
                 x["underruns_ge_1s"] for x in seen_queue
             ),
-            "max_peak_wait_ms": max(
-                (x.get("peak_queue_wait_ms", 0) for x in seen_queue),
-                default=None,
-            ),
+            "max_peak_wait_ms": max(measured_peak_waits, default=None),
         },
         "chunks": {
             "played": sum(x.get("chunks_played", 0) for x in completed),
