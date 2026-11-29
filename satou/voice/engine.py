@@ -1379,6 +1379,9 @@ class VoiceEngine:
                     return
                 answer = prose_for_capri_technical_answer(
                     self.settings, text, answer)
+                from satou.core.capri_companion_compact_c1 import compact_companion_reply
+                answer = compact_companion_reply(
+                    text, answer, character_id="capri")
                 print("[H39-NE1D.1] typed Capri reply backend=" + backend)
                 feed.publish_chat_backend(request_id, backend)
                 feed.publish_result(request_id, answer)
@@ -1427,6 +1430,12 @@ class VoiceEngine:
             if not cancel.is_set():
                 answer = prose_for_capri_technical_answer(
                     self.settings, text, answer)
+                if getattr(self.settings, "character_id", "") == "capri":
+                    from satou.core.capri_companion_compact_c1 import (
+                        compact_companion_reply,
+                    )
+                    answer = compact_companion_reply(
+                        text, answer, character_id="capri")
             if cancel.is_set():
                 feed.publish_result(request_id, "Pertanyaan teks dibatalkan.", error=True)
             elif answer.strip():
