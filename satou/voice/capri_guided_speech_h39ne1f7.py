@@ -15,10 +15,15 @@ import re
 from satou.voice.capri_chat_speech_h39ne1f6 import _spoken_preview
 
 PROMPT = (
-    "Jawabannya sudah ada di chat. Mau aku bacakan kesimpulan, "
-    "penjelasan lengkap, atau cuplikannya?"
+    "Jawaban lengkapnya sudah ada di chat. Mau aku bacakan yang mana? "
+    "Opsi satu, kesimpulan atau poin utama. "
+    "Opsi dua, penjelasan lengkap. "
+    "Opsi tiga, cuplikan singkat. "
+    "Bisa pilih lewat tombol, chat, atau suara."
 )
-FOLLOW_UP = "Mau aku bacakan penjelasan lengkapnya juga?"
+FOLLOW_UP = (
+    "Mau lanjut penjelasan lengkap? Opsi satu ya, opsi dua tidak."
+)
 _TTL_SECONDS = 240.0
 _MAX_ANSWER_CHARS = 4000  # Match ChatPanel wire display cap; never offer unseen full text.
 _MIN_ANSWER_CHARS = 480
@@ -102,6 +107,12 @@ def _choice(text: str, stage: str) -> str:
         return ""
     choice = _WHITESPACE.sub(" ", text.strip().casefold().strip(" \t.,!?"))
     if stage == "choose":
+        if choice in {"1", "opsi 1", "opsi satu", "pilihan 1", "pilihan satu"}:
+            return "conclusion"
+        if choice in {"2", "opsi 2", "opsi dua", "pilihan 2", "pilihan dua"}:
+            return "full"
+        if choice in {"3", "opsi 3", "opsi tiga", "pilihan 3", "pilihan tiga"}:
+            return "preview"
         if choice in _CONCLUSION:
             return "conclusion"
         if choice in _PREVIEW:
@@ -111,6 +122,10 @@ def _choice(text: str, stage: str) -> str:
         if choice in _NO:
             return "decline"
     elif stage == "full_offer":
+        if choice in {"1", "opsi 1", "opsi satu", "pilihan 1", "pilihan satu"}:
+            return "full"
+        if choice in {"2", "opsi 2", "opsi dua", "pilihan 2", "pilihan dua"}:
+            return "decline"
         if choice in _FULL or choice in _YES:
             return "full"
         if choice in _NO:
