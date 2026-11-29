@@ -1,65 +1,66 @@
 # C5.1 — Capri Supertonic Playback Start & Interrupt Responsiveness
 
 Date: 2026-11-29 (Asia/Jakarta)  
-Base: \`feature/c4-3-dock-safe-bubble-autoclear\`  
-Branch: \`feature/c5-1-supertonic-playback-responsiveness\`  
+Base: `feature/c4-3-dock-safe-bubble-autoclear`  
+Branch: `feature/c5-1-supertonic-playback-responsiveness`  
 **Status:** candidate; owner Windows QA, audio-device test and acceptance pending.
 
 ## Owner C4.3 checkpoint
 
-Owner supplied \`Pasted text(20261129-133332).txt\`, ran \`scripts/c4_3_dock_bubble_qa.ps1\`, and requested the next project stage.
+Owner supplied `Pasted text(20261129-133332).txt`, ran `scripts/c4_3_dock_bubble_qa.ps1`, and requested the next project stage.
 
 - C4.3 new UI source-contract tests: **7/7 PASS**.
 - Headless desktop: **1007 checks / 0 failures**.
 - Gesture + preview QA (C4.1): **187/187 PASS**.
 - C3.3 and earlier dialogue/memory: **121 PASS + one Windows symlink permission SKIP**.
-- Combined unit count: **315 passed, one skipped, 0 failed**, \`[C4.3] ... QA PASS.\` marker appeared.
+- Combined unit count: **315 passed, one skipped, 0 failed**, `[C4.3] ... QA PASS.` marker appeared.
 - Windows WinForms build succeeded with existing nonblocking CS0649 warning. Capri startup and one real typed Groq response succeeded.
 - Voice baseline from **one session only**: first phrase text available 239ms after streaming start; Supertonic first synthesis 1477ms; queue-ready first audio 2.25s; playback 1.71s; total speech stream 4.01s; no inter-chunk underrun. These measurements do not establish a mean, CPU bottleneck or improvement percentage.
 - Owner has not yet supplied explicit visual proof of C4.3 dock-safe hover, bubble expiration, or bubble-only always-on-top on each scenario; do not invent such evidence. Owner explicitly requires Always On Top ON to retain Capri at the front in all ordinary desktop visual states.
 
 ## C5.1 scope and reason
 
-User-facing first-speech responsiveness and ESC interruption are immediate next priorities. The inspected Supertonic code was using a 20ms busy-polling interval and invoking \`on_speaking\` **before** \`pygame.mixer.music.play()\`. In rare play failures, the UI could prematurely report speaking. The \`first_audio\` diagnostic in the stream is the WAV arrival time from the producer queue, not proof the device actually started playback. None of this justifies silently changing the voice, model or audio waveform.
+User-facing first-speech responsiveness and ESC interruption are immediate next priorities. The inspected Supertonic code had **two player routes**: persistent mixer polling every 20ms and default mixer polling every 50ms. Both called `on_speaking` **before** `pygame.mixer.music.play()`. In rare play failures, the UI could prematurely report speaking. The `first_audio` diagnostic in the stream is the WAV arrival time from the producer queue, not proof the device actually started playback. None of this justifies silently changing the voice, model or audio waveform.
 
 ## Implementation
 
-1. \`satou/voice/supertonic_audio.py\`:
+1. `satou/voice/supertonic_audio.py`:
    - Keep the existing persistent mixer and one WAV at a time.
-   - Invoke \`on_speaking\` **after** \`music.play()\` succeeds; leave it absent on load failure, pre-play cancel, and play failure.
-   - Reduce interrupt polling from \`time.sleep(0.02)\` to \`time.sleep(0.01)\`. This lowers the **maximum nominal sleep interval** from 20ms to 10ms (not a guaranteed end-to-end ESC speed). Synthesizing, device-driver and Windows thread scheduling remain separate.
-   - Always \`stop()\` and \`unload()\` each loaded WAV even when \`play()\` raises. Close the mixer once on context exit.
-2. \`satou/voice/supertonic_live.py\`:
-   - Keep compatibility key \`first_audio\` for WAV-ready time; add **\`first_playback\`** when the player reports a successful start. Expose profile line \`Supertonic first playback callback: ...s\`. On injected players that never call a start callback, report \`None\` rather than inventing a time.
-   - Ensure one \`on_speaking\` event for the first chunk and at most one \`on_chunk\` callback for each chunk even if a misbehaving player invokes its callback twice.
-   - Preserve older consumers' behavior: subsequent chunks without \`on_chunk\` do not receive any new callback.
+   - Invoke `on_speaking` **after** `music.play()` succeeds; leave it absent on load failure, pre-play cancel, and play failure.
+   - Reduce interrupt polling from `time.sleep(0.02)` to `time.sleep(0.01)`. This lowers the **maximum nominal sleep interval** from 20ms to 10ms (not a guaranteed end-to-end ESC speed). Synthesizing, device-driver and Windows thread scheduling remain separate.
+   - Always `stop()` and `unload()` each loaded WAV even when `play()` raises. Close the mixer once on context exit.
+2. `satou/voice/supertonic_live.py`:
+   - Keep compatibility key `first_audio` for WAV-ready time; add **`first_playback`** when the player reports a successful start. Expose profile line `Supertonic first playback callback: ...s`. On injected players that never call a start callback, report `None` rather than inventing a time.
+   - Ensure one `on_speaking` event for the first chunk and at most one `on_chunk` callback for each chunk even if a misbehaving player invokes its callback twice.
+   - Preserve older consumers' behavior: subsequent chunks without `on_chunk` do not receive any new callback.
    - Audio synthesis/normalization/DSP, spoken text, chunk coalescing, volume, edge silence, cloud permissions, and voice presets unchanged.
-3. \`tests/test_c5_1_supertonic_playback_responsiveness.py\`: nine deterministic tests using a **fake pygame mixer and synthetic WAV**, never real audio device, verifying true start ordering, 10ms polling, shutdown and cleanup in stop/failure paths, first-playback vs queued-audio metrics, and duplicate callback safety.
+3. `satou/voice/tts.py`: the default, non-persistent WAV player (current default `supertonic_reuse_audio_device=False`) now also calls `on_speaking` only after successful `music.play()`, uses 10ms ESC polling instead of 50ms, and keeps its existing mixer cleanup. No automatic change to the user's mixer-mode setting.
+4. `tests/test_c5_1_supertonic_playback_responsiveness.py`: thirteen deterministic tests using a **fake pygame mixer and synthetic WAV**, never real audio device, verifying true start ordering, 10ms polling, shutdown and cleanup in stop/failure paths, first-playback vs queued-audio metrics, and duplicate callback safety.
 
 ## Windows offline QA gate
 
-\`\`\`powershell
+```powershell
 git fetch origin feature/c5-1-supertonic-playback-responsiveness
 git switch --track origin/feature/c5-1-supertonic-playback-responsiveness
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\c5_1_supertonic_qa.ps1
-\`\`\`
+```
 
-The command runs **50 focused voice tests** (9 new C5.1 plus 41 existing), Python syntax compilation, then the C4.3 QA chain (315 previously PASS and one symlink SKIP), headless desktop smoke (1007 checks), and WinForms build. **Target: 365 tests passed, up to one Windows symlink skipped.** QA has not been executed in the owner's Windows runtime; do not claim an actual PASS until the PowerShell output confirms.
+The command runs **54 focused voice tests** (13 new C5.1 plus 41 existing), Python syntax compilation (including the default player), then the C4.3 QA chain (315 previously PASS and one symlink SKIP), headless desktop smoke (1007 checks), and WinForms build. **Target: 369 tests passed, up to one Windows symlink skipped.** QA has not been executed in the owner's Windows runtime; do not claim an actual PASS until the PowerShell output confirms.
 
 The QA runs mock audio only. The Windows owner will still need a manual real-device smoke.
 
 ## Manual acceptance after offline PASS
 
-1. Run \`Start-Capri-Full.cmd\`; type an ordinary short Capri message, listen to the resulting Supertonic response; verify full text/chat history remain unchanged and the character's voice still sounds like Capri.
-2. In profile logs, compare \`Ollama-to-Supertonic first audio\` (WAV ready) with **\`Supertonic first playback callback\`** (player start acknowledged). These are different milestones; don't present either as physical sound measured at the user's ears. Keep the one-session C4.3 first queue-ready 2.25s as baseline.
+1. Run `Start-Capri-Full.cmd`; type an ordinary short Capri message, listen to the resulting Supertonic response; verify full text/chat history remain unchanged and the character's voice still sounds like Capri.
+2. In profile logs, compare `Ollama-to-Supertonic first audio` (WAV ready) with **`Supertonic first playback callback`** (player start acknowledged). These are different milestones; don't present either as physical sound measured at the user's ears. Keep the one-session C4.3 first queue-ready 2.25s as baseline.
 3. Trigger ESC while Capri is speaking. Playback should stop cleanly and not leave the next queued phrase playing. Repeat during first-chunk synthesis and after final audio; preserve cancellation of TTS without silently deleting a completed typed answer.
 4. Send several short consecutive replies to check the mixer unload is clean and the second/third response can play. Confirm no new device-contention errors.
 5. Verify gesture F12/held Mic, TopMost avatar/dock, bubble expiry, manual memory consent, Web Search and Groq gating are unchanged. These systems are not modified by C5.1.
 
 ## Known limitations and next step
 
-- Improvements are limited to interrupt **polling cadence** and accurate playback onset notification. They do **not** make Supertonic CPU synthesis itself faster; avoid claiming end-to-end time reductions without repeated comparison.
-- Callback means \`music.play()\` succeeded; the physical audio-device latency remains OS/hardware-dependent.
+- Improvements are limited to interrupt **polling cadence** in both playback modes and accurate playback onset notification. They do **not** make Supertonic CPU synthesis itself faster; avoid claiming end-to-end time reductions without repeated comparison.
+- Callback means `music.play()` succeeded; the physical audio-device latency remains OS/hardware-dependent.
 - Some user replies are limited by initial LLM token latency, 1.5s synthesis, optional DSP and edge padding; measure per-stage baselines before changing voice quality.
 - **C5.2** (after owner acceptance): collect repeatable multi-turn first-phrase/synthesis/DSP/playback telemetry in a privacy-preserving manner. Only then consider opt-in audio-style optimizations, with phoneme clipping and voice timbre as explicit QA gates.
 - **C6** natural dialogue and **C7** integration/privacy/gesture recovery remain next major workstreams.
