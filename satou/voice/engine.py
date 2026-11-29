@@ -993,6 +993,7 @@ class VoiceEngine:
                         feed.publish_result(
                             request_id, "Balasan dibatalkan.", error=True)
                         return
+                    print("[H39-NE1F4C] typed Capri dock acknowledgement backend=local")
                     feed.publish_chat_backend(request_id, "local")
                     feed.publish_result(request_id, dock_ack)
                     try:
