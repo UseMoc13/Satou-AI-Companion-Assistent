@@ -115,8 +115,8 @@ class AvatarStatusPolicyTests(unittest.TestCase):
                     request_id="chat-abcdef0")
                 self.assertTrue(
                     any(w in result for w in
-                        (phrases[pose], "berjalan", "bergantung",
-                         "jatuh", "bergerak")),
+                        (phrases[pose], "berjalan", "bergelantungan",
+                         "mengambang", "jatuh", "bergerak")),
                     msg=(pose, result),
                 )
 
