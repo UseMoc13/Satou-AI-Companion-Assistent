@@ -175,9 +175,11 @@ internal sealed class CapriHoverBar : Form
         e.Graphics.FillRectangle(contact, Width - 8, 17, 2, 3);
     }
 
-    public void Follow(Rectangle avatar, Rectangle workingArea)
+    public void Follow(Rectangle avatar, Rectangle workingArea,
+        Rectangle dockObstacle = default)
     {
-        var next = CapriChatPlacement.Hover(avatar, Size, workingArea);
+        var next = CapriChatPlacement.Hover(
+            avatar, Size, workingArea, dockObstacle: dockObstacle);
         if (Location != next) Location = next;
     }
 
