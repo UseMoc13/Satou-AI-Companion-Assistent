@@ -612,6 +612,14 @@ internal sealed partial class SettingsForm : Form
                 ("SATOU_VOICE_CONCISE", "Concise voice", "Jawaban suara lebih singkat.", new[] {"false", "true"}),
                 ("SATOU_VOICE_MAX_TOKENS", "Voice max tokens", "Batas panjang jawaban suara.", Array.Empty<string>()),
             }));
+        if (SettingsPackId == "capri-desktop")
+            AddPage(BuildFields("Capri Web",
+                "Web Search · Policy (H39-NE1F14-A)",
+                "Persiapan kebijakan saja: pencarian internet otomatis/percakapan BELUM aktif hingga milestone Retrieval (B). Mode ASK_FIRST adalah preferensi, bukan izin network atau Groq. Pencarian lama Satou tetap terpisah. Restart diperlukan.",
+                new[] {
+                    ("SATOU_CAPRI_WEB_SEARCH_MODE", "Capri · Search Mode", "ASK_FIRST (default): nanti tanya dulu dengan natural. AUTOMATIC: nanti hanya untuk kueri publik aman setelah retrieval siap. MANUAL: nanti hanya jika diminta eksplisit. OFF: tidak mencari. Saat ini semua mode hanya disimpan sebagai preferensi, tanpa akses web.", new[] {"ask_first", "automatic", "manual", "off"}),
+                    ("SATOU_CAPRI_WEB_CHOICE_BUTTONS", "Capri · Tombol Konfirmasi Web", "TRUE: rencananya tampilkan tombol Cari di Web/Tidak Dulu/Tutup saat Capri meminta izin. FALSE: pilihan via teks/F9 tetap tersedia. Tombol ini BELUM aktif pada A; terpisah dari pilihan penjelasan dan saran.", new[] {"true", "false"}),
+                }));
         AddPage(BuildModes());
         AddPage(BuildFields("Runtime",
             "Local Runtime & Performance",
