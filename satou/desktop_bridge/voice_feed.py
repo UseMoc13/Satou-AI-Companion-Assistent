@@ -77,6 +77,10 @@ class _GuidedChoiceOptions(str):
     """An active local choice stage must not be evicted by subtitle chunks."""
 
 
+class _VoiceToolChoice(str):
+    """Trusted voice tool selection is a local UI hint, never an approval."""
+
+
 class _VisualQueue(queue.Queue):
     def put_latest(self, item):
         # Queue's mutex also protects the consumer's get(). Preserve FIFO
@@ -87,7 +91,7 @@ class _VisualQueue(queue.Queue):
                               if old is not None and
                                  not isinstance(old, (_CharacterAck, _VoiceControlAck,
                                                       _VoiceConfirmationPrompt, _GroqControlAck,
-                                                      _GuidedChoiceOptions))), None)
+                                                      _GuidedChoiceOptions, _VoiceToolChoice))), None)
                 if index is None:
                     return False
                 del self.queue[index]
@@ -1165,6 +1169,31 @@ class VisualVoiceFeed:
             "payload": {"stage": stage},
         }, ensure_ascii=False, separators=(",", ":")))
         self._enqueue(packet)
+
+    def publish_capri_voice_tool(self, request_id: str, stage: str,
+                                tool_id: str = "") -> bool:
+        """Fixed local choice sent only by the owner loop after F8 review.
+
+        No desktop UI text, window identity, model content or approval token.
+        The WinForms client must independently validate the item against the
+        locally supplied tool catalog and re-use its explicit permission UI.
+        """
+        from satou.voice.capri_tool_voice_h36c5 import SELECTABLE_TOOLS
+        if (self._closed or self._process.poll() is not None or
+                type(request_id) is not str or
+                re.fullmatch(r"vtool-[a-f0-9]{32}", request_id) is None or
+                stage not in {"choose", "selected", "off", "expired",
+                              "unknown", "blocked"} or
+                type(tool_id) is not str or
+                (stage == "selected" and tool_id not in SELECTABLE_TOOLS) or
+                (stage != "selected" and tool_id != "")):
+            return False
+        self._enqueue(_VoiceToolChoice(json.dumps({
+            "version": 1, "type": "voice.tool.choice",
+            "request_id": request_id,
+            "payload": {"stage": stage, "tool_id": tool_id},
+        }, separators=(",", ":")))
+        return True
 
     def publish_voice_text(self, kind: str, request_id: str, text: str) -> None:
         """One-way subtitle display, never executable input or approval."""
