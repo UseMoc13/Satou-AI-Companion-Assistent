@@ -29,16 +29,15 @@ _ASSISTANT_COMMANDS = frozenset({
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
-    # H36-C6A: trusted terminal-only, OFF-by-default Groq function calling
-    # shadow with source-owned synthetic fixtures and NO tool dispatch.
-    # It is never called by chat, F9/voice, GUI IPC or Agent Desktop.
-    from satou.core.capri_tool_shadow_cli_h36c6a import handle_shadow_command
-    if handle_shadow_command(command, ai):
-        return True
-    # A8: while explicitly in manual Qwen mode, block unrelated slash
-    # commands before Groq, dual-local, tools, memory and legacy dispatch.
+    # A8: manually selected Qwen-only routing blocks unrelated slash
+    # commands before ANY experimental Groq path, including shadow QA.
     from satou.core.manual_qwen_terminal_route_s16 import guard_active_slash
     if guard_active_slash(command, ai):
+        return True
+    # H36-C6A: trusted terminal-only, OFF-by-default synthetic Groq
+    # proposal diagnostics. Never called from chat, F9/GUI or Agent Desktop.
+    from satou.core.capri_tool_shadow_cli_h36c6a import handle_shadow_command
+    if handle_shadow_command(command, ai):
         return True
     # H39-B3.20: user-entered slash command only, disabled by default.
     # This preview never changes the real model, tool routes or permissions.
