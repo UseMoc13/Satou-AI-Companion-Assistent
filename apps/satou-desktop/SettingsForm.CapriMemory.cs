@@ -94,7 +94,8 @@ internal sealed partial class SettingsForm
         };
         DarkNative(subject);
         panel.Controls.Add(TextLine(
-            "Fakta pendek yang ditulis sendiri (3–72 karakter)", 32, true));
+            "Fakta pendek yang ditulis sendiri (3–72 karakter). Untuk koreksi, " +
+            "pilih catatan lama di bawah dan tulis teks penggantinya di sini.", 60, true));
         panel.Controls.Add(subject);
 
         var records = new ListBox {
@@ -105,7 +106,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(TextLine("Memori Capri tersimpan · pilih satu", 36, true));
         panel.Controls.Add(records);
         var items = new List<(string Id, int Revision, bool Shared)>();
-        Button? refresh = null, add = null, share = null, revoke = null, delete = null;
+        Button? refresh = null, add = null, replace = null, share = null, revoke = null, delete = null;
         string? pending = null;
         bool busy = false;
 
@@ -120,6 +121,8 @@ internal sealed partial class SettingsForm
                 subject.Text.Trim().Length >= 3;
             int index = records.SelectedIndex;
             bool hasSelection = canUse && index >= 0 && index < items.Count;
+            if (replace != null) replace.Enabled = hasSelection &&
+                subject.Text.Trim().Length >= 3;
             if (share != null) share.Enabled = hasSelection && !items[index].Shared;
             if (revoke != null) revoke.Enabled = hasSelection && items[index].Shared;
             if (delete != null) delete.Enabled = hasSelection;
@@ -154,10 +157,13 @@ internal sealed partial class SettingsForm
             int i = records.SelectedIndex;
             if (i < 0 || i >= items.Count) return;
             var record = items[i];
-            Send("prepare_" + operation, new Dictionary<string, object> {
+            var selection = new Dictionary<string, object> {
                 ["record_id"] = record.Id,
                 ["revision"] = record.Revision
-            });
+            };
+            if (operation == "replace")
+                selection["subject"] = subject.Text.Trim();
+            Send("prepare_" + operation, selection);
         }
 
         receiveCapriMemory = (id, payload) =>
@@ -212,7 +218,7 @@ internal sealed partial class SettingsForm
                     string previewKind = profile.GetProperty("kind").GetString() ?? "";
                     string previewSubject = profile.GetProperty("subject").GetString() ?? "";
                     if (token.Length != 32 || !token.All(Uri.IsHexDigit) ||
-                        operation is not ("add" or "share" or "revoke" or "delete") ||
+                        operation is not ("add" or "replace" or "share" or "revoke" or "delete") ||
                         challenge.Length < 6 || challenge.Length > 60 ||
                         previewSubject.Length < 3 || previewSubject.Length > 72)
                         throw new FormatException("Invalid approval challenge");
@@ -231,9 +237,26 @@ internal sealed partial class SettingsForm
                     {
                         status.Text = "Menampilkan dialog konfirmasi Capri Memory...";
                         Program.LogDesktopLifecycle("caprimem_review_modal_open");
+                        string beforeCorrection = "";
+                        if (operation == "replace")
+                        {
+                            beforeCorrection = profile.GetProperty(
+                                "previous_subject").GetString() ?? "";
+                            if (beforeCorrection.Length < 3 ||
+                                beforeCorrection.Length > 72 ||
+                                beforeCorrection == previewSubject)
+                                throw new FormatException("Invalid correction review");
+                        }
                         string details =
                             "Jenis: " + previewKind + "\r\n" +
-                            "Isi PERSIS: " + previewSubject + "\r\n\r\n" +
+                            (operation == "replace"
+                                ? "FAKTA LAMA: " + beforeCorrection + "\r\n" +
+                                  "FAKTA BARU: " + previewSubject + "\r\n\r\n" +
+                                  "KOREKSI LOKAL: menimpa catatan TERPILIH saja. " +
+                                  "Revisi naik dan izin GROQ untuk catatan ini " +
+                                  "otomatis DICABUT. Konten yang pernah terkirim " +
+                                  "ke Groq tidak dapat ditarik kembali."
+                                : "Isi PERSIS: " + previewSubject + "\r\n\r\n" +
                             (operation == "share"
                                 ? "IZIN GROQ: konten ini boleh dipakai sebagai konteks cloud " +
                                   "setelah pengaturan global aktif. Groq akan memproses teksnya."
@@ -241,7 +264,7 @@ internal sealed partial class SettingsForm
                                     ? "CABUT IZIN: hentikan penggunaan fakta ini dalam konteks cloud berikutnya."
                                     : operation == "delete"
                                         ? "HAPUS: hapus memori lokal dan buat tombstone agar tidak otomatis terulang."
-                                        : "SIMPAN LOKAL: simpan fakta yang kamu tulis ke database Capri lokal.");
+                                        : "SIMPAN LOKAL: simpan fakta yang kamu tulis ke database Capri lokal."));
                         bool explicitlyConfirmed =
                             AskCapriMemoryConfirmation(details);
                         Program.LogDesktopLifecycle(explicitlyConfirmed
@@ -290,11 +313,14 @@ internal sealed partial class SettingsForm
                 ["kind"] = category, ["subject"] = subject.Text.Trim()
             });
         });
+        replace = MakeButton("Koreksi memori terpilih · tinjau dulu", (_, _) =>
+            SelectedAction("replace"));
         share = MakeButton("Minta izin berbagi ke Groq", (_, _) => SelectedAction("share"));
         revoke = MakeButton("Cabut izin berbagi", (_, _) => SelectedAction("revoke"));
         delete = MakeButton("Hapus memori terpilih", (_, _) => SelectedAction("delete"));
         panel.Controls.Add(refresh);
         panel.Controls.Add(add);
+        panel.Controls.Add(replace);
         panel.Controls.Add(share);
         panel.Controls.Add(revoke);
         panel.Controls.Add(delete);
