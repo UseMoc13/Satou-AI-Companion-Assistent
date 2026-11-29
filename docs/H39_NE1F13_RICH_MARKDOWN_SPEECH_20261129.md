@@ -3,7 +3,14 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Base: feature/h39-ne1f12-technical-prose-guard
 Branch: feature/h39-ne1f13-rich-markdown-speech
-Status: implemented and committed; GitHub CI and native Windows owner acceptance tracked separately.
+Status: **GitHub Actions 3/3 PASS** (Windows/Ubuntu Python and Windows .NET 10 build + native RTF builder smoke), social regression 2/2 PASS; real owner Windows RichEdit/audio acceptance still PENDING.
+
+## Automated QA evidence — 2026-11-29
+
+- Rich Markdown/Speech workflow: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46244488539
+- Social conversation regression: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46244488585
+- Tested executable/test head: 3c77d2d2dc6b446480fee48d6168d57215071934. Subsequent documentation-only commits do not change the executable source.
+- Synthetic tests and RTF string checks are not a substitute for confirming actual native RichTextBox table appearance, wrapping, scroll, DPI or Supertonic pronunciation on the owner's Windows machine.
 
 ## Owner evidence and goal
 
