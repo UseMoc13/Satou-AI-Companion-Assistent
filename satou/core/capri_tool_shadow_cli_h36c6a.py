@@ -83,7 +83,7 @@ def handle_shadow_command(command: str, ai, *,
         emit("[H36-C6A] mode=synthetic_shadow; enabled=" +
              ("true" if state == "ready" else "false") +
              "; reason=" + state +
-             "; executes=false; cloud_chat_upload=false")
+             "; executed=false; cloud_chat_upload=false")
         return True
     if len(parts) == 2 and parts[1] == "fixtures":
         emit("[H36-C6A] Contoh publik/sintetis: " + ", ".join(FIXTURES) +
