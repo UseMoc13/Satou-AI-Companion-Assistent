@@ -15,6 +15,8 @@ try {
     $files = @(
         'satou/memory/capri_memory_audit_c3c.py',
         'satou/memory/capri_manual_consent_h39ne1e7k.py',
+        'satou/memory/capri_memory_messages_c3b.py',
+        'satou/voice/engine.py',
         'tests/test_h39c3c_readonly_memory_audit.py'
     )
     & python -m py_compile @files
