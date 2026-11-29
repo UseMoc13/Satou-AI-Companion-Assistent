@@ -1213,6 +1213,10 @@ def main():
                     provider = getattr(s, "search_provider", "")
                     if provider in PROVIDERS:
                         visual_options["research_provider"] = provider
+                visual_options["suggestion_buttons_enabled"] = (
+                    getattr(s, "capri_suggestion_buttons", False) is True)
+                visual_options["capri_speech_mode"] = getattr(
+                    s, "capri_chat_speech_mode", "full")
                 feed = VisualVoiceFeed.launch(**visual_options)
                 engine = VoiceEngine(ai, phase_listener=feed.publish if feed else None,
                                      visual_feed=feed)
