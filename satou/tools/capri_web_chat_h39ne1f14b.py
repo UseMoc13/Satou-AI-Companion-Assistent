@@ -152,6 +152,19 @@ class CapriWebChat:
                 return WebReply(
                     "Izin pencariannya sudah kedaluwarsa. Mau ajukan lagi?")
 
+        if source == "f9":
+            # Only a human-confirmed explicit public voice instruction can
+            # dispatch a vetted fixed query. F8 is transcript review, not a
+            # general permission to send private speech to a provider.
+            from satou.tools.capri_web_policy_h39ne1f14a import _EXPLICIT_WEB
+            if _EXPLICIT_WEB.search(text) and not _OPTOUT.search(text):
+                voice_plan = plan_capri_web_search(
+                    settings, text, capability_ready=True)
+                if voice_plan.action == "execute_when_ready":
+                    return self._search(
+                        settings, voice_plan, cancel, search,
+                        local_rephrase=local_rephrase)
+            return None
         if source != "chat":
             return None
 
