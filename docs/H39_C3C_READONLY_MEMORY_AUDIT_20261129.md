@@ -78,3 +78,14 @@ One separate functional failure occurred in `test_missing_individual_table_repor
 - Explicitly require `id` in the audit's internal schema preflight for all four queried tables, and test that a table without its required ID fails closed. Avoid exposing SQLite error strings, raw facts or file paths in UI responses.
 
 **Current gate:** these are source fixes, not verified owner results. Rerun the **same** PowerShell QA command after `git pull --ff-only`. **Target remains 122/122 PASS**, including earlier 106 tests; symlink test may be skipped on Windows without symlink privilege. Do not mark C3.3 accepted or proceed to live Settings audit before the owner returns green QA.
+
+
+## Owner acceptance checkpoint — 2026-11-29
+
+Owner's rerun of `scripts/h39_c3c_memory_audit_qa.ps1` after the Windows SQLite cleanup fix completed successfully: **16 C3.3 cases, 15 PASS, one SKIP** (Windows symlink creation privilege absent), followed by all **106 existing C3.2/C3.1/C2/C1/B regression tests PASS**. Final logs included `[C3.3] Offline provenance and companion QA PASS.` This represents **121 passed, 1 skipped, 0 failed**; do not claim 122 executed PASS.
+
+Owner then launched `Start-Capri-Full.cmd`; desktop build launched with existing non-fatal `CS0649 receiveFacts` and Python requests compatibility warnings. Capri Memory logs include `action=audit stage=audit result=accepted`, `prepare_add → confirm`, a second `audit`, and `prepare_add → cancel` — all acknowledged successfully.
+
+Owner copied the visible read-only audit report: **7 scanned** records (1 manual Capri, 2 shared library, 1 character Capri library, 3 legacy owner; no legacy Capri/unscoped entries). All 7 records were updated within 30 days. **0 exact cross-source overlap groups, 0 possible preference oppositions, 0 missing sources, 0 truncated sources**. These are heuristic summaries only and **not independent confirmation of factual truth**. Nothing in the report indicates an automatic memory write, migration, or cloud export.
+
+**C3.3 status: accepted at Windows offline QA and tested native Settings audit/add/cancel scenario.** Remaining limitations: symlink enforcement untested due to OS permission, future-dated/aged real-world snapshots not exercised beyond synthetic tests, and any other memory review improvements reserved for later C3.4. Proceed to C4 Camera Preview and avatar UI polish while preserving accepted gesture control.
