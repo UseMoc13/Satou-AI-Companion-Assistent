@@ -340,6 +340,30 @@ class VoiceEnginePrivacyIntegrationTests(unittest.TestCase):
                 worker.call_args.kwargs["kwargs"]["avatar_scene"])
         self.assertIsNone(self.engine._capri_avatar_scene_pending)
 
+    def test_presence_reply_not_mislabeled_as_inflight_groq(self):
+        from satou.core.groq_chat_gateway_h39 import state
+        state(self.engine.assistant).active = True
+        self.engine._handle(
+            "gui_avatar_scene",
+            ("chat-pose", "seated", "dock", self.feed))
+        with patch("satou.voice.engine.threading.Thread") as thread:
+            self.engine._handle(
+                "gui_chat", ("chat-pose", "kamu sedang apa?", self.feed))
+            self.assertIsNone(self.engine._desktop_groq_turn)
+            self.assertEqual(
+                thread.call_args.kwargs["kwargs"]["avatar_scene"],
+                ("seated", "dock"))
+
+    def test_unrelated_text_keeps_groq_route(self):
+        from satou.core.groq_chat_gateway_h39 import state
+        state(self.engine.assistant).active = True
+        with patch("satou.voice.engine.threading.Thread") as thread:
+            self.engine._handle(
+                "gui_chat", ("chat-general", "Bisa jelaskan Python?", self.feed))
+            self.assertEqual(self.engine._desktop_groq_turn, "chat-general")
+            self.assertIsNone(
+                thread.call_args.kwargs["kwargs"]["avatar_scene"])
+
     def test_full_ipc_callback_present_no_tools(self):
         source = (ROOT / "satou/desktop_bridge/voice_feed.py").read_text(
             encoding="utf-8")
