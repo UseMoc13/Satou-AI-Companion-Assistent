@@ -583,7 +583,12 @@ class VoiceEngine:
             from satou.core.capri_technical_prose_h39ne1f12 import (
                 technical_prose_required, prose_for_capri_technical_answer,
             )
-            requires_prose = technical_prose_required(self.settings, transcript)
+            # A requested table must be rendered for Chat but narrated for
+            # TTS; never start token-to-audio streaming before seeing it.
+            from satou.core.capri_technical_style_h39ne1f5 import technical_turn_kind
+            requires_prose = (technical_prose_required(self.settings, transcript)
+                              or (getattr(self.settings, "character_id", None) == "capri"
+                                  and bool(technical_turn_kind(transcript))))
             is_piper = tts_backend(self.settings.tts_backend, active_piper_model) == "piper"
             # Technical F9 replies must be complete BEFORE the first TTS
             # chunk, or model-emitted pipe tables would already be spoken.
@@ -1047,8 +1052,12 @@ class VoiceEngine:
                 feed.publish_voice_text("voice.partial", request_id, " ".join(parts))
             except Exception:
                 pass
+        # Streaming TTS skips tts.speak/text_cleaner; normalize here too.
+        # ChatPanel/Guided still own the original Markdown source.
+        from satou.voice.markdown_speech_h39ne1f13 import markdown_to_speech
         import re
-        tokens = iter(re.findall(r"\S+\s*|\s+", answer))
+        spoken_text = markdown_to_speech(answer)
+        tokens = iter(re.findall(r"\S+\s*|\s+", spoken_text))
         stream(tokens, audio_settings, cancel,
                on_speaking=lambda: self.events.put(("speaking", None)),
                on_chunk=on_chunk)
