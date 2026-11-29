@@ -921,7 +921,8 @@ class VoiceEngine:
         old_id = getattr(self, "_capri_guided_offer_id", None)
         if session is None:
             self._capri_guided_offer_id = None
-            if old_id and callable(sender):
+            if (old_id and callable(sender) and
+                    getattr(self.settings, "capri_explanation_buttons", True) is True):
                 sender(old_id, "off")
             return
         if type(request_id) is not str or session.stage not in {"choose", "full_offer"}:
