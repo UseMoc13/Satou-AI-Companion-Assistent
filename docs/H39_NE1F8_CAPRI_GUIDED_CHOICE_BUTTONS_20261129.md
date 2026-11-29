@@ -3,7 +3,17 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Branch: feature/h39-ne1f8-capri-guided-choice-buttons
 Base: feature/h39-ne1f7-capri-guided-spoken-answer
-Status: committed, automated and human QA separately tracked.
+Status: **CI PASS** on Windows/Linux Python and Windows .NET 10; real owner Windows audio/visual QA pending.
+
+## Verified CI — 2026-11-29
+
+GitHub Actions: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46234773641
+
+- Ubuntu Python 3.12 guided button/popup owner and legacy Qwen/Groq/privacy suites: PASS
+- Windows Python 3.12 same suites: PASS
+- Windows .NET 10 WinForms desktop build: PASS
+- Executable test commit: dfe64c62e0999fe04f04accf23ffba80df45c61c. Later commits are documentation-only.
+- Synthetic QA has **no live Groq/Ollama, Whisper, Supertonic audio, avatar drag or native DPI visual acceptance**. Those require owner testing.
 
 ## Owner acceptance and new requirement
 
