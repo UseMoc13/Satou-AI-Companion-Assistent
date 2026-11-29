@@ -26,6 +26,7 @@ try {
     $files = @(
         'satou/voice/supertonic_audio.py',
         'satou/voice/supertonic_live.py',
+        'satou/voice/tts.py',
         'tests/test_c5_1_supertonic_playback_responsiveness.py'
     )
     & python -m py_compile @files
