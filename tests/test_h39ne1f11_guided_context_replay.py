@@ -175,6 +175,10 @@ class GuidedContextReplayTests(unittest.TestCase):
         feed._closed = False
         feed._process = SimpleNamespace(poll=lambda: None)
         feed._messages = queue.Queue()
+        feed.publish_chat_backend("chat-label-01", "local-guided")
+        backend = json.loads(feed._messages.get_nowait())
+        self.assertEqual(backend["type"], "chat.backend")
+        self.assertEqual(backend["payload"]["provider"], "local")
         feed.publish_result("chat-wire-01", LONG)
         output = json.loads(feed._messages.get_nowait())
         self.assertEqual(output["type"], "chat.result")
