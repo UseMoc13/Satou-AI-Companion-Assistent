@@ -387,6 +387,31 @@ class VoiceEngine:
                                     user_text=transcript, force_full=True,
                                 )
                         return
+            # Never treat an unconfirmed F9 web phrase as ordinary model
+            # chat: a model could falsely claim it searched. Require the
+            # existing F8 transcript review, even with high STT confidence.
+            if (confirmed_text is None
+                    and getattr(self.settings, "character_id", "") == "capri"
+                    and not cancel.is_set()):
+                from satou.tools.capri_web_policy_h39ne1f14a import _EXPLICIT_WEB
+                if _EXPLICIT_WEB.search(transcript):
+                    if getattr(self.settings, "voice_confirmation", True):
+                        self.events.put(("confirm_required", transcript))
+                    else:
+                        notice = (
+                            "Untuk pencarian web lewat suara, aktifkan "
+                            "konfirmasi transkrip F8, atau tulis di chat."
+                        )
+                        visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
+                        self._visual("publish_voice_text", "voice.question",
+                                     visual_id, transcript)
+                        visual_answer(notice)
+                        if self._visual_feed is not None:
+                            self._speak_gui_answer(
+                                visual_id, notice, cancel, self._visual_feed,
+                                user_text=transcript, force_full=True,
+                            )
+                    return
             # A newly requested public search via F9 must first pass F8
             # transcript confirmation; that deliberate utterance is the
             # request itself, not a reason to ask another permission question.
