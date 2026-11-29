@@ -20,6 +20,27 @@ internal static class CapriChatPlacement
         int above = avatar.Top - overlay.Height + aboveInset;
         bool canBelow = below + overlay.Height <= workArea.Bottom;
         bool canAbove = above >= workArea.Top;
+
+        // C4.2: When an unusually tall/perched avatar leaves no vertical
+        // room for Chat/All/Mic or Quick Input, put the whole overlay
+        // beside the visible sprite instead of clamping through its body.
+        // The side fallback is presentation-only and never moves Capri.
+        if (!canBelow && !canAbove &&
+            overlay.Width > 0 && overlay.Height > 0 &&
+            overlay.Width <= workArea.Width &&
+            overlay.Height <= workArea.Height)
+        {
+            int centeredY = Math.Clamp(
+                avatar.Top + (avatar.Height - overlay.Height) / 2,
+                workArea.Top, workArea.Bottom - overlay.Height);
+            int left = avatar.Left - overlay.Width - gap;
+            int right = avatar.Right + gap;
+            if (left >= workArea.Left)
+                return new Point(left, centeredY);
+            if (right + overlay.Width <= workArea.Right)
+                return new Point(right, centeredY);
+        }
+
         int preferred = canBelow ? below : canAbove ? above :
             workArea.Bottom - overlay.Height;
         int y = Math.Clamp(preferred, workArea.Top,
