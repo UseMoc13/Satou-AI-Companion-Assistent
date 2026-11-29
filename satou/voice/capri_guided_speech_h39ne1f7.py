@@ -24,8 +24,8 @@ _TTL_SECONDS = 240.0
 _MAX_ANSWER_CHARS = 12000  # Match managed ChatPanel wire display cap.
 _MIN_ANSWER_CHARS = 1000  # Guided choices only for genuinely long replies
 _DIRECT_EXPLANATION = re.compile(
-    r"(?i)\\b(?:apa itu|jelaskan|penjelasan|terangkan|paparkan|uraikan|"
-    r"bagaimana cara|gimana cara|apa versi|versi berapa|kesimpulannya)\\b"
+    r"(?i)\b(?:apa itu|jelaskan|penjelasan|terangkan|paparkan|uraikan|"
+    r"bagaimana cara|gimana cara|apa versi|versi berapa|kesimpulannya)\b"
 )
 _HEADING = re.compile(
     r"^\s*(?:#{1,6}\s*)?(?:\d{1,2}[.)]\s*)?"
