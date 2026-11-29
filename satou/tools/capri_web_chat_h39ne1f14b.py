@@ -193,9 +193,13 @@ class CapriWebChat:
         now = time.monotonic()
         if (followup and recent is not None
                 and 0 <= now - recent.captured_at <= _RECENT_TTL):
-            spoken = (recent.spoken if followup == "summary"
-                      else "Sumbernya ada di jawaban sebelumnya, di chat.")
-            return WebReply(recent.displayed, spoken=spoken)
+            if followup == "summary":
+                # No duplicate wall of source links for "hasilnya?".
+                return WebReply(recent.spoken, spoken=recent.spoken)
+            return WebReply(
+                recent.displayed,
+                spoken="Tautan sumbernya ada di jawaban sebelumnya, di chat.",
+            )
         if followup and recent is not None:
             self.recent = None
             return WebReply(
