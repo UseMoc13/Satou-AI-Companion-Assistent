@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from satou.control.agent_desktop_window_focus_h36c import (
-    FocusOutcome, Window, focus_notepad_once, main, preview_notepad,
+    Outcome, Window, focus_notepad_once, main, preview_notepad,
 )
 from satou.control.desktop_input_lock_g7 import InputLockDenied
 
@@ -197,7 +197,7 @@ class NotepadFocusTests(unittest.TestCase):
 
     def test_main_cancel_does_not_execute(self):
         with patch("satou.control.agent_desktop_window_focus_h36c.preview_notepad",
-                   return_value=FocusOutcome(True, "ready", Window("w-123", 100, None))), \
+                   return_value=Outcome(True, "ready", Window("w-123", 100, None))), \
              patch("satou.control.agent_desktop_window_focus_h36c.focus_notepad_once") as run, \
              patch("builtins.input", return_value="Tidak"):
             self.assertEqual(main(["--notepad-focus"]), 1)
