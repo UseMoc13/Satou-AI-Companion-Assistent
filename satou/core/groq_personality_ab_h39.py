@@ -137,8 +137,19 @@ def compose_cloud_messages(variant: str, character_id: str,
         dialogue_tone=dialogue_tone,
     )
     # Retain only complete history pairs and never modify state.history.
+    # Re-evaluate whether a previous reply actually survives input trimming;
+    # never tell the model to refer to context that was omitted.
+    from satou.core.capri_dialogue_focus_c2 import dialogue_focus_hint
     while True:
-        messages = ([{"role": "system", "content": prompt}]
+        focused_prompt = prompt
+        if character_id == "capri":
+            cue = dialogue_focus_hint(text, has_history=bool(approved))
+            if cue:
+                for fixed in (cue, "Tetap pada topik jawaban terakhir; jangan mengarang."):
+                    if len(prompt) + 1 + len(fixed) <= 550:
+                        focused_prompt = prompt + " " + fixed
+                        break
+        messages = ([{"role": "system", "content": focused_prompt}]
                     + approved + [{"role": "user", "content": text}])
         # Provider's complete body adds model/options. Keep conservative
         # headroom below the fixed 5000-byte provider boundary.
