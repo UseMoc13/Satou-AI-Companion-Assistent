@@ -100,6 +100,32 @@ class CompanionConcisionTests(unittest.TestCase):
         self.assertLess(len(displayed), 390)
         self.assertEqual(engine.events.get_nowait(), ("done", self.cancel))
 
+    def test_groq_consent_history_uses_same_visible_compact_reply(self):
+        from satou.core.groq_chat_gateway_h39 import (
+            process_typed_turn, state,
+        )
+        ai = SimpleNamespace(settings=self.settings)
+        current = state(ai)
+        current.active = True
+        full = (
+            "PostgreSQL adalah sistem database relasional. "
+            "SQL digunakan untuk membaca dan menulis data. "
+            "Transaksi menjaga konsistensi. "
+            + "Penjelasan tambahan yang tidak diminta. " * 26
+        )
+        with patch(
+            "satou.core.capri_approved_context_h39ne1e7k.approved_capri_context",
+            return_value="",
+        ):
+            shown, backend = process_typed_turn(
+                ai, "Apa itu PostgreSQL?",
+                cloud=lambda messages: {"answer": full, "total_tokens": 100},
+            )
+        self.assertEqual(backend, "groq")
+        self.assertLess(len(shown), 390)
+        self.assertEqual(current.history[-1]["content"], shown)
+        self.assertEqual(current.history[-2]["content"], "Apa itu PostgreSQL?")
+
     def test_web_version_referential_followup_is_not_sent_to_groq(self):
         first = self.chat.reply(
             self.settings, "chat-c1qa01", "Versi Python terbaru sekarang apa?",
