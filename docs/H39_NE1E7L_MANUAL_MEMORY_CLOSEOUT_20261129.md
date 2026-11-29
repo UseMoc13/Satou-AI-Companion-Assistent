@@ -66,3 +66,40 @@ Prior fixed-synthetic Groq audit exposed false positive candidate proposals on n
 **Next roadmap:** another non-memory Capri milestone can be selected once remaining automated CI issues are separately documented. Do not conflate the scope of this accepted manual feature with autonomous long-term AI personality/recall.
 
 All evidence here comes from owner Windows observations, recorded source changes, or tests with synthetic data. No private memories or live Groq secrets are copied into this document.
+
+
+## Owner final Windows and Groq synthetic audit — received 2026-11-29
+
+The owner ran the latest closure branch locally; exact results from PowerShell
+\`Pasted text(20261129-022444).txt\` (the 32 test utterances are
+synthetic; do not treat them as autobiographical facts):
+
+| Gate | Observed |
+| --- | --- |
+| Focused \`test_h39ne1e7*.py\` | **475/475 OK**, 1.728 s |
+| Full Python unit regression | **5,745 tests OK, 6 skipped**, 42.964 s |
+| Offline H39-7I Python fixed baseline | 60 cases; cloud_calls=0; **not** Groq quality |
+| Offline H39-7L held-out fixture audit | 32 defined (16 positive / 16 negative); cloud_calls=0 |
+| .NET 10 desktop build | PASS; one nonfatal \`CS0649\` warning |
+| Local bundled final runner | 3/3 steps PASS; cloud_calls=0 |
+| **Explicit consented live Groq held-out 7L** | **32 calls** on **fixed synthetic text only**; see below |
+
+Live held-out 7L counts (these are **observations**, not test-suite failure):
+- Positive cases: **10 strict exact**, **6 wrong category/subject**, **0 missed**.
+  Strict exact rate = **10/16 = 62.5%**.
+- Negative cases: **10 correct abstentions**, **5 false positives**,
+  **1 provider failure (unscored)**. On scored negatives, FPR =
+  **5/15 = 33.3%**, or 5/16 if including the unscored failure only as a
+  denominator (not a valid estimator). Never present provider failures
+  as correct negative abstentions.
+- Model outputs were not automatically persisted or granted user consent.
+  The final message confirms NO REAL USER CONTEXT uploaded.
+
+**Release decision:** Manual, locally confirmed Capri Memory is **GO** within
+the documented local/plaintext limitations; Groq **automatic** long-term
+memory extraction remains **NO-GO** due to false positives/subject errors
+and absence of user-trusted real-chat review. The held-out audit strengthens
+that boundary; it does not justify auto-save or global cloud opt-in. The
+provider retention policy and outbound live context sharing were not
+independently inspected in this run. This milestone is closed for the manual
+feature only; do not suggest repeating the 5,745 unit tests without changes.
