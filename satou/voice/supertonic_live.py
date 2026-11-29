@@ -243,9 +243,15 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
     if errors and not cancel.is_set():
         raise RuntimeError(f"Supertonic live streaming failed: {type(errors[0]).__name__}: {errors[0]}") from errors[0]
     if profile:
+        # A ratio > 1 means cumulative synthesis takes longer than the
+        # actual playback budget; chunk merging cannot make inference
+        # real-time. It does NOT prove CPU temperature, throttling or RAM
+        # pressure, and silence padding/player latency affect the denominator.
+        synth_to_playback = stats["synthesis"] / max(stats["playback"], .001)
         print(f"[Profile] Supertonic queue health: underruns_ge_1s={queue_underruns}; "
               f"peak_wait_ms={queue_wait_peak_ms:.0f}; "
-              f"total_wait_ms={queue_wait_total_ms:.0f}")
+              f"total_wait_ms={queue_wait_total_ms:.0f}; "
+              f"synth_vs_playback={synth_to_playback:.2f}x")
         print(f"[Profile] Supertonic stream chunks: {played}/{produced}; "
               f"synth={stats['synthesis']:.2f}s; dsp={stats['dsp']:.2f}s; playback={stats['playback']:.2f}s; "
               f"elapsed={time.perf_counter()-started:.2f}s")
