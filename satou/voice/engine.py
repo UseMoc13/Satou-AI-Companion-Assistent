@@ -1930,11 +1930,15 @@ class VoiceEngine:
                 self._capri_manual_memory_ui = controller
             profile = controller.handle(data, character="capri")
         except (ValueError, PermissionError, TypeError, KeyError,
-                sqlite3.Error, OSError):
+                sqlite3.Error, OSError) as exc:
             controller = getattr(self, "_capri_manual_memory_ui", None)
             if controller is not None:
                 controller.clear()
-            respond(False, "Permintaan memori ditolak. Muat ulang.")
+            from satou.memory.capri_memory_messages_c3b import (
+                memory_error_message,
+            )
+            code = str(exc) if type(exc) is ValueError else ""
+            respond(False, memory_error_message(code))
             return
         respond(True, "Keputusan lokal Capri diperbarui.", profile)
 
