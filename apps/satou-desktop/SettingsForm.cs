@@ -4908,12 +4908,13 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(saveLabel);
         panel.Controls.Add(TextLine("PHYSICAL MOUSE TAKEOVER", 34, true));
         panel.Controls.Add(TextLine(
-            "Pergeseran kursor signifikan (minimal 6 px per polling) menghentikan " +
-            "sementara sesi PC. Ini deteksi displacement konservatif, bukan sensor HID " +
-            "yang dapat membuktikan sumber gerak. Sesi PC TIDAK pulih otomatis. " +
-            "Open Palm hanya digunakan oleh Gesture Control. Untuk PC, klik " +
-            "LANJUTKAN dan berikan izin baru.",
-            106));
+            "Di luar halaman PC Control yang sedang aktif, gerakan mouse " +
+            "minimal 6 px per polling membuat PC PAUSED. Saat kamu bernavigasi " +
+            "di halaman ini atau dialog izin lokal, gerakan mouse diizinkan " +
+            "hanya untuk memilih dan menyetujui aksi. Setelah izin dikirim, " +
+            "gerakan baru kembali memicu PAUSE. Tidak pulih otomatis; " +
+            "klik LANJUTKAN dan setujui sesi baru.",
+            112));
 
         var status = TextLine("PC OFF", 48, true);
         status.ForeColor = Accent;
@@ -4994,10 +4995,10 @@ internal sealed partial class SettingsForm : Form
             panel.Controls.Add(actionStatus);
         }
         panel.Controls.Add(TextLine(
-            "Gesture harus STOP sebelum mode PC boleh aktif. Untuk kembali ke Gesture, " +
-            "STOP PC dahulu, lalu gunakan dialog Mulai Gesture. F12 tetap STOP " +
-            "darurat untuk Gesture. Mode PC belum membuat event input Windows.",
-            80));
+            "Gesture harus STOP sebelum mode PC aktif. Untuk kembali ke Gesture, " +
+            "STOP PC dahulu, lalu gunakan Mulai Gesture. F12 khusus STOP Gesture. " +
+            "Mode PC tidak mengetik atau klik; fokus Notepad hanya dengan izin aksi baru.",
+            84));
         Refresh();
 
         var refreshTimer = new System.Windows.Forms.Timer { Interval = 300 };
