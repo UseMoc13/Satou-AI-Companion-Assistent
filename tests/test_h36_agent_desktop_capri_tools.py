@@ -127,10 +127,15 @@ class CapriDesktopReadOnlyToolsTests(unittest.TestCase):
 
     def test_avatar_gateway_denies_without_approval_and_consumes_once(self):
         reg = self.reg(True)
+        blocked = ToolPermissionGateway(reg, "agent_desktop_status", {},
+                                        available=lambda: True)
+        with self.assertRaises(ToolValidationError):
+            blocked.execute(blocked.preview)
+        # The existing ApprovalGate closes on an unapproved consume attempt.
+        # A later approval must not revive that same preview.
+        self.assertFalse(blocked.approve_avatar(blocked.preview, accepted=True))
         gate = ToolPermissionGateway(reg, "agent_desktop_status", {},
                                      available=lambda: True)
-        with self.assertRaises(ToolValidationError):
-            gate.execute(gate.preview)
         with patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "linux"):
             self.assertTrue(gate.approve_avatar(gate.preview, accepted=True))
             self.assertIn("reason", gate.execute(gate.preview))
