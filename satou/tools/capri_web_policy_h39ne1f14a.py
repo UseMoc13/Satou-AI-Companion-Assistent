@@ -218,7 +218,10 @@ def plan_capri_web_search(
     # No user-facing promise and no provider request in the A milestone.
     if not capability_ready:
         return WebPolicyDecision(mode, "staged", "retrieval_not_connected")
-    if mode == "automatic" and not explicit:
+    # Automatic already opts in to fixed, public-only queries. An explicit
+    # search request in this mode must not ask for redundant permission.
+    # Ask First and Manual still require one-shot search confirmation.
+    if mode == "automatic":
         return WebPolicyDecision(mode, "execute_when_ready", "safe_public_auto",
                                  query, provider, False)
     return WebPolicyDecision(mode, "ask", "consent_required",
