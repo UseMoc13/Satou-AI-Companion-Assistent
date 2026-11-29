@@ -57,3 +57,16 @@ The corrected chat persona can still hallucinate; evaluate with multiple turns i
 ## Checkpoint
 
 This file is the B.3 candidate checkpoint and test plan. Owner QA, full project regression, Windows/.NET build, real provider weather freshness and persona acceptance are pending. Do not merge or label production-ready before owner tests.
+
+## QA follow-up — 2026-11-29 (Windows owner log)
+
+Owner ran `scripts/h39_b3_fast_qa.ps1` on B.3 and reported:
+
+- New B.3 tests: **12/12 passed**.
+- B.2 grounded web answer tests: **11/11 passed**.
+- Legacy B web chat tests: **9/10 passed**, with one `TypeError` in `test_no_dispatch_on_rejection_expiry_or_changed_provider`.
+- The failure was caused by the **new decline cooldown**, not by a provider dispatch: the legacy test declined an offer, immediately attempted a new same-topic offer with synthetic monotonic clock values, and then assumed that offer existed. B.3 deliberately suppresses repeated implicit offers after a decline.
+
+**Remediation committed:** The legacy test now explicitly checks suppression and resets transient state before the independent expiry and changed-provider scenarios. A new B.3 test checks that cooldown expiration permits a new offer without dispatching any provider request. Production decline cooldown and consent policy were not relaxed.
+
+**Reverification pending:** The updated remote branch has not been run on the owner's Windows machine after this test-only change. Re-run the same PowerShell QA script, verify a green final summary, and only then proceed to avatar acceptance.
