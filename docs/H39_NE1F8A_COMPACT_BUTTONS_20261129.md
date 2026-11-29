@@ -3,7 +3,10 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Branch: feature/h39-ne1f8a-compact-guided-buttons
 Base: feature/h39-ne1f8-capri-guided-choice-buttons
-Status: implementation committed; native Windows owner UI check required.
+Status: GitHub Actions PASS, 3/3 (Windows/Linux Python + Windows .NET 10), native Windows owner UI check required.
+
+CI evidence: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46238552474
+The executable/test commit 33ededde70bd25414b80379963e3ce6bc28945de passed; later commits are documentation-only. This does not substitute for screenshot/UI and actual Supertonic microphone testing.
 
 ## User reference
 
