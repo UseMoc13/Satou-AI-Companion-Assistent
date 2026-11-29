@@ -24,8 +24,6 @@ on:
       - "satou/memory/knowledge.py"
       - "satou/memory/evidence_review.py"
       - "tests/test_h39ne1f14a*.py"
-      - "docs/H39_NE1F14*"
-      - "docs/PROJECT_STATUS.md"
       - "satou/voice/text_cleaner.py"
       - "apps/satou-desktop/ChatMarkdownRenderer.cs"
       - "apps/satou-markdown-render-smoke/**"
