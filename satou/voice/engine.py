@@ -1405,7 +1405,9 @@ class VoiceEngine:
             )
             if (not technical_prose_required(self.settings, text)
                     and not guided_enabled(self.settings)
-                    and getattr(self.settings, "character_id", "") in {"satou", "capri"}
+                    # Capri's concise presentation pass requires the completed
+                    # answer; retain early streaming for Satou only.
+                    and getattr(self.settings, "character_id", "") == "satou"
                     and getattr(self.settings, "tts_backend", "") == "supertonic"
                     and getattr(self.settings, "llm_streaming", False)
                     and getattr(self.settings, "supertonic_live_stream", False)
