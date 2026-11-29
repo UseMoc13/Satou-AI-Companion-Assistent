@@ -593,7 +593,10 @@ class VoiceEngine:
             started = time.perf_counter()
             from satou.voice.emotional_delivery_h39ne1f3 import delivery_plan
             speech_settings, _ = delivery_plan(self.settings, transcript)
-            self._speak(reply, cancel, settings_override=speech_settings)
+            if speech_settings is self.settings:
+                self._speak(reply, cancel)
+            else:
+                self._speak(reply, cancel, settings_override=speech_settings)
             if self.settings.profile:
                 print(f'[Profile] TTS synthesis + playback: {time.perf_counter()-started:.2f}s')
         except Exception as exc:
@@ -885,7 +888,10 @@ class VoiceEngine:
             if cue not in ("neutral", "off") and getattr(self.settings, "profile", False):
                 print("[H39-NE1F3] Capri speech delivery cue=" + cue)
         if not getattr(audio_settings, "llm_streaming", False):
-            self._speak(answer, cancel, settings_override=audio_settings)
+            if audio_settings is self.settings:
+                self._speak(answer, cancel)
+            else:
+                self._speak(answer, cancel, settings_override=audio_settings)
             return
         backend = tts_backend(getattr(audio_settings, "tts_backend", "auto"),
                               selected_piper_model(audio_settings))
@@ -899,7 +905,10 @@ class VoiceEngine:
             PIPER_ENGINE.load(selected_piper_model(self.settings))
             stream = speak_token_stream
         if stream is None:
-            self._speak(answer, cancel, settings_override=audio_settings)
+            if audio_settings is self.settings:
+                self._speak(answer, cancel)
+            else:
+                self._speak(answer, cancel, settings_override=audio_settings)
             return
         parts = []
         def on_chunk(piece):
