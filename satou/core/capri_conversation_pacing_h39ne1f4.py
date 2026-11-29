@@ -83,6 +83,31 @@ _HINTS = {
     ),
 }
 
+# B/C also retain the core critique/tone contract; they need shorter
+# fixed captions so the complete system prompt never exceeds 550 characters.
+_SHORT_HINTS = {
+    "evaluate_target": (
+        "Evaluasi belum jelas: tanya objeknya dalam satu kalimat; jangan membuat daftar."
+    ),
+    "dock_ambiguous": (
+        "Dock bisa dock aplikasi desktop, bukan dermaga. Jangan karang laut atau akses layar."
+    ),
+    "suggest_after_boredom": (
+        "Setelah bosan, beri SATU kegiatan konkret dalam 1-2 kalimat; jangan daftar."
+    ),
+    "celebration": "Kabar baik: sambut dengan 1-2 kalimat saja; tanpa daftar.",
+    "boredom": "Bosan: satu ide ringan, 1-2 kalimat; bukan daftar atau wawancara.",
+    "comfort": "Tanggapi empatik, tanpa asumsi sebab atau daftar solusi.",
+    "casual": "Obrolan santai: 1-2 kalimat; tanpa daftar atau pertanyaan rutin.",
+}
+
+
+def public_compact_hint(text: str, *, previous_user: str = "") -> str:
+    """Short public instruction for B/C persona variants."""
+    return _SHORT_HINTS.get(
+        conversation_mode(text, previous_user=previous_user), "")
+
+
 # 192 is a soft provider generation budget; does not override safety policy.
 _SOCIAL_BUDGET = 192
 _NORMAL_BUDGET = 256
