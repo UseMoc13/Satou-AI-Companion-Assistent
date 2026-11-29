@@ -287,14 +287,16 @@ class VoiceEngine:
                 return ""
             return join_segments(segments)
 
-    def _speak(self, text: str, cancel: threading.Event) -> None:
+    def _speak(self, text: str, cancel: threading.Event,
+               *, settings_override=None) -> None:
         from satou.voice.tts import speak
 
         def on_speaking():
             self.events.put(("speaking", None))
 
-        backend = speak(text, self.settings, cancel, on_speaking)
-        if self.settings.profile and not cancel.is_set():
+        audio_settings = self.settings if settings_override is None else settings_override
+        backend = speak(text, audio_settings, cancel, on_speaking)
+        if getattr(audio_settings, "profile", False) and not cancel.is_set():
             print(f"[Profile] TTS backend: {backend}")
 
     def _visual(self, method, *args, **kwargs):
@@ -565,8 +567,10 @@ class VoiceEngine:
                         transcript, cancel=cancel, voice_concise=True,
                     ) if concise else self.assistant.reply_stream(transcript, cancel=cancel)
                 )
+                from satou.voice.emotional_delivery_h39ne1f3 import delivery_plan
+                speech_settings, _ = delivery_plan(self.settings, transcript)
                 result = speak_supertonic_stream(
-                    tokens, self.settings, cancel, on_speaking=on_speaking,
+                    tokens, speech_settings, cancel, on_speaking=on_speaking,
                     **({"on_chunk": visual_chunk} if visual_id else {}),
                 )
                 if result["complete"] and result["answer"]:
@@ -587,7 +591,9 @@ class VoiceEngine:
             print(f"\n{self.settings.name} [{backend}] > {reply}")
             visual_answer(reply)
             started = time.perf_counter()
-            self._speak(reply, cancel)
+            from satou.voice.emotional_delivery_h39ne1f3 import delivery_plan
+            speech_settings, _ = delivery_plan(self.settings, transcript)
+            self._speak(reply, cancel, settings_override=speech_settings)
             if self.settings.profile:
                 print(f'[Profile] TTS synthesis + playback: {time.perf_counter()-started:.2f}s')
         except Exception as exc:
@@ -866,16 +872,23 @@ class VoiceEngine:
                 print("  (daftar dibatasi 100 file)")
         print("[Satou] S7.2 selesai: tool baca-saja dijalankan.")
 
-    def _speak_gui_answer(self, request_id, answer, cancel, feed):
-        # Reuse the configured streaming synthesis backend for already-generated
-        # text. No second LLM call. Other TTS backends retain the existing path.
+    def _speak_gui_answer(self, request_id, answer, cancel, feed,
+                          *, user_text=None):
+        # Already-generated text remains authoritative; only the supported
+        # Supertonic speed is adjusted in a per-turn read-only overlay.
         from satou.voice.tts import tts_backend
         from satou.voice.voice_profiles import selected_piper_model
-        if not getattr(self.settings, "llm_streaming", False):
-            self._speak(answer, cancel)
+        audio_settings = self.settings
+        if user_text is not None:
+            from satou.voice.emotional_delivery_h39ne1f3 import delivery_plan
+            audio_settings, cue = delivery_plan(self.settings, user_text)
+            if cue not in ("neutral", "off") and getattr(self.settings, "profile", False):
+                print("[H39-NE1F3] Capri speech delivery cue=" + cue)
+        if not getattr(audio_settings, "llm_streaming", False):
+            self._speak(answer, cancel, settings_override=audio_settings)
             return
-        backend = tts_backend(getattr(self.settings, "tts_backend", "auto"),
-                              selected_piper_model(self.settings))
+        backend = tts_backend(getattr(audio_settings, "tts_backend", "auto"),
+                              selected_piper_model(audio_settings))
         stream = None
         if backend == "supertonic" and getattr(self.settings, "supertonic_live_stream", False):
             from satou.voice.supertonic_live import speak_supertonic_stream
@@ -886,7 +899,7 @@ class VoiceEngine:
             PIPER_ENGINE.load(selected_piper_model(self.settings))
             stream = speak_token_stream
         if stream is None:
-            self._speak(answer, cancel)
+            self._speak(answer, cancel, settings_override=audio_settings)
             return
         parts = []
         def on_chunk(piece):
@@ -897,7 +910,7 @@ class VoiceEngine:
                 pass
         import re
         tokens = iter(re.findall(r"\S+\s*|\s+", answer))
-        stream(tokens, self.settings, cancel,
+        stream(tokens, audio_settings, cancel,
                on_speaking=lambda: self.events.put(("speaking", None)),
                on_chunk=on_chunk)
 
@@ -939,7 +952,8 @@ class VoiceEngine:
                                 and self._await_confirmation_audio_idle()):
                             if not cancel.is_set():
                                 self._speak_gui_answer(
-                                    request_id, local_answer, cancel, feed)
+                                    request_id, local_answer, cancel, feed,
+                                    user_text=text)
                     except Exception:
                         if not cancel.is_set():
                             self.events.put((
@@ -977,7 +991,7 @@ class VoiceEngine:
                 try:
                     if not cancel.is_set() and self._await_confirmation_audio_idle():
                         if not cancel.is_set():
-                            self._speak_gui_answer(request_id, answer, cancel, feed)
+                            self._speak_gui_answer(request_id, answer, cancel, feed, user_text=text)
                 except Exception as exc:
                     if not cancel.is_set():
                         self.events.put(("warning", "TTS chat Groq gagal: "
@@ -1017,7 +1031,7 @@ class VoiceEngine:
                 try:
                     if not cancel.is_set() and self._await_confirmation_audio_idle():
                         if not cancel.is_set():
-                            self._speak_gui_answer(request_id, answer, cancel, feed)
+                            self._speak_gui_answer(request_id, answer, cancel, feed, user_text=text)
                     elif not cancel.is_set():
                         self.events.put(("warning", "Audio konfirmasi masih aktif; "
                                          "jawaban teks tidak dibacakan."))
