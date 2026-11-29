@@ -50,8 +50,15 @@ class CapriWebChatTests(TestCase):
         question = "Versi Python terbaru sekarang apa?"
         self.turn(question)
         self.assertIn("dibatalkan", self.turn("Tidak dulu"))
+        # B.3 intentionally suppresses repeated search offers after a decline.
+        # Verify this safety rule, then reset session context to test the
+        # independent expiry and provider-change invariants.
+        self.assertIn("tanpa pencarian", self.turn(question))
+        self.assertIsNone(self.chat.pending)
+        self.chat.clear_context()
         with patch("satou.tools.capri_web_chat_h39ne1f14b.time.monotonic", return_value=10):
-            self.turn(question)
+            self.assertIsNotNone(self.turn(question))
+            self.assertIsNotNone(self.chat.pending)
         with patch("satou.tools.capri_web_chat_h39ne1f14b.time.monotonic", return_value=191):
             self.assertIn("kedaluwarsa", self.turn("Ya, cari"))
         self.turn(question)
