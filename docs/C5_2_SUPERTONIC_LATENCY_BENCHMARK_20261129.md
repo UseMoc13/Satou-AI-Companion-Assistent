@@ -117,3 +117,47 @@ Owner supplied `Pasted text(20261129-140151).txt` showing `scripts/c5_2_voice_la
 - **No real new multi-turn benchmark report was generated** in that command. C5.1 still provides only three real Supertonic profile samples from the previous session, insufficient for a 5+ turn comparative conclusion.
 
 **Checkpoint status:** C5.2 Windows automated QA accepted. Owner still needs to collect an actual local Capri console profile log, run the read-only analyzer with its real path, and optionally compare two sessions with ≥5 complete turns each before any C5.3 performance optimization claim. Do not auto-enable logging of private chat, upload logs, or modify audio quality.
+
+
+## Owner real-device follow-up — 2026-11-29: 7 voice turns; native PowerShell transcript gap
+
+Owner supplied `Pasted text(20261129-144034).txt` after following the documented `Start-Transcript` instructions in Windows PowerShell, launching `Start-Capri-Full.cmd`, making several Capri turns, ending transcription, and invoking the analyzer with the saved `$log`. **The console pasted text clearly includes 7 fully completed Supertonic streams** with 7 first-playback timestamps and 7 stream footers; **16 of 16 audio chunks played, zero underruns ≥1s**. The longest queue wait was **310 ms**. Numeric descriptive values, extracted from the pasted console output (not the unavailable original transcript file):
+
+| Metric | p50 nearest-rank | p90 nearest-rank |
+|---|---:|---:|
+| First phrase ready | 43 ms | 421 ms |
+| First synthesis | 3144 ms | 3237 ms |
+| First DSP | 1147 ms | 1275 ms |
+| First playback callback | **4440 ms** | **4670 ms** |
+| Total stream elapsed | 10810 ms | 24800 ms |
+
+The app played normally. However, `python -m satou.voice.supertonic_latency_benchmark_c52 --log $log` printed the old generic `log/metrik tidak valid atau tidak tersedia` message. **Root cause cannot be proven from the pasted terminal excerpt alone**, because the actual file bytes of `benchmarks/c5-2-local/capri-session.log` were not provided. The likely explanation is that Windows PowerShell `Start-Transcript` does not always capture native `.cmd`/Python process stdout, despite showing it on-screen. Microsoft PowerShell has documented this limitation (PowerShell Team blog: `https://devblogs.microsoft.com/powershell/workaround-for-start-transcript-on-native-processes/`). Another possibility is non-UTF-8 file encoding or extra terminal prefixes; do not conflate these without inspecting the local file.
+
+**C5.2 compatibility correction, same branch:**
+- The analyzer now reads UTF-8 (with optional BOM), UTF-16 BOM and strongly detected BOM-less UTF-16 native logs. No fallback to untrusted lossy byte scanning or invented timing values.
+- It counts recognized profile starts, stream footers and decorated/prefixed profile lines **numerically only**. If no complete stream exists, it prints a cause-specific **safe diagnostic** without echoing the log path, chat content or raw transcript. For example, if PowerShell omitted native output, it says the file was readable but no Supertonic profile start was found. Complete-run averages remain unchanged.
+- Six new synthetic tests cover Windows transcript headers, UTF-16 BOM/without BOM, missing native stdout, decorated profile lines and incomplete profiles; one new test guards the owner clipboard helper. This raises C5.2 tests from **24 to 31**.
+- The optional `scripts/c5_2_benchmark_from_clipboard.ps1` lets the owner copy terminal text explicitly and extract **only exact numeric Supertonic [Profile] lines** to `benchmarks/c5-2-local/clipboard-profile.local.txt`, which is already ignored by Git. It never persists the unfiltered clipboard, never copies or deletes clipboard content, and never invokes any network or LLM tool. The script immediately runs the analyzer on the filtered local file. **Run only when the copied terminal transcript contains the full 7 streams**; it does not capture background conversation or record future sessions.
+
+**Diagnosis on owner's local Windows terminal before re-running:**
+
+```powershell
+git pull --ff-only origin feature/c5-2-voice-latency-benchmark
+(Get-Content -LiteralPath $log | Select-String -Pattern '^\[Profile\] Supertonic stream chunks:' | Measure-Object).Count
+```
+
+If the count is **0**, the saved PowerShell transcript did not include complete Supertonic profile lines (or their line prefixes differ). The missing data cannot be reconstructed from that file. **You already copied the seven-turn console excerpt into ChatGPT**, so you can reselect/copy that same console excerpt from your terminal or from the pasted text into Windows clipboard and run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\c5_2_benchmark_from_clipboard.ps1
+```
+
+This owner-invoked command writes only filtered numerical profile lines to a local ignored file and prints p50/p90 from the recovered text. No need to repeat the seven conversations if the pasted terminal excerpt is still available to copy. If the count is **7** in the actual saved transcript, rerun the analyzer directly after pull:
+
+```powershell
+python -m satou.voice.supertonic_latency_benchmark_c52 --log $log
+```
+
+**QA correction gate:** run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\c5_2_voice_latency_qa.ps1`. Target **402 PASS** (31 C5.2 + 371 prior), at most one Windows symlink SKIP, desktop smoke 1007 checks, WinForms build. **Do not call these new tests passed until owner rerun.**
+
+The previous C5.2 automated checkpoint was **395 passed/one skipped**; its parser fixture did not cover the native transcript capture limitation. This remains a local benchmarking workflow issue, not evidence of Supertonic playback failure. C5.3 audio synthesis optimization should not depend on a percent-change claim until comparable repeatable sessions have been reported.
