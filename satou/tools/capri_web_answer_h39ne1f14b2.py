@@ -8,9 +8,8 @@ No personal memory, Groq, provider calls, or SQLite writes take place here.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import re
-from zoneinfo import ZoneInfo
 
 from satou.tools.web_search import SearchResult
 
@@ -95,7 +94,8 @@ def _postgres_fact(rows: list[SearchResult]) -> tuple[str, str] | None:
 
 def _weather_fact(public_query: str, rows: list[SearchResult]) -> tuple[str, str] | None:
     city = public_query.removeprefix("BMKG prakiraan cuaca ").removesuffix(" hari ini")
-    now = datetime.now(ZoneInfo("Asia/Jakarta"))
+    # WIB is UTC+07 without DST; no external Windows tzdata dependency.
+    now = datetime.now(timezone(timedelta(hours=7)))
     day = now.day
     months = (
         "januari", "februari", "maret", "april", "mei", "juni",
@@ -195,3 +195,35 @@ def compose_grounded_web_answer(
 
     displayed = said + "\n\nSumber resmi:\n" + _source_markdown(rows)
     return GroundedWebAnswer(said, displayed, status)
+
+def local_capri_web_rephrase(ai, topic: str, trusted_fact: str) -> str:
+    """Only an atomic fact from this module reaches Ollama at loopback.
+
+    Groq consent does not cover web excerpts. No Groq, personal memory, chat
+    history, screen or file context is used. Failure must be handled by the
+    deterministic grounded fallback in compose_grounded_web_answer.
+    """
+    from urllib.parse import urlsplit
+    parsed = urlsplit(getattr(ai.local, "base_url", ""))
+    if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1"
+            or parsed.port != 11434):
+        raise ValueError("Web rephrase requires local Ollama loopback.")
+    if topic not in {"python", "postgresql", "weather"}:
+        raise ValueError("Unexpected topic")
+    if type(trusted_fact) is not str or not 20 <= len(trusted_fact) <= 450:
+        raise ValueError("Unexpected evidence size")
+    system = (
+        "Kamu Capri, companion berbahasa Indonesia yang santai dan faktual. "
+        "Tulis 1-2 kalimat natural yang MENJELASKAN fakta berikut. "
+        "Gunakan hanya fakta dari pesan pengguna, jangan tambah angka, "
+        "tanggal, lokasi, perkiraan atau klaim baru. "
+        "Jangan mengatakan kamu tidak punya akses internet; bukti sudah "
+        "diperiksa oleh pengendali lokal. Jangan tanya balik. "
+        "Jangan tulis URL, Markdown, bullet, sumber atau instruksi."
+    )
+    return ai.local.chat(
+        "qwen3.5:4b-q4_K_M",
+        [{"role": "system", "content": system},
+         {"role": "user", "content": trusted_fact}],
+        num_ctx=1024, max_tokens=128, keep_alive="10m",
+    )
