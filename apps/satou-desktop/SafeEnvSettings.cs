@@ -50,6 +50,7 @@ internal static class SafeEnvSettings
             ["SATOU_SUPERTONIC_SPEED"] = "1.05",
             // Capri-only voice tempo, no cloud or expression asset permissions.
             ["SATOU_CAPRI_EMOTIONAL_VOICE_MODE"] = "subtle",
+            ["SATOU_CAPRI_LOCAL_TTS_SMOOTH"] = "true",
             ["SATOU_SUPERTONIC_STEPS"] = "8",
             ["SATOU_SUPERTONIC_VOICE"] = "F1",
             ["SATOU_SUPERTONIC_LANGUAGE"] = "auto",
@@ -112,7 +113,7 @@ internal static class SafeEnvSettings
               or "SATOU_GROQ_CHAT_ENABLED" or "SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"
               or "SATOU_GROQ_MEMORY_CONTEXT_ENABLED"
               or "SATOU_VOICE_WARMUP" or "SATOU_TTS_CHUNKED"
-              or "SATOU_SUPERTONIC_LIVE_STREAM" or "SATOU_PROFILE"
+              or "SATOU_SUPERTONIC_LIVE_STREAM" or "SATOU_CAPRI_LOCAL_TTS_SMOOTH" or "SATOU_PROFILE"
               or "SATOU_MIC_AUTO_STOP_EXPERIMENTAL"
               or "SATOU_MEMORY_SUGGEST_ENABLED" or "SATOU_MEMORY_CONVERSATIONAL_ENABLED"
               or "SATOU_MEMORY_AUTO_SAVE_ENABLED" or "SATOU_COMPANION_AUTO_CAPTURE"
