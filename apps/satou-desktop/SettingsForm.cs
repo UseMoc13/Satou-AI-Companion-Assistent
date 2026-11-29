@@ -580,6 +580,7 @@ internal sealed partial class SettingsForm : Form
                 ("SATOU_MODEL_CHAT", "Model chat bersama", "Dipakai saat preset tidak memilih model sendiri.", Array.Empty<string>()),
                 ("SATOU_MODEL_CHAT_SATOU", "Model chat Satou", "Kosongkan untuk memakai model chat bersama.", Array.Empty<string>()),
                 ("SATOU_MODEL_CHAT_CAPRI", "Model lokal Capri (legacy)", "Override untuk mode legacy lokal. Local Qwen pada pemilih di atas memakai gateway Qwen3.5 4B.", Array.Empty<string>()),
+                ("SATOU_CAPRI_TECHNICAL_STYLE", "Capri · Local Technical Personality", "ADAPTIVE: permintaan teknis eksplisit dijawab lebih fokus, mengurangi humor/pengantar, tanpa mengubah jawaban atau audio setelah dibuat. OFF: gaya Qwen lama. Khusus Capri lokal, berlaku setelah restart.", new[] {"off", "adaptive"}),
                 ("SATOU_MODEL_FAST", "Fast model", "Model ringan untuk tugas sederhana.", Array.Empty<string>()),
                 ("SATOU_MODEL_VISION", "Vision model", "Model visual jika fitur vision diizinkan.", Array.Empty<string>()),
                 ("SATOU_MODEL_EMBED", "Embedding model", "Model embedding lokal.", Array.Empty<string>()),
