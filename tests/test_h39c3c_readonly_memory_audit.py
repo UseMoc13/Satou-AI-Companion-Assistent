@@ -169,6 +169,16 @@ class ReadOnlyCapriProvenanceTests(unittest.TestCase):
             db.execute("CREATE TABLE managed_memory(id INTEGER PRIMARY KEY)")
         with self.assertRaisesRegex(ValueError, "memory_audit_unavailable"):
             self._audit()
+        # A table can have the text/date fields but still lack the ID
+        # required by the bounded ORDER BY query. Reject it explicitly.
+        with closing(sqlite3.connect(self.data_dir / "satou.db")) as db, db:
+            db.execute("DROP TABLE managed_memory")
+            db.execute(
+                "CREATE TABLE companion_facts("
+                "owner TEXT,key TEXT,value TEXT,"
+                "created_at TEXT,updated_at TEXT)")
+        with self.assertRaisesRegex(ValueError, "memory_audit_unavailable"):
+            self._audit()
 
     def test_corrupted_source_fails_closed(self):
         (self.data_dir / "satou.db").write_bytes(b"not a sqlite db")
