@@ -63,3 +63,20 @@ Total **309 test methods targeted**: 14 new C4.1 tests, 43 G24.3, 49 G24.4, 29 G
 - **C7:** complete privacy/resource/recovery regression across voice, avatar, memory, Groq/Qwen and gesture.
 
 No release tag, merge, or C4 acceptance claim before the owner QA and live preview checks.
+
+
+## Owner acceptance checkpoint — 2026-11-29 (Windows)
+
+Owner supplied `Pasted text(20261129-130529).txt` and reported **"sudah aman, lanjutkan projeknya"** after testing C4.1. Their PowerShell log shows:
+- C4.1 new visual theme tests **14/14 PASS**;
+- G24.3 preview window **43/43 PASS**;
+- G24.4 themes **49/49 PASS**;
+- G24.5a hover control **29/29 PASS**;
+- G24.5b gesture feedback **37/37 PASS**;
+- G25 contract **15/15 PASS**;
+- C3.3+C3.2+C3.1+C2/C1/B **121 PASS + one Windows symlink test SKIP**;
+- total **308 passed, 1 skipped, 0 failed**; `[C4.1] Offline UI + gesture + companion QA PASS.`
+
+`dotnet build` succeeded with the pre-existing non-blocking CS0649 `SettingsForm.receiveFacts` warning. `Start-Capri-Full.cmd` launched and Supertonic/Whisper initialized. The provided console excerpt does **not** show a camera ON/HIDE/OFF session or screenshot validation; desktop appearance is accepted based on owner statement only, not independently verified by visual evidence. The existing Python `RequestsDependencyWarning` remains unrelated.
+
+**C4.1 checkpoint status:** owner accepted, all executable tests passed; separate live camera UX specifics not traceable from the console log. Next milestone C4.2 focuses solely on dock/chat readability and overlay layout, preserving gesture and memory QA.
