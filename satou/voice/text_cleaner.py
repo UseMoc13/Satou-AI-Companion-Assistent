@@ -19,7 +19,9 @@ def speech_text(text: str) -> str:
     """Prepare chat output for any TTS backend, without editing the chat text."""
     if not text:
         return ""
-    value = _EMOJI.sub("", text)
+    from satou.voice.markdown_speech_h39ne1f13 import markdown_to_speech
+    # Keep original model/ChatPanel content untouched; audio only.
+    value = _EMOJI.sub("", markdown_to_speech(text))
     # Links: read their label, not the URL. Standalone URLs are not spoken.
     value = re.sub(r"\[([^\]]+)\]\((?:https?://|www\.)[^)]*\)", r"\1", value)
     value = re.sub(r"https?://\S+|www\.\S+", " ", value)
