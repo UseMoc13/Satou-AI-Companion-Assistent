@@ -3,7 +3,7 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Branch: `feature/h39-ne1f5-contextual-technical-personality`
 Base: `feature/h39-ne1f4c-dock-response-tts-safety`
-Status: implemented, focused CI in progress; real owner Qwen/Supertonic acceptance pending.
+Status: **offline QA PASS Windows/Linux and .NET 10 PASS**; real owner Qwen/Supertonic content acceptance PENDING.
 
 ## Source-of-truth user QA
 
@@ -56,6 +56,28 @@ CI on Windows/Linux Python + Windows .NET:
 https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/workflows/h39-capri-technical-personality.yml
 
 No actual Groq call or Supertonic ONNX assets in CI. Do not claim better technical answers or improved TTS latency until owner acceptance.
+
+## Automated verification — 2026-11-29
+
+Final tested executable source commit: `fa7db16955f3a3d9235a77256bdfe5077a780f50`.
+
+GitHub Actions: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46230511886
+
+| Gate | Result |
+| --- | --- |
+| Windows Python (NE1F5 + legacy Qwen/Groq + avatar/voice/memory) | **137/137 PASS** |
+| Ubuntu Python (same groups) | **137/137 PASS** |
+| Windows .NET 10 WinForms Settings build | **PASS** |
+| Real Groq/Ollama API inference, live Supertonic audio, personal content export | **0 / 0 / 0** |
+
+The first CI attempt caught a minor mismatch between an expected phrase
+and the general technical hint. The implementation's fixed public wording
+was clarified and the final offline Windows/Linux suite passed. Subsequent
+documentation-only commits do not change tested executable code.
+
+This outcome verifies the **routing, configuration and prompt contracts**,
+not the factual correctness of Qwen 4B's future answers or its actual
+audio duration on the user's Windows machine.
 
 ## One short owner validation
 
