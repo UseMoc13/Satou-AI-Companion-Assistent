@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import json
+import queue
 import threading
+import time
 import unittest
+from unittest.mock import patch
 from types import SimpleNamespace
 
 from satou.control.agent_desktop_window_focus_h36c import (
@@ -164,6 +167,125 @@ class PcActionWireTests(unittest.TestCase):
             platform="win32", locate=lambda _: "FAKE_BIN",
             runner=lambda *a, **kw: self.fail("must not execute"),
             lock_factory=_Lock).reason, "session_revoked")
+
+
+class _Feed:
+    def __init__(self):
+        self._closed = False
+        self._process = SimpleNamespace(poll=lambda: None)
+        self.previews = []
+        self.results = []
+
+    def publish_pc_action_preview(self, ident, token, description):
+        self.previews.append((ident, token, description))
+        return True
+
+    def publish_pc_action_result(self, ident, ok, reason):
+        self.results.append((ident, ok, reason))
+        return True
+
+
+class PcActionOwnerLoopTests(unittest.TestCase):
+    """One-session synthetic owner dispatch; never runs agent-desktop."""
+
+    def setUp(self):
+        from satou.voice.engine import VoiceEngine, VoicePhase
+        self.engine = VoiceEngine.__new__(VoiceEngine)
+        self.feed = _Feed()
+        e = self.engine
+        e.settings = SimpleNamespace(
+            character_id="capri", capri_agent_desktop_tools_enabled=True)
+        e._visual_feed = self.feed
+        e._phase = VoicePhase.IDLE
+        e._worker = None
+        e._avatar_tool = None
+        e._managed_gesture_session = SimpleNamespace(session_id=None)
+        e._gesture_mic_adapter = SimpleNamespace(owner=None)
+        e._pc_action_pending = None
+        e._pc_action_running = None
+        e.events = queue.Queue()
+        e._pc_session = PcSessionOwner()
+        self.assertTrue(e._pc_session.accept(
+            PcSessionEvent("start", SID, 1, "pc-" + "0"*31 + "1",
+                           True, 1), now=time.monotonic()))
+
+    def _fake(self, focus=None):
+        from satou.control.pc_action_gateway_h36c3a import PcActionGateway
+        class MockGateway(PcActionGateway):
+            def __init__(self, *args, **kwargs):
+                kwargs["preview"] = lambda: Outcome(
+                    True, "ready", Window("private-window", 99, "private-instance"),
+                    "2.6")
+                kwargs["focus"] = focus or (lambda value, *, confirmed:
+                    Outcome(True, "focus_verified"))
+                super().__init__(*args, **kwargs)
+        return patch("satou.control.pc_action_gateway_h36c3a.PcActionGateway",
+                     MockGateway)
+
+    def _prepare(self):
+        self.engine._handle_gui_pc_action(
+            (PcActionEvent("prepare", RID, SID, 1), self.feed))
+        self.assertEqual(len(self.feed.previews), 1)
+        self.assertIn("Notepad", self.feed.previews[0][2])
+        return self.feed.previews[0][1]
+
+    def _complete(self):
+        action, payload = self.engine.events.get(timeout=3.0)
+        self.assertEqual(action, "gui_pc_action_complete")
+        self.engine._handle(action, payload)
+
+    def test_gui_prepare_is_read_only_and_approval_is_distinct(self):
+        with self._fake():
+            token = self._prepare()
+            self.assertEqual(self.feed.results, [])
+            self.assertIsNone(self.engine._pc_action_running)
+            self.engine._handle_gui_pc_action(
+                (PcActionEvent("decision", RID, SID, 1, token, False), self.feed))
+            self.assertEqual(self.feed.results[-1], (RID, False, "denied"))
+            self.assertIsNone(self.engine._pc_action_running)
+
+    def test_approved_one_shot_returns_result_without_private_target(self):
+        with self._fake():
+            token = self._prepare()
+            self.engine._handle_gui_pc_action(
+                (PcActionEvent("decision", RID, SID, 1, token, True), self.feed))
+            self._complete()
+            self.assertEqual(self.feed.results, [(RID, True, "focus_verified")])
+            self.engine._handle_gui_pc_action(
+                (PcActionEvent("decision", RID, SID, 1, token, True), self.feed))
+            self.assertEqual(self.feed.results[-1], (RID, False, "not_pending"))
+            self.assertNotIn("private-window", repr(self.feed.results))
+
+    def test_pause_cancels_pending_preview_and_blocks_stale_decision(self):
+        with self._fake():
+            token = self._prepare()
+            self.engine._revoke_pc_action()
+            self.assertTrue(self.engine._pc_session.accept(
+                PcSessionEvent("pause", SID, 2, "pc-" + "0"*31 + "2",
+                               False, 2), now=time.monotonic()))
+            self.engine._handle_gui_pc_action(
+                (PcActionEvent("decision", RID, SID, 1, token, True), self.feed))
+            self.assertEqual(self.feed.results[-1][1], False)
+            self.assertIsNone(self.engine._pc_action_running)
+
+    def test_stop_while_focus_worker_inflight_never_reports_success(self):
+        entered = threading.Event()
+        release = threading.Event()
+        def delayed(value, *, confirmed):
+            self.assertTrue(confirmed)
+            entered.set()
+            release.wait(2)
+            return Outcome(True, "focus_verified")
+        with self._fake(delayed):
+            token = self._prepare()
+            self.engine._handle_gui_pc_action(
+                (PcActionEvent("decision", RID, SID, 1, token, True), self.feed))
+            self.assertTrue(entered.wait(2))
+            self.engine._pc_session.revoke()
+            self.engine._revoke_pc_action()
+            release.set()
+            self._complete()
+            self.assertEqual(self.feed.results[-1], (RID, False, "cancelled"))
 
 
 if __name__ == "__main__":
