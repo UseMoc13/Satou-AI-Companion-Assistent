@@ -3,7 +3,7 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Branch: `feature/h39-ne1f3-capri-emotional-voice`
 Base: `feature/h39-ne1f2-avatar-presence-dialogue`
-Status: code integrated, offline CI pending owner audible acceptance.
+Status: implementation (Python + Windows Voice Settings) committed; offline CI tracked separately; owner audible acceptance pending.
 
 ## User decision / dependency
 
@@ -30,6 +30,19 @@ The ONNX Supertonic worker actually accepts **text, language, style preset, infe
 - Other characters (Satou), other TTS backends, and spoken system approval/confirmation prompts retain their previous behavior.
 - The existing Supertonic style chain (saved voice style, layers, volume, silence guard, queue/playback) remains intact. Only the supported synthesis speed argument is varied. No experimental DSP pitch-shift, auto emotion model, asset dependency, or hidden microphone processing.
 - Existing profile console may print only the **fixed enum** `[H39-NE1F3] Capri speech delivery cue=gentle` (never a private sentence).
+
+## Native Settings integration
+
+- In Capri desktop open **Settings → Voice → Capri · Emotional Voice Delivery**.
+  Choose `off`, `subtle` (default), or `expressive`; click the page's
+  normal Save button. Restart `.\\Start-Capri-Full.cmd` to apply the saved
+  value. No direct `.env` editing is necessary.
+- The native UI writes only the validated allowlisted key
+  `SATOU_CAPRI_EMOTIONAL_VOICE_MODE`, with SafeEnvSettings default
+  `subtle` and the same three accepted values. This is **not** a cloud,
+  microphone, file access or memory permission.
+- The existing Supertonic synthesis speed row and separate Volume/Studio
+  controls remain independent; NE1F.3 never changes the stored baseline.
 
 ## Tests
 
