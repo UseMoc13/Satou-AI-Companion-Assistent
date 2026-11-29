@@ -92,12 +92,7 @@ class PcActionGateway:
                     self._gesture_running() is False and
                     self._owner_idle() is True):
                 return None
-            if not self._session.fresh(now=self._clock(), connected=True):
-                return None
-            sid = self._session.session_id
-            if sid is None:
-                return None
-            return sid, self._session.generation
+            return self._session.lease(now=self._clock(), connected=True)
         except (OSError, RuntimeError, ValueError, TypeError):
             return None
 
@@ -176,7 +171,7 @@ class PcActionGateway:
             return PcActionResult(False, "session_revoked_during_action")
         if not result.ok:
             allowed = {"notepad_missing", "ambiguous_notepad", "stale_target",
-                       "desktop_input_busy", "verification_failed",
+                       "desktop_input_busy", "session_revoked", "verification_failed",
                        "delivery_unknown", "command_failed", "timeout",
                        "unsupported_protocol"}
             return PcActionResult(False, result.reason if result.reason in allowed
