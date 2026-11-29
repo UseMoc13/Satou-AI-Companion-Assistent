@@ -220,6 +220,7 @@ public sealed class AvatarForm : Form
     private readonly string? pcPipeNonce =
         Environment.GetEnvironmentVariable("SATOU_PC_SESSION_PIPE_NONCE");
     private string? pcSessionId;
+    private long pcWireSequence;
     private long pcLastHeartbeatMs;
     private readonly bool agentDesktopToolsAvailable =
         Environment.GetEnvironmentVariable("SATOU_DESKTOP_AGENT_TOOLS_AVAILABLE") == "1";
@@ -4446,8 +4447,10 @@ public sealed class AvatarForm : Form
             managedPack != "capri-desktop" || characterName != "Capri" ||
             !assistantEnabled)
             return false;
+        if (pcWireSequence >= 9007199254740991L) return false;
         string? packet = CapriPcSessionWire.Packet(
-            pcPipeNonce, pcSessionId, action, pcControl.Generation, confirmed);
+            pcPipeNonce, pcSessionId, action, pcControl.Generation,
+            ++pcWireSequence, confirmed);
         return packet != null && WriteGuiPacket(packet, 512);
     }
 

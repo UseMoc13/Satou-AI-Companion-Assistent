@@ -15,12 +15,13 @@ internal static class CapriPcSessionWire
     private static readonly Regex Hex64 = new("^[a-f0-9]{64}$", RegexOptions.CultureInvariant);
 
     internal static string? Packet(string? nonce, string? sessionId,
-        string action, long generation, bool confirmed)
+        string action, long generation, long sequence, bool confirmed)
     {
         if (nonce == null || !Hex64.IsMatch(nonce) ||
             sessionId == null || !Hex32.IsMatch(sessionId) ||
             action is not ("start" or "pause" or "resume" or "stop" or "heartbeat") ||
             generation < 1 || generation > 9007199254740991L ||
+            sequence < 1 || sequence > 9007199254740991L ||
             (action is "start" or "resume") != confirmed)
             return null;
 
@@ -28,7 +29,7 @@ internal static class CapriPcSessionWire
             version = 1, type = "pc.session",
             request_id = "pc-" + Guid.NewGuid().ToString("N"),
             payload = new {
-                action, session_id = sessionId, generation,
+                action, session_id = sessionId, generation, sequence,
                 confirmed, character = "capri", nonce
             }
         });

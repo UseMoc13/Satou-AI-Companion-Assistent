@@ -38,6 +38,7 @@ class PcSessionEvent:
     generation: int
     request_id: str
     confirmed: bool
+    sequence: int
 
 
 def validate_pc_session_packet(line: str, *, expected_nonce: str | None) -> PcSessionEvent | None:
@@ -60,20 +61,23 @@ def validate_pc_session_packet(line: str, *, expected_nonce: str | None) -> PcSe
         return None
     p = obj["payload"]
     if (type(p) is not dict or set(p) !=
-            {"action", "session_id", "generation", "confirmed", "character", "nonce"}):
+            {"action", "session_id", "generation", "sequence", "confirmed", "character", "nonce"}):
         return None
-    action, session, generation, confirmed = (
-        p["action"], p["session_id"], p["generation"], p["confirmed"])
+    action, session, generation, confirmed, sequence = (
+        p["action"], p["session_id"], p["generation"], p["confirmed"],
+        p["sequence"])
     if (type(action) is not str or action not in _ACTIONS
             or type(session) is not str or not _ID.fullmatch(session)
             or type(generation) is not int or not 1 <= generation <= MAX_GENERATION
+            or type(sequence) is not int or not 1 <= sequence <= MAX_GENERATION
             or type(confirmed) is not bool
             or p["character"] != "capri" or
             type(p["nonce"]) is not str or
             p["nonce"] != expected_nonce
             or (action in {"start", "resume"}) != confirmed):
         return None
-    return PcSessionEvent(action, session, generation, obj["request_id"], confirmed)
+    return PcSessionEvent(action, session, generation, obj["request_id"], confirmed,
+                          sequence)
 
 
 class PcSessionOwner:
@@ -89,7 +93,8 @@ class PcSessionOwner:
         self._session_id: str | None = None
         self._generation = 0
         self._last_heartbeat: float | None = None
-        self._seen_requests: set[str] = set()
+        self._last_sequence = 0
+        self._last_request_id: str | None = None
 
     @property
     def state(self) -> str:
@@ -126,7 +131,10 @@ class PcSessionOwner:
         # An expired session must not be re-armed with a late heartbeat/resume.
         if self._state == "read_only":
             self.fresh(now=moment)
-        if e.request_id in self._seen_requests:
+        # Monotonic wire sequence makes replay detection constant-memory,
+        # including for hours-long sessions with frequent heartbeats.
+        if (e.sequence <= self._last_sequence or
+                e.request_id == self._last_request_id):
             return False
         if e.action == "heartbeat":
             if (self._state != "read_only" or gesture_running or
@@ -168,10 +176,6 @@ class PcSessionOwner:
             self.revoke()
         else:
             return False
-        # Each request ID is unique for the life of a managed GUI process.
-        # Bounded storage: fail closed once too many lifecycle messages occur.
-        if len(self._seen_requests) >= 4096:
-            self.revoke()
-            return False
-        self._seen_requests.add(e.request_id)
+        self._last_sequence = e.sequence
+        self._last_request_id = e.request_id
         return True
