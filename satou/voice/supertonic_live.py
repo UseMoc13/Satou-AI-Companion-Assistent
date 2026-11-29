@@ -232,7 +232,11 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                         on_speaking()
                     if on_chunk:
                         on_chunk(piece)
-                raw_play_audio(wav, cancel, audio_started)
+                # Preserve historical callbacks: without on_chunk,
+                # callers receive at most the first spoken-start event.
+                # The new playback timestamp is captured on chunk one.
+                callback = audio_started if index == 0 or on_chunk else None
+                raw_play_audio(wav, cancel, callback)
                 last_playback_end = time.perf_counter()
                 stats["playback"] += time.perf_counter() - t0
                 played += 1
