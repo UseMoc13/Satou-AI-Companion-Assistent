@@ -12,6 +12,8 @@ from dataclasses import dataclass
 import json
 import re
 import time
+import threading
+from functools import wraps
 
 _NONCE = re.compile(r"[a-f0-9]{64}\Z")
 _ID = re.compile(r"[a-f0-9]{32}\Z")
@@ -29,6 +31,14 @@ def _unique(pairs):
             raise ValueError("duplicate_key")
         output[key] = value
     return output
+
+
+def _owner_locked(fn):
+    @wraps(fn)
+    def inner(self, *args, **kwargs):
+        with self._lock:
+            return fn(self, *args, **kwargs)
+    return inner
 
 
 @dataclass(frozen=True)
@@ -89,6 +99,9 @@ class PcSessionOwner:
     """
 
     def __init__(self):
+        # C3B executes one approved focus in a worker while owner-loop STOP
+        # and PAUSE must revoke the same lease without a torn snapshot.
+        self._lock = threading.RLock()
         self._state = "off"
         self._session_id: str | None = None
         self._generation = 0
@@ -97,24 +110,29 @@ class PcSessionOwner:
         self._last_request_id: str | None = None
 
     @property
+    @_owner_locked
     def state(self) -> str:
         return self._state
 
     @property
+    @_owner_locked
     def generation(self) -> int:
         return self._generation
 
     @property
+    @_owner_locked
     def session_id(self) -> str | None:
         """Identity only, not permission; callers must require fresh()."""
         return self._session_id
 
+    @_owner_locked
     def revoke(self) -> None:
         """Disconnect/character switch/STOP invalidates the current session."""
         self._state = "off"
         self._session_id = None
         self._last_heartbeat = None
 
+    @_owner_locked
     def fresh(self, *, now: float | None = None, connected: bool = True) -> bool:
         """Future PC executor must call this just before every operation."""
         if not connected or self._state != "read_only":
@@ -128,6 +146,16 @@ class PcSessionOwner:
             return False
         return True
 
+    def lease(self, *, now: float | None = None, connected: bool = True) -> tuple[str, int] | None:
+        """Atomic snapshot for a sole authorised worker; OFF on expiry."""
+        with self._lock:
+            if not self.fresh(now=now, connected=connected):
+                return None
+            if self._session_id is None:
+                return None
+            return self._session_id, self._generation
+
+    @_owner_locked
     def accept(self, e: PcSessionEvent, *, now: float | None = None,
                gesture_running: bool = False) -> bool:
         if type(e) is not PcSessionEvent:
