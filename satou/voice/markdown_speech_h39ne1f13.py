@@ -90,6 +90,20 @@ def _narrate_table(header: list[str], rows: list[list[str]]) -> list[str]:
     return fragments
 
 
+def needs_markdown_narration(text: str) -> bool:
+    """Only change audio text when visible Markdown/HTML is actually present.
+
+    Preserve legacy plain-text streaming byte-for-byte (including spacing)
+    to avoid a timing/pacing regression for casual speech.
+    """
+    if type(text) is not str or not text:
+        return False
+    return (
+        any(tag in text for tag in ("**", "__", "```", "<br", "<li", "<ul", "<ol", "</li", "](")) or
+        bool(re.search(r"(?m)^\s{0,3}(?:#{1,6}\s+|[-*+]\s+|\|[^\n]*\|)", text))
+    )
+
+
 def markdown_to_speech(text: str) -> str:
     """Bounded Markdown/table -> narration; never return code fences or pipes.
 
