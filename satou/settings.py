@@ -261,6 +261,9 @@ class Settings:
     # H39-NE1F.5: per-turn locally selected technical tone; no cloud consent.
     capri_technical_style: str = os.getenv(
         "SATOU_CAPRI_TECHNICAL_STYLE", "adaptive").strip().lower()
+    # H39-NE1F.6: local Qwen-only response budget; no cloud authorization.
+    capri_technical_depth: str = os.getenv(
+        "SATOU_CAPRI_TECHNICAL_DEPTH", "auto").strip().lower()
     # H39-B3.27: opt-in, text-terminal Groq session. Separate from legacy cloud.
     groq_chat_enabled: bool = _flag("SATOU_GROQ_CHAT_ENABLED", False)
     # H39-B3.27e: separate explicit permission to compare Groq style profiles.
