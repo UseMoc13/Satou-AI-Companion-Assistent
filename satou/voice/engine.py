@@ -387,6 +387,38 @@ class VoiceEngine:
                                     user_text=transcript, force_full=True,
                                 )
                         return
+            # A newly requested public search via F9 must first pass F8
+            # transcript confirmation; that deliberate utterance is the
+            # request itself, not a reason to ask another permission question.
+            if (confirmed_text is not None
+                    and getattr(self.settings, "character_id", "") == "capri"
+                    and self._visual_feed is not None and not cancel.is_set()):
+                from satou.tools.capri_web_policy_h39ne1f14a import _EXPLICIT_WEB
+                if _EXPLICIT_WEB.search(transcript):
+                    from satou.tools.capri_web_chat_h39ne1f14b import CapriWebChat
+                    web_chat = getattr(self, "_capri_web_chat", None)
+                    if web_chat is None:
+                        web_chat = CapriWebChat()
+                        self._capri_web_chat = web_chat
+                    web_id = "chat-voice-" + uuid.uuid4().hex[:24]
+                    web_reply = web_chat.reply(
+                        self.settings, web_id, transcript, cancel,
+                        source="f9", transcript_confirmed=True,
+                    )
+                    if web_reply is not None:
+                        if not cancel.is_set():
+                            visual_id = web_id
+                            self._visual("publish_voice_text", "voice.question",
+                                         visual_id, transcript)
+                            visual_answer(str(web_reply))
+                            if self._await_confirmation_audio_idle():
+                                self._speak_gui_answer(
+                                    web_id,
+                                    getattr(web_reply, "spoken", str(web_reply)),
+                                    cancel, self._visual_feed,
+                                    user_text=transcript, force_full=True,
+                                )
+                        return
             # A recording salvaged from uncertain acoustic activity is NOT
             # automatically a trusted human command or even a real spoken
             # sentence. Whisper already filters silence; any text it returns
