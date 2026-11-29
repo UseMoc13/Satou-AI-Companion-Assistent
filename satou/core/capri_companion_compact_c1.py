@@ -13,7 +13,8 @@ _EXPLICIT_DEPTH = re.compile(
     r"\b(?:detail|rinci|mendalam|terperinci|lengkap|selengkapnya|"
     r"panjang|langkah(?:[- ]demi[- ]langkah)?|step[- ]by[- ]step|"
     r"contoh kode|buatkan|tuliskan|susun|analisis|evaluasi|"
-    r"bandingkan|perbandingan|tutorial|jelaskan lebih)\b", re.I,
+    r"bandingkan|perbandingan|tutorial|jelaskan lebih|"
+    r"tabel|table|daftar|list|poin)\b", re.I,
 )
 _EMOTIONAL = re.compile(
     r"\b(?:putus asa|bunuh diri|menyakiti diri|tidak aman|"
@@ -46,7 +47,7 @@ def compact_companion_reply(user_text: str, answer: str, *, character_id: str = 
             or len(user_text) > _MAX_INPUT or len(answer) > _MAX_ANSWER):
         return answer
     if (_EXPLICIT_DEPTH.search(user_text) or _EMOTIONAL.search(user_text)
-            or _CODE.search(answer) or _MARKDOWN.search(user_text)
+            or _MARKDOWN.search(user_text)
             or "\x60" in user_text):
         return answer
     max_chars = 180 if _SOCIAL.fullmatch(user_text.strip()) else 390
@@ -57,9 +58,16 @@ def compact_companion_reply(user_text: str, answer: str, *, character_id: str = 
     # Avoid repeating lengthy headings, lists or Markdown tables out loud.
     # Extract only narrative sentences already present in the answer.
     paragraphs = []
+    fenced_code = False
     for line in answer.splitlines():
         row = line.strip()
-        if not row or row.startswith(("#", "|", "---")) or _MARKDOWN.match(row):
+        if row.startswith(("\x60\x60\x60", "~~~")):
+            fenced_code = not fenced_code
+            continue
+        if (fenced_code or not row or
+                row.startswith(("#", "|", "---", "SELECT ", "INSERT ",
+                                "UPDATE ", "DELETE ", ">>>", "def ", "class "))
+                or _MARKDOWN.match(row)):
             continue
         paragraphs.append(row)
     if not paragraphs:
