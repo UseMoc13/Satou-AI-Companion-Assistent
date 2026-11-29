@@ -6,6 +6,8 @@ on:
       - "feature/h39-ne1f4b*"
     paths:
       - "satou/core/capri_conversation_pacing_h39ne1f4.py"
+      - "satou/core/groq_dialogue_grounding_h39.py"
+      - "satou/core/groq_personality_ab_h39.py"
       - "satou/voice/local_reply_audio_pacing_h39ne1f4b.py"
       - "satou/voice/engine.py"
       - "satou/voice/supertonic_live.py"
