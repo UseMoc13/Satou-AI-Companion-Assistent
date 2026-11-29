@@ -4,7 +4,12 @@ Date: 2026-11-29
 Branch: `feature/h39-ne1e7-roadmap-closure-qa`
 Base: `feature/h39-ne1e7j3a-windows-sqlite-cleanup-fix`
 Scope: Natural Memory **7I→7L**, not Satou assistant tools, avatar/gesture, or companion personality milestones.
-Status: QA AUTOMATION COMMITTED; feature roadmap **NOT YET COMPLETE**.
+Status: **MANUAL CAPRI MEMORY: OWNER WINDOWS ACCEPTED** (add / cancel-share / share / revoke / delete). **AUTO-EXTRACTION: NO-GO.** Full cross-project CI rerun after environment fixes pending verification. See `docs/H39_NE1E7L_MANUAL_MEMORY_CLOSEOUT_20261129.md`.
+
+
+## Scope closure notice — 2026-11-29
+
+The plan below is retained as historical implementation criteria. Manual Capri Memory (native click-review, local SQLite save/list, per-fact share/revoke/delete) was implemented and accepted on Windows by the owner. Cloud retrieval hardening uses a separate read-only SQLite connection, permission rechecks, and cloud history invalidation after revocation. Real cloud prompt capture has **not** been owner-accepted; global sharing remains OFF unless separately enabled. Automatic extraction from real chat is **NO-GO** based on prior negative candidate false-positive data; running held-out fixtures without Groq does not certify extraction quality. Final QA and next-roadmap handoff are recorded in the linked closeout file.
 
 ## Why the workflow changes now
 
