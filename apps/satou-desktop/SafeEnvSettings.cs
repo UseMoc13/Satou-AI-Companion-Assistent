@@ -50,6 +50,7 @@ internal static class SafeEnvSettings
             ["SATOU_SUPERTONIC_SPEED"] = "1.05",
             // Capri-only voice tempo, no cloud or expression asset permissions.
             ["SATOU_CAPRI_EMOTIONAL_VOICE_MODE"] = "subtle",
+            ["SATOU_CAPRI_CHAT_SPEECH_MODE"] = "full",
             ["SATOU_CAPRI_LOCAL_TTS_SMOOTH"] = "false",
             // Local Qwen technical reply style only; no provider changes.
             ["SATOU_CAPRI_TECHNICAL_STYLE"] = "adaptive",
@@ -132,6 +133,7 @@ internal static class SafeEnvSettings
             "SATOU_LANGUAGE" => value is "id" or "en",
             "SATOU_STT_LANGUAGE_MODE" => value is "fixed" or "auto",
             "SATOU_CAPRI_EMOTIONAL_VOICE_MODE" => value is "off" or "subtle" or "expressive",
+            "SATOU_CAPRI_CHAT_SPEECH_MODE" => value is "full" or "smart_summary" or "chat_only",
             "SATOU_CAPRI_TECHNICAL_STYLE" => value is "off" or "adaptive",
             "SATOU_SUPERTONIC_VOICE" => value is "F1" or "F2" or "F3" or "F4" or "F5",
             "SATOU_SUPERTONIC_LANGUAGE" => value is "auto" or "id" or "en" or "na",
