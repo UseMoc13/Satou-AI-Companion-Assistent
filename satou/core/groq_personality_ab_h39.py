@@ -146,7 +146,7 @@ def compose_cloud_messages(variant: str, character_id: str,
             cue = dialogue_focus_hint(text, has_history=bool(approved))
             if cue:
                 short = (
-                    "Definisi: 1-2 kalimat tanpa daftar."
+                    "Definisi: topik baru ini saja, 1-2 kalimat."
                     if cue.startswith("Definisi:")
                     else "Tetap pada topik jawaban terakhir; jangan mengarang."
                 )
