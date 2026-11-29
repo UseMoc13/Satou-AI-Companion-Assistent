@@ -28,3 +28,7 @@ The owner reports Gesture Control can pause after a physical mouse takeover and 
 - Owner-accepted H36-A remains unmodified; all gesture, Groq, TTS, memory, chat and avatar behavior must continue unchanged.
 
 **Limits**: The UI read-only session is a safe preparatory mode and does not confer permission to run the two H36-A tools. Mouse polling is best-effort, not a trustworthy device provenance mechanism, and PC-control actions are deliberately absent. Future H36-C will need OS-native physical-input attribution, per-operation C16 lease/G7 lock, action-specific approval, target revalidation, STOP/release handling and failure rollback before enabling click/type/move/launch.
+
+## Automated QA (2026-11-29)
+
+[H36 CI run 46284394821](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46284394821): **3/3 PASS**. Windows .NET desktop build **SUCCESS**, new pure `CapriPcControlManager`/preference smoke **34/34 PASS**, existing hold-menu preferences smoke **7/7 PASS**; Python H36/C16/H34B GUI catalog regressions **144/144** in both Ubuntu and Windows. These tests do not run the interactive mouse/WinForms control surface or activate Agent Desktop mouse/keyboard actions; owner live acceptance is required.
