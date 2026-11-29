@@ -7,7 +7,7 @@ import unittest
 from queue import Queue
 from threading import Event
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from satou.tools.capri_web_policy_h39ne1f14a import plan_capri_web_search
 from satou.tools.capri_web_chat_h39ne1f14b import CapriWebChat
@@ -125,6 +125,42 @@ class DirectAnswerWebTests(unittest.TestCase):
         result = self.turn(question, source="f9", confirmed=True)
         self.assertIn("3.15.2", result.spoken)
         self.search.assert_called_once()
+
+    def test_voice_engine_requires_f8_before_direct_web_dispatch(self):
+        from satou.voice.engine import VoiceEngine
+
+        question = "cari di internet versi python terbaru"
+        engine = object.__new__(VoiceEngine)
+        self.settings.profile = False
+        self.settings.voice_confirmation = True
+        self.settings.stt_phrase_correction = False
+        engine.settings = self.settings
+        engine.events = Queue()
+        engine._visual_feed = Mock()
+        engine._transcribe = Mock(return_value=question)
+        engine._capri_web_chat = self.chat
+        engine._await_confirmation_audio_idle = Mock(return_value=True)
+        engine._speak_gui_answer = Mock()
+
+        original_reply = self.chat.reply
+        with patch.object(
+            self.chat, "reply",
+            side_effect=lambda *args, **kwargs: original_reply(
+                *args, **kwargs, search=self.search),
+        ):
+            engine._process_turn(b"synthetic-mic", self.cancel)
+            self.search.assert_not_called()
+            self.assertEqual(
+                engine.events.get_nowait(),
+                ("confirm_required", question))
+            self.assertEqual(engine.events.get_nowait(), ("done", self.cancel))
+
+            engine._process_turn(None, self.cancel, confirmed_text=question)
+
+        self.search.assert_called_once()
+        engine._speak_gui_answer.assert_called_once()
+        self.assertNotIn(
+            "https://", engine._speak_gui_answer.call_args.args[1])
 
     def test_unconfirmed_voice_never_consumes_prior_offer(self):
         self.turn("Versi Python terbaru sekarang apa?")
