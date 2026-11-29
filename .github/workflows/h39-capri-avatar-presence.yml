@@ -1,0 +1,58 @@
+name: H39 Capri Avatar Scene Dialogue QA
+
+on:
+  push:
+    branches:
+      - "feature/h39-ne1f2*"
+    paths:
+      - "satou/core/capri_avatar_presence_h39ne1f2.py"
+      - "satou/desktop_bridge/voice_feed.py"
+      - "satou/voice/engine.py"
+      - "satou/cli.py"
+      - "apps/satou-desktop/AvatarForm.cs"
+      - "tests/test_h39ne1f2*.py"
+      - ".github/workflows/h39-capri-avatar-presence.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: avatar-presence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Local avatar IPC and dialogue (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    env:
+      GROQ_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: Scene and local voice privacy tests
+        run: python -m unittest discover -s tests -p "test_h39ne1f2*.py" -v
+      - name: Existing Capri natural social regressions
+        run: python -m unittest discover -s tests -p "test_h39ne1f1*.py" -q
+      - name: Existing desktop voice packet regressions
+        run: python -m unittest discover -s tests -p "test_h39ne1c*.py" -q
+      - name: Existing consented cloud chat regressions
+        run: python -m unittest discover -s tests -p "test_h39b327f*.py" -q
+  desktop:
+    name: Native .NET 10 desktop build (windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build apps/satou-desktop/Satou.Desktop.csproj --nologo
