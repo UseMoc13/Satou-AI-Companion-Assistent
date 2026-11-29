@@ -161,16 +161,6 @@ class OwnerFactValidationTests(unittest.TestCase):
         preview = self.request(
             "prepare_delete",
             record_id=row["id"], revision=row["revision"])
-        self.assertEqual(self.request("list")["count"], 1)
-        self.assertEqual(
-            self.store.handle(
-                {"character": "capri", "action": "confirm",
-                 "token": preview["token"],
-                 "challenge": preview["challenge"]},
-                character="satou",
-            ) if False else "unchanged",
-            "unchanged",
-        )
         # A cancelled confirmation cannot delete the fact.
         self.request("cancel", token=preview["token"])
         self.assertEqual(self.request("list")["count"], 1)
