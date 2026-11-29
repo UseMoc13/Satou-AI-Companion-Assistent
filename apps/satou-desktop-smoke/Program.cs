@@ -233,28 +233,28 @@ Verify(hoverAtRightEdge.X + hoverSize.Width <= hoverArea.Right &&
 
 // C4.2: avoid obscuring tall visible Capri pose when neither ABOVE nor
 // BELOW can fit. Both Chat/All/Mic and Quick Input use this pure geometry.
-var verticalCrampedAvatar = new Rectangle(900, 75, 100, 940);
+var verticalCrampedAvatar = new Rectangle(900, 30, 100, 990);
 var sideHover = CapriChatPlacement.Hover(
     verticalCrampedAvatar, hoverSize, hoverArea);
 Verify(sideHover.X + hoverSize.Width + 12 == verticalCrampedAvatar.Left &&
-       sideHover.Y == 526 &&
+       sideHover.Y == 506 &&
        !new Rectangle(sideHover, hoverSize).IntersectsWith(verticalCrampedAvatar),
        "hover bar moves beside tall Capri without covering the visible body");
 var sideComposer = CapriChatPlacement.Composer(
     verticalCrampedAvatar, new Size(290, 46), hoverArea);
 Verify(sideComposer.X + 290 + 12 == verticalCrampedAvatar.Left &&
-       sideComposer.Y == 522 &&
+       sideComposer.Y == 502 &&
        !new Rectangle(sideComposer, new Size(290, 46)).IntersectsWith(
            verticalCrampedAvatar),
        "Quick Input also uses side fallback without moving Capri");
-var leftEdgeTall = new Rectangle(8, 75, 100, 940);
+var leftEdgeTall = new Rectangle(8, 30, 100, 990);
 var rightSideHover = CapriChatPlacement.Hover(
     leftEdgeTall, hoverSize, hoverArea);
 Verify(rightSideHover.X == leftEdgeTall.Right + 12 &&
        !new Rectangle(rightSideHover, hoverSize).IntersectsWith(leftEdgeTall),
        "left screen edge switches hover to Capri's right side");
 var multiWorkArea = new Rectangle(-1920, 0, 1920, 1040);
-var negativeXAvatar = new Rectangle(-1900, 75, 100, 940);
+var negativeXAvatar = new Rectangle(-1900, 30, 100, 990);
 var multiHover = CapriChatPlacement.Hover(
     negativeXAvatar, hoverSize, multiWorkArea);
 Verify(multiHover.X == negativeXAvatar.Right + 12 &&
@@ -262,7 +262,7 @@ Verify(multiHover.X == negativeXAvatar.Right + 12 &&
        "side fallback respects a negative-origin second monitor");
 var constrainedArea = new Rectangle(0, 0, 260, 1040);
 var cannotFitEitherSide = CapriChatPlacement.Hover(
-    new Rectangle(80, 75, 100, 940), hoverSize, constrainedArea);
+    new Rectangle(80, 30, 100, 990), hoverSize, constrainedArea);
 Verify(constrainedArea.Contains(new Rectangle(cannotFitEitherSide, hoverSize)),
        "no impossible side placement escapes a physically constrained monitor");
 // The same 12px clearance must be measured from visible body pixels,
