@@ -50,7 +50,7 @@ internal static class SafeEnvSettings
             ["SATOU_SUPERTONIC_SPEED"] = "1.05",
             // Capri-only voice tempo, no cloud or expression asset permissions.
             ["SATOU_CAPRI_EMOTIONAL_VOICE_MODE"] = "subtle",
-            ["SATOU_CAPRI_LOCAL_TTS_SMOOTH"] = "true",
+            ["SATOU_CAPRI_LOCAL_TTS_SMOOTH"] = "false",
             ["SATOU_SUPERTONIC_STEPS"] = "8",
             ["SATOU_SUPERTONIC_VOICE"] = "F1",
             ["SATOU_SUPERTONIC_LANGUAGE"] = "auto",
