@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 from satou.voice.supertonic_audio import persistent_wav_player
 from satou.voice.supertonic_live import speak_supertonic_stream
+from satou.voice.tts import _play_file
 
 
 class FakeMusic:
@@ -137,6 +138,50 @@ class SupertonicPlaybackStartTests(unittest.TestCase):
         wait.assert_called_once_with(0.01)
         self.assertIn("stop", mixer.music.events)
         self.assertIn("unload", mixer.music.events)
+
+    def test_default_player_announces_only_after_successful_play(self):
+        mixer, context = self.stub()
+        callbacks = []
+        with context, patch("satou.voice.tts.time.sleep") as waiting:
+            _play_file(Path("synthetic.wav"), threading.Event(),
+                       lambda: callbacks.append(tuple(mixer.music.events)))
+        self.assertEqual(callbacks, [("load", "play")])
+        waiting.assert_called_with(0.01)
+        self.assertIn("unload", mixer.music.events)
+        self.assertEqual(mixer.events, ["init", "quit"])
+
+    def test_default_player_failure_never_claims_speaking(self):
+        mixer, context = self.stub()
+        mixer.music.fail_play = True
+        callback = []
+        with context:
+            with self.assertRaisesRegex(RuntimeError, "synthetic device failure"):
+                _play_file(Path("synthetic.wav"), threading.Event(),
+                           lambda: callback.append(True))
+        self.assertEqual(callback, [])
+        self.assertIn("unload", mixer.music.events)
+        self.assertEqual(mixer.events, ["init", "quit"])
+
+    def test_default_player_cancel_after_load_never_plays(self):
+        mixer, context = self.stub()
+        cancel = threading.Event()
+        mixer.music.after_load = cancel.set
+        with context:
+            self.assertEqual(_play_file(Path("synthetic.wav"), cancel), 0.0)
+        self.assertEqual(mixer.music.events[0], "load")
+        self.assertNotIn("play", mixer.music.events)
+        self.assertIn("unload", mixer.music.events)
+
+    def test_default_player_interrupt_poll_is_ten_ms(self):
+        mixer, context = self.stub()
+        cancel = threading.Event()
+        with context, patch("satou.voice.tts.time.sleep") as sleeping:
+            def cancel_after_first_poll(seconds):
+                cancel.set()
+            sleeping.side_effect = cancel_after_first_poll
+            _play_file(Path("synthetic.wav"), cancel)
+        sleeping.assert_called_once_with(0.01)
+        self.assertIn("stop", mixer.music.events)
 
     def test_first_playback_timestamp_is_distinct_from_queued_audio(self):
         seen = []
