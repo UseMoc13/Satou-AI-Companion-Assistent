@@ -63,3 +63,18 @@ The script runs **16 new read-only audit tests** with *temporary synthetic SQLit
 - **C5:** voice latency and interruptibility improvements. Web Search stays maintenance-only.
 
 **Release gate:** owner C3.3 QA + Settings UI acceptance required before merge or milestone closure.
+
+
+## Windows QA feedback and WinError 32 correction — 2026-11-29
+
+The owner ran `scripts/h39_c3c_memory_audit_qa.ps1` on Windows 11 and shared `Pasted text(20261129-124352).txt`. **The first run did not pass:** 16 new tests ran, reporting 11 errors and one skipped symlink test; the script stopped before running 106 previous regression tests. Several tests passed their functional assertions but errored while `tempfile.TemporaryDirectory` tried to remove open temporary `satou.db` / `capri_manual_context.db` files: **`PermissionError: [WinError 32]`**. The root cause was the **test-fixture's** `with sqlite3.connect(path) as db:` pattern, which commits or rolls back transactions but does **not** call `db.close()`. It was not evidence of a real user's database having been changed.
+
+One separate functional failure occurred in `test_missing_individual_table_reported_not_created`: its synthetic `companion_facts` table omitted the `id` column, while the audit's bounded SQL queries sort by `id`. The audit correctly returned a generic unavailability error rather than silently inventing a result, but the test's expectation was incorrect for that malformed fixture.
+
+**Committed corrections in the same C3.3 branch:**
+
+- Replace all 10 short-lived test fixture connections with `with closing(sqlite3.connect(...)) as db, db:`. The inner SQLite transaction context commits/rolls back; the outer `contextlib.closing` closes the connection **before** temporary-directory cleanup on Windows.
+- Give the partial-table test's `companion_facts` fixture a valid `id INTEGER PRIMARY KEY`; other missing tables remain genuinely absent.
+- Explicitly require `id` in the audit's internal schema preflight for all four queried tables, and test that a table without its required ID fails closed. Avoid exposing SQLite error strings, raw facts or file paths in UI responses.
+
+**Current gate:** these are source fixes, not verified owner results. Rerun the **same** PowerShell QA command after `git pull --ff-only`. **Target remains 122/122 PASS**, including earlier 106 tests; symlink test may be skipped on Windows without symlink privilege. Do not mark C3.3 accepted or proceed to live Settings audit before the owner returns green QA.
