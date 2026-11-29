@@ -5764,6 +5764,64 @@ public sealed class AvatarForm : Form
                         }));
                     continue;
                 }
+                if (packetType == "voice.tool.choice")
+                {
+                    // H36-C5 only fixed, local owner-generated enums.
+                    // No model text, UI snapshot, secret, action argument
+                    // or approval token may be carried in this packet.
+                    if (!root.TryGetProperty("request_id", out var voiceToolId) ||
+                        voiceToolId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("stage", out var choiceStage) ||
+                        choiceStage.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("tool_id", out var choiceTool) ||
+                        choiceTool.ValueKind != JsonValueKind.String)
+                        continue;
+                    string voiceId = voiceToolId.GetString() ?? "";
+                    string stage = choiceStage.GetString() ?? "";
+                    string target = choiceTool.GetString() ?? "";
+                    if (!CapriVoiceToolChoice.ValidPacket(voiceId, stage, target))
+                        continue;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => {
+                            if (closing || IsDisposed ||
+                                packId != "capri-desktop" ||
+                                characterName != "Capri" ||
+                                !assistantEnabled || !voiceReady)
+                                return;
+                            if (stage == "choose")
+                            {
+                                ShowSurfaceHint(
+                                    "Capri tool aktif (30 detik). F9 sebutkan tool, " +
+                                    "F8 konfirmasi. Contoh: status komputer, " +
+                                    "status agent desktop, ringkasan Notepad, " +
+                                    "atau fokus Notepad.");
+                                return;
+                            }
+                            if (stage == "selected")
+                            {
+                                if (voicePhase != "idle" ||
+                                    pendingCharacterSwitch != null ||
+                                    pendingStudioRequest != null ||
+                                    chatPanel is null || chatPanel.IsDisposed)
+                                    return;
+                                chatPanel.ShowChatNear(this, owner: dock);
+                                bool accepted =
+                                    chatPanel.TrySelectConfirmedVoiceTool(target);
+                                ShowSurfaceHint(accepted
+                                    ? "Tool dipilih. Periksa pratinjau dan beri izin di Chat/Settings."
+                                    : "Tool tidak tersedia atau Chat memiliki draft. " +
+                                      "Pilih lewat / secara manual.");
+                                return;
+                            }
+                            ShowSurfaceHint(stage switch {
+                                "expired" => "Waktu Capri tool habis. Ucapkan 'Capri tool' lagi.",
+                                "unknown" => "Nama tool belum dikenali. Ucapkan 'Capri tool' lagi.",
+                                "blocked" => "Tool tidak diizinkan pada sesi ini.",
+                                _ => "Pemilihan Capri tool dibatalkan."
+                            });
+                        }));
+                    continue;
+                }
                 if (packetType == "voice.guided.options")
                 {
                     // Fixed one-way options from Python owner only. No raw

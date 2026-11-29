@@ -10,6 +10,7 @@ on:
       - "feature/h36-c3a-*"
       - "feature/h36-c3b-*"
       - "feature/h36-c4-*"
+      - "feature/h36-c5-*"
   pull_request:
     paths:
       - "satou/tools/agent_desktop_readonly_h36.py"
@@ -30,6 +31,9 @@ on:
       - "apps/satou-desktop/**"
       - "apps/satou-pc-control-smoke/**"
       - "apps/satou-slash-catalog-smoke/**"
+      - "apps/satou-voice-tool-smoke/**"
+      - "satou/voice/capri_tool_voice_h36c5.py"
+      - "tests/test_h36_c5_capri_voice_tool_selection.py"
       - "apps/satou-hold-menu-smoke/**"
       - "tests/test_h36_agent_desktop_capri_tools.py"
       - ".github/workflows/h36-agent-desktop.yml"
@@ -58,7 +62,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
       - name: Compile touched modules
-        run: python -m compileall -q satou/tools/agent_desktop_readonly_h36.py satou/tools/registry.py satou/voice/engine.py satou/memory/store.py satou/settings.py satou/control/agent_desktop_window_focus_h36c.py satou/desktop_bridge/pc_session_h36c2.py satou/control/pc_action_gateway_h36c3a.py satou/desktop_bridge/pc_action_wire_h36c3b.py satou/desktop_bridge/voice_feed.py satou/cli.py
+        run: python -m compileall -q satou/tools/agent_desktop_readonly_h36.py satou/tools/registry.py satou/voice/engine.py satou/memory/store.py satou/settings.py satou/control/agent_desktop_window_focus_h36c.py satou/desktop_bridge/pc_session_h36c2.py satou/control/pc_action_gateway_h36c3a.py satou/desktop_bridge/pc_action_wire_h36c3b.py satou/desktop_bridge/voice_feed.py satou/cli.py satou/voice/capri_tool_voice_h36c5.py
       - name: Agent Desktop opt-in and consent mocks
         run: python -m unittest discover -s tests -p "test_h36_agent_desktop_capri_tools.py" -v
       - name: H36-C1 Notepad focus strict per-action approval and verification
@@ -69,6 +73,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_h36_c3a_pc_action_gateway.py" -v
       - name: H36-C3B authenticated GUI action IPC and pre-focus STOP
         run: python -m unittest discover -s tests -p "test_h36_c3b_pc_gui_consent.py" -v
+      - name: H36-C5 Capri F8-confirmed voice tool selection and no-cloud routing
+        run: python -m unittest discover -s tests -p "test_h36_c5_capri_voice_tool_selection.py" -v
       - name: C16 G2-G5 synthetic regression
         run: |
           python -m unittest discover -s tests -p "test_c16_pc_g2_agent_desktop_observer.py" -v
@@ -97,3 +103,5 @@ jobs:
         run: dotnet run --project apps/satou-pc-control-smoke/Satou.PcControl.Smoke.csproj --configuration Release
       - name: H36-C4 slash discovery catalog (headless, local only)
         run: dotnet run --project apps/satou-slash-catalog-smoke/Satou.SlashCatalog.Smoke.csproj --configuration Release
+      - name: H36-C5 closed voice tool selection enums (headless, no execution)
+        run: dotnet run --project apps/satou-voice-tool-smoke/Satou.VoiceTool.Smoke.csproj --configuration Release

@@ -45,6 +45,10 @@ class Settings:
     voice_review_all: bool = _flag("SATOU_VOICE_REVIEW_ALL", False)
     voice_tool_preview: bool = _flag("SATOU_VOICE_TOOL_PREVIEW", False)
     voice_tool_execute: bool = _flag("SATOU_VOICE_TOOL_EXECUTE", False)
+    # H36-C5: only explicit "Capri tool" after F8; OFF by default.
+    # Selection is not permission; a separate local GUI approval remains required.
+    capri_voice_tool_selection_enabled: bool = _flag(
+        "SATOU_CAPRI_VOICE_TOOL_SELECTION", False)
     stt_vocabulary_enabled: bool = _flag("SATOU_STT_VOCAB_ENABLED", True)
     stt_contextual_correction: bool = _flag("SATOU_STT_CONTEXTUAL_CORRECTION", True)
     stt_vocabulary_learning: bool = _flag("SATOU_STT_VOCAB_LEARNING", False)
