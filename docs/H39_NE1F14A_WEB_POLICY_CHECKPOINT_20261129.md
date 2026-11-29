@@ -3,7 +3,14 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Parent checkpoint: H39-NE1F13, **owner accepted**
 Feature branch: `feature/h39-ne1f14a-capri-web-policy`
-Status: **IMPLEMENTED, A-only** — provider retrieval, real UI offer and memory/knowledge writes remain explicitly unconnected. Owner Windows Settings acceptance pending; CI evidence appended after verification.
+Status: **IMPLEMENTED, CI 3/3 PASS (2026-11-29), owner Windows Settings acceptance pending.** A-only: provider retrieval, real Web UI offer and memory/knowledge writes remain explicitly unconnected.
+
+## Verified GitHub Actions
+
+- [H39 Capri Web Policy & Memory Boundary QA](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46246162526) — **PASS**. Jobs: Ubuntu Python 3.12, Windows Python 3.12, Windows .NET 10 + native RichEdit smoke.
+- [H39 Capri Social Dialogue QA](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46246087737) — **PASS** after aligning one source assertion.
+- The test suite includes the new policy (offline), existing Web Search provider/consent, existing EvidenceReviewStore, Groq privacy, Guided/F9, speech and desktop build. Tests cannot demonstrate live HTTP or microphone UX: B is intentionally not connected.
+- CI-tested executable/workflow head: `b8a2a99dcdfa263b760fcb965d48148742425687`. Later commits update documentation only.
 
 ## Scope delivered
 
