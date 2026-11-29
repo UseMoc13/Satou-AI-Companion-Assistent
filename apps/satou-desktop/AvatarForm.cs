@@ -5312,7 +5312,9 @@ public sealed class AvatarForm : Form
                         continue;
                     var requestId = root.GetProperty("request_id").GetString();
                     var response = textPart.GetString() ?? "";
-                    if (requestId == null || response.Length > 12000) continue;
+                    // Python publishes at most 12k Unicode code points; UTF-16 may
+                    // use two code units per code point (e.g. emoji).
+                    if (requestId == null || response.Length > 24000) continue;
                     if (!IsDisposed && !closing && IsHandleCreated)
                         BeginInvoke((Action)(() => {
                             if (closing || IsDisposed) return;
