@@ -1054,9 +1054,12 @@ class VoiceEngine:
                 pass
         # Streaming TTS skips tts.speak/text_cleaner; normalize here too.
         # ChatPanel/Guided still own the original Markdown source.
-        from satou.voice.markdown_speech_h39ne1f13 import markdown_to_speech
+        from satou.voice.markdown_speech_h39ne1f13 import (
+            markdown_to_speech, needs_markdown_narration,
+        )
         import re
-        spoken_text = markdown_to_speech(answer)
+        spoken_text = (markdown_to_speech(answer)
+                       if needs_markdown_narration(answer) else answer)
         tokens = iter(re.findall(r"\S+\s*|\s+", spoken_text))
         stream(tokens, audio_settings, cancel,
                on_speaking=lambda: self.events.put(("speaking", None)),
