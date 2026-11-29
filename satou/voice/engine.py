@@ -57,6 +57,9 @@ class VoiceEngine:
         self._voice_ready = False
         self._last_gui_mic_request_id: str | None = None
         self._desktop_groq_turn: str | None = None
+        # One-shot per-chat fixed-enum scene; never part of cloud context.
+        self._capri_avatar_scene_pending = None
+        self._capri_avatar_last_reply_at = -1.0
         self._notify_phase(VoicePhase.IDLE)
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._chunks: list[bytes] = []
@@ -899,7 +902,7 @@ class VoiceEngine:
                on_chunk=on_chunk)
 
     def _process_gui_chat(self, request_id: str, text: str, cancel: threading.Event,
-                          feed) -> None:
+                          feed, *, avatar_scene=None) -> None:
         """Run normal local text Q&A, with shared voice/GUI turn exclusion.
 
         Typed prompts never call the voice tool planner or command dispatcher.
@@ -907,6 +910,43 @@ class VoiceEngine:
         remains local and deterministic clock/arithmetic answers still work.
         """
         try:
+            # A local first-party visual state may answer ONLY a narrowly
+            # matched question. No window identity, titles, files or raw
+            # avatar metadata go to either LLM. Preserve normal audio/GUI.
+            if (getattr(self.settings, "character_id", "") == "capri"
+                    and feed is self._visual_feed and
+                    not cancel.is_set()):
+                from satou.core.capri_avatar_presence_h39ne1f2 import (
+                    grounded_avatar_reply,
+                )
+                previous_at = getattr(
+                    self, "_capri_avatar_last_reply_at", -1.0)
+                recent = (0 <= previous_at and
+                          time.monotonic() - previous_at <= 90.0)
+                local_answer = grounded_avatar_reply(
+                    text, avatar_scene, request_id=request_id,
+                    recent_presence=recent,
+                )
+                if local_answer:
+                    self._capri_avatar_last_reply_at = time.monotonic()
+                    if cancel.is_set():
+                        feed.publish_result(request_id, "Balasan dibatalkan.", error=True)
+                        return
+                    feed.publish_chat_backend(request_id, "local-avatar")
+                    feed.publish_result(request_id, local_answer)
+                    try:
+                        if (not cancel.is_set()
+                                and self._await_confirmation_audio_idle()):
+                            if not cancel.is_set():
+                                self._speak_gui_answer(
+                                    request_id, local_answer, cancel, feed)
+                    except Exception:
+                        if not cancel.is_set():
+                            self.events.put((
+                                "warning", "TTS avatar lokal tidak tersedia."))
+                    return
+                self._capri_avatar_last_reply_at = -1.0
+
             from satou.core.groq_chat_gateway_h39 import (
                 state as groq_state, process_typed_turn, process_local_only_turn,
             )
@@ -1907,6 +1947,31 @@ class VoiceEngine:
             memory_review = getattr(self, "_capri_manual_memory_ui", None)
             if memory_review is not None:
                 memory_review.clear()
+        if action == "gui_avatar_scene":
+            # Same managed GUI pipe as chat.submit, one request ID only.
+            # Strict recheck prevents model text or unrelated event handlers
+            # from setting state or authorizing desktop access.
+            if (type(payload) is tuple and len(payload) == 4):
+                ident, pose, surface, feed = payload
+                if (feed is self._visual_feed and
+                        getattr(self.settings, "character_id", "") == "capri"):
+                    import json
+                    from satou.core.capri_avatar_presence_h39ne1f2 import (
+                        validate_avatar_scene_packet,
+                    )
+                    raw = json.dumps({
+                        "version": 1, "type": "avatar.scene",
+                        "request_id": ident,
+                        "payload": {
+                            "character": "capri", "pose": pose,
+                            "surface": surface,
+                        },
+                    }, separators=(",", ":"))
+                    if validate_avatar_scene_packet(raw) == (
+                            ident, pose, surface):
+                        self._capri_avatar_scene_pending = (
+                            ident, pose, surface, time.monotonic(), feed)
+            return True
         if action == "gui_groq_control":
             self._handle_gui_groq_control(payload)
             return True
@@ -2285,6 +2350,15 @@ class VoiceEngine:
             if not isinstance(payload, tuple) or len(payload) != (4 if research else 3):
                 return True
             request_id, text, *extra, feed = payload
+            avatar_scene = None
+            pending = getattr(self, "_capri_avatar_scene_pending", None)
+            self._capri_avatar_scene_pending = None  # consumed, not cached
+            if (not research and type(pending) is tuple and len(pending) == 5
+                    and pending[0] == request_id
+                    and pending[4] is feed and feed is self._visual_feed
+                    and getattr(self.settings, "character_id", "") == "capri"
+                    and time.monotonic() - pending[3] <= 5.0):
+                avatar_scene = (pending[1], pending[2])
             if research and (feed is None or feed is not self._visual_feed):
                 return True
             from satou.desktop_bridge.voice_feed import validate_gui_chat, validate_gui_research
@@ -2329,6 +2403,7 @@ class VoiceEngine:
             self._worker = threading.Thread(
                 target=self._process_gui_research if research else self._process_gui_chat,
                 args=(request_id, text, self._cancel, feed),
+                kwargs={} if research else {"avatar_scene": avatar_scene},
                 daemon=True, name="satou-avatar-typed-chat",
             )
             self._worker.start()
