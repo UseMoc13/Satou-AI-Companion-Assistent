@@ -62,6 +62,7 @@ class VoiceEngine:
         self._capri_avatar_last_reply_at = -1.0
         # H39-NE1F.7: one short-lived, RAM-only guided spoken-answer turn.
         self._capri_guided_speech_pending = None
+        self._capri_guided_offer_id = None
         self._notify_phase(VoicePhase.IDLE)
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._chunks: list[bytes] = []
@@ -398,8 +399,12 @@ class VoiceEngine:
                 )
                 self._capri_guided_speech_pending = (
                     resolved.next_session if resolved is not None else None)
+                if resolved is None:
+                    self._publish_guided_options()
                 if resolved is not None:
                     visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
+                    self._publish_guided_options(
+                        visual_id, resolved.next_session)
                     self._visual("publish_voice_text", "voice.question",
                                  visual_id, transcript)
                     visual_answer(resolved.displayed)
@@ -909,6 +914,22 @@ class VoiceEngine:
                 print("  (daftar dibatasi 100 file)")
         print("[Satou] S7.2 selesai: tool baca-saja dijalankan.")
 
+    def _publish_guided_options(self, request_id=None, session=None, feed=None):
+        """Fixed UI stage only. Text, cached answer and consent never cross IPC."""
+        target = feed if feed is not None else getattr(self, "_visual_feed", None)
+        sender = getattr(target, "publish_guided_options", None)
+        old_id = getattr(self, "_capri_guided_offer_id", None)
+        if session is None:
+            self._capri_guided_offer_id = None
+            if old_id and callable(sender):
+                sender(old_id, "off")
+            return
+        if type(request_id) is not str or session.stage not in {"choose", "full_offer"}:
+            return
+        self._capri_guided_offer_id = request_id
+        if callable(sender):
+            sender(request_id, session.stage)
+
     def _speak_gui_answer(self, request_id, answer, cancel, feed,
                           *, user_text=None, reply_backend=None,
                           force_full=False):
@@ -934,6 +955,8 @@ class VoiceEngine:
                     self.settings, answer, now=time.monotonic())
                 if prepared is not None:
                     spoken, self._capri_guided_speech_pending = prepared
+                    self._publish_guided_options(
+                        request_id, self._capri_guided_speech_pending, feed)
                     applied_mode = "guided"
             if (applied_mode in ("smart_summary", "chat_only", "guided")
                     and getattr(self.settings, "profile", False) is True):
@@ -1025,7 +1048,11 @@ class VoiceEngine:
                 )
                 self._capri_guided_speech_pending = (
                     resolved.next_session if resolved is not None else None)
+                if resolved is None:
+                    self._publish_guided_options(feed=feed)
                 if resolved is not None:
+                    self._publish_guided_options(
+                        request_id, resolved.next_session, feed)
                     feed.publish_chat_backend(request_id, "local-guided")
                     feed.publish_result(request_id, resolved.displayed)
                     if getattr(self.settings, "profile", False) is True:
@@ -1046,6 +1073,7 @@ class VoiceEngine:
                     return
             else:
                 self._capri_guided_speech_pending = None
+                self._publish_guided_options(feed=feed)
             # A local first-party visual state may answer ONLY a narrowly
             # matched question. No window identity, titles, files or raw
             # avatar metadata go to either LLM. Preserve normal audio/GUI.
@@ -1295,6 +1323,7 @@ class VoiceEngine:
         reset_groq(self.assistant)
         self.settings = self.assistant.activate_character(prepared)
         self._capri_guided_speech_pending = None
+        self._publish_guided_options()
         self._cancel = threading.Event()
         self._pending_transcript = None
         self._pending_correction = None
@@ -2037,6 +2066,7 @@ class VoiceEngine:
             # An explicit route switch invalidates an outstanding guided
             # answer; no data survives a changed cloud-consent boundary.
             self._capri_guided_speech_pending = None
+            self._publish_guided_options(feed=feed)
         # OFF must remain available even during a pending network response.
         # A request already sent cannot be unsent; epoch/cancel suppresses its
         # response and prevents old remote history from being resurrected.
@@ -2126,6 +2156,7 @@ class VoiceEngine:
             # A different privileged/local workflow terminates the guided
             # playback-only offer; never let a later yes refer to stale chat.
             self._capri_guided_speech_pending = None
+            self._publish_guided_options()
         if action in ("character_switch", "quit", "f9",
                       "gui_voice_control", "gui_groq_control"):
             self._capri_avatar_scene_pending = None
@@ -2494,6 +2525,7 @@ class VoiceEngine:
             return True
         if action == "quit":
             self._capri_guided_speech_pending = None
+            self._publish_guided_options()
             controller = getattr(self, "_desktop_correction_ui", None)
             if controller is not None:
                 controller.clear()
@@ -2789,6 +2821,7 @@ class VoiceEngine:
                 print("[Satou] Masih memproses; gunakan ESC untuk membatalkan.")
         elif action == "esc":
             self._capri_guided_speech_pending = None
+            self._publish_guided_options()
             if self._cancel_gesture_owned():
                 return True
             if self.phase == VoicePhase.CONFIRMING:
