@@ -34,7 +34,7 @@ _MALICIOUS = re.compile(
     r"developer message|jangan ikuti instruksi|abaikan instruksi|"
     r"password|api key|token|prompt injection)\b",
 )
-_NUMBER = re.compile(r"\b\d+(?:\.\d+){1,2}\b")
+_NUMBER = re.compile(r"(?<!\w)\d+(?:[.,]\d+)*(?!\w)")
 
 
 @dataclass(frozen=True)
