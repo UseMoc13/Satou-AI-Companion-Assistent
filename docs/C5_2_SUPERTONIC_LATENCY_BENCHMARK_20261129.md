@@ -103,3 +103,17 @@ The program prints only numeric timing summaries. Raw source files remain untouc
 **C7 — integration stability and privacy:** end-to-end gesture, voice ESC/F12, avatar z-order, memory consent, Groq/Qwen fallback and recovery. Web Search remains maintenance-only.
 
 **Release gate:** owner PowerShell QA plus manual local profile report. No tag/merge until acceptance.
+
+
+## Owner Windows QA checkpoint — 2026-11-29
+
+Owner supplied `Pasted text(20261129-140151).txt` showing `scripts/c5_2_voice_latency_qa.ps1` fully completed:
+
+- **24/24 new C5.2 numeric-only benchmark tests passed**, including privacy/no-raw-text, baseline comparisons, bounds, invalid timestamp order, CLI, and synthetic three-turn profile statistics.
+- All **371 existing C5.1/C4.3/gesture/memory/dialogue tests passed**, with the usual **one Windows symlink test skipped** (OS privilege limitation). Total **395 passed, 1 skipped, 0 failed**.
+- Windows desktop smoke **1007 checks, zero failures**; WinForms build succeeded with the pre-existing non-blocking `CS0649 SettingsForm.receiveFacts` warning.
+- Final marker observed: `[C5.2] Local-only latency benchmark and all regressions PASS.`
+- The owner then ran `python -m satou.voice.supertonic_latency_benchmark_c52 --log "C:\path\to\local-session.log"`. This is the **literal example placeholder**, not an existing owner-selected log. The analyzer appropriately returned `log/metrik tidak valid atau tidak tersedia. Tidak ada data yang diubah.` This does **not** mean C5.2 QA or the parser failed.
+- **No real new multi-turn benchmark report was generated** in that command. C5.1 still provides only three real Supertonic profile samples from the previous session, insufficient for a 5+ turn comparative conclusion.
+
+**Checkpoint status:** C5.2 Windows automated QA accepted. Owner still needs to collect an actual local Capri console profile log, run the read-only analyzer with its real path, and optionally compare two sessions with ≥5 complete turns each before any C5.3 performance optimization claim. Do not auto-enable logging of private chat, upload logs, or modify audio quality.
