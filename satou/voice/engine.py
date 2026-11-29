@@ -1074,6 +1074,27 @@ class VoiceEngine:
         remains local and deterministic clock/arithmetic answers still work.
         """
         try:
+            if (getattr(self.settings, "character_id", "") == "capri"
+                    and feed is not None and feed is self._visual_feed
+                    and not request_id.startswith(("chat-ws-", "chat-voice-"))
+                    and not cancel.is_set()):
+                from satou.tools.capri_web_chat_h39ne1f14b import CapriWebChat
+
+                if not hasattr(self, "_capri_web_chat"):
+                    self._capri_web_chat = CapriWebChat()
+                web_reply = self._capri_web_chat.reply(
+                    self.settings, request_id, text, cancel)
+                if web_reply is not None:
+                    self._desktop_groq_turn = None
+                    self._capri_guided_speech_pending = None
+                    self._publish_guided_options(feed=feed)
+                    print("[H39-NE1F14B] Capri web turn handled")
+                    feed.publish_result(
+                        request_id,
+                        "Pencarian dibatalkan." if cancel.is_set() else web_reply,
+                        error=cancel.is_set(),
+                    )
+                    return
             # Human follow-up to an outstanding guided spoken-answer offer.
             # It is resolved locally BEFORE avatar, Groq or Ollama routing.
             # Unrecognized text clears the offer and proceeds as new chat.
@@ -2206,6 +2227,12 @@ class VoiceEngine:
             stop_groq(self.assistant)
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        web_chat = getattr(self, "_capri_web_chat", None)
+        if web_chat is not None and action in {
+            "esc", "f9", "character_switch", "quit", "gui_research",
+            "gui_voice_control", "gui_voice_confirmation", "workspace_voice",
+        }:
+            web_chat.pending = None
         # A manual memory-correction challenge is valid only while the
         # original idle review remains uninterrupted. Voice, chat, tools
         # and active desktop operations revoke it immediately.

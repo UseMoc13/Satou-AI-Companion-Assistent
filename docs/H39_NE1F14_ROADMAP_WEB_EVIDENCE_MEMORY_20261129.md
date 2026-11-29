@@ -2,7 +2,7 @@
 
 Date: 2026-11-29 (Asia/Jakarta)
 Parent checkpoint: [H39-NE1F13 owner-accepted milestone](H39_NE1F13_OWNER_CHECKPOINT_20261129.md)
-Active implementation: H39-NE1F14-A on `feature/h39-ne1f14a-capri-web-policy`
+Active implementation: H39-NE1F14-B on `feature/h39-ne1f14b-capri-web-retrieval`. See the [typed Chat checkpoint](H39_NE1F14B_CAPRI_WEB_RETRIEVAL.md).
 Architecture policy: **one local evidence ecosystem; no new personal-memory database**
 
 ## Audited existing components (do not duplicate)
@@ -18,7 +18,7 @@ Architecture policy: **one local evidence ecosystem; no new personal-memory data
 
 ## Milestone sequence
 
-### A — Web Search Policy & Settings (active)
+### A — Web Search Policy & Settings (implemented, owner acceptance partial)
 
 - Independent Capri-only preference `SATOU_CAPRI_WEB_SEARCH_MODE` with `ask_first | automatic | manual | off`, **default ask_first**.
 - Independent `SATOU_CAPRI_WEB_CHOICE_BUTTONS=true`; future buttons belong to web confirmation only, not Guided or suggestion choices.
@@ -26,7 +26,7 @@ Architecture policy: **one local evidence ecosystem; no new personal-memory data
 - Mode OFF denies; Manual requires explicit user instruction; Ask First requires explicit approval; Automatic only applies to reviewed public-only query strings once the B capability exists. In mode A **NO LIVE WEB RETRIEVAL, NO PROMPT, NO HTTP, NO DATA PERSISTENCE**. The selected setting is only a preference, never a permission receipt or provider key.
 - Existing Satou web settings are unchanged, preventing backward-compatibility and permission bypass.
 
-### B — Controlled Retrieval & Natural Capri Interaction (planned, NOT implemented)
+### B — Controlled Retrieval & Natural Capri Interaction (typed Chat implemented)
 
 - Wire the owner VoiceEngine and desktop UI to a *trusted* explicit request/approval state, reusing existing F9 confidence confirmation and request-id turn guards. A fresh user offer must carry a sealed public query/provider, consent and TTL. Clicking/typing/speaking **Ya, cari / Tidak dulu** is accepted only in a current pending web context.
 - Only after an explicit approval in Ask First/Manual, or a conservative public-only Automatic preflight, the owner invokes the existing `web_manager`/`search_web` adapter. Must re-check the EXACT allowed public query, provider, cancellation, budget and privacy before HTTP. Automatic must never pick a paid fallback without a fresh independent approval.
@@ -63,4 +63,4 @@ Architecture policy: **one local evidence ecosystem; no new personal-memory data
 
 ## Current status
 
-Only **A** has source code in this branch. B, C, D and E remain proposed. Do not claim Web Search works inside Capri desktop until real B owner integration/CI/Windows acceptance.
+A and B typed Chat have source code on the B branch. Native web choice buttons and voice approval remain open in B. Provider calls were tested using mocks; live provider and owner Windows acceptance remain open. C, D and E remain planned.

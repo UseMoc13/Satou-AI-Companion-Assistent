@@ -614,11 +614,11 @@ internal sealed partial class SettingsForm : Form
             }));
         if (SettingsPackId == "capri-desktop")
             AddPage(BuildFields("Capri Web",
-                "Web Search · Policy (H39-NE1F14-A)",
-                "Persiapan kebijakan saja: pencarian internet otomatis/percakapan BELUM aktif hingga milestone Retrieval (B). Mode ASK_FIRST adalah preferensi, bukan izin network atau Groq. Pencarian lama Satou tetap terpisah. Restart diperlukan.",
+                "Web Search · Capri Chat (H39-NE1F14-B)",
+                "Pencarian web tersedia untuk pertanyaan publik Python dan PostgreSQL melalui Chat teks. Gunakan Tavily atau SerpApi dengan API key yang sudah diatur. Restart diperlukan.",
                 new[] {
-                    ("SATOU_CAPRI_WEB_SEARCH_MODE", "Capri · Search Mode", "ASK_FIRST (default): nanti tanya dulu dengan natural. AUTOMATIC: nanti hanya untuk kueri publik aman setelah retrieval siap. MANUAL: nanti hanya jika diminta eksplisit. OFF: tidak mencari. Saat ini semua mode hanya disimpan sebagai preferensi, tanpa akses web.", new[] {"ask_first", "automatic", "manual", "off"}),
-                    ("SATOU_CAPRI_WEB_CHOICE_BUTTONS", "Capri · Tombol Konfirmasi Web", "TRUE: rencananya tampilkan tombol Cari di Web/Tidak Dulu/Tutup saat Capri meminta izin. FALSE: pilihan via teks/F9 tetap tersedia. Tombol ini BELUM aktif pada A; terpisah dari pilihan penjelasan dan saran.", new[] {"true", "false"}),
+                    ("SATOU_CAPRI_WEB_SEARCH_MODE", "Capri · Search Mode", "ASK_FIRST: minta izin lewat teks. AUTOMATIC: pencarian otomatis untuk pertanyaan publik yang memenuhi syarat. MANUAL: permintaan eksplisit dengan konfirmasi. OFF: pencarian Capri mati.", new[] {"ask_first", "automatic", "manual", "off"}),
+                    ("SATOU_CAPRI_WEB_CHOICE_BUTTONS", "Capri · Tombol Konfirmasi Web", "Preferensi untuk dukungan tombol mendatang. Saat ini balas Ya, cari atau Tidak dulu di Chat.", new[] {"true", "false"}),
                 }));
         AddPage(BuildModes());
         AddPage(BuildFields("Runtime",

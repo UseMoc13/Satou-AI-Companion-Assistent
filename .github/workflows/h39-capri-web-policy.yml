@@ -3,7 +3,7 @@ name: H39 Capri Web Policy & Memory Boundary QA
 on:
   push:
     branches:
-      - "feature/h39-ne1f14a*"
+      - "feature/h39-ne1f14[ab]*"
     paths:
       - "satou/voice/capri_chat_speech_h39ne1f6.py"
       - "satou/voice/engine.py"
@@ -19,11 +19,12 @@ on:
       - "satou/core/capri_technical_prose_h39ne1f12.py"
       - "satou/voice/markdown_speech_h39ne1f13.py"
       - "satou/tools/capri_web_policy_h39ne1f14a.py"
+      - "satou/tools/capri_web_chat_h39ne1f14b.py"
       - "satou/tools/web_grounding.py"
       - "satou/tools/web_manager.py"
       - "satou/memory/knowledge.py"
       - "satou/memory/evidence_review.py"
-      - "tests/test_h39ne1f14a*.py"
+      - "tests/test_h39ne1f14*.py"
       - "satou/voice/text_cleaner.py"
       - "apps/satou-desktop/ChatMarkdownRenderer.cs"
       - "apps/satou-markdown-render-smoke/**"
@@ -67,8 +68,8 @@ jobs:
           python-version: "3.12"
       - name: Install requirements
         run: python -m pip install -r requirements.txt
-      - name: H39-NE1F14A policy modes, privacy veto and consent (offline)
-        run: python -m unittest discover -s tests -p "test_h39ne1f14a*.py" -v
+      - name: H39-NE1F14 policy and simulated retrieval (offline)
+        run: python -m unittest discover -s tests -p "test_h39ne1f14*.py" -v
       - name: Existing web search and provider consent regressions
         run: python -m unittest discover -s tests -p "test_web_search.py" -v
       - name: Existing local knowledge and evidence-review regressions

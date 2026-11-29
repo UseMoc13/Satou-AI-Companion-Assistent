@@ -211,7 +211,7 @@ class PolicyTests(unittest.TestCase):
         self.assertIn('"off" or "manual" or "ask_first" or "automatic"', cs)
         self.assertIn("SATOU_WEB_SEARCH_MODE=off", env)
         self.assertIn('getattr(s, "web_search_mode", "off") == "manual"', cli)
-        self.assertIn("BELUM aktif", form)
+        self.assertIn("H39-NE1F14-B", form)
         # No request interception / network execution is wired in A.
         voice = (ROOT / "satou/voice/engine.py").read_text(encoding="utf-8")
         self.assertNotIn("capri_web_policy_h39ne1f14a", voice)
