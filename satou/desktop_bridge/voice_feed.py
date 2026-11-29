@@ -960,8 +960,13 @@ class VisualVoiceFeed:
             "payload": {"token": token, "text": f"{tool}\n{json.dumps(arguments, ensure_ascii=False)}"},
         }, ensure_ascii=False))
 
-    def publish_result(self, request_id: str, answer: str, *, error: bool = False) -> None:
-        """Only bound, display-safe text; does not send approvals or tools."""
+    def publish_result(self, request_id: str, answer: str, *, error: bool = False,
+                       guided_replay: bool = False) -> None:
+        """Bounded display text; a fixed replay flag prevents subtitle overwrite.
+
+        guided_replay is only set by the trusted owner for a user-selected
+        cached full answer. Never inferred from arbitrary model response text.
+        """
         if self._closed or self._process.poll() is not None:
             return
         if type(request_id) is not str or not _REQUEST_ID.fullmatch(request_id):
@@ -969,9 +974,12 @@ class VisualVoiceFeed:
         if type(answer) is not str:
             return
         kind = "chat.error" if error else "chat.result"
+        payload = {"text": answer[:MAX_GUI_RESULT_CHARS]}
+        if guided_replay is True and not error:
+            payload["guided_replay"] = True
         line = json.dumps({
             "version": 1, "type": kind, "request_id": request_id,
-            "payload": {"text": answer[:MAX_GUI_RESULT_CHARS]},
+            "payload": payload,
         }, ensure_ascii=False, separators=(",", ":"))
         self._enqueue(line)
 
