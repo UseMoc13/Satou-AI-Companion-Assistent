@@ -4,8 +4,8 @@ The full original answer is displayed before the initial spoken question.
 An existing answer is held in RAM for at most four minutes. A short human
 choice via typed chat or verified F9 transcript chooses a spoken rendition;
 it NEVER authorizes tools, calls a provider, reads files, or uploads content.
-No invented conclusions: prefer a labelled conclusion in the answer and
-otherwise explicitly call the extractive beginning a 'poin pembuka'.
+No invented conclusions: prefer an explicit conclusion from the answer,
+otherwise use a short extractive passage without a meta-dialogue or new LLM.
 """
 from __future__ import annotations
 
@@ -18,8 +18,6 @@ PROMPT = (
     "Jawaban lengkapnya sudah ada di chat. "
     "Mau aku bacakan kesimpulannya, penjelasan lengkap, atau cuplikannya?"
 )
-FOLLOW_UP = "Mau aku lanjutkan dengan penjelasan lengkap?"
-
 _TTL_SECONDS = 240.0
 _MAX_ANSWER_CHARS = 12000  # Match managed ChatPanel wire display cap.
 _MIN_ANSWER_CHARS = 1000  # Guided choices only for genuinely long replies
