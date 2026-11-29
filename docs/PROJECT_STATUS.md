@@ -1,3 +1,9 @@
+## H36-A.3 — Notepad scoped UIA preflight (2026-11-29, owner QA pending)
+
+**Owner evidence:** Tool Palette `agent_desktop_status` returned ready, with Capri alive; `agent_desktop_notepad_summary` returned `command_failed`. Historical C16-G2 real Windows QA confirms this exact response when no Notepad window exists, and a successful snapshot when one blank Notepad is open. H36-A.3 now safely performs `list-windows --app notepad.exe` first under the same one-shot UI permission and PC lease: **zero** → `notepad_missing`; **multiple** → `ambiguous_notepad`; **exactly one** → original read-only snapshot; no private UI data returned. Three focused tests added, no PC mutation or cloud change. **Native Windows acceptance remains pending.** [Details](H36_A3_NOTEPAD_TARGET_PREFLIGHT_20261129.md).
+
+---
+
 ## H36-B0.1 — Cascade menu WinForms crash fix (2026-11-29, owner QA pending)
 
 **Owner evidence:** local H36 Python 13/13 PASS and menu preference smoke 7/7 PASS; real GUI died. New Nov 29 23:08–23:09 `ObjectDisposedException: AvatarCascadeMenu` in WinForms ModalMenuFilter, distinct from historical Nov 27 Settings dropdown errors. Cause: Dispose synchronously in `popup.Closed` and Close synchronously inside submenu Click. Patch defers cleanup and actions through UI message queue, using native AutoClose and preserving all tools/gesture/voice permissions. **Owner interactive Windows QA remains pending; do not merge/release.** [Detailed audit](H36_B01_CASCADE_MENU_DISPOSE_FIX_20261129.md).
