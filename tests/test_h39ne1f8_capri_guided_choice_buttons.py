@@ -184,7 +184,9 @@ class GuidedButtonsTests(unittest.TestCase):
         self.assertNotIn("tools.decision", popup)
         self.assertNotIn("groq.control", popup)
         self.assertNotIn("voice.confirm.action", popup)
-        self.assertIn("capriGuidedChoices?.SetReady(value == \"idle\")", avatar)
+        self.assertIn('capriGuidedChoices?.SetReady(value == "idle" &&', avatar)
+        self.assertIn("!capriMicChoiceSuspended", avatar)
+        self.assertIn("capriGuidedChoices?.SuspendForMicReview(true)", avatar)
 
     def test_privacy_and_legacy_modes_not_modified(self):
         gateway = (ROOT / "satou/core/groq_chat_gateway_h39.py").read_text(
