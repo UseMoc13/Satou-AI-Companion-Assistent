@@ -982,6 +982,32 @@ class VoiceEngine:
                     return
                 self._capri_avatar_last_reply_at = -1.0
 
+                # The user's standalone dock statement is a social remark,
+                # not an OS/location question. A fixed LOCAL acknowledgement
+                # avoids prompt-only reliability problems; it never claims to
+                # see the avatar or know any screen/app/window content.
+                from satou.core.capri_dock_ack_h39ne1f4c import local_dock_ack
+                dock_ack = local_dock_ack(text, request_id)
+                if dock_ack:
+                    if cancel.is_set():
+                        feed.publish_result(
+                            request_id, "Balasan dibatalkan.", error=True)
+                        return
+                    feed.publish_chat_backend(request_id, "local")
+                    feed.publish_result(request_id, dock_ack)
+                    try:
+                        if (not cancel.is_set()
+                                and self._await_confirmation_audio_idle()):
+                            if not cancel.is_set():
+                                self._speak_gui_answer(
+                                    request_id, dock_ack, cancel, feed,
+                                    user_text=text)
+                    except Exception:
+                        if not cancel.is_set():
+                            self.events.put((
+                                "warning", "TTS respons dock lokal tidak tersedia."))
+                    return
+
             from satou.core.groq_chat_gateway_h39 import (
                 state as groq_state, process_typed_turn, process_local_only_turn,
             )
@@ -2432,8 +2458,15 @@ class VoiceEngine:
                 recent = previously >= 0 and time.monotonic() - previously <= 90.0
                 local_avatar_turn = bool(question_type(
                     text, recent_presence=recent))
+            # Fixed local dock acknowledgements also bypass Groq and must
+            # never be mislabeled as an active cloud request by owner events.
+            local_dock_turn = False
+            if (not research and feed is self._visual_feed
+                    and getattr(self.settings, "character_id", "") == "capri"):
+                from satou.core.capri_dock_ack_h39ne1f4c import local_dock_ack
+                local_dock_turn = local_dock_ack(text, request_id) is not None
             from satou.core.groq_chat_gateway_h39 import state as groq_state
-            cloud_active = (not research and not local_avatar_turn
+            cloud_active = (not research and not local_avatar_turn and not local_dock_turn
                             and not request_id.startswith("chat-ws-")
                             and getattr(self.settings, "character_id", "") == "capri"
                             and groq_state(self.assistant).active)
