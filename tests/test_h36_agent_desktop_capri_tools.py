@@ -152,20 +152,72 @@ class CapriDesktopReadOnlyToolsTests(unittest.TestCase):
         from satou.control.agent_desktop_observer_c16 import ObservationSummary, ObservationKind
         calls = []
         def observe(kind, *, control, lease):
-            self.assertIs(kind, ObservationKind.SNAPSHOT)
             self.assertIs(control.mode, ControlMode.PC)
             self.assertTrue(control.allows(lease))
-            calls.append(1)
-            return ObservationSummary(kind, True, 75, "read_only_ok")
+            calls.append(kind)
+            return ObservationSummary(kind, True,
+                                      1 if kind is ObservationKind.WINDOWS else 75,
+                                      "read_only_ok")
         with patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "win32"), \
              patch("satou.control.desktop_input_lock_g7.run_with_input_lock",
                    side_effect=lambda fn: fn()), \
              patch("satou.control.agent_desktop_observer_c16.observe_notepad",
                    side_effect=observe):
             response = self.reg(True).execute("agent_desktop_notepad_summary", {})
-        self.assertEqual(calls, [1])
+        self.assertEqual(calls, [ObservationKind.WINDOWS, ObservationKind.SNAPSHOT])
         self.assertEqual(response, {"ok": True, "element_count": 75,
                                     "reason": "read_only_ok"})
+
+    def test_notepad_absent_returns_clear_code_without_snapshot(self):
+        from satou.control.agent_desktop_observer_c16 import (
+            ObservationSummary, ObservationKind,
+        )
+        with patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "win32"), \
+             patch("satou.control.desktop_input_lock_g7.run_with_input_lock",
+                   side_effect=lambda fn: fn()), \
+             patch("satou.control.agent_desktop_observer_c16.observe_notepad",
+                   return_value=ObservationSummary(ObservationKind.WINDOWS,
+                                                    True, 0, "read_only_ok")) as observe:
+            response = self.reg(True).execute("agent_desktop_notepad_summary", {})
+        self.assertEqual(response, {"ok": False, "element_count": 0,
+                                    "reason": "notepad_missing"})
+        observe.assert_called_once()
+        self.assertEqual(observe.call_args.args[0], ObservationKind.WINDOWS)
+
+    def test_ambiguous_notepad_denies_without_snapshot_or_titles(self):
+        from satou.control.agent_desktop_observer_c16 import (
+            ObservationSummary, ObservationKind,
+        )
+        with patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "win32"), \
+             patch("satou.control.desktop_input_lock_g7.run_with_input_lock",
+                   side_effect=lambda fn: fn()), \
+             patch("satou.control.agent_desktop_observer_c16.observe_notepad",
+                   return_value=ObservationSummary(ObservationKind.WINDOWS,
+                                                    True, 2, "read_only_ok")) as observe:
+            response = self.reg(True).execute("agent_desktop_notepad_summary", {})
+        self.assertEqual(response, {"ok": False, "element_count": 0,
+                                    "reason": "ambiguous_notepad"})
+        observe.assert_called_once()
+
+    def test_notepad_closes_between_preflight_and_snapshot(self):
+        from satou.control.agent_desktop_observer_c16 import (
+            ObservationSummary, ObservationKind,
+        )
+        kinds = []
+        def read(kind, *, control, lease):
+            kinds.append(kind)
+            if kind is ObservationKind.WINDOWS:
+                return ObservationSummary(kind, True, 1, "read_only_ok")
+            return ObservationSummary(kind, False, 0, "command_failed")
+        with patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "win32"), \
+             patch("satou.control.desktop_input_lock_g7.run_with_input_lock",
+                   side_effect=lambda fn: fn()), \
+             patch("satou.control.agent_desktop_observer_c16.observe_notepad",
+                   side_effect=read):
+            response = self.reg(True).execute("agent_desktop_notepad_summary", {})
+        self.assertEqual(kinds, [ObservationKind.WINDOWS, ObservationKind.SNAPSHOT])
+        self.assertEqual(response, {"ok": False, "element_count": 0,
+                                    "reason": "command_failed"})
 
     def test_notepad_busy_fails_closed_before_observation(self):
         from satou.control.desktop_input_lock_g7 import InputLockDenied
@@ -187,8 +239,12 @@ class CapriDesktopReadOnlyToolsTests(unittest.TestCase):
                  patch("satou.control.desktop_input_lock_g7.run_with_input_lock",
                        side_effect=lambda fn: fn()), \
                  patch("satou.control.agent_desktop_observer_c16.observe_notepad",
-                       return_value=ObservationSummary(ObservationKind.SNAPSHOT,
-                                                        True, number, status)):
+                       side_effect=[
+                           ObservationSummary(ObservationKind.WINDOWS,
+                                              True, 1, "read_only_ok"),
+                           ObservationSummary(ObservationKind.SNAPSHOT,
+                                              True, number, status),
+                       ]):
                 out = self.reg(True).execute("agent_desktop_notepad_summary", {})
             self.assertEqual(out["element_count"], 0)
             self.assertFalse(out["ok"])

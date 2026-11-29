@@ -15,7 +15,8 @@ _PROBE_CODES = frozenset({
     "command_failed", "invalid_output",
 })
 _OBSERVE_CODES = _PROBE_CODES | frozenset({
-    "lease_revoked", "incomplete_snapshot",
+    "lease_revoked", "incomplete_snapshot", "notepad_missing",
+    "ambiguous_notepad",
 })
 
 
@@ -71,7 +72,7 @@ class _AgentDesktopNotepadSummary(BaseTool):
         if sys.platform != "win32":
             return {"ok": False, "element_count": 0, "reason": "unsupported_platform"}
         from satou.control.agent_desktop_observer_c16 import (
-            ObservationKind, observe_notepad,
+            ObservationKind, ObservationSummary, observe_notepad,
         )
         from satou.control.desktop_input_lock_g7 import (
             InputLockDenied, run_with_input_lock,
@@ -85,6 +86,25 @@ class _AgentDesktopNotepadSummary(BaseTool):
             owner.request(ControlMode.PC)
             lease = owner.acknowledge_started(ControlMode.PC)
             try:
+                # H36-A.3: distinguish an absent Notepad from a CLI error.
+                # The observer returns only a count; window titles, refs,
+                # process paths and sensitive UI data never leave it.
+                windows = observe_notepad(ObservationKind.WINDOWS,
+                                          control=owner, lease=lease)
+                if not windows.ok:
+                    return windows
+                if type(windows.count) is not int or not 0 <= windows.count <= 500:
+                    return ObservationSummary(ObservationKind.WINDOWS,
+                                              False, 0, "invalid_output")
+                if windows.count == 0:
+                    return ObservationSummary(ObservationKind.WINDOWS,
+                                              False, 0, "notepad_missing")
+                if windows.count != 1:
+                    # Never guess which of several private windows to read.
+                    return ObservationSummary(ObservationKind.WINDOWS,
+                                              False, 0, "ambiguous_notepad")
+                # The window might disappear before the second command;
+                # that failure must also remain nonfatal and bounded.
                 return observe_notepad(ObservationKind.SNAPSHOT,
                                        control=owner, lease=lease)
             finally:
@@ -99,7 +119,8 @@ class _AgentDesktopNotepadSummary(BaseTool):
             return {"ok": False, "element_count": 0, "reason": "observation_failed"}
 
         reason = observation.reason if observation.reason in _OBSERVE_CODES else "invalid_output"
-        ok = (observation.ok is True and reason == "read_only_ok"
+        ok = (observation.kind is ObservationKind.SNAPSHOT
+              and observation.ok is True and reason == "read_only_ok"
               and type(observation.count) is int and 0 <= observation.count <= 20_000)
         return {"ok": ok, "element_count": observation.count if ok else 0,
                 "reason": reason if reason != "read_only_ok" or ok else "invalid_output"}
