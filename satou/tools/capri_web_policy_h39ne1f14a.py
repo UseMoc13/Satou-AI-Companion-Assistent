@@ -48,6 +48,11 @@ _PRIVATE = re.compile(
 )
 # These words indicate the question itself contains a private or third-party
 # input. Even public names in such a question do not permit auto search.
+_PRIVATE_LOCATION_SCOPE = re.compile(
+    r"\\b(?:di\\s+rumah(?:ku|\\s+saya)?|di\\s+(?:kos|kost|kontrakan|kantor)(?:ku|\\s+saya)?|"
+    r"(?:rumah|kos|kost|kontrakan|kantor|lokasi|posisi)(?:ku|\\s+saya)|"
+    r"gps|koordinat|latitude|longitude|alamat\\s+lengkap)\\b", re.I,
+)
 _PRIVATE_EXTRA = re.compile(
     r"\b(?:di\s+(?:file|folder|layar|database)|dari\s+(?:chat|catatan|"
     r"memori|history)|yang\s+(?:kusimpan|kucatat|aku\s+pakai)|"
@@ -59,6 +64,50 @@ _EXPLICIT_WEB = re.compile(
     r"cek\s+(?:di\s+)?internet|search\s+(?:the\s+)?web|"
     r"coba\s+(?:search|browsing)|browsing)\b", re.I,
 )
+# Weather dispatch is deliberately scoped to reviewed PUBLIC city names.
+# Provider queries are constant strings; no raw private input can enter HTTP.
+_WEATHER_CITIES = (
+    (re.compile(r"\\b(?:kota\\s+)?tangerang\\s+selatan\\b", re.I),
+     "BMKG prakiraan cuaca Tangerang Selatan hari ini"),
+    (re.compile(r"\\bkabupaten\\s+tangerang\\b", re.I),
+     "BMKG prakiraan cuaca Kabupaten Tangerang hari ini"),
+    (re.compile(r"\\b(?:kota\\s+)?tangerang\\b", re.I),
+     "BMKG prakiraan cuaca Kota Tangerang hari ini"),
+    (re.compile(r"\\bjakarta\\b", re.I), "BMKG prakiraan cuaca Jakarta hari ini"),
+    (re.compile(r"\\bbandung\\b", re.I), "BMKG prakiraan cuaca Bandung hari ini"),
+    (re.compile(r"\\bbogor\\b", re.I), "BMKG prakiraan cuaca Bogor hari ini"),
+    (re.compile(r"\\bbekasi\\b", re.I), "BMKG prakiraan cuaca Bekasi hari ini"),
+    (re.compile(r"\\bdepok\\b", re.I), "BMKG prakiraan cuaca Depok hari ini"),
+    (re.compile(r"\\bsurabaya\\b", re.I), "BMKG prakiraan cuaca Surabaya hari ini"),
+    (re.compile(r"\\byogyakarta\\b", re.I),
+     "BMKG prakiraan cuaca Yogyakarta hari ini"),
+)
+_WEATHER_INTENT = re.compile(r"\\b(?:cuaca|prakiraan\\s+cuaca|weather|forecast)\\b", re.I)
+_WEATHER_TODAY = re.compile(r"\\b(?:hari\\s+ini|sekarang|saat\\s+ini|today|now)\\b", re.I)
+_WEATHER_OTHER_DAY = re.compile(
+    r"\\b(?:besok|lusa|kemarin|minggu\\s+depan|tomorrow|yesterday)\\b", re.I,
+)
+_PUBLIC_WEATHER_QUERIES = frozenset(query for _, query in _WEATHER_CITIES)
+
+def _is_public_query(query: str) -> bool:
+    return query in _PUBLIC_WEATHER_QUERIES or any(
+        query == safe_query for _, _, safe_query in _TOPICS)
+
+def _knowledge_first_intro(public_query: str) -> str:
+    """Useful timeless context; never pretend the latest value is already known."""
+    if public_query in _PUBLIC_WEATHER_QUERIES:
+        return ("Cuaca bisa berubah dalam hitungan jam. Untuk kondisi hari ini, "
+                "aku perlu informasi prakiraan yang masih berlaku. ")
+    if public_query.startswith("Python "):
+        return ("Python memiliki jalur rilis stabil dan pengembangan. "
+                "Nomor versi paling baru dapat berubah, jadi aku perlu "
+                "memeriksa sumber resmi sebelum menyebut angka pasti. ")
+    if public_query.startswith("PostgreSQL "):
+        return ("PostgreSQL memiliki versi mayor dan pembaruan minor. "
+                "Nomor rilis terbaru perlu diverifikasi supaya tidak "
+                "tertukar dengan dokumentasi lama. ")
+    return ""
+
 _REQUEST_ID = re.compile(r"^chat-[a-zA-Z0-9-]{4,72}$")
 _YES = frozenset({
     "iya", "ya", "yes", "boleh", "silakan", "ok", "oke", "lanjut",
@@ -118,6 +167,7 @@ def is_private_or_ambiguous(text: str) -> bool:
     if any(ord(c) < 32 and c not in "\t\n" for c in text):
         return True
     return bool(_PRIVATE.search(text) or _PRIVATE_EXTRA.search(text) or
+                _PRIVATE_LOCATION_SCOPE.search(text) or
                 "@" in text or "\\" in text or "/" in text or
                 re.search(r"\b(?:\d{3}[-.\s]?\d{3}[-.\s]?\d{3,}|"
                           r"(?:[a-z]:\\|/home/|c:\\users\\))", text, re.I))
@@ -131,6 +181,14 @@ def public_search_candidate(user_text: str) -> tuple[str, str]:
     """
     if is_private_or_ambiguous(user_text):
         return "", "privacy_veto"
+    if _WEATHER_INTENT.search(user_text):
+        # Do not silently answer 'tomorrow' using today's weather evidence.
+        if _WEATHER_OTHER_DAY.search(user_text):
+            return "", "unsupported_weather_day"
+        for city_pattern, safe_query in _WEATHER_CITIES:
+            if city_pattern.search(user_text):
+                return safe_query, "public_weather"
+        return "", "unsupported_weather_location"
     for _, pattern, safe_query in _TOPICS:
         if pattern.search(user_text):
             return safe_query, "public_technical"
@@ -160,7 +218,9 @@ def plan_capri_web_search(
     if provider not in PROVIDERS:
         return WebPolicyDecision(mode, "blocked", "unknown_provider")
     explicit = bool(_EXPLICIT_WEB.search(user_text))
-    relevant = explicit or bool(should_offer_web_search(user_text))
+    relevant = (explicit or bool(should_offer_web_search(user_text))
+                or bool(_WEATHER_INTENT.search(user_text)
+                        and _WEATHER_TODAY.search(user_text)))
     if not relevant:
         return WebPolicyDecision(mode, "local", "no_web_needed")
     if mode == "manual" and not explicit:
@@ -184,12 +244,13 @@ def create_web_offer(
             type(request_id) is not str or not _REQUEST_ID.fullmatch(request_id) or
             type(now) not in (int, float) or now < 0 or
             decision.provider not in PROVIDERS or
-            not any(decision.public_query == q for _, _, q in _TOPICS)):
+            not _is_public_query(decision.public_query)):
         return None
     # Phrases vary deterministically by turn, without a model making up
     # a reason or repeating the same question every time.
     digest = hashlib.sha256(request_id.encode("ascii")).digest()
-    prompt = _CHOICES[digest[0] % len(_CHOICES)]
+    prompt = (_knowledge_first_intro(decision.public_query)
+              + _CHOICES[digest[0] % len(_CHOICES)])
     return WebOffer(request_id, decision.public_query,
                     decision.provider, float(now) + OFFER_TTL_SECONDS, prompt)
 
