@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-_MODES = frozenset(("full", "smart_summary", "chat_only"))
+_MODES = frozenset(("full", "smart_summary", "chat_only", "guided"))
 _MIN_LONG_CHARS = 480
 _MAX_PREVIEW_CHARS = 320
 
@@ -74,6 +74,10 @@ def plan_capri_chat_speech(settings, answer: str) -> tuple[str, str]:
         return answer, "full"
     if mode == "chat_only":
         return "", "chat_only"
+    if mode == "guided":
+        # NE1F.7 guided sessions are owned by VoiceEngine, not this pure
+        # stateless fallback. Other callers must never invent a dialogue.
+        return answer, "full"
     if mode == "full" or len(answer) < _MIN_LONG_CHARS:
         return answer, "full"
     preview = _spoken_preview(answer)
