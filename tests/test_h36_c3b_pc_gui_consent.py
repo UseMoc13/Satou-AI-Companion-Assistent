@@ -1,0 +1,170 @@
+"""H36-C3B offline wire/interrupt tests: no Windows focus command executed."""
+from __future__ import annotations
+
+import json
+import threading
+import unittest
+from types import SimpleNamespace
+
+from satou.control.agent_desktop_window_focus_h36c import (
+    Outcome, Window, focus_notepad_once,
+)
+from satou.desktop_bridge.pc_action_wire_h36c3b import (
+    PcActionEvent, validate_pc_action_packet,
+)
+from satou.desktop_bridge.pc_session_h36c2 import PcSessionEvent, PcSessionOwner
+
+NONCE = "a" * 64
+SID = "1" * 32
+RID = "pca-" + "2" * 32
+TOKEN = "f" * 32
+
+
+def packet(kind="prepare", **updates):
+    payload = {"character": "capri", "nonce": NONCE,
+               "session_id": SID, "generation": 1}
+    payload.update({"action": "focus_notepad", "arguments": {}} if kind == "prepare"
+                   else {"token": TOKEN, "accepted": True})
+    payload.update(updates)
+    return json.dumps({"version": 1, "type": f"pc.action.{kind}",
+                       "request_id": RID, "payload": payload},
+                      separators=(",", ":"))
+
+
+class _Lock:
+    def __enter__(self): return self
+    def __exit__(self, *args): return False
+
+
+class PcActionWireTests(unittest.TestCase):
+    def parse(self, raw):
+        return validate_pc_action_packet(raw, expected_nonce=NONCE)
+
+    def test_prepare_is_typed_and_never_authorizes_mutation(self):
+        event = self.parse(packet())
+        self.assertEqual(event, PcActionEvent("prepare", RID, SID, 1))
+        self.assertFalse(event.accepted)
+        self.assertIsNone(event.token)
+
+    def test_decision_requires_specific_one_time_token_and_boolean(self):
+        event = self.parse(packet("decision", accepted=False))
+        self.assertEqual(event, PcActionEvent("decision", RID, SID, 1, TOKEN, False))
+        self.assertIs(type(event.accepted), bool)
+        for value in (1, "true", None, [], {}):
+            self.assertIsNone(self.parse(packet("decision", accepted=value)))
+
+    def test_no_other_action_app_or_arguments(self):
+        for updates in ({"action": "launch_app"}, {"action": "focus_notepad",
+                        "arguments": {"app": "explorer.exe"}},
+                        {"arguments": ["notepad.exe"]},
+                        {"title": "PRIVATE"},
+                        {"command": "powershell"},
+                        {"confirmed": True}):
+            self.assertIsNone(self.parse(packet(**updates)))
+
+    def test_wrong_nonce_and_replay_identity_rejected(self):
+        self.assertIsNone(validate_pc_action_packet(
+            packet(), expected_nonce="b" * 64))
+        self.assertIsNone(validate_pc_action_packet(
+            packet(), expected_nonce=None))
+        self.assertIsNone(self.parse(packet(nonce="b" * 64)))
+        self.assertIsNone(self.parse(packet(session_id="9" * 31)))
+        self.assertIsNone(self.parse(packet(generation=0)))
+        self.assertIsNone(self.parse(packet(generation=True)))
+        self.assertIsNone(self.parse(packet(generation=2**53)))
+
+    def test_bad_token_never_matches_approval_schema(self):
+        for token in ("", "private-window-id", "Z" * 32, 123, "f" * 33):
+            self.assertIsNone(self.parse(packet("decision", token=token)))
+
+    def test_duplicate_fields_and_extra_top_level_rejected(self):
+        self.assertIsNone(self.parse(packet().replace(
+            '"nonce":"', '"nonce":"'+ NONCE + '","nonce":"', 1)))
+        raw = json.loads(packet())
+        raw["unsafe"] = 1
+        self.assertIsNone(self.parse(json.dumps(raw)))
+
+    def test_wrong_types_and_oversize_are_rejected(self):
+        for raw in ("", "{", "[]", "{}", 12, "x" * 513, "\ud800"):
+            self.assertIsNone(self.parse(raw))
+        for kind in ("execute", "tools.prepare", "cancel"):
+            self.assertIsNone(self.parse(packet(kind)))
+
+    def test_explicit_character_and_request_namespace_required(self):
+        self.assertIsNone(self.parse(packet(character="satou")))
+        raw = json.loads(packet())
+        raw["request_id"] = "pc-" + "0" * 32
+        self.assertIsNone(self.parse(json.dumps(raw)))
+
+    def test_owner_atomic_lease_changes_on_pause_resume_stop(self):
+        owner = PcSessionOwner()
+        def evt(action, generation, sequence):
+            return PcSessionEvent(action, SID, generation,
+                                  "pc-" + f"{sequence:032x}",
+                                  action in {"start", "resume"}, sequence)
+        self.assertIsNone(owner.lease(now=10))
+        self.assertTrue(owner.accept(evt("start", 1, 1), now=10))
+        self.assertEqual(owner.lease(now=10.1), (SID, 1))
+        self.assertTrue(owner.accept(evt("pause", 2, 2), now=10.2))
+        self.assertIsNone(owner.lease(now=10.3))
+        self.assertTrue(owner.accept(evt("resume", 3, 3), now=10.4))
+        self.assertEqual(owner.lease(now=10.5), (SID, 3))
+        self.assertTrue(owner.accept(evt("stop", 4, 4), now=10.6))
+        self.assertIsNone(owner.lease(now=10.7))
+
+    def test_stopped_lease_cannot_be_rearmed_by_heartbeat(self):
+        owner = PcSessionOwner()
+        self.assertFalse(owner.fresh(now=1.0))
+        self.assertIsNone(owner.lease(now=1.1))
+        owner.revoke()
+        self.assertIsNone(owner.lease(now=2.0))
+
+    def test_authorization_can_prevent_any_preflight_after_approval(self):
+        calls = []
+        def runner(args, **kwargs):
+            calls.append(args)
+            raise AssertionError("must never execute")
+        target = Outcome(True, "ready", Window("w-123", 100, "inst"), "2.6")
+        result = focus_notepad_once(
+            target, confirmed=True, authorized=lambda: False,
+            platform="win32", locate=lambda _: "FAKE_BIN",
+            runner=runner, lock_factory=_Lock)
+        self.assertEqual(result.reason, "session_revoked")
+        self.assertEqual(calls, [])
+
+    def test_stop_between_last_read_and_focus_prevents_os_command(self):
+        calls = []
+        checks = []
+        def authorized():
+            checks.append(True)
+            return len(checks) == 1
+        def runner(args, **kwargs):
+            calls.append(args)
+            self.assertEqual(args[1], "list-windows")
+            data = [{"id": "w-123", "pid": 100, "app_name": "notepad.exe",
+                     "process_instance": "inst", "is_focused": False}]
+            return SimpleNamespace(returncode=0, stdout=json.dumps({
+                "ok": True, "version": "2.6", "command": "list-windows",
+                "data": data}))
+        target = Outcome(True, "ready", Window("w-123", 100, "inst"), "2.6")
+        result = focus_notepad_once(
+            target, confirmed=True, authorized=authorized,
+            platform="win32", locate=lambda _: "FAKE_BIN",
+            runner=runner, lock_factory=_Lock)
+        self.assertEqual(result.reason, "session_revoked")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(checks), 2)
+
+    def test_authorization_exception_fails_closed(self):
+        def broken():
+            raise RuntimeError("PRIVATE FILE")
+        target = Outcome(True, "ready", Window("w-123", 100, "inst"), "2.6")
+        self.assertEqual(focus_notepad_once(
+            target, confirmed=True, authorized=broken,
+            platform="win32", locate=lambda _: "FAKE_BIN",
+            runner=lambda *a, **kw: self.fail("must not execute"),
+            lock_factory=_Lock).reason, "session_revoked")
+
+
+if __name__ == "__main__":
+    unittest.main()
