@@ -18,6 +18,15 @@ internal static class CompanionScenePolicy
         isCapri && seated && avatarVisible && !sprite.IsEmpty &&
         !dock.IsEmpty && sprite.IntersectsWith(dock);
 
+    // C4.3 owner contract: when Always On Top is explicitly ON, the
+    // avatar stays in front of its own dock in every visible pose,
+    // including bubble-only, idle, floating, perched and laydown.
+    // This doesn't lift the dock or activate another window.
+    internal static bool AvatarAboveOwnDock(bool isCapri, bool alwaysOnTop,
+        bool avatarVisible, Rectangle sprite, Rectangle dock) =>
+        isCapri && alwaysOnTop && avatarVisible &&
+        !sprite.IsEmpty && !dock.IsEmpty && sprite.IntersectsWith(dock);
+
     // S15 C6.9: interactive Settings/Chat may stay focused while Capri is
     // visually above dock/windows. Do not reassert in front of active radial
     // menus, and preserve Satou's existing Settings/Chat precedence.
