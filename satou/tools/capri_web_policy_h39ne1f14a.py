@@ -208,7 +208,18 @@ def plan_capri_web_search(
     if provider not in PROVIDERS:
         return WebPolicyDecision(mode, "blocked", "unknown_provider")
     explicit = bool(_EXPLICIT_WEB.search(user_text))
-    relevant = (explicit or bool(should_offer_web_search(user_text))
+    # "Apa versi Python sekarang?" is a freshness question even without
+    # the literal word "terbaru"; never let the ordinary LLM invent a number.
+    current_version = bool(
+        re.search(r"\b(?:versi|version)\b", user_text, re.I)
+        and re.search(
+            r"\b(?:sekarang|saat ini|terkini|terbaru|paling baru|latest|"
+            r"current)\b", user_text, re.I,
+        )
+        and reason == "public_technical"
+    )
+    relevant = (explicit or current_version
+                or bool(should_offer_web_search(user_text))
                 or bool(_WEATHER_INTENT.search(user_text)
                         and _WEATHER_TODAY.search(user_text)))
     if not relevant:
