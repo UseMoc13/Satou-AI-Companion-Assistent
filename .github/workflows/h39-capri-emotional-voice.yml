@@ -8,6 +8,8 @@ on:
       - "satou/settings.py"
       - "satou/voice/engine.py"
       - "satou/voice/emotional_delivery_h39ne1f3.py"
+      - "apps/satou-desktop/SettingsForm.cs"
+      - "apps/satou-desktop/SafeEnvSettings.cs"
       - "tests/test_h39ne1f3*.py"
       - ".github/workflows/h39-capri-emotional-voice.yml"
   workflow_dispatch:
