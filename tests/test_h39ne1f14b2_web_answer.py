@@ -50,6 +50,19 @@ class GroundedWebSpeechTests(unittest.TestCase):
         self.assertIn("python.org", answer.displayed)
         self.assertNotIn("https://", answer.spoken)
 
+    def test_conflicting_official_latest_labels_are_not_picked_by_order(self):
+        rows = [
+            SearchResult("Python", "https://www.python.org/",
+                         "Latest: Python 3.15.2"),
+            SearchResult("Python downloads", "https://www.python.org/downloads/",
+                         "Latest: Python 3.14.10"),
+        ]
+        answer = compose_grounded_web_answer(
+            "Python latest stable release official python.org", rows)
+        self.assertEqual(answer.status, "insufficient")
+        self.assertNotIn("3.15.2", answer.spoken)
+        self.assertNotIn("3.14.10", answer.spoken)
+
     def test_postgres_without_explicit_latest_label_must_abstain(self):
         rows = [SearchResult(
             "Versioning", "https://www.postgresql.org/support/versioning/",
