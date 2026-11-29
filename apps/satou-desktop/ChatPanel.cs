@@ -1524,6 +1524,10 @@ internal sealed class ChatPanel : Form
         var turn = turns.FirstOrDefault(x => x.Id == id);
         if (turn == null || turn.Finished) return;
         turn.Partial = text;
+        // Audio timing is still reported, but a final rich Markdown table
+        // is already fully visible. Avoid expensive RichEdit table redraws
+        // for each TTS chunk and never display spoken prose in its place.
+        if (turn.PreserveFinalDuringSpeech && turn.Final) return;
         if (turn == turns[^1]) PublishCapriAnswer(turn);
         if (showAll || currentPage == turns.IndexOf(turn) ||
             (IsCapriPanel && capriHistoryView &&
@@ -1558,7 +1562,8 @@ internal sealed class ChatPanel : Form
     private void AdvanceReveal()
     {
         var turn = turns.FirstOrDefault(x => x.Id == activeTurnId);
-        if (turn == null || turn.Finished || voicePhase != "speaking")
+        if (turn == null || turn.Finished || voicePhase != "speaking" ||
+            (turn.PreserveFinalDuringSpeech && turn.Final))
         {
             revealTimer.Stop();
             return;
