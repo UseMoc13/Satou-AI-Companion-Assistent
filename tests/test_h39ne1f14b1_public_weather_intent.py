@@ -51,7 +51,7 @@ class PublicWeatherTests(unittest.TestCase):
         d = plan_capri_web_search(
             prefs(), "cek di internet, cuaca hari ini di Tangerang?",
             capability_ready=True)
-        self.assertEqual(d.action, "ask")
+        self.assertEqual(d.action, "execute_when_ready")
         self.assertEqual(d.public_query,
                          "BMKG prakiraan cuaca Kota Tangerang hari ini")
 
@@ -63,7 +63,7 @@ class PublicWeatherTests(unittest.TestCase):
             prefs("manual"), q, capability_ready=True).action, "local")
         self.assertEqual(plan_capri_web_search(
             prefs("manual"), "cek internet cuaca hari ini di Tangerang",
-            capability_ready=True).action, "ask")
+            capability_ready=True).action, "execute_when_ready")
         automatic = plan_capri_web_search(
             prefs("automatic"), q, capability_ready=True)
         self.assertEqual(automatic.action, "execute_when_ready")
