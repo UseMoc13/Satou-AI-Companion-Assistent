@@ -44,7 +44,7 @@ _DETAIL = re.compile(
 _GUIDANCE = {
     "technical": (
         "MODE TEKNIS CAPRI: Jawab langsung pada substansi dalam bahasa "
-        "Indonesia akrab tetapi profesional. Kurangi slang, emoji, pujian, "
+        "Indonesia akrab tetapi profesional. Tanpa slang berlebihan, emoji, pujian, "
         "gurauan, analogi liar dan pembukaan panjang. Jelaskan istilah "
         "secara tepat dengan satu contoh relevan jika perlu. "
         "Jika fakta atau situasi pengguna belum diketahui, jangan mengarang "
