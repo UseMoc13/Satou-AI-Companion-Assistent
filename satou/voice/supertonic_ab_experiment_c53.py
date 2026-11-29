@@ -21,7 +21,7 @@ import time
 import wave
 
 from satou.settings import ROOT, Settings
-from satou.voice.runtime_style import _VoiceSettings
+from satou.voice.runtime_style import _VoiceSettings, preset_for, voice_settings
 
 _FIXED_PUBLIC_PHRASE = "Halo, aku Capri. Senang bisa mengobrol denganmu hari ini."
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}\Z")
@@ -85,11 +85,16 @@ def run_ab(settings, run_id: str, *, candidate: int = 7, repeats: int = 3,
     if clock is None:
         clock = time.perf_counter
 
+    # Reuse the effective Capri base voice identity if a saved Voice
+    # Studio preset explicitly overrides F1..F5. Experiment WAVs remain
+    # raw ONNX audio (without effects), not a claim of full DSP parity.
+    capri = _VoiceSettings(settings, character_id="capri")
+    capri = voice_settings(capri, preset_for(capri, "supertonic"))
     baseline_settings = _VoiceSettings(
-        settings, character_id="capri", supertonic_steps=8,
+        capri, supertonic_steps=8,
         capri_supertonic_step_experiment="off")
     candidate_settings = _VoiceSettings(
-        settings, character_id="capri", supertonic_steps=8,
+        capri, supertonic_steps=8,
         capri_supertonic_step_experiment=str(candidate))
     settings_by_name = {
         "baseline": baseline_settings, "candidate": candidate_settings
