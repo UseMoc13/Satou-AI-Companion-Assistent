@@ -254,6 +254,9 @@ class Settings:
     # H39-NE1C: style is a closed enum, not a tool/cloud permission.
     dialogue_tone_satou: str = os.getenv("SATOU_DIALOGUE_TONE_SATOU", "normal")
     dialogue_tone_capri: str = os.getenv("SATOU_DIALOGUE_TONE_CAPRI", "normal")
+    # H39-NE1F.5: per-turn locally selected technical tone; no cloud consent.
+    capri_technical_style: str = os.getenv(
+        "SATOU_CAPRI_TECHNICAL_STYLE", "adaptive").strip().lower()
     # H39-B3.27: opt-in, text-terminal Groq session. Separate from legacy cloud.
     groq_chat_enabled: bool = _flag("SATOU_GROQ_CHAT_ENABLED", False)
     # H39-B3.27e: separate explicit permission to compare Groq style profiles.
