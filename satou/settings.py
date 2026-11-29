@@ -84,6 +84,10 @@ class Settings:
     # off | subtle | expressive. No emotion embeddings or audio content logging.
     capri_emotional_voice_mode: str = os.getenv(
         "SATOU_CAPRI_EMOTIONAL_VOICE_MODE", "subtle").strip().lower()
+    # NE1F.6: Capri typed chat only; full preserves existing spoken reply.
+    # full | smart_summary | chat_only. Never alters the displayed answer.
+    capri_chat_speech_mode: str = os.getenv(
+        "SATOU_CAPRI_CHAT_SPEECH_MODE", "full").strip().lower()
     supertonic_timeout: int = int(os.getenv("SATOU_SUPERTONIC_TIMEOUT", "90"))
     # S8.3-C experimental: play each language segment immediately, default OFF.
     supertonic_progressive: bool = _flag("SATOU_SUPERTONIC_PROGRESSIVE", False)
