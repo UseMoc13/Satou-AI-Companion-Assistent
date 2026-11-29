@@ -253,6 +253,9 @@ class VoiceEnginePcSessionTests(unittest.TestCase):
     def test_authoritative_owner_loop_and_disconnect(self):
         self.engine._handle("gui_pc_session", (event(), self.feed))
         self.assertEqual(self.engine._pc_session.state, "read_only")
+        self.feed.publish_pc_session_result.assert_called_once()
+        args = self.feed.publish_pc_session_result.call_args.args
+        self.assertEqual(args, (event().request_id, True, "read_only", 1, 1))
         self.engine._handle("gui_pc_disconnect", (None, self.feed))
         self.assertEqual(self.engine._pc_session.state, "off")
 
@@ -264,6 +267,68 @@ class VoiceEnginePcSessionTests(unittest.TestCase):
         self.engine._managed_gesture_session.session_id = "a" * 32
         self.engine._handle("gui_pc_session", (event(), self.feed))
         self.assertEqual(self.engine._pc_session.state, "off")
+        self.assertEqual(self.feed.publish_pc_session_result.call_args.args[1:],
+                         (False, "off", 1, 1))
+
+    def test_heartbeats_do_not_flood_owner_ack_queue(self):
+        self.engine._handle("gui_pc_session", (event(), self.feed))
+        self.feed.publish_pc_session_result.reset_mock()
+        self.engine._handle("gui_pc_session", (
+            event("heartbeat", sequence=2), self.feed))
+        self.assertEqual(self.engine._pc_session.state, "read_only")
+        self.feed.publish_pc_session_result.assert_not_called()
+
+    def test_without_optin_ignores_state_and_acks(self):
+        self.assistant.settings.capri_agent_desktop_tools_enabled = False
+        self.engine._handle("gui_pc_session", (event(), self.feed))
+        self.assertEqual(self.engine._pc_session.state, "off")
+        self.feed.publish_pc_session_result.assert_not_called()
+
+    def test_invalid_transition_produces_rejected_owner_ack(self):
+        self.engine._handle("gui_pc_session", (
+            event("resume", generation=2, sequence=1), self.feed))
+        self.assertEqual(self.engine._pc_session.state, "off")
+        self.assertEqual(self.feed.publish_pc_session_result.call_args.args[1:],
+                         (False, "off", 2, 1))
+
+
+class PcSessionAckTests(unittest.TestCase):
+    def test_ack_is_bounded_and_uses_nondiscardable_queue(self):
+        from satou.desktop_bridge.voice_feed import VisualVoiceFeed, _VisualQueue
+        feed = object.__new__(VisualVoiceFeed)
+        feed._closed = False
+        feed._process = Mock()
+        feed._process.poll.return_value = None
+        feed._messages = _VisualQueue(maxsize=16)
+        request_id = "pc-" + "f" * 32
+        self.assertTrue(feed.publish_pc_session_result(request_id, True,
+                                                        "read_only", 1, 1))
+        wire = json.loads(feed._messages.get_nowait())
+        self.assertEqual(wire["request_id"], request_id)
+        self.assertEqual(wire["type"], "pc.session.result")
+        self.assertEqual(wire["payload"],
+                         {"accepted": True, "state": "read_only",
+                          "generation": 1, "sequence": 1})
+        self.assertNotIn("nonce", wire["payload"])
+
+    def test_ack_refuses_untrusted_status_or_missing_process(self):
+        from satou.desktop_bridge.voice_feed import VisualVoiceFeed, _VisualQueue
+        feed = object.__new__(VisualVoiceFeed)
+        feed._closed = False
+        feed._process = Mock()
+        feed._process.poll.return_value = None
+        feed._messages = _VisualQueue(maxsize=16)
+        invalids = [
+            ("other", True, "off", 1, 1),
+            ("pc-" + "1"*32, 1, "off", 1, 1),
+            ("pc-" + "1"*32, True, "execute", 1, 1),
+            ("pc-" + "1"*32, True, "off", 0, 1),
+        ]
+        for fields in invalids:
+            self.assertFalse(feed.publish_pc_session_result(*fields))
+        feed._closed = True
+        self.assertFalse(feed.publish_pc_session_result(
+            "pc-" + "1"*32, True, "off", 1, 1))
 
 
 if __name__ == "__main__":
