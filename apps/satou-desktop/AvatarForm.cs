@@ -90,9 +90,11 @@ public sealed class AvatarForm : Form
             if (packId == "capri-desktop")
             {
                 ReassertCapriOverlay(capriAnswerBox);
-                ReassertCapriOverlay(capriVoiceConfirmation);
                 ReassertCapriOverlay(capriGuidedChoices);
                 ReassertCapriOverlay(capriHoverBar);
+                // Mic transcript confirmation must sit ABOVE other Capri
+                // surfaces in the Windows topmost band (never behind Guided).
+                ReassertCapriOverlay(capriVoiceConfirmation);
             }
         }
         catch (Exception ex) when (ex is DllNotFoundException or
@@ -182,6 +184,9 @@ public sealed class AvatarForm : Form
     private CapriAnswerBox? capriAnswerBox;
     private CapriVoiceConfirmationPopup? capriVoiceConfirmation;
     private CapriGuidedChoicesPopup? capriGuidedChoices;
+    // Latched across recording -> processing -> confirming -> idle, so
+    // delayed Guided stage packets cannot steal space from Mic review.
+    private bool capriMicChoiceSuspended;
     // Per-session display only. Config is explicitly copied from Python
     // settings into the child env; never used as authorization for tools.
     private readonly bool capriSuggestionButtonsEnabled =
@@ -675,7 +680,10 @@ public sealed class AvatarForm : Form
     private void ShowCapriSuggestedChoices(string sourceId,
         IReadOnlyList<ChatChoices.Choice> choices, int answerLength)
     {
-        if (!capriSuggestionButtonsEnabled || packId != "capri-desktop" ||
+        if (!capriSuggestionButtonsEnabled || capriMicChoiceSuspended ||
+            voicePhase is "recording" or "confirming" ||
+            capriVoiceConfirmation is { Visible: true } ||
+            packId != "capri-desktop" ||
             characterName != "Capri" || closing || !Visible ||
             pendingCharacterSwitch != null || pendingGroqRequestId != null ||
             chatPanel == null || choices.Count is < 2 or > 3 ||
@@ -696,7 +704,9 @@ public sealed class AvatarForm : Form
 
     private void FollowCapriGuidedChoices()
     {
-        if (capriGuidedChoices is not { Visible: true }) return;
+        if (capriMicChoiceSuspended ||
+            capriVoiceConfirmation is { Visible: true } ||
+            capriGuidedChoices is not { Visible: true }) return;
         capriGuidedChoices.Follow(HoverVisualBounds(),
             Screen.FromControl(this).WorkingArea,
             capriAnswerBox is { Visible: true } ? capriAnswerBox.Bounds
@@ -5278,6 +5288,10 @@ public sealed class AvatarForm : Form
                                 pendingGroqRequestId != null ||
                                 chatPanel == null) return;
                             var chooser = GetCapriChoicePopup();
+                            if (capriMicChoiceSuspended ||
+                                voicePhase is "recording" or "confirming" ||
+                                capriVoiceConfirmation is { Visible: true })
+                                chooser.SuspendForMicReview(true);
                             chooser.Present(optionId, optionStage,
                                 HoverVisualBounds(), Screen.FromControl(this).WorkingArea,
                                 capriAnswerBox is { Visible: true }
@@ -5352,6 +5366,11 @@ public sealed class AvatarForm : Form
                             if (closing || IsDisposed || characterName != "Capri" ||
                                 pendingCharacterSwitch != null ||
                                 voicePhase is not ("confirming" or "processing")) return;
+                            // The transcript confirmation popup has priority.
+                            // Guided session and TTL are retained in the owner;
+                            // only its overlapping Windows HWND is hidden.
+                            capriMicChoiceSuspended = true;
+                            capriGuidedChoices?.SuspendForMicReview(true);
                             ShowCapriReviewBubble(dialogue);
                             capriVoiceConfirmation ??= new CapriVoiceConfirmationPopup(
                                 dockPrefs.Theme,
@@ -5495,6 +5514,12 @@ public sealed class AvatarForm : Form
                     if (voicePhase != value)
                         pendingMicRequestId = null;
                     voicePhase = value;
+                    if (value is "recording" or "confirming")
+                        capriMicChoiceSuspended = true;
+                    else if (value == "idle")
+                        capriMicChoiceSuspended = false;
+                    if (capriMicChoiceSuspended)
+                        capriGuidedChoices?.SuspendForMicReview(true);
                     if (previousVoicePhase == "confirming" && value != "confirming")
                     {
                         // A confirmed transcript must produce the same passive
@@ -5512,7 +5537,15 @@ public sealed class AvatarForm : Form
                     if (value != "idle") { CancelHoldRest(); introStartedAt = -1; }
                     behavior.UpdateVoicePhase(value, Environment.TickCount64);
                     chatPanel?.NotifyVoicePhase(value);
-                    capriGuidedChoices?.SetReady(value == "idle");
+                    // Restore a STILL-valid choice after Mic review has
+                    // ended. A user-clicked Tutup or an owner "off" event
+                    // clears PendingId, so neither can resurrect old buttons.
+                    if (value == "idle" && !capriMicChoiceSuspended &&
+                        capriVoiceConfirmation is not { Visible: true })
+                        capriGuidedChoices?.SuspendForMicReview(false);
+                    capriGuidedChoices?.SetReady(value == "idle" &&
+                        !capriMicChoiceSuspended &&
+                        capriVoiceConfirmation is not { Visible: true });
                     bool autoOpen = chatPanel?.TakeVoiceAutoOpen(value) == true;
                     // GUI Mic routes its reply through the same passive Capri
                     // bubble as text answers. An explicitly opened Chat/All
