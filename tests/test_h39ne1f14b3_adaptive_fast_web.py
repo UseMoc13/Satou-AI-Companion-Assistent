@@ -118,6 +118,23 @@ class AdaptiveFastWebTests(unittest.TestCase):
             self.assertTrue(new_explicit_request.spoken.endswith("?"))
             self.assertIsNotNone(self.chat.pending)
 
+    def test_decline_cooldown_expires_then_new_offer_is_allowed(self):
+        question = "Versi Python terbaru sekarang apa?"
+        with patch("satou.tools.capri_web_chat_h39ne1f14b.time.monotonic",
+                   return_value=100.0):
+            self.assertIsNotNone(self.turn(question))
+            self.assertIn("dibatalkan", self.turn("Tidak dulu"))
+            suppressed = self.turn(question)
+            self.assertIn("tanpa pencarian", suppressed.spoken)
+            self.assertIsNone(self.chat.pending)
+        with patch("satou.tools.capri_web_chat_h39ne1f14b.time.monotonic",
+                   return_value=401.0):
+            offer = self.turn(question)
+            self.assertIsNotNone(offer)
+            self.assertTrue(offer.spoken.endswith("?"))
+            self.assertIsNotNone(self.chat.pending)
+        self.search.assert_not_called()
+
     def test_new_unrelated_turn_clears_web_context(self):
         self.settings.capri_web_search_mode = "automatic"
         self.turn("Versi Python terbaru sekarang apa?")
