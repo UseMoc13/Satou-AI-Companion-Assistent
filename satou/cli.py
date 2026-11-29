@@ -29,6 +29,12 @@ _ASSISTANT_COMMANDS = frozenset({
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
+    # H36-C6A: trusted terminal-only, OFF-by-default Groq function calling
+    # shadow with source-owned synthetic fixtures and NO tool dispatch.
+    # It is never called by chat, F9/voice, GUI IPC or Agent Desktop.
+    from satou.core.capri_tool_shadow_cli_h36c6a import handle_shadow_command
+    if handle_shadow_command(command, ai):
+        return True
     # A8: while explicitly in manual Qwen mode, block unrelated slash
     # commands before Groq, dual-local, tools, memory and legacy dispatch.
     from satou.core.manual_qwen_terminal_route_s16 import guard_active_slash
@@ -128,6 +134,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /s16-chat [on|off|status|qa] (Qwen lokal + audit persona RAM),')
         print('         /groq-style [A|B|C|status] (opt-in Groq personality A/B test),')
         print('         /groq-intent status (opt-in privacy/intent diagnostics only),')
+        print('         /capri-plan status|fixtures|qa|live-synthetic NAMA (H36-C6A, hanya contoh publik),')
         print('         /groq-concept [on|off|status], /groq-concept flex [on|off|status],')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /tools --json, /ask PERMINTAAN, /route PERMINTAAN, /tool-audit,')
