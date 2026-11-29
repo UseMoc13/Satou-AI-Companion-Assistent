@@ -191,16 +191,16 @@ class LocalAudioSettingsTests(unittest.TestCase):
                 user_text="aku bosan nih", reply_backend="groq")
         self.assertEqual(seen, [0])
 
-    def test_native_ui_settings_are_bool_and_default_true(self):
+    def test_native_ui_settings_are_bool_and_default_false(self):
         root = Path(__file__).resolve().parents[1]
         env = (root / "apps/satou-desktop/SafeEnvSettings.cs").read_text("utf-8")
         ui = (root / "apps/satou-desktop/SettingsForm.cs").read_text("utf-8")
         cfg = (root / "satou/settings.py").read_text("utf-8")
-        self.assertIn('["SATOU_CAPRI_LOCAL_TTS_SMOOTH"] = "true"', env)
+        self.assertIn('["SATOU_CAPRI_LOCAL_TTS_SMOOTH"] = "false"', env)
         self.assertIn('"SATOU_CAPRI_LOCAL_TTS_SMOOTH" or "SATOU_PROFILE"', env)
         self.assertIn('("SATOU_CAPRI_LOCAL_TTS_SMOOTH"', ui)
         self.assertIn('new[] {"false", "true"}', ui)
-        self.assertIn('_flag("SATOU_CAPRI_LOCAL_TTS_SMOOTH", True)', cfg)
+        self.assertIn('_flag("SATOU_CAPRI_LOCAL_TTS_SMOOTH", False)', cfg)
 
 
 if __name__ == "__main__":
