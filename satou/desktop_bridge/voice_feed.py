@@ -302,7 +302,8 @@ class VisualVoiceFeed:
     @classmethod
     def launch(cls, *, root: Path | None = None, character_id: str = "",
                companion_enabled: bool = True, assistant_enabled: bool = True,
-               research_provider: str = "") -> "VisualVoiceFeed | None":
+               research_provider: str = "", suggestion_buttons_enabled: bool = False,
+               capri_speech_mode: str = "full") -> "VisualVoiceFeed | None":
         if os.name != "nt":
             print("[Satou] Avatar membutuhkan Windows. Voice terminal tetap tersedia.")
             return None
@@ -322,6 +323,14 @@ class VisualVoiceFeed:
         env["SATOU_COMPANION_ENABLED"] = "true" if companion_enabled else "false"
         env["SATOU_ASSISTANT_ENABLED"] = "true" if assistant_enabled else "false"
         env["SATOU_DESKTOP_RESEARCH_PROVIDER"] = research_provider if assistant_enabled else ""
+        # Display-only choice flags. Python owner remains sole authority for
+        # audio sessions/tools, and the child receives no cloud secrets.
+        env["SATOU_CAPRI_SUGGESTION_BUTTONS"] = (
+            "true" if suggestion_buttons_enabled is True else "false")
+        env["SATOU_CAPRI_CHAT_SPEECH_MODE"] = (
+            capri_speech_mode if capri_speech_mode in {
+                "full", "smart_summary", "chat_only", "guided"} else "full")
+
         from satou.tools.catalog import format_tool_catalog
         from satou.tools.registry import SafeToolRegistry
         env["SATOU_DESKTOP_TOOL_MENU"] = (
