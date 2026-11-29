@@ -92,7 +92,7 @@ _SHORT_HINTS = {
         "Evaluasi belum jelas: tanya objeknya dalam satu kalimat; jangan membuat daftar."
     ),
     "dock_ambiguous": (
-        "Dock aplikasi desktop, bukan dermaga: jangan bahas laut, "
+        "Soal dock aplikasi desktop, bukan dermaga: jangan bahas laut, "
         "tanya OS/lokasi, atau klaim melihat posisi avatar."
     ),
     "suggest_after_boredom": (
