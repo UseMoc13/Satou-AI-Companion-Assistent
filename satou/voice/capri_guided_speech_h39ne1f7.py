@@ -20,7 +20,7 @@ PROMPT = (
 )
 FOLLOW_UP = "Mau aku bacakan penjelasan lengkapnya juga?"
 _TTL_SECONDS = 240.0
-_MAX_ANSWER_CHARS = 12000
+_MAX_ANSWER_CHARS = 4000  # Match ChatPanel wire display cap; never offer unseen full text.
 _MIN_ANSWER_CHARS = 480
 _HEADING = re.compile(
     r"^\s*(?:#{1,6}\s*)?(?:\d{1,2}[.)]\s*)?"
