@@ -5,12 +5,15 @@ on:
     branches:
       - "feature/h36-agent-desktop-*"
       - "feature/h36-b1-*"
+      - "feature/h36-c1-*"
   pull_request:
     paths:
       - "satou/tools/agent_desktop_readonly_h36.py"
       - "satou/tools/registry.py"
       - "satou/voice/engine.py"
       - "satou/memory/store.py"
+      - "satou/control/agent_desktop_window_focus_h36c.py"
+      - "tests/test_h36_c1_notepad_focus.py"
       - "satou/settings.py"
       - "apps/satou-desktop/**"
       - "apps/satou-pc-control-smoke/**"
@@ -42,9 +45,11 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
       - name: Compile touched modules
-        run: python -m compileall -q satou/tools/agent_desktop_readonly_h36.py satou/tools/registry.py satou/voice/engine.py satou/memory/store.py satou/settings.py
+        run: python -m compileall -q satou/tools/agent_desktop_readonly_h36.py satou/tools/registry.py satou/voice/engine.py satou/memory/store.py satou/settings.py satou/control/agent_desktop_window_focus_h36c.py
       - name: Agent Desktop opt-in and consent mocks
         run: python -m unittest discover -s tests -p "test_h36_agent_desktop_capri_tools.py" -v
+      - name: H36-C1 Notepad focus strict per-action approval and verification
+        run: python -m unittest discover -s tests -p "test_h36_c1_notepad_focus.py" -v
       - name: C16 G2-G5 synthetic regression
         run: |
           python -m unittest discover -s tests -p "test_c16_pc_g2_agent_desktop_observer.py" -v
