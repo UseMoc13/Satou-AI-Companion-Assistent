@@ -33,7 +33,7 @@ internal sealed record ChatPreferences(string RevealMode, string SizeMode, int W
         && ReopenMode is ("keep" or "blank" or "clear")
         && HoverHideSeconds is >= 1 and <= 15
         && ChatHideSeconds is >= 0 and <= 300
-        && AnswerHideSeconds is >= 0 and <= 300
+        && AnswerHideSeconds is >= 0 and <= 600
         && ComposerHideSeconds is >= 0 and <= 300
         && AnswerHideRevision is 0 or 1
         && BubbleMinWidth is >= 140 and <= 220
