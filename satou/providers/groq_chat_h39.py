@@ -18,7 +18,8 @@ USER_AGENT = "SatouAI-Companion/0.2 (Groq-OptIn-Chat)"
 
 
 def groq_chat(messages: list[dict], *, key=None, transport=None,
-              timeout: int = 20, public_concept: bool = False) -> dict:
+              timeout: int = 20, public_concept: bool = False,
+              max_completion_tokens: int = 256) -> dict:
     # C uses at most three consented prior pairs plus system/new user.
     if type(messages) is not list or not 2 <= len(messages) <= 8:
         raise ValueError("Invalid bounded Groq chat messages")
@@ -54,10 +55,13 @@ def groq_chat(messages: list[dict], *, key=None, transport=None,
         raise GroqPreviewError("missing_api_key")
     if type(timeout) is not int or not 2 <= timeout <= 40:
         raise ValueError("Invalid network timeout")
+    # Fixed presets only; not an arbitrary model- or user-provided limit.
+    if type(max_completion_tokens) is not int or max_completion_tokens not in (192, 256):
+        raise ValueError("Invalid Groq completion budget")
     payload = json.dumps({
         "model": MODEL, "messages": messages, "stream": False,
         "reasoning_effort": "low", "include_reasoning": False,
-        "max_completion_tokens": 256,
+        "max_completion_tokens": max_completion_tokens,
     }, ensure_ascii=False).encode("utf-8")
     if len(payload) > 5000:
         raise ValueError("Cloud request exceeds size limit")
