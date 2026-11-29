@@ -25,6 +25,8 @@ internal sealed class CapriAnswerBox : Form
     private long finalAt = -1;
     private bool final;
     private int hideSeconds;
+    // UI-only lifecycle: never clear ChatPanel's canonical response.
+    internal bool AutoCleared { get; private set; }
     private CapriBubbleTail tail = CapriBubbleTail.Down;
     private int tailCenterX;
     private int tailCenterY;
@@ -70,7 +72,7 @@ internal sealed class CapriAnswerBox : Form
             if (CapriAnswerVisibilityPolicy.ShouldHide(
                 Visible, final, finalAt, Environment.TickCount64,
                 hideSeconds, Bounds.Contains(Control.MousePosition)))
-                Hide();
+                ClearExpiredAnswer();
         };
         expiry.Start();
         Resize += (_, _) => UpdateShape();
@@ -167,7 +169,8 @@ internal sealed class CapriAnswerBox : Form
     internal void ApplyAnswer(string text, bool completed, bool isError,
         int autoHideSeconds)
     {
-        hideSeconds = Math.Clamp(autoHideSeconds, 0, 300);
+        hideSeconds = Math.Clamp(autoHideSeconds, 0, 600);
+        AutoCleared = false;
         // A genuinely new answer starts in compact mode; hovering/reopening
         // the completed answer must not unexpectedly collapse an open bubble.
         if (!completed && contentCompleted) expanded = false;
@@ -253,17 +256,26 @@ internal sealed class CapriAnswerBox : Form
 
     internal void UpdateHideSeconds(int seconds)
     {
-        hideSeconds = Math.Clamp(seconds, 0, 300);
-        // A user-adjusted timeout takes effect immediately for an already
-        // visible final bubble, without changing its text or history.
-        if (final) finalAt = Environment.TickCount64;
+        hideSeconds = Math.Clamp(seconds, 0, 600);
+        // Owner's changed duration starts now for the currently visible
+        // final answer; no hover-driven reset and no old-answer revival.
+        if (final && Visible) finalAt = Environment.TickCount64;
     }
 
-    internal void RestartDisplay()
+    private void ClearExpiredAnswer()
     {
-        // Re-entering Capri reveals the most recent answer without changing
-        // its canonical text, request ID or stream/completion status.
-        if (final) finalAt = Environment.TickCount64;
+        // Retire ONLY this ephemeral visual projection. The canonical
+        // answer is preserved in ChatPanel / All Chat.
+        if (!final) return;
+        Hide();
+        AutoCleared = true;
+        fullText = "";
+        shownText = "";
+        contentCompleted = false;
+        contentError = false;
+        final = false;
+        finalAt = -1;
+        expanded = false;
     }
 
     internal void Follow(Rectangle visibleSprite, Rectangle workArea,
