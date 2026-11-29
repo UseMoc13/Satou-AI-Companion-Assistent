@@ -73,6 +73,7 @@ class GuidedSpeechPolicyTests(unittest.TestCase):
         self.assertFalse(guided_enabled(cfg("full")))
         self.assertFalse(guided_enabled(cfg(character="satou")))
         self.assertIsNone(start_guided_speech(cfg(), "halo", now=100))
+        self.assertIsNone(start_guided_speech(cfg(), "X" * 4001, now=100))
         self.assertIsNone(start_guided_speech(cfg("smart_summary"), LONG, now=100))
         self.assertIsNone(start_guided_speech(cfg(character="satou"), LONG, now=100))
         self.assertEqual(start_guided_speech(cfg(), LONG, now=100)[0], PROMPT)
