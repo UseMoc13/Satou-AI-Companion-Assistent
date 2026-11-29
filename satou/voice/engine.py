@@ -1120,6 +1120,7 @@ class VoiceEngine:
                     self.settings, request_id, text, cancel)
                 if web_reply is not None:
                     self._desktop_groq_turn = None
+                    self._capri_recent_model_answer = None
                     self._capri_guided_speech_pending = None
                     self._publish_guided_options(feed=feed)
                     print("[H39-NE1F14B] Capri web turn handled")
@@ -1199,6 +1200,34 @@ class VoiceEngine:
             else:
                 self._capri_guided_speech_pending = None
                 self._publish_guided_options(feed=feed)
+            # "Kesimpulannya" should answer from the immediately preceding
+            # model reply, without another LLM call or an extra offer.
+            if (getattr(self.settings, "character_id", "") == "capri"
+                    and feed is getattr(self, "_visual_feed", None)
+                    and not cancel.is_set()):
+                prior = getattr(self, "_capri_recent_model_answer", None)
+                norm = " ".join(text.strip(" \t\r\n.,!?").casefold().split())
+                requested_summary = norm in {
+                    "kesimpulannya", "kesimpulan", "ringkasnya", "singkatnya",
+                    "intinya", "simpulkan", "jadi kesimpulannya",
+                }
+                if requested_summary and isinstance(prior, tuple) and len(prior) == 2:
+                    answer_text, at = prior
+                    if 0 <= time.monotonic() - at <= 300.0:
+                        from satou.voice.capri_guided_speech_h39ne1f7 import (
+                            extract_companion_conclusion,
+                        )
+                        concise = extract_companion_conclusion(answer_text)
+                        if concise:
+                            feed.publish_chat_backend(request_id, "local-conclusion")
+                            feed.publish_result(request_id, concise)
+                            if (not cancel.is_set()
+                                    and self._await_confirmation_audio_idle()):
+                                self._speak_gui_answer(
+                                    request_id, concise, cancel, feed,
+                                    user_text=text, force_full=True)
+                            return
+                self._capri_recent_model_answer = None
             # A local first-party visual state may answer ONLY a narrowly
             # matched question. No window identity, titles, files or raw
             # avatar metadata go to either LLM. Preserve normal audio/GUI.
@@ -1296,6 +1325,7 @@ class VoiceEngine:
                 print("[H39-NE1D.1] typed Capri reply backend=" + backend)
                 feed.publish_chat_backend(request_id, backend)
                 feed.publish_result(request_id, answer)
+                self._capri_recent_model_answer = (answer, time.monotonic())
                 try:
                     if not cancel.is_set() and self._await_confirmation_audio_idle():
                         if not cancel.is_set():
@@ -1347,6 +1377,8 @@ class VoiceEngine:
                 # before synthesis, and keep the same active turn until playback
                 # completes (or ESC cancels it). Never run the model twice.
                 feed.publish_result(request_id, answer)
+                if getattr(self.settings, "character_id", "") == "capri":
+                    self._capri_recent_model_answer = (answer, time.monotonic())
                 try:
                     if not cancel.is_set() and self._await_confirmation_audio_idle():
                         if not cancel.is_set():
