@@ -251,7 +251,7 @@ class C52VoiceLatencyBenchmarkTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "session.log"
             path.write_text(
-                TURN_ONE + "\nPelanggan: PRIVACY_TEST_SECRET__\n",
+                "\ufeff" + TURN_ONE + "\nPelanggan: PRIVACY_TEST_SECRET__\n",
                 encoding="utf-8")
             stdout = io.StringIO()
             with redirect_stdout(stdout):
@@ -269,8 +269,8 @@ class C52VoiceLatencyBenchmarkTests(unittest.TestCase):
             log = folder / "session.log"
             base = folder / "baseline.json"
             log.write_text(TURN_TWO * 5, encoding="utf-8")
-            base.write_text(json.dumps(self.analyze(TURN_ONE * 5)),
-                            encoding="utf-8")
+            base.write_text("\ufeff" + json.dumps(
+                self.analyze(TURN_ONE * 5)), encoding="utf-8")
             stdout = io.StringIO()
             with redirect_stdout(stdout):
                 exit_code = main([
