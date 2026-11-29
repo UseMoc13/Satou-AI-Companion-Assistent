@@ -182,7 +182,11 @@ class TechnicalTableFormattingTests(TestCase):
         engine, feed = make_engine(cfg(capri_chat_speech_mode="full", llm_streaming=True,
                                        supertonic_live_stream=True))
         spoken = []
-        engine._speak = lambda answer, cancel, **kw: spoken.append(answer)
+        # Still test the full-answer source route with streaming enabled,
+        # without starting a real Supertonic model/audio device in CI.
+        engine._speak_gui_answer = (
+            lambda ident, answer, cancel, feed, **kw: spoken.append(answer)
+        )
         with mock.patch.object(
             gateway, "state",
             return_value=SimpleNamespace(active=False, local_only=False),
