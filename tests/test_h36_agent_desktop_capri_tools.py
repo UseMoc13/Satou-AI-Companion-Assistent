@@ -1,9 +1,11 @@
 """H36 offline QA: GUI opt-in Agent Desktop never grants PC input or leaks UI text."""
+import json
+import time
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled
 from satou.tools.permission_gateway import ToolPermissionGateway
@@ -141,6 +143,39 @@ class CapriDesktopReadOnlyToolsTests(unittest.TestCase):
             self.assertIn("reason", gate.execute(gate.preview))
         with self.assertRaises(ToolValidationError):
             gate.execute(gate.preview)
+
+
+    def test_capri_gui_catalog_and_preview_wiring_is_optin_and_one_shot(self):
+        from satou.voice.engine import VoiceEngine, VoicePhase
+        settings = SimpleNamespace(
+            workspace=self.workspace, character_id="capri",
+            assistant_enabled=True, capri_agent_desktop_tools_enabled=True,
+        )
+        assistant = Mock(settings=settings)
+        feed = Mock()
+        engine = VoiceEngine(assistant, visual_feed=feed)
+        self.assertEqual(engine.phase, VoicePhase.IDLE)
+        engine._handle("gui_catalog", ("chat-read", "/tools --json", feed))
+        catalog = json.loads(feed.publish_result.call_args.args[1])
+        self.assertIn("agent_desktop_status", [entry["tool_id"] for entry in catalog])
+        engine._prepare_gui_tool(
+            ("chat-read", "agent_desktop_status", {}, feed, time.monotonic()))
+        feed.publish_tool_preview.assert_called_once()
+        token = engine._avatar_tool[1]
+        with patch("satou.tools.agent_desktop_readonly_h36.sys.platform", "linux"):
+            engine._decide_gui_tool(("chat-read", token, True, feed))
+        outcome = json.loads(feed.publish_result.call_args.args[1])
+        self.assertEqual(outcome["reason"], "unsupported_platform")
+        self.assertIsNone(engine._avatar_tool)
+
+        settings.capri_agent_desktop_tools_enabled = False
+        feed.publish_tool_preview.reset_mock()
+        engine._handle("gui_catalog", ("chat-next", "/tools --json", feed))
+        catalog = json.loads(feed.publish_result.call_args.args[1])
+        self.assertNotIn("agent_desktop_status", [entry["tool_id"] for entry in catalog])
+        engine._prepare_gui_tool(
+            ("chat-next", "agent_desktop_status", {}, feed, time.monotonic()))
+        feed.publish_tool_preview.assert_not_called()
 
 
 if __name__ == "__main__":
