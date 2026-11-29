@@ -40,3 +40,6 @@ benchmarks/g25-checkpoints/
 # C5.2 opt-in local Supertonic timing summaries and sanitized session logs.
 # Keep these out of Git even if a user saves numeric-only JSON reports.
 benchmarks/c5-2-local/
+
+# C5.3 owner-only local ONNX step A/B WAV samples. Never stage audio.
+benchmarks/c5-3-local/
