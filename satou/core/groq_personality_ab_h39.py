@@ -67,16 +67,17 @@ def persona_for(variant: str, character_id: str, *,
         )
     name, style = _STYLES[character_id]
     text = _BASE.format(name=name, style=style) + public_tone_policy(dialogue_tone)
-    if variant == CONTEXT_AWARE:
-        text += _CONTINUITY
+    pacing = ""
     if character_id == "capri":
-        from satou.core.capri_conversation_pacing_h39ne1f4 import (
-            public_conversation_hint,
-        )
-        pacing = public_conversation_hint(
+        from satou.core.capri_conversation_pacing_h39ne1f4 import public_compact_hint
+        pacing = public_compact_hint(
             latest_text, previous_user=previous_user)
-        if pacing and len(text) + 1 + len(pacing) <= 550:
-            text += " " + pacing
+    if variant == CONTEXT_AWARE:
+        # A shortened public continuity rule leaves enough budget for a
+        # more relevant one-turn Capri cue. No history text enters this rule.
+        text += (" Ingat alur chat sebelumnya." if pacing else _CONTINUITY)
+    if pacing:
+        text += " " + pacing
     if not 0 < len(text) <= 550:
         raise ValueError("Public Groq persona too long")
     return text
