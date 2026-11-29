@@ -1947,6 +1947,10 @@ class VoiceEngine:
             memory_review = getattr(self, "_capri_manual_memory_ui", None)
             if memory_review is not None:
                 memory_review.clear()
+        if action in ("character_switch", "quit", "f9",
+                      "gui_voice_control", "gui_groq_control"):
+            self._capri_avatar_scene_pending = None
+            self._capri_avatar_last_reply_at = -1.0
         if action == "gui_avatar_scene":
             # Same managed GUI pipe as chat.submit, one request ID only.
             # Strict recheck prevents model text or unrelated event handlers
@@ -2382,8 +2386,18 @@ class VoiceEngine:
                                     f"{getattr(self.settings, 'name', 'Satou')} sedang sibuk; selesaikan voice terlebih dahulu.",
                                     error=True)
                 return True
+            # The local avatar-status response is NOT a Groq in-flight
+            # turn, even when Groq is enabled for unrelated text questions.
+            local_avatar_turn = False
+            if (not research and avatar_scene is not None and
+                    getattr(self.settings, "character_id", "") == "capri"):
+                from satou.core.capri_avatar_presence_h39ne1f2 import question_type
+                previously = getattr(self, "_capri_avatar_last_reply_at", -1.0)
+                recent = previously >= 0 and time.monotonic() - previously <= 90.0
+                local_avatar_turn = bool(question_type(
+                    text, recent_presence=recent))
             from satou.core.groq_chat_gateway_h39 import state as groq_state
-            cloud_active = (not research
+            cloud_active = (not research and not local_avatar_turn
                             and not request_id.startswith("chat-ws-")
                             and getattr(self.settings, "character_id", "") == "capri"
                             and groq_state(self.assistant).active)
