@@ -3,7 +3,14 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Branch: feature/h39-ne1f11-guided-context-replay
 Base: feature/h39-ne1f10-mic-review-popup-priority
-Status: implementation committed; CI and owner live Windows acceptance separate.
+Status: **CI PASS 3/3** (Windows and Ubuntu Python 3.12 + Windows .NET 10); native owner Windows UI/audio acceptance PENDING.
+
+Verified CI: https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46241978885
+
+- Python Windows/Ubuntu: PASS (new replay, bounded display, privacy and legacy regression tests).
+- WinForms .NET 10 Windows build: PASS.
+- Social dialogue quality regression: PASS at https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46241978934.
+- Tested source head: e1eb7cee8f59abdf35bfc0bb6f8514cc5c050f9b; following edits are documentation-only. CI does not verify real audio or visual placement.
 
 ## Owner findings
 
