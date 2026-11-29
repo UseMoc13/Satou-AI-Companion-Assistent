@@ -5312,6 +5312,9 @@ public sealed class AvatarForm : Form
                         continue;
                     var requestId = root.GetProperty("request_id").GetString();
                     var response = textPart.GetString() ?? "";
+                    bool guidedReplay = packetType == "chat.result" &&
+                        payload.TryGetProperty("guided_replay", out var replayFlag) &&
+                        replayFlag.ValueKind == JsonValueKind.True;
                     // Python publishes at most 12k Unicode code points; UTF-16 may
                     // use two code units per code point (e.g. emoji).
                     if (requestId == null || response.Length > 24000) continue;
@@ -5341,7 +5344,9 @@ public sealed class AvatarForm : Form
                                     chatPanel.ShowVoiceQuestion(requestId, response);
                                     break;
                                 case "voice.partial": chatPanel.ShowPartial(requestId, response); break;
-                                default: chatPanel.ShowAnswer(requestId, response, packetType == "chat.error"); break;
+                                default: chatPanel.ShowAnswer(
+                                    requestId, response,
+                                    packetType == "chat.error", guidedReplay); break;
                             }
                         }));
                     continue;
