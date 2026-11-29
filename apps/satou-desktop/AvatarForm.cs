@@ -4612,6 +4612,8 @@ public sealed class AvatarForm : Form
             return;
         }
         pcPythonConfirmed = true;
+        if (local == "read_only" && pcActionRequestId == null)
+            pcActionMessage = "Notepad: siap · klik pratinjau untuk meminta izin baru.";
     }
 
     private void InvalidatePcAction(string message)
