@@ -35,7 +35,7 @@ git switch --track origin/feature/h39-ne1f14b3-adaptive-fast-context
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\h39_b3_fast_qa.ps1
 ```
 
-The script runs **five focused unittest groups and Python syntax checks**, with no live Tavily/Groq/Ollama/TTS/desktop processes. If it returns failure, collect the complete traceback and **do not advance to avatar testing**.
+The script runs **four focused B-family unittest groups and Python syntax checks**, with no live Tavily/Groq/Ollama/TTS/desktop processes. If it returns failure, collect the complete traceback and **do not advance to avatar testing**.
 
 For an independent direct run:
 
@@ -44,8 +44,9 @@ python -m unittest discover -s tests -p "test_h39ne1f14b3_adaptive_fast_web.py" 
 python -m unittest discover -s tests -p "test_h39ne1f14b2_web_answer.py" -v
 python -m unittest discover -s tests -p "test_h39ne1f14b_capri_web_chat.py" -v
 python -m unittest discover -s tests -p "test_h39ne1f14b1_public_weather_intent.py" -v
-python -m unittest discover -s tests -p "test_h39ne1f14a_capri_web_policy.py" -v
 ```
+
+The old A-only pre-retrieval UI test expects the B Web Settings panel to say `BELUM aktif` and is obsolete after real B retrieval. It is deliberately excluded from fast B-family acceptance and should be updated separately rather than treating an obsolete UI assertion as a B.3 failure.
 
 ## Subsequent manual Capri/avatar acceptance
 
