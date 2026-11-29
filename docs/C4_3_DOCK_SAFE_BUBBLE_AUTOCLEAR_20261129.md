@@ -68,3 +68,19 @@ After green QA, run `Start-Capri-Full.cmd`.
 ## Next milestones
 
 If C4.3 passes owner visual acceptance, **C5 Voice Interaction Quality** is next: Supertonic latency / long-turn interruption and readable spoken brevity. C6 natural conversation and C7 stability/privacy integration follow. Avoid unbounded visual feature creep or modifying the accepted gesture control algorithm.
+
+
+## Owner Windows QA checkpoint — 2026-11-29
+
+Owner supplied `Pasted text(20261129-133332).txt` and requested progression to the next milestone.
+
+- `scripts/c4_3_dock_bubble_qa.ps1` completed with **7/7 new C4.3 wiring tests PASS**.
+- Windows headless desktop smoke: **1007 checks, 0 failures** (6 more checks than C4.2).
+- C4.1 preview/gesture suite: **187/187 PASS** (14 + 43 + 49 + 29 + 37 + 15).
+- C3.3 and earlier companion/memory regression: **121 passed, 1 Windows symlink permission SKIP, 0 failed**.
+- Aggregate unit tests: **315 passed + 1 skipped**, and the final marker `[C4.3] Dock-safe overlay, fixed bubble expiry, Always-On-Top QA PASS.` appeared.
+- WinForms build completed (non-blocking pre-existing `SettingsForm.receiveFacts` CS0649 warning). `Start-Capri-Full.cmd` reached ready state. One observed Groq-routed response delivered through Supertonic.
+- Voice baseline in that session: Supertonic first phrase ready **239 ms**; first synthesis **1477 ms**, first audio **2.25 s**, single-chunk playback **1.71 s**, total stream elapsed **4.01 s**, `underruns_ge_1s=0`. These are **one-run diagnostics**, not benchmark averages.
+- The log itself does **not** prove every manual C4.3 visual interaction (dock-safe placement, fixed 5-second expiration or Always-on-Top across all states). Treat implementation and automated QA as accepted; keep visual owner acceptance scoped to reported behavior, without inventing screenshot evidence.
+
+**Checkpoint:** C4.3 automated QA accepted and owner advanced to C5. Focus next milestone on measured speech playback latency/stop behavior; preserve C4.3 UI, gesture and privacy contracts. No auto merge, tag or cloud-memory transfer.
