@@ -1,3 +1,9 @@
+## H36-B0.1 — Cascade menu WinForms crash fix (2026-11-29, owner QA pending)
+
+**Owner evidence:** local H36 Python 13/13 PASS and menu preference smoke 7/7 PASS; real GUI died. New Nov 29 23:08–23:09 `ObjectDisposedException: AvatarCascadeMenu` in WinForms ModalMenuFilter, distinct from historical Nov 27 Settings dropdown errors. Cause: Dispose synchronously in `popup.Closed` and Close synchronously inside submenu Click. Patch defers cleanup and actions through UI message queue, using native AutoClose and preserving all tools/gesture/voice permissions. **Owner interactive Windows QA remains pending; do not merge/release.** [Detailed audit](H36_B01_CASCADE_MENU_DISPOSE_FIX_20261129.md).
+
+---
+
 ## H36-A.2 / H36-B0 — Agent Desktop audit crash repair + rectangular right-hold menu (2026-11-29)
 
 **Owner Windows evidence:** H36 11/11 local tests, Agent Desktop v1.3.1 UIA granted. Tool Palette was updated, but selecting a new Agent Desktop tool crashed Capri at `MemoryStore.audit_tool(..., "proposed")` with `ValueError: Tool tidak dikenal`. H36-A.2 registers the two exact new tool IDs in the audit allowlist and makes GUI proposal/decision audit errors fail closed rather than kill VoiceEngine; simulated tests use a real SQLite MemoryStore. H36-B0 adds a new **default rectangular dark Persona/Cyberpunk/Normal category + hover submenu** style for the 480ms right-hold, with **Settings → Appearance → Menu Klik Kanan Tahan** toggle to restore legacy radial. Existing category actions and tool approvals are reused, no new PC action authority.
