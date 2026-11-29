@@ -3,7 +3,7 @@
 Date: 2026-11-29 (Asia/Jakarta)
 Base: feature/h39-ne1f12-technical-prose-guard
 Branch: feature/h39-ne1f13-rich-markdown-speech
-Status: **GitHub Actions 3/3 PASS** (Windows/Ubuntu Python and Windows .NET 10 build + native RTF builder smoke), social regression 2/2 PASS; real owner Windows RichEdit/audio acceptance still PENDING.
+Status: **OWNER-ACCEPTED CHECKPOINT / CLOSED (2026-11-29)**. Native Windows 3-column table rendering confirmed by owner screenshot; Supertonic completed 8/8 chunks (46.30s playback, zero >=1s underruns). CI Windows/Ubuntu Python + .NET 10 RTF smoke 3/3 PASS, Social QA 2/2 PASS. Subjective pronunciation of every symbol and code-cell escaped-newline polish remain unverified/deferred. See [owner acceptance checkpoint](H39_NE1F13_OWNER_CHECKPOINT_20261129.md). No merge/tag/release.
 
 ## Automated QA evidence — 2026-11-29
 
