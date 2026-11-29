@@ -318,10 +318,11 @@ class VoiceEngine:
         visual_parts = []
         workspace_candidate = None
 
-        def visual_answer(answer):
+        def visual_answer(answer, *, guided_replay=False):
             nonlocal visual_final
             if visual_id is not None:
-                self._visual("publish_result", visual_id, answer)
+                self._visual("publish_result", visual_id, answer,
+                             guided_replay=guided_replay)
                 visual_final = True
 
         def visual_chunk(piece):
@@ -422,7 +423,8 @@ class VoiceEngine:
                         visual_id, resolved.next_session)
                     self._visual("publish_voice_text", "voice.question",
                                  visual_id, transcript)
-                    visual_answer(resolved.displayed)
+                    visual_answer(
+                        resolved.displayed, guided_replay=resolved.choice == "full")
                     if getattr(self.settings, "profile", False) is True:
                         print("[H39-NE1F7] Capri spoken choice=" + resolved.choice)
                     if (not cancel.is_set()
@@ -1085,7 +1087,9 @@ class VoiceEngine:
                     self._publish_guided_options(
                         request_id, resolved.next_session, feed)
                     feed.publish_chat_backend(request_id, "local-guided")
-                    feed.publish_result(request_id, resolved.displayed)
+                    feed.publish_result(
+                        request_id, resolved.displayed,
+                        guided_replay=resolved.choice == "full")
                     if getattr(self.settings, "profile", False) is True:
                         print("[H39-NE1F7] Capri spoken choice=" + resolved.choice)
                     try:
