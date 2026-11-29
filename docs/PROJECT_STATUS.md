@@ -1,3 +1,41 @@
+## H36-A Read-Only Agent Desktop — Owner Windows acceptance (2026-11-29)
+
+**OWNER ACCEPTED for two read-only tools:** On branch `feature/h36-agent-desktop-capri-readonly-tools`, the owner pulled H36-A.3 (`d2beeaa2`), ran **16/16 H36 focused tests PASS**, started Capri successfully, and received `agent_desktop_status` with `ready: true` and `agent_desktop_notepad_summary` with `ok: true, element_count: 75`. The owner confirmed previous `command_failed` occurred when Notepad had not been opened. No tool crash or desktop IPC disconnect appeared in the current run. Previous [H36 CI 46283387142](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46283387142): Windows/Ubuntu **144/144 Python tests per OS** plus WinForms build. **Acceptance limited to the two read-only tools.** Rectangular menu repeated-interaction QA, actual-denial negative case, and all PC action/gesture-handoff milestones remain unaccepted. [Owner acceptance record](H36_A_READONLY_OWNER_ACCEPTANCE_20261129.md).
+
+---
+
+## H36-A.3 — Notepad scoped UIA preflight (2026-11-29, owner QA pending)
+
+**Owner evidence:** Tool Palette `agent_desktop_status` returned ready, with Capri alive; `agent_desktop_notepad_summary` returned `command_failed`. Historical C16-G2 real Windows QA confirms this exact response when no Notepad window exists, and a successful snapshot when one blank Notepad is open. H36-A.3 now safely performs `list-windows --app notepad.exe` first under the same one-shot UI permission and PC lease: **zero** → `notepad_missing`; **multiple** → `ambiguous_notepad`; **exactly one** → original read-only snapshot; no private UI data returned. Three focused tests added; [CI 46283387142](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46283387142) **3/3 PASS** (Windows/Ubuntu Python **144/144 each**, Windows .NET build and menu smoke). No PC mutation or cloud change. **Native Windows acceptance remains pending.** [Details](H36_A3_NOTEPAD_TARGET_PREFLIGHT_20261129.md).
+
+---
+
+## H36-B0.1 — Cascade menu WinForms crash fix (2026-11-29, owner QA pending)
+
+**Owner evidence:** local H36 Python 13/13 PASS and menu preference smoke 7/7 PASS; real GUI died. New Nov 29 23:08–23:09 `ObjectDisposedException: AvatarCascadeMenu` in WinForms ModalMenuFilter, distinct from historical Nov 27 Settings dropdown errors. Cause: Dispose synchronously in `popup.Closed` and Close synchronously inside submenu Click. Patch defers cleanup and actions through UI message queue, using native AutoClose and preserving all tools/gesture/voice permissions. **Owner interactive Windows QA remains pending; do not merge/release.** [Detailed audit](H36_B01_CASCADE_MENU_DISPOSE_FIX_20261129.md).
+
+---
+
+## H36-A.2 / H36-B0 — Agent Desktop audit crash repair + rectangular right-hold menu (2026-11-29)
+
+**Owner Windows evidence:** H36 11/11 local tests, Agent Desktop v1.3.1 UIA granted. Tool Palette was updated, but selecting a new Agent Desktop tool crashed Capri at `MemoryStore.audit_tool(..., "proposed")` with `ValueError: Tool tidak dikenal`. H36-A.2 registers the two exact new tool IDs in the audit allowlist and makes GUI proposal/decision audit errors fail closed rather than kill VoiceEngine; simulated tests use a real SQLite MemoryStore. H36-B0 adds a new **default rectangular dark Persona/Cyberpunk/Normal category + hover submenu** style for the 480ms right-hold, with **Settings → Appearance → Menu Klik Kanan Tahan** toggle to restore legacy radial. Existing category actions and tool approvals are reused, no new PC action authority.
+
+**Automated QA:** [GitHub Actions 46281978726](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46281978726) **3/3 PASS** — Windows and Ubuntu **141/141 Python tests each**, Windows .NET 10 build, and **7/7 preference smoke** (default, rollback, legacy JSON migration). **Native owner Windows GUI and Agent Desktop one-shot acceptance PENDING; no merge/tag/release.** See [H36-A.2 / B0 documentation](H36_A2_AUDIT_CRASH_AND_CASCADE_MENU_20261129.md).
+
+---
+
+## H36-A.1 — Capri Tool Palette startup catalog repair (2026-11-29)
+
+**Owner report:** H36 10/10 Windows local tests passed and Agent Desktop 1.3.1 UIA granted, but new entries did not appear in Capri GUI. The outer radial Assistant Tools menu only opens ChatPanel's nested Tool Palette. Audit found `VisualVoiceFeed.launch` still gave WinForms the legacy three-entry `SATOU_DESKTOP_TOOL_MENU`, independent of the new engine-side catalog. H36-A.1 wires the trusted Capri opt-in at CLI startup to the child catalog and adds a synthetic regression test, without broadening any tool permissions. **Owner native GUI acceptance pending.** See [H36-A.1 documentation](H36_AGENT_DESKTOP_CAPRI_READONLY_TOOLS_20261129.md).
+
+---
+
+## H36-A — Capri Agent Desktop read-only GUI Tools (2026-11-29, implementation QA pending)
+
+**New branch:** `feature/h36-agent-desktop-capri-readonly-tools`, based on C5.3. Previous C16 PC G1–G5.2 already completed read-only Notepad observation and a separately authorized synthetic SetValue experiment; do not repeat. H36-A adds two opt-in, consent-gated Capri Avatar read-only tools (`agent_desktop_status`, `agent_desktop_notepad_summary`), with local-only bounded results, a PC lease and cooperative input lock for Notepad. Default OFF via `SATOU_CAPRI_AGENT_DESKTOP_TOOLS_ENABLED`; no model-initiated PC control, no real writes, no cloud desktop data. **Automated CI PASS:** H36 job 46280096528 completed 3/3 (Windows/Ubuntu Python, Windows .NET build), including 138 offline tests per OS for H36 + carried C16/G34/GUI regression. **Owner native Windows tool-popup and UIA acceptance still pending; no live tool executed.** [H36-A scope, tests and rollback](H36_AGENT_DESKTOP_CAPRI_READONLY_TOOLS_20261129.md).
+
+---
+
 ## H39-NE1F14-B — Capri Web Retrieval via Desktop Chat
 
 Active branch: `feature/h39-ne1f14b-capri-web-retrieval`, based on A at `bebd1d91`. Windows A smoke testing covered Automatic and Ask First; full owner acceptance remains deferred. This B increment dispatches allowlisted Python/PostgreSQL queries via configured Tavily or SerpApi. Ask First shows the exact public query and provider, and requires one-shot approval by typing or confirming the recorded choice through F9/F8. Automatic can dispatch eligible public questions directly. Results show official-domain URLs and indexed excerpts. See [B scope and verification](H39_NE1F14B_CAPRI_WEB_RETRIEVAL.md).

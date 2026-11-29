@@ -2211,6 +2211,7 @@ class VoiceEngine:
     def _prepare_gui_tool(self, payload) -> None:
         from satou.tools.permission_gateway import ToolPermissionGateway
         from satou.tools.registry import SafeToolRegistry
+        from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled
 
         if not isinstance(payload, tuple) or len(payload) != 5:
             return
@@ -2233,15 +2234,27 @@ class VoiceEngine:
             feed.publish_result(request_id, "Tool tidak tersedia pada sesi ini.", error=True)
             return
         try:
-            gateway = ToolPermissionGateway(SafeToolRegistry(settings.workspace), tool,
-                                            arguments, available=available)
+            gateway = ToolPermissionGateway(
+                SafeToolRegistry(
+                    settings.workspace,
+                    enable_agent_desktop=capri_agent_desktop_enabled(settings)),
+                tool, arguments, available=available)
         except (ValueError, TypeError):
             feed.publish_result(request_id, "Tool atau parameter tidak valid.", error=True)
             return
         preview = gateway.preview
+        # A missing/old audit allowlist must fail closed, never crash the
+        # entire voice/event runtime or leave an unrecorded pending tool.
+        import sqlite3
+        try:
+            self.assistant.memory.audit_tool(preview.tool, "proposed")
+        except (ValueError, OSError, sqlite3.Error):
+            feed.publish_result(
+                request_id, "Audit izin tool tidak tersedia; tidak ada aksi dijalankan.",
+                error=True)
+            return
         token = uuid.uuid4().hex
         self._avatar_tool = (request_id, token, gateway)
-        self.assistant.memory.audit_tool(preview.tool, "proposed")
         feed.publish_tool_preview(request_id, token, preview.tool, preview.arguments)
 
     def _decide_gui_tool(self, payload) -> None:
@@ -2259,19 +2272,35 @@ class VoiceEngine:
         gateway = pending[2]
         preview = gateway.preview
         audit = self.assistant.memory.audit_tool
+        import sqlite3
+
+        def record(decision: str) -> bool:
+            try:
+                audit(preview.tool, decision)
+                return True
+            except (ValueError, OSError, sqlite3.Error):
+                return False
+
         if not gateway.approve_avatar(preview, accepted=accepted):
-            audit(preview.tool, "denied")
+            record("denied")
             message = "Izin kedaluwarsa atau tool tidak tersedia." if accepted else "Tool dibatalkan."
             feed.publish_result(request_id, message, error=True)
             return
-        audit(preview.tool, "approved")
+        if not record("approved"):
+            feed.publish_result(
+                request_id, "Audit izin gagal; tidak ada aksi dijalankan.", error=True)
+            return
         try:
             result = gateway.execute(preview)
         except (ValueError, OSError):
-            audit(preview.tool, "failed")
+            record("failed")
             feed.publish_result(request_id, "Tool gagal. Periksa izin dan parameter lokal.", error=True)
             return
-        audit(preview.tool, "completed")
+        if not record("completed"):
+            feed.publish_result(
+                request_id, "Tool telah dieksekusi, tetapi audit penyelesaian gagal.",
+                error=True)
+            return
         text = json.dumps(result, ensure_ascii=False, indent=2)
         if len(text) > MAX_GUI_RESULT_CHARS:
             note = "\n\n[Hasil dipotong. Gunakan CLI untuk melihat hasil lengkap.]"
@@ -2838,6 +2867,7 @@ class VoiceEngine:
             from satou.desktop_bridge.voice_feed import GUI_CATALOG_COMMANDS, MAX_GUI_RESULT_CHARS
             from satou.tools.catalog import format_tool_catalog
             from satou.tools.registry import SafeToolRegistry
+            from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled
 
             if not isinstance(payload, tuple) or len(payload) != 3:
                 return True
@@ -2849,8 +2879,11 @@ class VoiceEngine:
             elif self.phase != VoicePhase.IDLE or (self._worker is not None and self._worker.is_alive()):
                 feed.publish_result(request_id, "Selesaikan percakapan yang sedang berlangsung.", error=True)
             else:
-                catalog = format_tool_catalog(SafeToolRegistry(self.settings.workspace),
-                                              as_json=command == "/tools --json")
+                catalog = format_tool_catalog(
+                    SafeToolRegistry(
+                        self.settings.workspace,
+                        enable_agent_desktop=capri_agent_desktop_enabled(self.settings)),
+                    as_json=command == "/tools --json")
                 if len(catalog) > MAX_GUI_RESULT_CHARS:
                     feed.publish_result(request_id, "Katalog terlalu panjang. Buka katalog lewat CLI.", error=True)
                 else:

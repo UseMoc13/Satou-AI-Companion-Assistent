@@ -1217,6 +1217,10 @@ def main():
                     getattr(s, "capri_suggestion_buttons", False) is True)
                 visual_options["capri_speech_mode"] = getattr(
                     s, "capri_chat_speech_mode", "full")
+                # H36: Tool Palette receives its catalog at GUI startup;
+                # a /tools response cannot update that static menu.
+                visual_options["capri_agent_desktop_tools_enabled"] = (
+                    getattr(s, "capri_agent_desktop_tools_enabled", False) is True)
                 feed = VisualVoiceFeed.launch(**visual_options)
                 engine = VoiceEngine(ai, phase_listener=feed.publish if feed else None,
                                      visual_feed=feed)

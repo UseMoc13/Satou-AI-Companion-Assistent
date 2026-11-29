@@ -267,6 +267,25 @@ def _validate_gui_question(line: str, *, packet_type: str):
     return request_id, question, provider
 
 
+def _avatar_tool_catalog(root: Path, *, character_id: str,
+                         assistant_enabled: bool,
+                         capri_agent_desktop_tools_enabled: bool) -> str:
+    """Build the child startup palette with the same scoped tools as Python.
+
+    The WinForms catalog is DISPLAY ONLY. The owner-side permission gateway
+    must still validate and approve every tool invocation.
+    """
+    if assistant_enabled is not True:
+        return ""
+    from satou.tools.catalog import format_tool_catalog
+    from satou.tools.registry import SafeToolRegistry
+
+    allow_desktop = (character_id == "capri"
+                     and capri_agent_desktop_tools_enabled is True)
+    return format_tool_catalog(
+        SafeToolRegistry(root, enable_agent_desktop=allow_desktop), as_json=True)
+
+
 class VisualVoiceFeed:
     """Best-effort phase + validated local UI requests. Voice stays authoritative."""
 
@@ -303,7 +322,8 @@ class VisualVoiceFeed:
     def launch(cls, *, root: Path | None = None, character_id: str = "",
                companion_enabled: bool = True, assistant_enabled: bool = True,
                research_provider: str = "", suggestion_buttons_enabled: bool = False,
-               capri_speech_mode: str = "full") -> "VisualVoiceFeed | None":
+               capri_speech_mode: str = "full",
+               capri_agent_desktop_tools_enabled: bool = False) -> "VisualVoiceFeed | None":
         if os.name != "nt":
             print("[Satou] Avatar membutuhkan Windows. Voice terminal tetap tersedia.")
             return None
@@ -331,10 +351,11 @@ class VisualVoiceFeed:
             capri_speech_mode if capri_speech_mode in {
                 "full", "smart_summary", "chat_only", "guided"} else "full")
 
-        from satou.tools.catalog import format_tool_catalog
-        from satou.tools.registry import SafeToolRegistry
-        env["SATOU_DESKTOP_TOOL_MENU"] = (
-            format_tool_catalog(SafeToolRegistry(root), as_json=True) if assistant_enabled else ""
+        env["SATOU_DESKTOP_TOOL_MENU"] = _avatar_tool_catalog(
+            root,
+            character_id=character_id,
+            assistant_enabled=assistant_enabled,
+            capri_agent_desktop_tools_enabled=capri_agent_desktop_tools_enabled,
         )
         # Never trust a stale inherited visual identity override.
         env.pop("SATOU_MANAGED_CHARACTER", None)
