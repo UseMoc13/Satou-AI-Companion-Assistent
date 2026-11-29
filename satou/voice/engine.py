@@ -2120,6 +2120,12 @@ class VoiceEngine:
             memory_review = getattr(self, "_capri_manual_memory_ui", None)
             if memory_review is not None:
                 memory_review.clear()
+        if action in ("gui_research", "gui_tool_prepare", "gui_tool_decision",
+                      "workspace_change", "productivity_request",
+                      "studio_request"):
+            # A different privileged/local workflow terminates the guided
+            # playback-only offer; never let a later yes refer to stale chat.
+            self._capri_guided_speech_pending = None
         if action in ("character_switch", "quit", "f9",
                       "gui_voice_control", "gui_groq_control"):
             self._capri_avatar_scene_pending = None
