@@ -320,7 +320,7 @@ class C52VoiceLatencyBenchmarkTests(unittest.TestCase):
     def test_windows_transcript_utf16_bom_is_supported(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "transcript.log"
-            path.write_bytes(("Transcription header\\n" + TURN_ONE).encode(
+            path.write_bytes(("Transcription header\n" + TURN_ONE).encode(
                 "utf-16"))
             stdout = io.StringIO()
             with redirect_stdout(stdout):
@@ -331,7 +331,7 @@ class C52VoiceLatencyBenchmarkTests(unittest.TestCase):
     def test_windows_utf16_without_bom_is_recognized(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "transcript.log"
-            path.write_bytes(("Transcript header\\n" + TURN_ONE).encode(
+            path.write_bytes(("Transcript header\n" + TURN_ONE).encode(
                 "utf-16-le"))
             stdout = io.StringIO()
             with redirect_stdout(stdout):
@@ -343,10 +343,10 @@ class C52VoiceLatencyBenchmarkTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "MY_SECRET_SOURCE_NAME.log"
             path.write_text(
-                "*********************\\n"
-                "PowerShell transcript started\\n"
-                "PS C:\\\\Private> .\\\\Start-Capri-Full.cmd\\n"
-                "PS C:\\\\Private> Stop-Transcript\\n",
+                "*********************\n"
+                "PowerShell transcript started\n"
+                "PS C:\\\\Private> .\\\\Start-Capri-Full.cmd\n"
+                "PS C:\\\\Private> Stop-Transcript\n",
                 encoding="utf-8")
             stderr = io.StringIO()
             with redirect_stderr(stderr):
@@ -378,8 +378,8 @@ class C52VoiceLatencyBenchmarkTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "private.log"
             path.write_text(
-                "[Profile] Supertonic first phrase ready: 31ms; chars=9\\n"
-                "PRIVATE_USER_MESSAGE_NOT_FOR_REPORT\\n",
+                "[Profile] Supertonic first phrase ready: 31ms; chars=9\n"
+                "PRIVATE_USER_MESSAGE_NOT_FOR_REPORT\n",
                 encoding="utf-8")
             stderr = io.StringIO()
             with redirect_stderr(stderr):
