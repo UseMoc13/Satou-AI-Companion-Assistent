@@ -24,6 +24,10 @@ internal sealed class ChatPanel : Form
         public bool Final { get; set; }
         public bool IsError { get; set; }
         public bool Finished { get; set; }
+        // Owner-labelled Guided full replay already has its final text:
+        // lip-sync may receive TTS chunks, but these must not replace the
+        // existing complete technical explanation with a shorter partial.
+        public bool PreserveFinalDuringSpeech { get; set; }
         public int RevealCount { get; set; }
         public int[] TextElements { get; set; } = Array.Empty<int>();
         public IReadOnlyList<ChatChoices.Choice> Choices { get; set; } = Array.Empty<ChatChoices.Choice>();
@@ -1525,6 +1529,8 @@ internal sealed class ChatPanel : Form
 
     private string VisibleAnswer(ChatTurn turn)
     {
+        if (turn.PreserveFinalDuringSpeech && turn.Final)
+            return turn.Answer;
         if (turn.IsError || turn.Finished || preferences.RevealMode == "immediate")
             return turn.Final ? turn.Answer : turn.Partial.Length > 0 ? turn.Partial : "Menyiapkan jawaban…";
         if (preferences.RevealMode == "after") return "Menyiapkan jawaban…";
@@ -1570,7 +1576,8 @@ internal sealed class ChatPanel : Form
         }
     }
 
-    public void ShowAnswer(string requestId, string answer, bool isError)
+    public void ShowAnswer(string requestId, string answer, bool isError,
+                           bool guidedReplay = false)
     {
         var turn = turns.FirstOrDefault(x => x.Id == requestId);
         if (turn != null)
@@ -1579,6 +1586,7 @@ internal sealed class ChatPanel : Form
             turn.Final = true;
             turn.TextElements = StringInfo.ParseCombiningCharacters(answer);
             turn.IsError = isError;
+            turn.PreserveFinalDuringSpeech = guidedReplay && !isError;
             turn.Choices = isError ? Array.Empty<ChatChoices.Choice>() : ChatChoices.FromAnswer(answer);
             if (isError || voicePhase == "idle") turn.Finished = true;
         }
