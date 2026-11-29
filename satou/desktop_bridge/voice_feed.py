@@ -1192,7 +1192,7 @@ class VisualVoiceFeed:
             "version": 1, "type": "voice.tool.choice",
             "request_id": request_id,
             "payload": {"stage": stage, "tool_id": tool_id},
-        }, separators=(",", ":")))
+        }, separators=(",", ":"))))
         return True
 
     def publish_voice_text(self, kind: str, request_id: str, text: str) -> None:
