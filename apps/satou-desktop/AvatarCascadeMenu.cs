@@ -14,12 +14,17 @@ internal sealed class AvatarCascadeMenu : ContextMenuStrip
 {
     private readonly float scale;
 
-    internal AvatarCascadeMenu(int sourceDpi, RadialMenuPreferences preferences,
+    internal AvatarCascadeMenu(Control actionOwner, int sourceDpi,
+        RadialMenuPreferences preferences,
         Func<AvatarRadialCategory, List<AvatarCategoryItem>> buildItems)
     {
-        if (!preferences.Valid || preferences.HoldMenuLayout != "cascade")
+        if (actionOwner is null || actionOwner.IsDisposed ||
+            !preferences.Valid || preferences.HoldMenuLayout != "cascade")
             throw new ArgumentException("Invalid cascade preferences");
-
+        // Dispatch selected actions after the native MenuItem click message.
+        // The WinForms toolstrip owns AutoClose; callers must not Close()
+        // or Dispose() the dropdown from inside a click event.
+        var uiContext = System.Threading.SynchronizationContext.Current;
         scale = Math.Clamp(sourceDpi / 96f, .75f, 2f);
         int P(float v) => Math.Max(1, (int)Math.Round(v * scale));
 
@@ -92,10 +97,20 @@ internal sealed class AvatarCascadeMenu : ContextMenuStrip
                 };
                 actionRows.Add((child, action));
                 child.Click += (_, _) => {
-                    // Re-evaluate at click time: UI state may have changed.
+                    // Do NOT Close here; native ToolStrip auto-closes after
+                    // its own ItemClicked and MouseUp processing. Defer
+                    // any navigation/window opening until that has completed.
                     if (!action.Available) return;
-                    Close();
-                    action.Execute?.Invoke();
+                    void RunAllowed()
+                    {
+                        if (!actionOwner.IsDisposed && action.Available)
+                            action.Execute?.Invoke();
+                    }
+                    if (uiContext != null)
+                        uiContext.Post(_ => RunAllowed(), null);
+                    else if (!actionOwner.IsDisposed && actionOwner.IsHandleCreated)
+                        actionOwner.BeginInvoke((Action)RunAllowed);
+                    // No UI dispatcher available => fail closed: no action.
                 };
                 parent.DropDownItems.Add(child);
             }
@@ -114,7 +129,8 @@ internal sealed class AvatarCascadeMenu : ContextMenuStrip
             BackColor = shell, ForeColor = ink,
             Padding = new Padding(P(8), P(5), P(8), P(5))
         };
-        close.Click += (_, _) => Close();
+        // AutoClose closes the menu on selection. A synchronous Close()
+        // inside ToolStripItem.Click can race WinForms ModalMenuFilter.
         Items.Add(close);
     }
 

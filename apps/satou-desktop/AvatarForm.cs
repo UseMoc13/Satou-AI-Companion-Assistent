@@ -585,7 +585,9 @@ public sealed class AvatarForm : Form
             rightHold.Dispose();
             radialMenu?.Cancel();
             categoryMenu?.Close();
-            cascadeMenu?.Dispose();
+            // A native ToolStrip menu may still be closing through
+            // ModalMenuFilter; Close, but do not synchronously Dispose it.
+            cascadeMenu?.Close();
             emoteMenu?.Dispose();
             surfaceHint.Dispose();
             CancelSceneTeleport();
@@ -1797,25 +1799,48 @@ public sealed class AvatarForm : Form
         radialMenu?.Cancel();
         categoryMenu?.Close();
         emoteMenu?.Close();
-        cascadeMenu?.Dispose();
+        // Closing a ToolStripDropDown may re-enter native WinForms handlers.
+        // Its Closed event must never dispose the HWND synchronously.
+        cascadeMenu?.Close();
         cascadeMenu = null;
         AvatarCascadeMenu? popup = null;
+        var menuContext = System.Threading.SynchronizationContext.Current;
         try
         {
-            popup = new AvatarCascadeMenu(DeviceDpi, radialPreferences,
+            popup = new AvatarCascadeMenu(this, DeviceDpi, radialPreferences,
                 BuildRadialCategoryItems);
             cascadeMenu = popup;
+            var created = popup;
             popup.Closed += (_, _) => {
-                if (ReferenceEquals(cascadeMenu, popup)) cascadeMenu = null;
-                popup.Dispose();
+                if (ReferenceEquals(cascadeMenu, created))
+                    cascadeMenu = null;
+                // Mirror the proven Settings mapping dropdown teardown:
+                // post cleanup after the current WM_MOUSEUP/ModalMenuFilter.
+                void Cleanup()
+                {
+                    if (!created.IsDisposed) created.Dispose();
+                }
+                if (menuContext != null)
+                    menuContext.Post(_ => Cleanup(), null);
+                else if (!IsDisposed && IsHandleCreated)
+                    BeginInvoke((Action)Cleanup);
+                // If the owner is already destroyed with no UI context,
+                // let process teardown release the menu instead of
+                // accessing a stale HWND inside WinForms.
             };
             popup.OpenAt(press);
         }
         catch (Exception ex) when (ex is ArgumentException or
             InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            popup?.Dispose();
-            cascadeMenu = null;
+            // Never dispose a visible native dropdown on this callback stack.
+            if (popup is { IsDisposed: false })
+            {
+                if (popup.Visible) popup.Close();
+                else popup.Dispose();
+            }
+            if (ReferenceEquals(cascadeMenu, popup))
+                cascadeMenu = null;
         }
     }
 
