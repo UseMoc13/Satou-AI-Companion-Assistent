@@ -93,8 +93,17 @@ def question_type(text, *, recent_presence=False):
         _PRIVATE_REQUEST.search(t)):
         return ""
     if _LOCATION.fullmatch(t):
+        # A bare "di mana?" could refer to anything; only consider it
+        # avatar-directed after an already-grounded presence exchange.
+        if (not recent_presence and
+            re.fullmatch(r"(?:di\s+mana|dimana)[?!.\s]*", t, re.I)):
+            return ""
         return "location"
     if _ACTIVITY.fullmatch(t):
+        # "apa?" by itself often asks for clarification, not avatar status.
+        if re.fullmatch(r"apa(?:\s+(?:nih|sih|sekarang))?[?!.\s]*",
+                        t, re.I):
+            return ""
         return "activity"
     if recent_presence and _FOLLOWUP.fullmatch(t):
         return "followup"
