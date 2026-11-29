@@ -32,3 +32,15 @@ The owner reports Gesture Control can pause after a physical mouse takeover and 
 ## Automated QA (2026-11-29)
 
 [H36 CI run 46284394821](https://github.com/UseMoc13/Satou-AI-Companion-Assistent/actions/runs/46284394821): **3/3 PASS**. Windows .NET desktop build **SUCCESS**, new pure `CapriPcControlManager`/preference smoke **34/34 PASS**, existing hold-menu preferences smoke **7/7 PASS**; Python H36/C16/H34B GUI catalog regressions **144/144** in both Ubuntu and Windows. These tests do not run the interactive mouse/WinForms control surface or activate Agent Desktop mouse/keyboard actions; owner live acceptance is required.
+
+## Owner native Windows GUI evidence — partial (2026-11-29)
+
+The owner reported testing in `feature/h36-b1-pc-control-mode-manager` after a local **34/34 PC smoke PASS**. Three screenshots show:
+
+1. With Gesture running, pressing MULAI READ-ONLY and LANJUTKAN yielded `PC ditolak · Gesture atau sesi PC lain masih aktif` and local PC status **OFF**.
+2. With Gesture OFF, the PC Control page showed local status **PC READ-ONLY** following an approved start.
+3. With Gesture OFF and the mouse moved, local status changed to **PC PAUSED** / physical takeover and required confirmation to resume.
+
+The desktop startup log reached voice-ready with no new crash in the provided excerpt. **Owner acceptance is partial.** Remaining interactive scenarios: from PAUSED, reject confirmation and stay PAUSED; approve resume and verify READ-ONLY; STOP PC and verify OFF; attempt Gesture start from active/paused PC (should be denied), then from OFF (existing consent should work); restart Capri and verify PC stays OFF despite saved opt-in. Also assess user-visible page scroll/header clipping separately if reported.
+
+**Boundary:** The PAUSED/READ-ONLY UI state currently governs the local future PC session but **not** existing H36-A Python read-only tool calls. It is not a cross-process mutex, not permission to execute PC input, and not a reliable HID source detector.
