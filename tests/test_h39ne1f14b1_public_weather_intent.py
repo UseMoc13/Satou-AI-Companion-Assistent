@@ -1,4 +1,4 @@
-"""H39-NE1F14B.1 — public weather routing and knowledge-first web offers.
+"""H39-NE1F14B.1 — public weather routing and concise web offers.
 
 Pure offline policy checks; no external HTTP, SQLite, personal files or API keys.
 B retrieval/UI still owns the one-shot consent, budget and provider dispatch.
@@ -39,8 +39,9 @@ class PublicWeatherTests(unittest.TestCase):
                          "BMKG prakiraan cuaca Kota Tangerang hari ini")
         offer = create_web_offer(decision, "chat-weather01", now=10)
         self.assertIsNotNone(offer)
-        self.assertIn("Cuaca bisa berubah", offer.prompt)
-        self.assertIn("internet", offer.prompt)
+        self.assertLessEqual(len(offer.prompt), 120)
+        self.assertTrue(offer.prompt.endswith("?"))
+        self.assertNotIn("Cuaca bisa berubah", offer.prompt)
         self.assertEqual(resolve_web_offer(
             offer, "ya cari", now=11).status, "approved")
         self.assertEqual(resolve_web_offer(
@@ -113,17 +114,31 @@ class PublicWeatherTests(unittest.TestCase):
                     prefs("automatic"), q,
                     capability_ready=True).action, "blocked")
 
-    def test_python_postgres_knowledge_first_without_unverified_versions(self):
-        for question, word in (
-            ("versi Python terbaru?", "rilis stabil"),
-            ("PostgreSQL versi terbaru?", "versi mayor"),
-        ):
+    def test_python_postgres_offers_are_short_and_not_fact_claims(self):
+        for question in ("versi Python terbaru?", "PostgreSQL versi terbaru?"):
             with self.subTest(question=question):
-                d = plan_capri_web_search(
+                decision = plan_capri_web_search(
                     prefs(), question, capability_ready=True)
-                offer = create_web_offer(d, "chat-topic001", now=10)
-                self.assertIn(word, offer.prompt)
-                self.assertNotRegex(offer.prompt, r"Python 3\\.\\d+|PostgreSQL 1[5-9]\\.")
+                offer = create_web_offer(decision, "chat-topic001", now=10)
+                self.assertLessEqual(len(offer.prompt), 120)
+                self.assertTrue(offer.prompt.endswith("?"))
+                self.assertNotIn("rilis stabil dan pengembangan", offer.prompt)
+                self.assertNotIn("versi mayor dan pembaruan minor", offer.prompt)
+
+    def test_offer_variants_do_not_contain_metadata(self):
+        prompts = set()
+        decision = plan_capri_web_search(
+            prefs(), "versi Python terbaru?", capability_ready=True)
+        for n in range(60):
+            offer = create_web_offer(
+                decision, f"chat-variation{n:03d}", now=10)
+            prompts.add(offer.prompt)
+            self.assertTrue(offer.prompt.endswith("?"))
+            self.assertLessEqual(len(offer.prompt), 120)
+            self.assertNotIn("Provider:", offer.prompt)
+            self.assertNotIn("Kueri publik:", offer.prompt)
+            self.assertNotIn("Ketik", offer.prompt)
+        self.assertGreaterEqual(len(prompts), 3)
 
     def test_policy_never_calls_provider_or_persists_memory(self):
         with (
