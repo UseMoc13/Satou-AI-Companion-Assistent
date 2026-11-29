@@ -1318,6 +1318,10 @@ class VoiceEngine:
                     if cancel.is_set():
                         feed.publish_result(request_id, "Balasan dibatalkan.", error=True)
                         return
+                    from satou.core.groq_chat_gateway_h39 import (
+                        clear_history_after_external_answer,
+                    )
+                    clear_history_after_external_answer(self.assistant)
                     feed.publish_chat_backend(request_id, "local-avatar")
                     feed.publish_result(request_id, local_answer)
                     try:
@@ -1345,6 +1349,10 @@ class VoiceEngine:
                         feed.publish_result(
                             request_id, "Balasan dibatalkan.", error=True)
                         return
+                    from satou.core.groq_chat_gateway_h39 import (
+                        clear_history_after_external_answer,
+                    )
+                    clear_history_after_external_answer(self.assistant)
                     print("[H39-NE1F4C] typed Capri dock acknowledgement backend=local")
                     feed.publish_chat_backend(request_id, "local")
                     feed.publish_result(request_id, dock_ack)
