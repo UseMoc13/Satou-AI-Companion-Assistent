@@ -129,6 +129,10 @@ public sealed class AvatarForm : Form
     private string voicePhase = "idle";
     private bool voiceReady;
     private string? pendingGroqRequestId;
+    // H36-C6C: owner-bound reviewed cloud proposal (never tool approval).
+    private string? pendingPlannerRequestId;
+    private string? pendingPlannerIntent;
+    private long pendingPlannerRequestedAt;
     private string? pendingGroqAction;
     private bool groqModeActive;
     private bool rememberGroqOnCurrentApply;
@@ -524,7 +528,8 @@ public sealed class AvatarForm : Form
             OpenChoiceTool, researchProvider, SendResearch,
             assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
             SendToolRequest, SendToolDecision,
-            StartCapriGestureFromPalette, OpenPcControlFromChat);
+            StartCapriGestureFromPalette, OpenPcControlFromChat,
+            SendReviewedPlannerRequest);
         chatPanel.CapriAnswerChanged += OnCapriAnswerChanged;
         chatPanel.CapriSuggestionChoicesReady += ShowCapriSuggestedChoices;
         chatPanel.ApplyCapriNightCityTheme(dockPrefs.Theme);
@@ -1092,6 +1097,14 @@ public sealed class AvatarForm : Form
                 ShowSurfaceHint("Status Groq belum terkonfirmasi. " +
                                 "Tutup dan jalankan ulang Capri jika tetap terkunci.");
             }
+        }
+        if (pendingPlannerRequestId != null &&
+            Environment.TickCount64 - pendingPlannerRequestedAt > 36000)
+        {
+            pendingPlannerRequestId = null;
+            pendingPlannerIntent = null;
+            chatPanel?.CompletePlannerRequest();
+            ShowSurfaceHint("Planner kedaluwarsa. Tidak ada tool dijalankan.");
         }
         RefreshGestureMicListeningBubble();
         FollowCapriVoiceConfirmation();
