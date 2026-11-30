@@ -27,9 +27,32 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compile Python
-        run: python -m compileall -q satou
-      - name: CIAE offline tests
-        run: python -m unittest discover -s tests -p "test_ciae_*.py" -v
+      - name: Compile Python and test with diagnostic file
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ciae-qa
+          python -m compileall -q satou 2>&1 | tee ciae-qa/compile.txt
+          python -m unittest discover -s tests -p "test_ciae_*.py" -v 2>&1 | tee ciae-qa/tests.txt
       - name: Development baseline and retrieval metrics
-        run: python -m satou.tools.ciae_retrieval_benchmark_h40
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ciae-qa
+          python -m satou.tools.ciae_retrieval_benchmark_h40 2>&1 | tee ciae-qa/development.txt
+      - name: Frozen 200-case evaluation
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ciae-qa
+          python -m satou.tools.ciae_eval_runner_h40 2>&1 | tee ciae-qa/evaluation.txt
+      - name: Retain synthetic diagnostic output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ciae-qa-${{ matrix.os }}
+          path: ciae-qa/
+          retention-days: 7
+          if-no-files-found: warn
