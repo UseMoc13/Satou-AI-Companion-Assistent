@@ -81,6 +81,10 @@ class _VoiceToolChoice(str):
     """Trusted voice tool selection is a local UI hint, never an approval."""
 
 
+class _PlannerUiAck(str):
+    """Retain consent review and typed suggestions over subtitle traffic."""
+
+
 class _VisualQueue(queue.Queue):
     def put_latest(self, item):
         # Queue's mutex also protects the consumer's get(). Preserve FIFO
@@ -91,7 +95,8 @@ class _VisualQueue(queue.Queue):
                               if old is not None and
                                  not isinstance(old, (_CharacterAck, _VoiceControlAck,
                                                       _VoiceConfirmationPrompt, _GroqControlAck,
-                                                      _GuidedChoiceOptions, _VoiceToolChoice))), None)
+                                                      _GuidedChoiceOptions, _VoiceToolChoice,
+                                                      _PlannerUiAck))), None)
                 if index is None:
                     return False
                 del self.queue[index]
@@ -304,6 +309,7 @@ class VisualVoiceFeed:
         self._sequence = 0
         self._worker = threading.Thread(target=self._write_loop, daemon=True)
         self._on_chat = None
+        self._on_planner = None
         self._on_avatar_scene = None
         self._on_voice_control = None
         self._on_groq_control = None
@@ -409,6 +415,10 @@ class VisualVoiceFeed:
     def bind_chat_callback(self, callback) -> None:
         """Callback only enqueues text in VoiceEngine's authoritative event loop."""
         self._on_chat = callback
+
+    def bind_planner_callback(self, callback) -> None:
+        """C6C: bounded intent/decision only; the owner loop grants no PC rights."""
+        self._on_planner = callback
 
     def bind_groq_control_callback(self, callback) -> None:
         """The managed reader queues; only VoiceEngine may decide."""
@@ -901,6 +911,18 @@ class VisualVoiceFeed:
                         except Exception:
                             pass
                         continue
+                planner_callback = getattr(self, "_on_planner", None)
+                if planner_callback is not None:
+                    from satou.desktop_bridge.planner_gui_h36c6c import (
+                        validate_planner_gui_request,
+                    )
+                    planner = validate_planner_gui_request(line)
+                    if planner is not None:
+                        try:
+                            planner_callback(planner)
+                        except Exception:
+                            pass
+                        continue
                 if incoming and self._on_chat is not None:
                     try:
                         self._on_chat(*incoming)
@@ -1169,6 +1191,29 @@ class VisualVoiceFeed:
             "payload": {"stage": stage},
         }, ensure_ascii=False, separators=(",", ":")))
         self._enqueue(packet)
+
+    def publish_planner_review(self, request_id: str, state: str, *,
+                               intent: str = "", token: str = "",
+                               canonical: str = "") -> bool:
+        """Display source-controlled canonical text for separate GUI cloud consent."""
+        from satou.desktop_bridge.planner_gui_h36c6c import safe_review_packet
+        packet = safe_review_packet(
+            request_id, state, intent=intent, token=token,
+            canonical=canonical)
+        if packet is None or self._closed or self._process.poll() is not None:
+            return False
+        self._enqueue(_PlannerUiAck(json.dumps(packet, separators=(",", ":"))))
+        return True
+
+    def publish_planner_proposal(self, request_id: str, state: str,
+                                 tool_id: str = "") -> bool:
+        """ONLY a model suggestion. Never executes or approves a local tool."""
+        from satou.desktop_bridge.planner_gui_h36c6c import safe_proposal_packet
+        packet = safe_proposal_packet(request_id, state, tool_id)
+        if packet is None or self._closed or self._process.poll() is not None:
+            return False
+        self._enqueue(_PlannerUiAck(json.dumps(packet, separators=(",", ":"))))
+        return True
 
     def publish_capri_voice_tool(self, request_id: str, stage: str,
                                 tool_id: str = "") -> bool:

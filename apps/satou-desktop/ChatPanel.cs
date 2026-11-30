@@ -112,6 +112,8 @@ internal sealed class ChatPanel : Form
     private readonly ListBox slashList;
     private readonly RowStyle slashRow = new(SizeType.Absolute, 0);
     private readonly Action? openPcControl;
+    private readonly Func<string, bool>? submitPlanner;
+    private bool plannerPending;
     private readonly Func<string, string, Dictionary<string, string>, bool> submitTool;
     private ContextMenuStrip? choiceMenu;
     private readonly Label pageIndicator;
@@ -161,7 +163,8 @@ internal sealed class ChatPanel : Form
         Func<string, string, string, bool> submitResearch, string toolCatalog,
         Func<string, string, Dictionary<string, string>, bool> submitTool,
         Func<string, string, bool, bool> submitToolDecision,
-        Action? openGestureControl = null, Action? openPcControl = null)
+        Action? openGestureControl = null, Action? openPcControl = null,
+        Func<string, bool>? submitPlanner = null)
     {
         projectRoot = root;
         this.characterName = characterName;
@@ -169,6 +172,7 @@ internal sealed class ChatPanel : Form
         openSettings = settings;
         openLocalGestureControl = openGestureControl;
         this.openPcControl = openPcControl;
+        this.submitPlanner = submitPlanner;
         submitChat = submit;
         this.openChoiceTool = openChoiceTool;
         this.researchProvider = researchProvider;
@@ -1164,12 +1168,26 @@ internal sealed class ChatPanel : Form
         conversation.SelectedText = value + Environment.NewLine;
     }
 
-    public bool CanSwitchCharacter => awaitingId == null && voicePhase == "idle" && !characterSwitchPending;
+    public bool CanSwitchCharacter => awaitingId == null && voicePhase == "idle" &&
+        !characterSwitchPending && !plannerPending;
+
+    // A reviewed proposal is not a normal chat turn. The pending state blocks
+    // new chat/tool/switch requests until Python sends an explicit result or
+    // the owner UI times out; it never grants tool permission.
+    internal void CompletePlannerRequest()
+    {
+        plannerPending = false;
+        input.Enabled = awaitingId == null && !characterSwitchPending &&
+                        voicePhase == "idle";
+        UpdateInputHint();
+        RefreshChoiceButton();
+    }
+
 
     public void SetCharacterSwitchPending(bool pending)
     {
         characterSwitchPending = pending;
-        input.Enabled = !pending && awaitingId == null;
+        input.Enabled = !pending && awaitingId == null && !plannerPending;
         UpdateInputHint();
         RefreshChoiceButton();
     }
@@ -1193,6 +1211,7 @@ internal sealed class ChatPanel : Form
         activeTurnId = null;
         previousCalendarRequest = null;
         acceptedVoiceId = null;
+        plannerPending = false;
         preview = "";
         input.Clear();
         voiceAutoOpened = false;
@@ -1283,6 +1302,33 @@ internal sealed class ChatPanel : Form
             }
             ExitPathInput();
             SendTool(tool, new Dictionary<string, string> { ["path"] = question });
+            return;
+        }
+        // H36-C6C: explicit /plan on Capri Chat only. This never becomes
+        // chat.submit or unreviewed Groq chat text. Python will present its
+        // own exact canonical payload before separate cloud consent.
+        if (IsCapriPanel && question.StartsWith("/plan",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            if (!CanSwitchCharacter) return;
+            if (!CapriPlannerGuiContract.TryIntent(question, out var intent))
+            {
+                hints.Show(CapriPlannerGuiContract.Usage,
+                    input, 0, -36, 4500);
+                return;
+            }
+            if (submitPlanner is null || !submitPlanner(intent))
+            {
+                hints.Show("Planner GUI membutuhkan Capri --voice --avatar.",
+                    input, 0, -36, 4000);
+                return;
+            }
+            input.Clear();
+            plannerPending = true;
+            input.Enabled = false;
+            CloseSlashSuggestions();
+            UpdateInputHint();
+            RefreshChoiceButton();
             return;
         }
         // Inline search never enters ordinary chat or the Groq prompt.

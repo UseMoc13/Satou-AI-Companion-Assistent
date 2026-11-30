@@ -16,7 +16,7 @@ namespace Satou.Desktop;
 /// typed chat. Python remains authoritative for audio, models and tool grants.
 /// Sprite artwork loads from local user profiles; geometric fallback is original.
 /// </summary>
-public sealed class AvatarForm : Form
+public sealed partial class AvatarForm : Form
 {
     private static readonly Color TransparentColor = Color.FromArgb(3, 4, 5);
     private static readonly IntPtr HwndTopmost = new(-1);
@@ -129,6 +129,10 @@ public sealed class AvatarForm : Form
     private string voicePhase = "idle";
     private bool voiceReady;
     private string? pendingGroqRequestId;
+    // H36-C6C: owner-bound reviewed cloud proposal (never tool approval).
+    private string? pendingPlannerRequestId;
+    private string? pendingPlannerIntent;
+    private long pendingPlannerRequestedAt;
     private string? pendingGroqAction;
     private bool groqModeActive;
     private bool rememberGroqOnCurrentApply;
@@ -524,7 +528,8 @@ public sealed class AvatarForm : Form
             OpenChoiceTool, researchProvider, SendResearch,
             assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
             SendToolRequest, SendToolDecision,
-            StartCapriGestureFromPalette, OpenPcControlFromChat);
+            StartCapriGestureFromPalette, OpenPcControlFromChat,
+            SendReviewedPlannerRequest);
         chatPanel.CapriAnswerChanged += OnCapriAnswerChanged;
         chatPanel.CapriSuggestionChoicesReady += ShowCapriSuggestedChoices;
         chatPanel.ApplyCapriNightCityTheme(dockPrefs.Theme);
@@ -1092,6 +1097,14 @@ public sealed class AvatarForm : Form
                 ShowSurfaceHint("Status Groq belum terkonfirmasi. " +
                                 "Tutup dan jalankan ulang Capri jika tetap terkunci.");
             }
+        }
+        if (pendingPlannerRequestId != null &&
+            Environment.TickCount64 - pendingPlannerRequestedAt > 36000)
+        {
+            pendingPlannerRequestId = null;
+            pendingPlannerIntent = null;
+            chatPanel?.CompletePlannerRequest();
+            ShowSurfaceHint("Planner kedaluwarsa. Tidak ada tool dijalankan.");
         }
         RefreshGestureMicListeningBubble();
         FollowCapriVoiceConfirmation();
@@ -5762,6 +5775,56 @@ public sealed class AvatarForm : Form
                         BeginInvoke((Action)(() => {
                             if (!closing && !IsDisposed) chatPanel?.ShowToolPreview(requestId, token, text);
                         }));
+                    continue;
+                }
+                if (packetType == "planner.review.result")
+                {
+                    // Python owner sends only source-controlled canonical
+                    // public text and a one-shot, expiring review token.
+                    if (!root.TryGetProperty("request_id", out var plannerId) ||
+                        plannerId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("state", out var stateEl) ||
+                        stateEl.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("intent", out var intentEl) ||
+                        intentEl.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("token", out var tokenEl) ||
+                        tokenEl.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("canonical", out var canonicalEl) ||
+                        canonicalEl.ValueKind != JsonValueKind.String)
+                        continue;
+                    string id = plannerId.GetString() ?? "";
+                    string stage = stateEl.GetString() ?? "";
+                    string intent = intentEl.GetString() ?? "";
+                    string token = tokenEl.GetString() ?? "";
+                    string canonical = canonicalEl.GetString() ?? "";
+                    if (!CapriPlannerGuiContract.IsValidReview(
+                            id, stage, intent, token, canonical))
+                        continue;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => ApplyPlannerReview(
+                            id, stage, intent, token, canonical)));
+                    continue;
+                }
+                if (packetType == "planner.proposal")
+                {
+                    // Tool IDs are DISPLAY-ONLY. Must match active GUI request
+                    // and prior intent before a human may opt into local
+                    // ToolPermissionGateway's independent preview.
+                    if (!root.TryGetProperty("request_id", out var plannerId) ||
+                        plannerId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("state", out var stageEl) ||
+                        stageEl.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("tool_id", out var toolEl) ||
+                        toolEl.ValueKind != JsonValueKind.String)
+                        continue;
+                    string id = plannerId.GetString() ?? "";
+                    string stage = stageEl.GetString() ?? "";
+                    string tool = toolEl.GetString() ?? "";
+                    if (!CapriPlannerGuiContract.IsValidProposal(id, stage, tool))
+                        continue;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => ApplyPlannerProposal(
+                            id, stage, tool)));
                     continue;
                 }
                 if (packetType == "voice.tool.choice")
