@@ -93,7 +93,7 @@ internal static class CapriPlannerGuiContract
             || tool is null)
             return false;
         return stage == "suggested"
-            ? Expected.ContainsValue(tool)
+            ? Expected.Values.Contains(tool)
             : tool.Length == 0;
     }
 
