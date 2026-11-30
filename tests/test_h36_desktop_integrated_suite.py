@@ -1,5 +1,7 @@
 """Consolidated H36 suite: deterministic mocked CLI, consent and catalog QA."""
 import json
+import io
+from contextlib import redirect_stdout
 import os
 import subprocess
 from pathlib import Path
@@ -88,6 +90,8 @@ class FakeCLI:
         self.ambiguous=False
         self.wrong_ref=False
         self.apps_bad=False
+        self.scoped_apps_missing=False
+        self.inventory_pid=9
         self.launch_timeout=False
         self.opened=True
         self.clipboard="Synthetic clipboard"
@@ -105,7 +109,9 @@ class FakeCLI:
         if cmd=="list-windows":
             data=([row,row] if self.ambiguous else [row]) if self.opened else []
         elif cmd=="list-apps":
-            data={"unexpected": []} if self.apps_bad else {"apps":[{"name":self.app,"pid":9}] if self.opened else []}
+            data={"unexpected": []} if self.apps_bad else {
+                "apps":[{"name":self.app,"pid":self.inventory_pid}]
+                if self.opened and not (self.scoped_apps_missing and "--app" in argv) else []}
         elif cmd=="list-displays":
             data=[{"id":"display-1"}]
         elif cmd=="snapshot":
@@ -185,6 +191,41 @@ class AdapterTests(unittest.TestCase):
         for _,kwargs in self.fake.calls:
             self.assertFalse(kwargs["shell"])
             self.assertNotIn("GROQ_API_KEY",kwargs["env"])
+
+    def test_cli_owns_private_state_initialization(self):
+        state = self.root / "agent-state"
+        self.assertFalse(state.exists())
+        self.run_intent("Baca isi Notepad")
+        for _, kwargs in self.fake.calls:
+            self.assertEqual(Path(kwargs["env"]["AGENT_DESKTOP_HOME"]), state)
+        # The adapter never precreates the private CLI root.
+        self.assertFalse(state.exists())
+
+    def test_error_diagnostic_never_prints_raw_message_or_details(self):
+        def deny(argv, **kwargs):
+            return SimpleNamespace(returncode=1,stdout=json.dumps({
+                "version":"2.6","command":"snapshot","ok":False,
+                "error":{"code":"INTERNAL","message":"private file DACL grants an untrusted principal SECRET_PATH",
+                         "details":{"kind":"SECRET_CONTENT"}}}))
+        self.adapter.runner=deny
+        with redirect_stdout(io.StringIO()) as log:
+            with self.assertRaises(Failure) as ctx:
+                self.adapter.call("snapshot")
+        self.assertEqual(ctx.exception.reason,"INTERNAL")
+        self.assertIn("category=private_state",log.getvalue())
+        self.assertIn("kind=other",log.getvalue())
+        self.assertNotIn("SECRET",log.getvalue())
+
+    def test_scoped_inventory_recovers_only_same_process(self):
+        self.fake.app="calc.exe"
+        self.fake.scoped_apps_missing=True
+        self.fake.inventory_pid=10
+        with self.assertRaises(Failure):
+            self.run_intent("Tutup kalkulator")
+        self.assertFalse(any("close-app" in argv for argv,_ in self.fake.calls))
+        self.fake.inventory_pid=9
+        self.assertEqual(self.run_intent("Tutup kalkulator")["reason"],"verified")
+        self.assertEqual(sum("close-app" in argv for argv,_ in self.fake.calls),1)
 
     def test_scoped_snapshot_and_value_readback(self):
         self.assertIn("Synthetic text", self.run_intent("Baca isi Notepad")["message"])
