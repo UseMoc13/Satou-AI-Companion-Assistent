@@ -303,6 +303,15 @@ class Settings:
     # local tool preview. This is NOT tool execution consent. OFF by default.
     capri_groq_gui_planner_enabled: bool = _flag(
         "SATOU_CAPRI_GROQ_GUI_PLANNER", False)
+    # H36-C6D: independently versioned per-tool standing human consent.
+    # Frozen settings only allow NEW grants after restart; live .env check
+    # revokes rights immediately before local execution.
+    capri_cloud_tool_terms: str = os.getenv(
+        "SATOU_CAPRI_CLOUD_TOOL_TERMS", "off").strip()
+    capri_cloud_tool_system_status: bool = _flag(
+        "SATOU_CAPRI_CLOUD_TOOL_SYSTEM_STATUS", False)
+    capri_cloud_tool_agent_status: bool = _flag(
+        "SATOU_CAPRI_CLOUD_TOOL_AGENT_STATUS", False)
     # H39-B3.27e: separate explicit permission to compare Groq style profiles.
     groq_personality_ab_enabled: bool = _flag("SATOU_GROQ_PERSONA_AB_ENABLED", False)
     # H39-B3.28a: local, read-only intent diagnostics; never a cloud grant.
