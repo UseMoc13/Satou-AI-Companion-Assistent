@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from satou.tools.agent_desktop_suite_catalog_h36 import SPECS, GROUPS, VERSION as SUITE_VERSION, PREFIX, classify, request, explanation
+from satou.tools.agent_desktop_suite_catalog_h36 import SPECS, GROUPS, VERSION as SUITE_VERSION, PREFIX, classify, classify_browser, BROWSER_TOOL, group_version, request, explanation
 from satou.tools.agent_desktop_suite_adapter_h36 import Adapter, dispatch, validate_intent, execute, Failure, validated_result
 from satou.tools.capri_local_tool_consent_h36c7b import MODE, TERMS, VERSION, GRANTS, granted, request_granted
 from satou.voice.capri_local_tool_routing_h36c7b import route_intent, spoken_result
@@ -21,10 +21,10 @@ from satou.memory.store import MemoryStore
 
 class CatalogTests(unittest.TestCase):
     def test_all_catalog_examples_parse_and_validate(self):
-        self.assertEqual(len(SPECS), 46)
+        self.assertEqual(len(SPECS), 47)
         for tool, spec in SPECS.items():
             with self.subTest(tool=tool):
-                intent = classify(spec.example)
+                intent = classify_browser(spec.example) if tool == BROWSER_TOOL else classify(spec.example)
                 self.assertIsNotNone(intent)
                 self.assertEqual(intent.tool_id, tool)
                 self.assertTrue(validate_intent(intent))
@@ -54,7 +54,7 @@ class ConsentTests(unittest.TestCase):
             settings = SimpleNamespace(character_id="capri", assistant_enabled=True,
                 capri_agent_desktop_tools_enabled=True, capri_local_tool_mode="auto",
                 capri_local_tool_terms=VERSION, capri_local_tool_system=True, workspace=root,
-                **{"capri_suite_"+g: SUITE_VERSION for g in GROUPS})
+                **{"capri_suite_"+g: group_version(g) for g in GROUPS})
             values = {MODE:"auto", TERMS:VERSION, **{k:"true" for k,_ in GRANTS.values()}}
             def save():
                 (root/".env").write_text("\n".join(k+"="+v for k,v in values.items()), encoding="utf-8")
@@ -62,7 +62,7 @@ class ConsentTests(unittest.TestCase):
             self.assertTrue(granted(settings,"system_status",root=root))
             self.assertFalse(granted(settings,"agent_desktop_list_apps",root=root))
             for group in GROUPS:
-                values[PREFIX+GROUPS[group][0]] = SUITE_VERSION
+                values[PREFIX+GROUPS[group][0]] = group_version(group)
             save()
             for tool in SPECS:
                 self.assertTrue(granted(settings,tool,root=root),tool)
@@ -79,7 +79,7 @@ class ConsentTests(unittest.TestCase):
             for tool in (*SPECS,"agent_desktop_inventory"):
                 store.audit_tool(tool,"approved")
             with store.connect() as db:
-                self.assertEqual(db.execute("SELECT count(*) FROM tool_audit").fetchone()[0],47)
+                self.assertEqual(db.execute("SELECT count(*) FROM tool_audit").fetchone()[0],48)
 
 
 class FakeCLI:
