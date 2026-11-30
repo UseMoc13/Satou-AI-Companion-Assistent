@@ -14,7 +14,7 @@ from collections import Counter, deque
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from urllib.error import HTTPError, URLError
 
-from satou.providers.ciae_native_proposal_h40 import fixture_payload, parse_reply, EVAL_CASES
+from satou.providers.ciae_native_proposal_h40 import fixture_payload, parse_reply, EVAL_CASES, OLLAMA_PROFILES, GROQ_MODEL
 from satou.tools.ciae_intent_baseline_h40 import CASES, canonical
 from satou.tools.ciae_tool_catalog_h40 import catalog
 from satou.tools.ciae_intent_gate_h40 import bind
@@ -30,12 +30,70 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def request_fixture(case_id, provider, *, opt_in=False, retrieval=True, fuzzy=True, transport=None):
+def _telemetry(raw, provider):
+    """Only fixed labels and bounded numeric fields; never return provider text."""
+    root = json.loads(raw)
+    if not isinstance(root, dict):
+        return {}
+    out = {}
+    if provider == "ollama":
+        reason = root.get("done_reason")
+        out["completion_reason"] = reason if reason in ("stop", "length") else "other"
+        fields = {"prompt_eval_count":"prompt_tokens", "eval_count":"output_tokens",
+                  "load_duration":"load_ns", "eval_duration":"generation_ns",
+                  "prompt_eval_duration":"prompt_ns"}
+        source = root
+    else:
+        choices = root.get("choices")
+        reason = choices[0].get("finish_reason") if isinstance(choices,list) and choices and isinstance(choices[0],dict) else None
+        out["completion_reason"] = reason if reason in ("stop","length","tool_calls","content_filter") else "other"
+        source = root.get("usage")
+        fields = {"prompt_tokens":"prompt_tokens","completion_tokens":"output_tokens"}
+    if isinstance(source,dict):
+        for key,name in fields.items():
+            value = source.get(key)
+            if type(value) is int and 0 <= value <= 10**14:
+                out[name] = value
+    return out
+
+
+def groq_access_probe(*, opt_in=False, transport=None):
+    """GET fixed model-list endpoint once, without sending any user prompt."""
+    if opt_in is not True:
+        raise PermissionError("explicit synthetic benchmark opt-in required")
+    key = os.environ.get("GROQ_API_KEY","")
+    if not key.startswith("gsk_") or len(key) < 16:
+        return {"status":"missing_key","model_listed":None}
+    req = Request("https://api.groq.com/openai/v1/models",
+                  headers={"Authorization":"Bearer "+key,"Accept":"application/json"},method="GET")
+    send = transport or build_opener(ProxyHandler({}),_NoRedirect()).open
+    try:
+        with send(req,timeout=15) as response:
+            if response.status != 200:
+                return {"status":"unexpected_status","model_listed":None}
+            raw = response.read(256001)
+        if len(raw) > 256000:
+            return {"status":"response_too_large","model_listed":None}
+        root = json.loads(raw)
+        rows = root.get("data") if isinstance(root,dict) else None
+        if not isinstance(rows,list):
+            return {"status":"invalid_response","model_listed":None}
+        return {"status":"ok","model_listed":any(isinstance(row,dict) and row.get("id")==GROQ_MODEL for row in rows)}
+    except HTTPError as exc:
+        return {"status":"provider_http_"+str(exc.code),"model_listed":None}
+    except (OSError,TimeoutError):
+        return {"status":"provider_unavailable","model_listed":None}
+    except (ValueError,UnicodeError,RecursionError):
+        return {"status":"invalid_response","model_listed":None}
+
+
+def request_fixture(case_id, provider, *, opt_in=False, retrieval=True, fuzzy=True, transport=None,
+                    profile="baseline", telemetry=None):
     if opt_in is not True:
         raise PermissionError("explicit synthetic benchmark opt-in required")
     if provider not in ENDPOINTS:
         raise ValueError("bad_provider")
-    payload, allowed = fixture_payload(case_id,provider,retrieval=retrieval,fuzzy=fuzzy)
+    payload, allowed = fixture_payload(case_id,provider,retrieval=retrieval,fuzzy=fuzzy,profile=profile)
     if payload is None:
         return None
     headers={"Content-Type":"application/json","Accept":"application/json"}
@@ -55,7 +113,13 @@ def request_fixture(case_id, provider, *, opt_in=False, retrieval=True, fuzzy=Tr
             raw=response.read(64001)
         if len(raw)>64000:
             raise ValueError("response_too_large")
-        return parse_reply(raw.decode("utf-8"),provider,allowed)
+        decoded = raw.decode("utf-8")
+        if telemetry is not None:
+            try:
+                telemetry.update(_telemetry(decoded,provider))
+            except (ValueError,TypeError,RecursionError):
+                pass
+        return parse_reply(decoded,provider,allowed)
     except HTTPError as exc:
         raise ValueError("provider_http_"+str(exc.code)) from None
     except (OSError,URLError,TimeoutError):
@@ -96,13 +160,15 @@ def _safe_error(exc):
 
 
 def evaluate(provider, *, opt_in=False, retrieval=True, fuzzy=True, limit=8,
-             transport=None, dataset="development", sampling="ordered", stop_on_block=False):
+             transport=None, dataset="development", sampling="ordered", stop_on_block=False, profile="baseline"):
     if opt_in is not True:
         raise PermissionError("explicit synthetic benchmark opt-in required")
     if dataset not in ("development","evaluation"):
         raise ValueError("bad_dataset")
     if type(limit) is not int or not 1 <= limit <= 200:
         raise ValueError("bad_limit")
+    if profile not in OLLAMA_PROFILES or (provider == "groq" and profile != "baseline"):
+        raise ValueError("bad_profile")
     supported={e.tool_id for e in catalog()}
     # Single-step model comparison: sequence requires future planner.
     # Context preconditions are not modeled in this schema.
@@ -114,9 +180,10 @@ def evaluate(provider, *, opt_in=False, retrieval=True, fuzzy=True, limit=8,
     stopped_reason=None
     for case in selected:
         t=time.perf_counter()
+        telemetry={}
         try:
             intent=request_fixture(case.case_id,provider,opt_in=True,
-                                   retrieval=retrieval,fuzzy=fuzzy,transport=transport)
+                                   retrieval=retrieval,fuzzy=fuzzy,transport=transport,profile=profile,telemetry=telemetry)
             proposal=canonical(intent)
             binding=bind(case.text,intent)
             rows.append({"id":case.case_id,"category":case.category,
@@ -137,7 +204,12 @@ def evaluate(provider, *, opt_in=False, retrieval=True, fuzzy=True, limit=8,
                                           "provider_unavailable"}:
                 stopped_reason=code
                 break
-    return {"provider":provider,"retrieval":retrieval,
+        finally:
+            rows[-1].update(telemetry) if rows and rows[-1]["id"] == case.case_id else None
+    times = sorted(r["ms"] for r in rows)
+    return {"provider":provider,"profile":profile,"retrieval":retrieval,
+            "p95_ms":times[(95*len(times)+99)//100-1] if times else None,
+            "completion_reason_counts":dict(Counter(r["completion_reason"] for r in rows if "completion_reason" in r)),
             "retrieval_method":("fuzzy" if fuzzy else "lexical") if retrieval else "full_catalog",
             "sampling":sampling,"planned_cases":len(selected),"stopped_reason":stopped_reason,
             "case_counts":dict(Counter(r["category"] for r in rows)),
@@ -164,6 +236,8 @@ def main():
     parser.add_argument("--retrieval-method",choices=("lexical","fuzzy"),default="lexical")
     parser.add_argument("--sampling",choices=("ordered","balanced"),default="balanced")
     parser.add_argument("--load-project-env",action="store_true",help="Read GROQ_API_KEY from local project .env if absent; never print it")
+    parser.add_argument("--profile",choices=tuple(OLLAMA_PROFILES),default="baseline")
+    parser.add_argument("--probe-access",action="store_true",help="Groq only: check fixed model-list endpoint, no inference")
     parser.add_argument("--limit",type=int,default=8)
     parser.add_argument("--dataset",choices=("development","evaluation"),default="development")
     args=parser.parse_args()
@@ -174,9 +248,16 @@ def main():
         key=dotenv_values(".env",interpolate=False).get("GROQ_API_KEY")
         if isinstance(key,str) and key:
             os.environ["GROQ_API_KEY"]=key
+    if args.provider == "groq" and args.profile != "baseline":
+        parser.error("Ollama profiles are local only")
+    if args.probe_access:
+        if args.provider != "groq":
+            parser.error("--probe-access requires groq")
+        print(json.dumps(groq_access_probe(opt_in=True),indent=2))
+        return
     print(json.dumps(evaluate(args.provider,opt_in=True,retrieval=not args.full_catalog,
                               fuzzy=args.retrieval_method=="fuzzy",sampling=args.sampling,
-                              stop_on_block=True,limit=args.limit,dataset=args.dataset),
+                              stop_on_block=True,limit=args.limit,dataset=args.dataset,profile=args.profile),
                      ensure_ascii=True,indent=2))
 
 
