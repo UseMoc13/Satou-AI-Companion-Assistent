@@ -138,6 +138,17 @@ def preview_browser(text):
         return None
     browser=r"(firefox|chrome|edge|browser)"
     site=r"(youtube|yotube|google)"
+    # Explicit browser followed by one search request; no multi-step planner.
+    m=re.fullmatch(r"buka "+browser+r",\s*cari (.+?) di "+site,t,re.I)
+    if m:
+        b,q,s=m[1].casefold(),m[2],m[3].casefold()
+        plan=BrowserPlan({"browser":"default","edge":"msedge"}.get(b,b),
+                         "youtube" if s=="yotube" else s,q)
+        try:
+            url_for(plan)
+        except ValueError:
+            return None
+        return plan
     m=re.fullmatch(r"buka "+browser+r",\s*cari "+site,t,re.I)
     if m:
         b,s=m[1],m[2]
