@@ -140,6 +140,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /groq-style [A|B|C|status] (opt-in Groq personality A/B test),')
         print('         /groq-intent status (opt-in privacy/intent diagnostics only),')
         print('         /capri-plan status|fixtures|qa|live-synthetic NAMA (H36-C6A, hanya contoh publik),')
+        print('         /capri-review status|examples|preview KALIMAT|shadow KALIMAT (H36-C6B),')
         print('         /groq-concept [on|off|status], /groq-concept flex [on|off|status],')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /tools --json, /ask PERMINTAAN, /route PERMINTAAN, /tool-audit,')
