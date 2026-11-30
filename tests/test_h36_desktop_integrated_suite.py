@@ -278,6 +278,12 @@ class AdapterTests(unittest.TestCase):
         for tool in ("agent_desktop_read_notepad","agent_desktop_clipboard_get","agent_desktop_ocr","agent_desktop_list_windows","agent_desktop_sequence"):
             self.assertNotIn("SECRET",spoken_result(tool,"SECRET"))
         self.assertEqual(spoken_result("agent_desktop_launch","Sudah kubuka."),"Sudah kubuka.")
+        failed=spoken_result("agent_desktop_read_notepad","SECRET",ok=False,reason="INTERNAL")
+        self.assertIn("belum berhasil",failed)
+        self.assertNotIn("SECRET",failed)
+        self.assertIn("belum selesai",spoken_result("agent_desktop_sequence","SECRET",ok=False,reason="sequence_stopped"))
+        self.assertIn("belum bisa",spoken_result("agent_desktop_launch","SECRET",reason="unverified"))
+        self.assertIn("Riwayat Windows",spoken_result("agent_desktop_clipboard_clear","SECRET",reason="verified"))
 
     def test_sequence_stops_on_uncertain_action(self):
         self.fake.delivery="delivered_unverified"
