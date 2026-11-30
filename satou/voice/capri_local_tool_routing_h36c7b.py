@@ -7,6 +7,7 @@ import time
 
 from satou.tools.capri_natural_intent_h36c7a import classify_natural_intent, IntentPreview
 from satou.tools.agent_desktop_inventory_h36d2 import TOOL_ID
+from satou.tools.agent_desktop_suite_catalog_h36 import SPECS as SUITE_SPECS, classify as classify_suite
 from satou.tools.capri_local_tool_consent_h36c7b import GRANTS, mode, granted, execute, safe_result
 from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled
 
@@ -27,6 +28,8 @@ def natural_result(tool, data):
     data = safe_result(tool, data)
     if data is None:
         raise ValueError("invalid_result")
+    if tool in SUITE_SPECS:
+        return data["message"]
     if tool == TOOL_ID and data["ok"]:
         return (f"Agent Desktop menemukan {data['app_count']} aplikasi GUI dan "
                 f"{data['window_count']} jendela. Aku hanya menghitungnya, tanpa menampilkan nama atau judul.")
@@ -74,12 +77,16 @@ def route_intent(text):
         if text.casefold().startswith(prefix):
             tail = text[len(prefix):]
             for inflected, plain in (("mengecek ", "cek "), ("memeriksa ", "periksa "),
-                                     ("menghitung ", "hitung "), ("membuka ", "buka ")):
+                                     ("menghitung ", "hitung "), ("membuka ", "buka "),
+                                     ("membaca ", "baca "), ("melihat ", "lihat "),
+                                     ("menampilkan ", "tampilkan "), ("memindahkan ", "pindahkan "),
+                                     ("mencari ", "cari "), ("menulis ", "tulis "),
+                                     ("memfokuskan ", "fokus ke ")):
                 if tail.casefold().startswith(inflected):
                     tail = plain + tail[len(inflected):]
                     break
-            return _classify_inventory(tail), True
-    return _classify_inventory(text), False
+            return classify_suite(tail) or _classify_inventory(tail), True
+    return classify_suite(text) or _classify_inventory(text), False
 
 
 def _available(engine, feed, *, idle):
@@ -109,6 +116,13 @@ def try_route(engine, ident, text, feed, *, research):
         return False
     intent, suggestion = route_intent(text)
     if intent is None:
+        # An explicit negation of a known request is a local no-op, not a
+        # new instruction for the model or desktop executor.
+        if (getattr(settings, "character_id", "") == "capri"
+                and type(text) is str and text.casefold().startswith("jangan ")
+                and route_intent(text[7:])[0] is not None):
+            _reply(feed, ident, "Baik, aku tidak akan menjalankan tool itu.")
+            return True
         return False
     current = mode(settings)
     if current == "off":
@@ -116,7 +130,8 @@ def try_route(engine, ident, text, feed, *, research):
         # silently fall through to a cloud answer pretending to inspect PC.
         if (getattr(settings, "character_id", "") == "capri"
                 and getattr(settings, "assistant_enabled", False) is True
-                and getattr(settings, "capri_local_tool_mode", "off") in ("suggest", "auto")):
+                and (getattr(settings, "capri_local_tool_mode", "off") in ("suggest", "auto")
+                     or intent.tool_id in SUITE_SPECS)):
             _reply(feed, ident, "Izin atau mode tool lokal sudah nonaktif. Belum ada tool yang dijalankan.")
             return True
         return False
@@ -125,8 +140,8 @@ def try_route(engine, ident, text, feed, *, research):
     engine._capri_guided_speech_pending = None
     engine._desktop_groq_turn = None
     engine._publish_guided_options(feed=feed)
-    label = _LABEL[tool]
-    if tool not in (*GRANTS, TOOL_ID):
+    label = SUITE_SPECS[tool].description if tool in SUITE_SPECS else _LABEL[tool]
+    if tool not in (*GRANTS, TOOL_ID, *SUITE_SPECS):
         _reply(feed, ident, "Untuk " + label +
                ", gunakan Settings > Assistant Tools > PC Control. "
                "Navigasi dan aksi PC belum dijalankan lewat jalur natural ini.")
@@ -136,6 +151,15 @@ def try_route(engine, ident, text, feed, *, research):
                " untuk " + label + ", tetapi Agent Desktop read-only masih nonaktif.")
         return True
     if suggestion or current != "auto" or not granted(settings, tool):
+        if tool in SUITE_SPECS:
+            spec = SUITE_SPECS[tool]
+            message = "Tool yang cocok adalah " + chr(96) + tool + chr(96) + ". " + spec.description + ". Belum aku jalankan."
+            if granted(settings, tool):
+                message += " Kamu bisa meminta aku menjalankannya: " + spec.example
+            else:
+                message += " Izin kategori " + spec.group + " tersedia di Settings > Assistant Tools > PC Control > Izin Tool Lokal."
+            _reply(feed, ident, message)
+            return True
         if tool == TOOL_ID:
             _reply(feed, ident, "Untuk menghitung aplikasi dan jendela, gunakan " + chr(96) + tool + chr(96) +
                    ". Tool ini hanya mengembalikan jumlah, bukan nama atau judul. Belum aku jalankan. "
@@ -167,7 +191,7 @@ def try_route(engine, ident, text, feed, *, research):
     engine._capri_local_tool_runs = getattr(engine, "_capri_local_tool_runs", 0) + 1
     engine._capri_local_tool_last = time.monotonic()
     engine.phase = VoicePhase.PROCESSING
-    engine._worker = threading.Thread(target=_worker, args=(engine, ident, tool, cancel, feed, settings),
+    engine._worker = threading.Thread(target=_worker, args=(engine, ident, tool, cancel, feed, settings, intent),
                                       daemon=True, name="capri-local-tool")
     try:
         engine._worker.start()
@@ -179,11 +203,11 @@ def try_route(engine, ident, text, feed, *, research):
     return True
 
 
-def _worker(engine, ident, tool, cancel, feed, settings):
+def _worker(engine, ident, tool, cancel, feed, settings, intent=None):
     data = None
     try:
         if not cancel.is_set():
-            data = execute(settings, tool, cancelled=cancel.is_set)
+            data = execute(settings, tool, cancelled=cancel.is_set, intent=intent)
     except (ValueError, TypeError, PermissionError, RuntimeError, OSError):
         pass
     finally:
@@ -208,8 +232,12 @@ def finish(engine, payload):
     except (ValueError, TypeError, AttributeError, OSError, sqlite3.Error):
         _reply(feed, ident, "Pemeriksaan lokal belum berhasil.", error=True)
         return
-    _reply(feed, ident, message)
-    print("[H36-C7B] local tool result=" + tool)
+    if tool in SUITE_SPECS:
+        _reply(feed, ident, message, error=not data["ok"])
+        print("[H36-SUITE] local tool result=" + tool + "; reason=" + data["reason"])
+    else:
+        _reply(feed, ident, message)
+        print("[H36-C7B] local tool result=" + tool)
 
 
 def revoke(engine):
