@@ -110,6 +110,26 @@ def _obj(data):
     return data
 
 
+def _app_inventory(data):
+    """v1.3.1 list-apps returns {apps:[...], complete?:false, skipped?:[...] }.
+    Accept the previously supported array form; never use partial inventory
+    for a destructive or app-wide action.
+    """
+    if type(data) is list:
+        return _rows(data), True
+    data = _obj(data)
+    if not set(data) <= {"apps", "complete", "skipped"}:
+        raise Failure("invalid_output")
+    rows = _rows(data.get("apps"))
+    complete = data.get("complete", True)
+    skipped = data.get("skipped", [])
+    if type(complete) is not bool or type(skipped) is not list or len(skipped) > 500:
+        raise Failure("invalid_output")
+    if skipped and complete:
+        raise Failure("invalid_output")
+    return rows, complete
+
+
 def physical_state():
     """Windows last-input guard before physical dispatch; not a global input hook."""
     if sys.platform != "win32":
@@ -346,10 +366,13 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
                               "--expected-title",title,headed=True)
     if op == "list_apps":
         try:
-            rows = _rows(adapter.call("list-apps"))
+            rows, complete = _app_inventory(adapter.call("list-apps"))
             if any(not _text(row.get("name"), 200) for row in rows):
                 raise Failure("invalid_output")
-            return _list_summary([display(x["name"],100) for x in rows],len(rows),"aplikasi GUI")
+            summary = _list_summary([display(x["name"],100) for x in rows],len(rows),"aplikasi GUI")
+            if not complete:
+                summary["message"] += "\nInventaris belum lengkap; beberapa aplikasi mungkin belum terbaca."
+            return summary
         except Failure as exc:
             if exc.reason not in {"invalid_output", "execution_failed", "ACTION_NOT_SUPPORTED"}:
                 raise
@@ -417,7 +440,7 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         receipt = None
         error = None
         try:
-            receipt = _obj(adapter.call("launch",binary,timeout=15))
+            receipt = _obj(adapter.call("launch",binary,"--timeout","8000",timeout=12))
         except Failure as exc:
             if exc.reason == "cancelled":
                 raise
@@ -455,7 +478,10 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
     if op == "close_app":
         if app not in TEST_APPS:
             raise Failure("unsupported_target")
-        rows = _rows(adapter.call("list-apps"))
+        # A scoped inventory must be complete before an app-wide close.
+        rows, complete = _app_inventory(adapter.call("list-apps","--app",identity[3]["app_name"]))
+        if not complete:
+            raise Failure("incomplete")
         matching = []
         for row in rows:
             try:
@@ -520,7 +546,8 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
                  for n in nodes if type(n.get("ref_id")) is str and _REF.fullmatch(n["ref_id"])]
         return _list_summary(lines,len(lines),"elemen interaktif yang dapat dialamatkan")
     if op == "list_surfaces":
-        data = adapter.call("list-surfaces","--window-id",ident)
+        adapter.unchanged(app, identity)
+        data = adapter.call("list-surfaces","--app",identity[3]["app_name"])
         return result(True,"ok",f"Agent Desktop melaporkan {len(_rows(data))} surface untuk jendela itu.")
     if op in {"screenshot","ocr"}:
         adapter.unchanged(app, identity)
