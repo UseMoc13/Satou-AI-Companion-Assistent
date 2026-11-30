@@ -136,6 +136,12 @@ def try_route(engine, ident, text, feed, *, research):
                " untuk " + label + ", tetapi Agent Desktop read-only masih nonaktif.")
         return True
     if suggestion or current != "auto" or not granted(settings, tool):
+        if tool == TOOL_ID:
+            _reply(feed, ident, "Untuk menghitung aplikasi dan jendela, gunakan " + chr(96) + tool + chr(96) +
+                   ". Tool ini hanya mengembalikan jumlah, bukan nama atau judul. Belum aku jalankan. "
+                   "Aktifkan izin inventory dan mode Otomatis di Settings > Assistant Tools > PC Control, "
+                   "lalu minta aku menghitungnya.")
+            return True
         _reply(feed, ident, "Tool yang cocok untuk " + label + " adalah " +
                chr(96) + tool + chr(96) + ". Belum aku jalankan. "
                "Gunakan menu / untuk izin sekali pakai, atau Settings > Assistant Tools > "
