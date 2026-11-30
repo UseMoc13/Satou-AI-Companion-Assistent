@@ -110,4 +110,72 @@ using (var json = JsonDocument.Parse(
         id,"agent_desktop_status",json.RootElement),
         "C6D no path in reason");
 }
-Console.WriteLine($"H36-C6D planner GUI smoke: {pass}/{pass} PASS");
+// C6D.1: exercise the real allowlist and all declarative BuildFields keys.
+// SettingsForm source is embedded as data, not compiled into the headless smoke.
+using (var source = typeof(CapriPlannerGuiContract).Assembly.GetManifestResourceStream("SettingsForm.source"))
+{
+    Check(source != null, "C6D.1 SettingsForm source available");
+    using var reader = new StreamReader(source!);
+    var matches = System.Text.RegularExpressions.Regex.Matches(
+        reader.ReadToEnd(), @"\(\s*""(SATOU_[A-Z0-9_]+)""\s*,");
+    var fieldKeys = matches.Cast<System.Text.RegularExpressions.Match>()
+        .Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).ToArray();
+    Check(fieldKeys.Length >= 44, "C6D.1 Settings schema extraction is nonvacuous");
+    foreach (var key in fieldKeys)
+        Check(SafeEnvSettings.Defaults.ContainsKey(key), "C6D.1 missing Settings default: " + key);
+}
+
+var featureFlags = new[] {
+    "SATOU_CAPRI_GROQ_PLANNER_SHADOW",
+    "SATOU_CAPRI_GROQ_REVIEWED_SHADOW",
+    "SATOU_CAPRI_GROQ_GUI_PLANNER",
+    "SATOU_CAPRI_VOICE_TOOL_SELECTION",
+};
+var tempRoot = Path.Combine(Path.GetTempPath(), "satou-c6d1-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(tempRoot);
+try
+{
+    var envPath = Path.Combine(tempRoot, ".env");
+    var defaults = SafeEnvSettings.Read(tempRoot);
+    foreach (var key in featureFlags)
+        Check(defaults.TryGetValue(key, out var value) && value == "false",
+              "C6D.1 missing .env defaults OFF: " + key);
+
+    const string sentinel = "GROQ_API_KEY=synthetic-test-not-a-real-key";
+    File.WriteAllLines(envPath, new[] { sentinel }.Concat(featureFlags.Select(k => k + "=invalid")));
+    var invalid = SafeEnvSettings.Read(tempRoot);
+    foreach (var key in featureFlags)
+        Check(invalid[key] == "false", "C6D.1 invalid input defaults OFF: " + key);
+
+    var on = featureFlags.ToDictionary(k => k, _ => "true", StringComparer.Ordinal);
+    Check(SafeEnvSettings.TrySave(tempRoot, on, out _), "C6D.1 explicit flags can be saved");
+    var saved = SafeEnvSettings.Read(tempRoot);
+    foreach (var key in featureFlags)
+        Check(saved[key] == "true", "C6D.1 flags persist: " + key);
+    Check(saved["SATOU_CAPRI_CLOUD_TOOL_TERMS"] == "off" &&
+          saved["SATOU_CAPRI_CLOUD_TOOL_SYSTEM_STATUS"] == "false" &&
+          saved["SATOU_CAPRI_CLOUD_TOOL_AGENT_STATUS"] == "false",
+          "C6D.1 flags alone never grant standing consent");
+    Check(File.ReadAllLines(envPath).Contains(sentinel), "C6D.1 unrelated secret line preserved");
+
+    var before = File.ReadAllText(envPath);
+    foreach (var key in featureFlags)
+        Check(!SafeEnvSettings.TrySave(tempRoot, new Dictionary<string, string> {
+            [key] = "invalid"
+        }, out _), "C6D.1 invalid write refused: " + key);
+    Check(!SafeEnvSettings.TrySave(tempRoot, new Dictionary<string, string> {
+        ["SATOU_UNKNOWN_TEST_KEY"] = "true"
+    }, out _), "C6D.1 unknown key refused");
+    Check(File.ReadAllText(envPath) == before, "C6D.1 refused writes leave .env unchanged");
+
+    var off = featureFlags.ToDictionary(k => k, _ => "false", StringComparer.Ordinal);
+    Check(SafeEnvSettings.TrySave(tempRoot, off, out _), "C6D.1 flags can be disabled");
+    var disabled = SafeEnvSettings.Read(tempRoot);
+    foreach (var key in featureFlags)
+        Check(disabled[key] == "false", "C6D.1 OFF persists: " + key);
+}
+finally
+{
+    Directory.Delete(tempRoot, recursive: true);
+}
+Console.WriteLine($"H36-C6D.1 planner GUI/settings schema smoke: {pass}/{pass} PASS");
