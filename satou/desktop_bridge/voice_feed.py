@@ -1215,6 +1215,19 @@ class VisualVoiceFeed:
         self._enqueue(_PlannerUiAck(json.dumps(packet, separators=(",", ":"))))
         return True
 
+    def publish_planner_auto_result(self, request_id: str, tool_id: str,
+                                    result: dict) -> bool:
+        """Owner-only preapproved low-risk local read; no model data/output."""
+        from satou.tools.capri_cloud_tool_consent_h36c6d import (
+            safe_auto_result_packet,
+        )
+        packet = safe_auto_result_packet(request_id, tool_id, result)
+        if packet is None or self._closed or self._process.poll() is not None:
+            return False
+        self._enqueue(_PlannerUiAck(json.dumps(
+            packet, separators=(",", ":"), ensure_ascii=True)))
+        return True
+
     def publish_capri_voice_tool(self, request_id: str, stage: str,
                                 tool_id: str = "") -> bool:
         """Fixed local choice sent only by the owner loop after F8 review.
