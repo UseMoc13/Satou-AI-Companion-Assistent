@@ -4662,17 +4662,24 @@ internal sealed partial class SettingsForm : Form
             if (theme.IsCapri && key == "SATOU_MODEL_CHAT_SATOU" ||
                 !theme.IsCapri && key == "SATOU_MODEL_CHAT_CAPRI")
                 continue;
+            // A schema mismatch must not prevent the entire Settings window opening.
+            // Unknown keys are never editable or included in envEditors / TrySave.
+            if (!initialValues.TryGetValue(key, out var value))
+            {
+                System.Diagnostics.Trace.TraceWarning("Settings schema: unregistered field {0}", key);
+                panel.Controls.Add(TextLine(label + " · Tidak tersedia (konfigurasi belum terdaftar).", 38));
+                continue;
+            }
             Control editor;
             if (options.Length > 0)
             {
-                var value = initialValues[key];
                 editor = MakeChoice(options, Math.Max(0, Array.IndexOf(options, value)));
             }
             else
             {
                 editor = new TextBox
                 {
-                    Text = initialValues[key], Width = 564, Height = 32,
+                    Text = value, Width = 564, Height = 32,
                     MaxLength = 96, BackColor = Surface, ForeColor = Foreground,
                     BorderStyle = BorderStyle.FixedSingle,
                 };
