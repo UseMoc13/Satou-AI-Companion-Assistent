@@ -6,10 +6,17 @@ Adapters are intentionally separate from the live Capri request route.
 from __future__ import annotations
 
 import json
-from satou.tools.ciae_intent_baseline_h40 import CASES
+from satou.tools.ciae_intent_baseline_h40 import CASES, Case
+from satou.tools.ciae_eval_cases_h40 import ROWS
+from satou.tools.ciae_eval_runner_h40 import freeze
 from satou.tools.ciae_tool_catalog_h40 import catalog, decode, schema, shortlist
 
-FIXTURES = {case.case_id: case for case in CASES}
+# Fixed evaluation IDs only, never arbitrary user input. Context, conditions,
+# and multi-step requests are outside the single-call provider schema.
+EVAL_CASES = tuple(Case(row["id"], row["text"], freeze(row["expected"]), row["category"])
+                   for row in ROWS if row["context"] is None and row["condition"] is None
+                   and row["category"] != "multi_step")
+FIXTURES = {case.case_id: case for case in (*CASES, *EVAL_CASES)}
 GROQ_MODEL = "openai/gpt-oss-20b"
 OLLAMA_MODEL = "qwen3.5:4b-q4_K_M"
 SYSTEM = (
