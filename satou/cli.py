@@ -1295,6 +1295,11 @@ def main():
                     feed.bind_catalog_callback(
                         lambda ident, command: engine.events.put(("gui_catalog", (ident, command, feed)))
                     )
+                    feed.bind_planner_callback(
+                        lambda event: engine.events.put(
+                            ("gui_planner", (event, feed))
+                        )
+                    )
                     feed.bind_tool_callback(
                         lambda ident, tool, args: engine.events.put(
                             ("gui_tool_prepare", (ident, tool, args, feed, monotonic()))
