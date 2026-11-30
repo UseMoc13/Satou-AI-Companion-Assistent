@@ -97,6 +97,27 @@ public sealed partial class AvatarForm
         ShowSurfaceHint("Groq memeriksa proposal. Belum ada tool dijalankan.");
     }
 
+    private void ApplyPlannerAutoResult(string id, string toolId,
+                                         JsonElement result)
+    {
+        if (closing || IsDisposed || id != pendingPlannerRequestId ||
+            pendingPlannerIntent is null ||
+            !CapriPlannerGuiContract.IsExpectedTool(
+                pendingPlannerIntent, toolId) ||
+            !CapriPlannerGuiContract.IsValidAutoResult(id, toolId, result))
+            return;
+        EndReviewedPlannerRequest();
+        if (packId != "capri-desktop" || characterName != "Capri" ||
+            !assistantEnabled || chatPanel is null || chatPanel.IsDisposed)
+            return;
+        var pretty = JsonSerializer.Serialize(result,
+            new JsonSerializerOptions { WriteIndented = true });
+        chatPanel.ShowChatNear(this, owner: dock);
+        chatPanel.ShowPreapprovedToolResult(id, toolId, pretty);
+        ShowSurfaceHint("Tool baca-saja berizin selesai secara lokal. " +
+                        "Hasil tidak dikirim ke Groq.");
+    }
+
     private void ApplyPlannerProposal(string id, string stage, string toolId)
     {
         if (closing || IsDisposed || id != pendingPlannerRequestId)
