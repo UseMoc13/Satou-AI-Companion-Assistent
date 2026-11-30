@@ -21,7 +21,7 @@ internal static class ChatMarkdownRenderer
     private static readonly Regex Divider = new(@"^:?-{3,}:?$", RegexOptions.Compiled);
     private static readonly Regex Heading = new(@"^\s{0,3}(#{1,6})\s+(.+)$", RegexOptions.Compiled | RegexOptions.Multiline);
     private static readonly Regex Fence = new(@"^\s{0,3}([\x60]{3,}|~{3,})", RegexOptions.Compiled);
-    private static readonly Regex Inline = new(@"(\*\*[^*\r\n]+\*\*|__[^_\r\n]+__|\*[^*\r\n]+\*|_[^_\r\n]+_|\x60[^\x60\r\n]+\x60)", RegexOptions.Compiled);
+    private static readonly Regex Inline = new(@"(\*\*[^*\r\n]+\*\*|(?<![\p{L}\p{N}_])__[^_\r\n]+__(?![\p{L}\p{N}_])|\*[^*\r\n]+\*|(?<![\p{L}\p{N}_])_[^_\r\n]+_(?![\p{L}\p{N}_])|\x60[^\x60\r\n]+\x60)", RegexOptions.Compiled);
     private static readonly Regex HtmlTag = new(@"</?(?:ul|ol|li|b|i|em|strong|p|span)(?:\s+[^<>]{0,120})?\s*/?>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex HtmlBreak = new(@"<\s*br\s*/?\s*>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex HtmlListItem = new(@"<\s*li\s*>", RegexOptions.Compiled | RegexOptions.IgnoreCase);

@@ -179,4 +179,27 @@ finally
 {
     Directory.Delete(tempRoot, recursive: true);
 }
-Console.WriteLine($"H36-C6D.1 planner GUI/settings schema smoke: {pass}/{pass} PASS");
+// C7A.1: exercise the actual renderer's regex using the embedded source.
+// The full RichTextBox integration still requires native Windows acceptance.
+using (var rendererSource = typeof(CapriPlannerGuiContract).Assembly
+    .GetManifestResourceStream("ChatMarkdownRenderer.source"))
+{
+    Check(rendererSource != null, "C7A.1 renderer source available");
+    using var rendererReader = new StreamReader(rendererSource!);
+    const string prefix = "private static readonly Regex Inline = new(@\"";
+    const string suffix = "\", RegexOptions.Compiled);";
+    var declaration = rendererReader.ReadToEnd().Split('\n')
+        .SingleOrDefault(line => line.Contains(prefix, StringComparison.Ordinal));
+    Check(declaration != null && declaration.Contains(suffix, StringComparison.Ordinal),
+        "C7A.1 real inline regex declaration");
+    var start = declaration!.IndexOf(prefix, StringComparison.Ordinal) + prefix.Length;
+    var end = declaration.IndexOf(suffix, start, StringComparison.Ordinal);
+    var inline = new System.Text.RegularExpressions.Regex(declaration[start..end]);
+    Check(!inline.IsMatch("agent_desktop_status"), "C7A.1 plain tool ID intact");
+    Check(!inline.IsMatch("agent_desktop_notepad_summary"), "C7A.1 multiple underscores intact");
+    var code = "\u0060agent_desktop_status\u0060";
+    Check(inline.Match(code).Value == code, "C7A.1 code token intact");
+    Check(inline.Match("Ini _miring_.").Value == "_miring_", "C7A.1 italic preserved");
+    Check(inline.Match("Ini __tebal__.").Value == "__tebal__", "C7A.1 bold preserved");
+}
+Console.WriteLine($"H36-C7A.1 planner GUI/settings/identifier smoke: {pass}/{pass} PASS");

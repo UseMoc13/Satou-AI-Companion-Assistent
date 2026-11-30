@@ -3310,6 +3310,24 @@ class VoiceEngine:
                                     f"{getattr(self.settings, 'name', 'Satou')} sedang sibuk; selesaikan voice terlebih dahulu.",
                                     error=True)
                 return True
+            # C7A.1 answers capability questions from local contract metadata,
+            # independently of the C7A preview flag; no worker or model call.
+            from satou.tools.capri_tool_capability_h36c7a1 import capability_answer
+            capability = capability_answer(
+                self.settings, request_id, text,
+                trusted_gui=(feed is not None and feed is self._visual_feed
+                             and getattr(feed, "_closed", True) is False),
+                research=research,
+            )
+            if capability is not None:
+                self._capri_recent_model_answer = None
+                self._capri_guided_speech_pending = None
+                self._desktop_groq_turn = None
+                self._publish_guided_options(feed=feed)
+                feed.publish_chat_backend(request_id, "local")
+                feed.publish_result(request_id, capability)
+                print("[H36-C7A.1] local tool capability answer")
+                return True
             # C7A local typed preview: this branch deliberately returns before
             # any model, workspace intent, worker, registry or planner call.
             from satou.tools.capri_natural_intent_h36c7a import (
