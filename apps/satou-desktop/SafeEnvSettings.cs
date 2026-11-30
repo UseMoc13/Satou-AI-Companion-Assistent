@@ -118,6 +118,9 @@ internal static class SafeEnvSettings
         if (value.Length == 0)
             return key is "SATOU_MODEL_CHAT_SATOU" or "SATOU_MODEL_CHAT_CAPRI";
         return key switch {
+            "SATOU_CAPRI_CLOUD_TOOL_TERMS" => value is "off" or "h36-c6d-v1",
+            "SATOU_CAPRI_CLOUD_TOOL_SYSTEM_STATUS" or "SATOU_CAPRI_CLOUD_TOOL_AGENT_STATUS"
+                => value is "true" or "false",
             "SATOU_MODEL_CHAT" or "SATOU_MODEL_FAST" or "SATOU_MODEL_VISION"
               or "SATOU_MODEL_EMBED" or "SATOU_MODEL_CHAT_SATOU" or "SATOU_MODEL_CHAT_CAPRI"
                 => ModelName.IsMatch(value),
