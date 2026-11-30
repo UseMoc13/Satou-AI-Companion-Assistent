@@ -32,6 +32,7 @@ internal static class SafeEnvSettings
             ["SATOU_CAPRI_GROQ_REVIEWED_SHADOW"] = "false",
             ["SATOU_CAPRI_GROQ_GUI_PLANNER"] = "false",
             ["SATOU_CAPRI_VOICE_TOOL_SELECTION"] = "false",
+            ["SATOU_CAPRI_NATURAL_INTENT_SHADOW"] = "false",
             // C6D explicit, scoped, revocable and versioned cloud-tool terms.
             // No blanket approval or sensitive/OS-control permissions.
             ["SATOU_CAPRI_CLOUD_TOOL_TERMS"] = "off",
@@ -128,6 +129,7 @@ internal static class SafeEnvSettings
               or "SATOU_CAPRI_GROQ_REVIEWED_SHADOW"
               or "SATOU_CAPRI_GROQ_GUI_PLANNER"
               or "SATOU_CAPRI_VOICE_TOOL_SELECTION"
+              or "SATOU_CAPRI_NATURAL_INTENT_SHADOW"
                 => value is "true" or "false",
             "SATOU_CAPRI_CLOUD_TOOL_SYSTEM_STATUS" or "SATOU_CAPRI_CLOUD_TOOL_AGENT_STATUS"
                 => value is "true" or "false",

@@ -49,6 +49,9 @@ class Settings:
     # Selection is not permission; a separate local GUI approval remains required.
     capri_voice_tool_selection_enabled: bool = _flag(
         "SATOU_CAPRI_VOICE_TOOL_SELECTION", False)
+    # C7A: preview only, never an execution or consent flag.
+    capri_natural_intent_shadow_enabled: bool = (
+        os.getenv("SATOU_CAPRI_NATURAL_INTENT_SHADOW", "false") == "true")
     stt_vocabulary_enabled: bool = _flag("SATOU_STT_VOCAB_ENABLED", True)
     stt_contextual_correction: bool = _flag("SATOU_STT_CONTEXTUAL_CORRECTION", True)
     stt_vocabulary_learning: bool = _flag("SATOU_STT_VOCAB_LEARNING", False)
