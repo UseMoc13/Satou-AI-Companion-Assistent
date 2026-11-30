@@ -97,6 +97,26 @@ def granted(settings, tool_id: str, *, root: Path = ROOT) -> bool:
                 and getattr(settings, attr, False) is True)
 
 
+def group_granted(settings, group: str, *, root: Path = ROOT) -> bool:
+    if group not in SUITE_GROUPS or mode(settings, root=root) != "auto":
+        return False
+    live = live_preferences(root)
+    return bool(live and live[MODE] == "auto" and live[TERMS] == VERSION
+                and live.get(SUITE_PREFIX + SUITE_GROUPS[group][0]) == SUITE_VERSION
+                and getattr(settings, "capri_local_tool_terms", "") == VERSION
+                and getattr(settings, "capri_suite_" + group, "off") == SUITE_VERSION)
+
+
+def request_granted(settings, intent, *, root: Path = ROOT):
+    tool = getattr(intent, "tool_id", None)
+    if not granted(settings, tool, root=root):
+        return False
+    if tool == "agent_desktop_sequence":
+        from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
+        return validate_intent(intent) and all(granted(settings, step.tool_id, root=root) for step in intent.args)
+    return True
+
+
 def registry_for(settings, tool_id: str, *, root: Path = ROOT):
     # Suite actions never enter the legacy read-only registry.
     if tool_id in SUITE_SPECS or not granted(settings, tool_id, root=root):
@@ -139,10 +159,10 @@ def safe_result(tool_id: str, data: dict) -> dict | None:
 
 def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None) -> dict:
     if tool_id in SUITE_SPECS:
-        if intent is None or getattr(intent, "tool_id", None) != tool_id or not granted(settings, tool_id, root=root) or cancelled():
+        if intent is None or getattr(intent, "tool_id", None) != tool_id or not request_granted(settings, intent, root=root) or cancelled():
             raise PermissionError("local_tool_not_granted")
         return execute_suite(intent, settings.workspace,
-                             lambda: not cancelled() and granted(settings, tool_id, root=root))
+                             lambda: not cancelled() and request_granted(settings, intent, root=root))
     registry = registry_for(settings, tool_id, root=root)
     if registry is None or cancelled() or not granted(settings, tool_id, root=root):
         raise PermissionError("local_tool_not_granted")
