@@ -2,6 +2,15 @@
 
 ## Status and parent
 
+**Owner Windows live test (2026-11-30), scope: `system` intent ONLY.** The owner confirmed **28/28 local Python PASS** and WinForms build PASS (one preexisting CS0649 warning). The CLI preview accepted `Capri, tolong cek status komputer?` as `intent=system` and showed the exact canonical sentence without network. After independently enabling both shadow flags, restarting the CLI and typing `KIRIM INTENT AMAN` at the one-time confirmation prompt, the real network shadow flow returned:
+
+```text
+[H36-C6B] intent=system; outcome=suggested; tool=system_status; reason=reviewed_shadow_only; raw_user_uploaded=false; executed=false; desktop_read=false; ui_uploaded=false
+```
+
+**Acceptance:** one real Groq-reviewed `system` tool proposal after local exact-grammar review and explicit cloud consent; **no execution**. This log demonstrates the provider response was parsed and reduced to a proposal, not that `system_status` was run. The implementation only sends a source-controlled canonical sentence; the terminal receipt itself is not a packet capture. The `agent`, `notepad` and `pc_settings` reviewed live cases, explicit denial and malicious native cases, and C5 F9/F8/Gesture GUI acceptance remain **NOT TESTED**. Do not mark the entire reviewed planner or voice tools fully accepted.
+
+
 Stacked on H36-C6A: the owner verified one *actual Groq Function Calling* response for the **source-owned synthetic `system` fixture** (`system_status`, `executed=false`), with a separate checkout/QA checkpoint. That does **not** constitute live acceptance for `agent`, `notepad` or `pc_settings`.
 
 **H36-C5 remains NOT TESTED natively**: actual F9/F8, microphone/Whisper, GUI approval, and STOP/Gesture owner tests have not occurred. Earlier C5 unit/smoke PASS is not owner GUI acceptance. H36-C3B.1 happy-path Notepad focus passed but separate STOP/restart/Gesture edge cases remain pending. Keep previous PRs Draft.
