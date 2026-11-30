@@ -5,12 +5,13 @@ import sqlite3
 import threading
 import time
 
-from satou.tools.capri_natural_intent_h36c7a import classify_natural_intent
+from satou.tools.capri_natural_intent_h36c7a import classify_natural_intent, IntentPreview
+from satou.tools.agent_desktop_inventory_h36d2 import TOOL_ID
 from satou.tools.capri_local_tool_consent_h36c7b import GRANTS, mode, granted, execute, safe_result
 from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled
 
 _REQUEST = re.compile(r"chat-[A-Za-z0-9_-]{1,40}")
-_LABEL = {"system_status": "cek status sistem", "agent_desktop_status": "cek kesiapan Agent Desktop",
+_LABEL = {TOOL_ID: "hitung aplikasi GUI dan jendela terbuka", "system_status": "cek status sistem", "agent_desktop_status": "cek kesiapan Agent Desktop",
           "agent_desktop_notepad_summary": "hitung elemen UI Notepad", "pc_control": "buka Settings PC Control"}
 _REASONS = {
     "notepad_missing": "Notepad belum terbuka.",
@@ -26,6 +27,9 @@ def natural_result(tool, data):
     data = safe_result(tool, data)
     if data is None:
         raise ValueError("invalid_result")
+    if tool == TOOL_ID and data["ok"]:
+        return (f"Agent Desktop menemukan {data['app_count']} aplikasi GUI dan "
+                f"{data['window_count']} jendela. Aku hanya menghitungnya, tanpa menampilkan nama atau judul.")
     if tool == "system_status":
         return (f"Komputermu menggunakan {data['os']} {data['release']}, "
                 f"dengan arsitektur {data['architecture']} dan Python {data['python']}.")
@@ -36,6 +40,31 @@ def natural_result(tool, data):
                 "Aku hanya menghitung elemen UI, bukan membaca isi dokumennya.")
     return "Pemeriksaan belum berhasil. " + _REASONS.get(
         data["reason"], "Agent Desktop belum dapat menyelesaikan pemeriksaan ini.")
+
+
+def _classify_inventory(text):
+    if (type(text) is not str or not 8 <= len(text) <= 120
+            or text != text.strip()
+            or any(ord(ch) < 32 or ord(ch) > 126 for ch in text)):
+        return None
+    candidate = text.casefold()
+    if candidate.endswith((".", "?", "!")):
+        candidate = candidate[:-1]
+    for prefix in ("capri, ", "capri "):
+        if candidate.startswith(prefix):
+            candidate = candidate[len(prefix):]
+            break
+    for prefix in ("tolong coba ", "tolong ", "coba "):
+        if candidate.startswith(prefix):
+            candidate = candidate[len(prefix):]
+            break
+    if candidate in {
+        "hitung aplikasi dan jendela", "hitung aplikasi dan jendela terbuka",
+        "hitung jumlah aplikasi dan jendela", "cek jumlah aplikasi dan jendela",
+        "berapa jumlah aplikasi dan jendela terbuka", "berapa aplikasi dan jendela yang terbuka",
+    }:
+        return IntentPreview("inventory", TOOL_ID, _LABEL[TOOL_ID])
+    return classify_natural_intent(text)
 
 
 def route_intent(text):
@@ -49,8 +78,8 @@ def route_intent(text):
                 if tail.casefold().startswith(inflected):
                     tail = plain + tail[len(inflected):]
                     break
-            return classify_natural_intent(tail), True
-    return classify_natural_intent(text), False
+            return _classify_inventory(tail), True
+    return _classify_inventory(text), False
 
 
 def _available(engine, feed, *, idle):
@@ -97,7 +126,7 @@ def try_route(engine, ident, text, feed, *, research):
     engine._desktop_groq_turn = None
     engine._publish_guided_options(feed=feed)
     label = _LABEL[tool]
-    if tool not in GRANTS:
+    if tool not in (*GRANTS, TOOL_ID):
         _reply(feed, ident, "Untuk " + label +
                ", gunakan Settings > Assistant Tools > PC Control. "
                "Navigasi dan aksi PC belum dijalankan lewat jalur natural ini.")
