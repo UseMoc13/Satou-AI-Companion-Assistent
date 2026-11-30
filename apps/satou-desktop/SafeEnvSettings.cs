@@ -46,6 +46,9 @@ internal static class SafeEnvSettings
             ["SATOU_CAPRI_SUITE_CLIPBOARD"] = "off",
             ["SATOU_CAPRI_SUITE_NOTIFICATIONS"] = "off",
             ["SATOU_CAPRI_SUITE_CAPTURE"] = "off",
+            ["SATOU_CAPRI_SUITE_PHYSICAL"] = "off",
+            ["SATOU_CAPRI_SUITE_ORCHESTRATION"] = "off",
+            ["SATOU_CAPRI_SUITE_VOICE"] = "off",
             // C6D explicit, scoped, revocable and versioned cloud-tool terms.
             // No blanket approval or sensitive/OS-control permissions.
             ["SATOU_CAPRI_CLOUD_TOOL_TERMS"] = "off",
@@ -148,6 +151,9 @@ internal static class SafeEnvSettings
               or "SATOU_CAPRI_SUITE_CLIPBOARD"
               or "SATOU_CAPRI_SUITE_NOTIFICATIONS"
               or "SATOU_CAPRI_SUITE_CAPTURE"
+              or "SATOU_CAPRI_SUITE_PHYSICAL"
+              or "SATOU_CAPRI_SUITE_ORCHESTRATION"
+              or "SATOU_CAPRI_SUITE_VOICE"
                 => value is "off" or "h36-suite-v1",
             "SATOU_CAPRI_LOCAL_TOOL_SYSTEM" or "SATOU_CAPRI_LOCAL_TOOL_AGENT"
               or "SATOU_CAPRI_LOCAL_TOOL_NOTEPAD" => value is "true" or "false",
