@@ -5018,12 +5018,21 @@ internal sealed partial class SettingsForm : Form
             };
             panel.Controls.Add(SettingRow(names[i], help[i], choices[i], 84));
         }
+        const string inventoryKey = "SATOU_CAPRI_LOCAL_TOOL_INVENTORY";
+        const string inventoryVersion = "h36-d2-v1";
+        var inventoryChoice = new CheckBox {
+            Text = "Izinkan berulang: agent_desktop_inventory",
+            Checked = saved && initialValues[inventoryKey] == inventoryVersion,
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground,
+        };
+        panel.Controls.Add(SettingRow("agent_desktop_inventory (D2)",
+            "Hitung aplikasi GUI dan jendela. Nama, judul, PID, dan isi tidak ditampilkan atau dikirim ke model. Izin baru terpisah.", inventoryChoice, 96));
         var accepted = new CheckBox {
             Text = "Saya menyetujui akses lokal berulang untuk tool terpilih.",
             Checked = saved, AutoSize = true, BackColor = Surface, ForeColor = Foreground,
         };
         panel.Controls.Add(TextLine(
-            "Syarat h36-c7b-v1: hanya tiga operasi baca di atas. Maksimal 20 panggilan otomatis per proses, " +
+            "Syarat h36-c7b-v1: tiga operasi baca lama; h36-d2-v1: tambahan hitung aplikasi GUI dan jendela jika dipilih. Maksimal 20 panggilan otomatis per proses, " +
             "jeda minimal 2 detik. STOP/ESC/F9, perubahan sesi, Gesture dan audit dapat membatalkan. " +
             "Tidak mengizinkan isi dokumen, file pribadi, screenshot, clipboard, mouse, keyboard, fokus atau aksi PC. " +
             "Izin dapat dicabut kapan saja. Hasil tidak dipakai sebagai konteks model.", 145));
@@ -5034,7 +5043,7 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(MakeButton("SIMPAN MODE & IZIN TOOL LOKAL · restart Capri", (_, _) => {
             string selectedMode = modeChoice.SelectedIndex == 2 ? "auto" :
                                   modeChoice.SelectedIndex == 1 ? "suggest" : "off";
-            bool hasGrant = choices.Any(c => c.Checked);
+            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked;
             if (hasGrant && !accepted.Checked) {
                 status.Text = "Centang persetujuan syarat atau hapus pilihan tool.";
                 return;
@@ -5047,6 +5056,7 @@ internal sealed partial class SettingsForm : Form
                 [mode] = selectedMode, [terms] = hasGrant ? version : "off",
             };
             for (int i = 0; i < keys.Length; i++) values[keys[i]] = choices[i].Checked ? "true" : "false";
+            values[inventoryKey] = inventoryChoice.Checked ? inventoryVersion : "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
                 status.Text = "Mode dan izin tersimpan. Restart Capri untuk grant baru.";
@@ -5057,9 +5067,11 @@ internal sealed partial class SettingsForm : Form
                 [mode] = "off", [terms] = "off",
             };
             foreach (string key in keys) values[key] = "false";
+            values[inventoryKey] = "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
                 foreach (var choice in choices) choice.Checked = false;
+                inventoryChoice.Checked = false;
                 accepted.Checked = false;
                 modeChoice.SelectedIndex = 0;
                 status.Text = "Semua izin tool lokal dicabut.";
