@@ -1,3 +1,9 @@
+## H36-R2 — native R1 baseline and storage compatibility candidate (2026-11-30)
+
+Owner R1 Windows automated QA 777/777 (428 Python + 349 managed), build PASS, v1.3.1 protocol 2.6. Scoped checkpoint `checkpoint/h36-r1-777-automated-native-partial-20261130`. Native list-apps and clipboard clear PASS, Supertonic playback logged; snapshot INTERNAL, dependent reads/writes fail, launch partial, close ambiguous, Action Center TIMEOUT. R2 lets Agent Desktop initialize its own private state child, adds redacted diagnostic classifications, extends launch readback, safely recovers scoped inventory mismatch and distinguishes spoken failure/uncertainty. New validation pending; no Package 01 acceptance. [Evidence and retest](H36_R_RUNTIME_STABILIZATION_20261130.md).
+
+---
+
 ## H36-R — CIAE Package 01 stabilization candidate (2026-11-30)
 
 Pinned source audit confirms wrapped app/notification inventories and shell-surface receipt. Candidate changes: scoped UI snapshots and value read, launch/close readback without mutation retry, clipboard active-text verification, notification parsing, short physical input release window, local Chat tool-result TTS with sensitive content omitted, sanitized diagnostics and regression fixtures. [Scope and consolidated QA](H36_R_RUNTIME_STABILIZATION_20261130.md). New CI/native tests pending; not Package 01 acceptance. CIAE roadmap remains approved; Package 02 not started.
