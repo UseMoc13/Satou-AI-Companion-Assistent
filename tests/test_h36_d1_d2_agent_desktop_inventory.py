@@ -114,5 +114,7 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(intent.tool_id, TOOL_ID)
         self.assertTrue(suggestion)
         for text in ("Jangan hitung aplikasi dan jendela", "Hitung aplikasi dan jendela lalu klik",
-                     "Aplikasi apa saja yang terbuka?", "Baca judul jendela"):
+                     "Baca judul jendela"):
             self.assertIsNone(route_intent(text)[0])
+
+        self.assertEqual(route_intent("Aplikasi apa saja yang terbuka?")[0].tool_id, "agent_desktop_list_apps")

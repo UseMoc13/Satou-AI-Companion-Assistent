@@ -1,3 +1,15 @@
+## CIAE — approved roadmap and native baseline (2026-11-30)
+
+Owner approved selective adaptation of existing agent references and four consolidated implementation packages. Preserve Capri's personality, memory, gesture, avatar, Supertonic, registry and standing permissions. [Master roadmap](CAPRI_INTELLIGENT_AGENT_ENGINE_ROADMAP.md). Windows consolidated automated QA: 420 Python tests + 349 .NET assertions = 769/769; build PASS, pre-existing CS0649. Agent Desktop 1.3.1, envelope protocol 2.6. Native owner checklist: 26 PASS, 14 FAIL, 1 UNSUPPORTED as reported (some PASS have uncertain receipts; not native acceptance). Missing audio for tool responses, list-apps parsing, snapshot/get and dependent actions, launch timeout despite visible launch, close, notification reads, physical input guard, sequences, and clipboard readback/history distinction require stabilization. Preserve exact tested code at checkpoint; do not label release accepted. Package 01 H36-R first; no provider/framework migration until benchmark.
+
+---
+
+## H36 Integrated Desktop Suite — consolidated implementation (2026-11-30)
+
+**Branch:** `feature/h36-desktop-integrated-suite`. Owner requested batching instead of per-tool QA. 46 new typed operations, 10 scoped category receipts, local natural routing/capabilities, explicit sequences and F8-reviewed voice. Existing D2 automated-only checkpoint preserved. New integrated tests, settings smoke, CI workflow and one PowerShell QA entry point added. Native Windows verification and full upstream parity remain pending; no arbitrary shell/general-app mutation. [Scope, setup and consolidated manual QA](H36_INTEGRATED_DESKTOP_SUITE_20261130.md).
+
+---
+
 ## H36-D1 / D2A — Agent Desktop Capability Audit & Count-only App/Window Inventory (2026-11-30)
 
 **Owner update (2026-11-30):** D1/D2 8/8, C7B 14/14, C7A.1 10/10, managed smoke 181/181 and WinForms build PASS (existing CS0649). Installed CLI audit and native D2 inventory not included in supplied output; remain unverified. Owner requests one consolidated integration package and one combined QA cycle instead of per-tool milestones. Preserve automated-only checkpoint; do not mark native acceptance.

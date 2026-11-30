@@ -59,6 +59,17 @@ class Settings:
     capri_local_tool_agent: bool = os.getenv("SATOU_CAPRI_LOCAL_TOOL_AGENT", "false") == "true"
     capri_local_tool_notepad: bool = os.getenv("SATOU_CAPRI_LOCAL_TOOL_NOTEPAD", "false") == "true"
     capri_local_tool_inventory: str = os.getenv("SATOU_CAPRI_LOCAL_TOOL_INVENTORY", "off")
+    # Suite grants are independent, exact version receipts, never inherited.
+    capri_suite_discovery: str = os.getenv("SATOU_CAPRI_SUITE_DISCOVERY", "off")
+    capri_suite_observe: str = os.getenv("SATOU_CAPRI_SUITE_OBSERVE", "off")
+    capri_suite_windows: str = os.getenv("SATOU_CAPRI_SUITE_WINDOWS", "off")
+    capri_suite_interaction: str = os.getenv("SATOU_CAPRI_SUITE_INTERACTION", "off")
+    capri_suite_clipboard: str = os.getenv("SATOU_CAPRI_SUITE_CLIPBOARD", "off")
+    capri_suite_notifications: str = os.getenv("SATOU_CAPRI_SUITE_NOTIFICATIONS", "off")
+    capri_suite_capture: str = os.getenv("SATOU_CAPRI_SUITE_CAPTURE", "off")
+    capri_suite_physical: str = os.getenv("SATOU_CAPRI_SUITE_PHYSICAL", "off")
+    capri_suite_orchestration: str = os.getenv("SATOU_CAPRI_SUITE_ORCHESTRATION", "off")
+    capri_suite_voice: str = os.getenv("SATOU_CAPRI_SUITE_VOICE", "off")
     stt_vocabulary_enabled: bool = _flag("SATOU_STT_VOCAB_ENABLED", True)
     stt_contextual_correction: bool = _flag("SATOU_STT_CONTEXTUAL_CORRECTION", True)
     stt_vocabulary_learning: bool = _flag("SATOU_STT_VOCAB_LEARNING", False)

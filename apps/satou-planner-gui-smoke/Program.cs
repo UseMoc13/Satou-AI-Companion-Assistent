@@ -236,4 +236,31 @@ try
     foreach (var pair in values) Check(saved[pair.Key] == pair.Value, "C7B revoke " + pair.Key);
 }
 finally { Directory.Delete(localRoot, recursive: true); }
-Console.WriteLine($"H36-C7B planner GUI/settings/identifier/permission smoke: {pass}/{pass} PASS");
+var suiteRoot = Path.Combine(Path.GetTempPath(), "satou-suite-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(suiteRoot);
+try
+{
+    var suiteKeys = new[] { "DISCOVERY", "OBSERVE", "WINDOWS", "INTERACTION",
+        "CLIPBOARD", "NOTIFICATIONS", "CAPTURE", "PHYSICAL", "ORCHESTRATION", "VOICE" }
+        .Select(k => "SATOU_CAPRI_SUITE_" + k).ToArray();
+    var initial = SafeEnvSettings.Read(suiteRoot);
+    foreach (var key in suiteKeys)
+        Check(initial[key] == "off", "Suite default off: " + key);
+    var allowed = suiteKeys.ToDictionary(k => k, _ => "h36-suite-v1");
+    Check(SafeEnvSettings.TrySave(suiteRoot, allowed, out _), "Suite group consent save");
+    var saved = SafeEnvSettings.Read(suiteRoot);
+    foreach (var key in suiteKeys)
+        Check(saved[key] == "h36-suite-v1", "Suite persistent: " + key);
+    Check(saved["SATOU_CAPRI_CLOUD_TOOL_TERMS"] == "off", "Suite does not grant cloud");
+    foreach (var key in suiteKeys)
+        Check(!SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+            [key] = "true"
+        }, out _), "Suite unversioned consent refused: " + key);
+    var revoked = suiteKeys.ToDictionary(k => k, _ => "off");
+    Check(SafeEnvSettings.TrySave(suiteRoot, revoked, out _), "Suite revoke all");
+    saved = SafeEnvSettings.Read(suiteRoot);
+    foreach (var key in suiteKeys)
+        Check(saved[key] == "off", "Suite revoked: " + key);
+}
+finally { Directory.Delete(suiteRoot, recursive: true); }
+Console.WriteLine($"H36 integrated suite GUI/settings/permission smoke: {pass}/{pass} PASS");

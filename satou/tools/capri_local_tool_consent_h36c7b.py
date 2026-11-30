@@ -13,6 +13,8 @@ from satou.tools.capri_cloud_tool_consent_h36c6d import _safe_result
 from satou.tools.contracts import PermissionTier
 from satou.tools.registry import SafeToolRegistry
 from satou.tools.agent_desktop_inventory_h36d2 import TOOL_ID, GRANT_KEY, GRANT_VERSION, validated_result
+from satou.tools.agent_desktop_suite_catalog_h36 import SPECS as SUITE_SPECS, GROUPS as SUITE_GROUPS, VERSION as SUITE_VERSION, PREFIX as SUITE_PREFIX
+from satou.tools.agent_desktop_suite_adapter_h36 import validated_result as suite_result, execute as execute_suite
 
 VERSION = "h36-c7b-v1"
 MODE = "SATOU_CAPRI_LOCAL_TOOL_MODE"
@@ -31,6 +33,8 @@ def live_preferences(root: Path) -> dict[str, str] | None:
     allowed.update({key: {"true", "false"} for key, _ in GRANTS.values()})
     required = set(allowed)
     allowed[GRANT_KEY] = {"off", GRANT_VERSION}
+    for _, (suffix, _) in SUITE_GROUPS.items():
+        allowed[SUITE_PREFIX + suffix] = {"off", SUITE_VERSION}
     try:
         if path.is_symlink() or not path.is_file() or path.stat().st_size > 256 * 1024:
             return None
@@ -67,13 +71,20 @@ def mode(settings, *, root: Path = ROOT) -> str:
 
 
 def granted(settings, tool_id: str, *, root: Path = ROOT) -> bool:
-    if type(tool_id) is not str or tool_id not in (*GRANTS, TOOL_ID):
+    if type(tool_id) is not str or tool_id not in (*GRANTS, TOOL_ID, *SUITE_SPECS):
         return False
     if mode(settings, root=root) != "auto":
         return False
     if tool_id != "system_status" and not capri_agent_desktop_enabled(settings):
         return False
     live = live_preferences(root)
+    if tool_id in SUITE_SPECS:
+        group = SUITE_SPECS[tool_id].group
+        key = SUITE_PREFIX + SUITE_GROUPS[group][0]
+        return bool(live and live[MODE] == "auto" and live[TERMS] == VERSION
+                    and live.get(key) == SUITE_VERSION
+                    and getattr(settings, "capri_local_tool_terms", "") == VERSION
+                    and getattr(settings, "capri_suite_" + group, "off") == SUITE_VERSION)
     if tool_id == TOOL_ID:
         return bool(live and live[MODE] == "auto" and live[TERMS] == VERSION
                     and live.get(GRANT_KEY) == GRANT_VERSION
@@ -86,8 +97,29 @@ def granted(settings, tool_id: str, *, root: Path = ROOT) -> bool:
                 and getattr(settings, attr, False) is True)
 
 
+def group_granted(settings, group: str, *, root: Path = ROOT) -> bool:
+    if group not in SUITE_GROUPS or mode(settings, root=root) != "auto":
+        return False
+    live = live_preferences(root)
+    return bool(live and live[MODE] == "auto" and live[TERMS] == VERSION
+                and live.get(SUITE_PREFIX + SUITE_GROUPS[group][0]) == SUITE_VERSION
+                and getattr(settings, "capri_local_tool_terms", "") == VERSION
+                and getattr(settings, "capri_suite_" + group, "off") == SUITE_VERSION)
+
+
+def request_granted(settings, intent, *, root: Path = ROOT):
+    tool = getattr(intent, "tool_id", None)
+    if not granted(settings, tool, root=root):
+        return False
+    if tool == "agent_desktop_sequence":
+        from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
+        return validate_intent(intent) and all(granted(settings, step.tool_id, root=root) for step in intent.args)
+    return True
+
+
 def registry_for(settings, tool_id: str, *, root: Path = ROOT):
-    if not granted(settings, tool_id, root=root):
+    # Suite actions never enter the legacy read-only registry.
+    if tool_id in SUITE_SPECS or not granted(settings, tool_id, root=root):
         return None
     registry = SafeToolRegistry(settings.workspace,
                                 enable_agent_desktop=capri_agent_desktop_enabled(settings),
@@ -101,6 +133,8 @@ def registry_for(settings, tool_id: str, *, root: Path = ROOT):
 
 
 def safe_result(tool_id: str, data: dict) -> dict | None:
+    if tool_id in SUITE_SPECS:
+        return suite_result(data)
     if tool_id == TOOL_ID:
         return validated_result(data)
     if tool_id in ("system_status", "agent_desktop_status"):
@@ -123,7 +157,12 @@ def safe_result(tool_id: str, data: dict) -> dict | None:
     return dict(data)
 
 
-def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False) -> dict:
+def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None) -> dict:
+    if tool_id in SUITE_SPECS:
+        if intent is None or getattr(intent, "tool_id", None) != tool_id or not request_granted(settings, intent, root=root) or cancelled():
+            raise PermissionError("local_tool_not_granted")
+        return execute_suite(intent, settings.workspace,
+                             lambda: not cancelled() and request_granted(settings, intent, root=root))
     registry = registry_for(settings, tool_id, root=root)
     if registry is None or cancelled() or not granted(settings, tool_id, root=root):
         raise PermissionError("local_tool_not_granted")

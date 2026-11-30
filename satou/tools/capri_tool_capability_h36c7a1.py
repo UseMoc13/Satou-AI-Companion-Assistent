@@ -9,6 +9,7 @@ import re
 
 from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled
 from satou.tools.registry import describe_registered_contracts
+from satou.tools.agent_desktop_suite_catalog_h36 import SPECS as SUITE_SPECS, GROUPS as SUITE_GROUPS, explanation as suite_explanation
 
 _REQUEST_ID = re.compile(r"chat-[A-Za-z0-9_-]{1,40}")
 _OVERVIEW = frozenset({
@@ -77,12 +78,26 @@ def capability_answer(settings, request_id: object, text: object, *,
     active = {c.tool_id for c in describe_registered_contracts(
         enable_agent_desktop=desktop_on, enable_inventory=desktop_on)} if assistant_on else set()
 
+    if target in SUITE_SPECS:
+        answer = suite_explanation(target)
+        from satou.tools.capri_local_tool_consent_h36c7b import granted, group_granted
+        return answer + (" Izin tersimpan aktif." if granted(settings, target) else " Izin belum aktif pada konfigurasi ini.")
     if target == "overview":
         lines = ["Ini kemampuan tool lokal yang terdaftar di Capri:"]
         for name, contract in known.items():
             state = "tersedia dengan izin" if name in active else "nonaktif pada konfigurasi ini"
             lines.append("- " + chr(96) + name + chr(96) + ": " +
                          contract.description + " (" + state + ").")
+        from satou.tools.capri_local_tool_consent_h36c7b import granted, group_granted
+        lines.append("\nAgent Desktop Suite — izin per kategori di PC Control:")
+        for group in SUITE_GROUPS:
+            group_specs = [spec for spec in SUITE_SPECS.values() if spec.group == group]
+            state = "izin aktif" if (group_granted(settings, group) if group == "voice" else group_specs and granted(settings, group_specs[0].tool_id)) else "izin belum aktif"
+            lines.append(group + " (" + state + "):")
+            if group == "voice":
+                lines.append("- Perintah suara setelah review transkrip F8; izin tool tetap berlaku.")
+            for spec in group_specs:
+                lines.append("- " + chr(96) + spec.tool_id + chr(96) + ": " + spec.description + ".")
         lines.extend([
             "- " + chr(96) + _NAV + chr(96) +
             ": navigasi Settings PC Control; bukan izin fokus atau klik.",

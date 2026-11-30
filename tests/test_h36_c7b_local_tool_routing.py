@@ -116,8 +116,10 @@ class RoutingTests(unittest.TestCase):
         self.assertTrue(route_intent("Tool apa untuk cek status komputer?")[1])
         self.assertEqual(route_intent("Coba cek status komputerku.")[0].tool_id, "system_status")
         for text in ("jangan cek status komputer", "cek status komputer lalu hapus file",
-                     "Apa fungsi system_status?", "baca isi Notepad"):
+                     "Apa fungsi system_status?"):
             self.assertIsNone(route_intent(text)[0])
+
+        self.assertEqual(route_intent("baca isi Notepad")[0].tool_id, "agent_desktop_read_notepad")
 
     def engine(self):
         feed = Mock()

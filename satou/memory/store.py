@@ -74,11 +74,13 @@ class MemoryStore:
         """Store only minimal tool metadata: never prompts, file paths or content."""
         if decision not in {"proposed", "approved", "denied", "completed", "failed"}:
             raise ValueError("Invalid tool audit decision")
-        # H36: append only explicitly registered read-only Agent Desktop IDs.
-        # Never persist arbitrary model-supplied names or private UI content.
-        if name not in {
+        # H36: the integrated suite catalog supplies fixed, source-owned IDs.
+        # No arguments, prompts, app names, window titles, or private UI content.
+        from satou.tools.agent_desktop_suite_catalog_h36 import SPECS
+        if type(name) is not str or name not in {
             "system_status", "workspace_files", "read_workspace_file",
             "agent_desktop_status", "agent_desktop_notepad_summary",
+            "agent_desktop_inventory", *SPECS,
         }:
             raise ValueError("Tool tidak dikenal")
         with self.connect() as db:
