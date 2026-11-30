@@ -170,3 +170,25 @@ def execute_preapproved(settings, intent: str, *,
 
 def auto_tool_id(intent: str) -> str:
     return _INTENTS.get(intent, "") if type(intent) is str else ""
+
+
+def safe_auto_result_packet(request_id: str, tool_id: str,
+                            result: dict) -> dict | None:
+    """One-way GUI result, never the cloud. Strict closed schema, no prose."""
+    if (type(request_id) is not str or
+            re.fullmatch(r"plan-[a-f0-9]{32}", request_id) is None
+            or type(tool_id) is not str or tool_id not in _ALLOWED):
+        return None
+    safe = _safe_result(tool_id, result)
+    if safe is None:
+        return None
+    packet = {
+        "version": 1, "type": "planner.auto_result",
+        "request_id": request_id, "payload": {
+            "tool_id": tool_id, "data": safe,
+        },
+    }
+    # No memory/secret/oversized result may cross the display pipe.
+    if len(json.dumps(packet, separators=(",", ":"))) > 900:
+        return None
+    return packet
