@@ -21,6 +21,7 @@ on:
       - "feature/h36-d1-*"
       - "feature/h36-desktop-*"
       - "feature/h36-r-*"
+      - "feature/ciae-*"
   pull_request:
     paths:
       - "satou/tools/agent_desktop_readonly_h36.py"
