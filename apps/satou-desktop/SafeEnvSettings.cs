@@ -33,6 +33,11 @@ internal static class SafeEnvSettings
             ["SATOU_CAPRI_GROQ_GUI_PLANNER"] = "false",
             ["SATOU_CAPRI_VOICE_TOOL_SELECTION"] = "false",
             ["SATOU_CAPRI_NATURAL_INTENT_SHADOW"] = "false",
+            ["SATOU_CAPRI_LOCAL_TOOL_MODE"] = "off",
+            ["SATOU_CAPRI_LOCAL_TOOL_TERMS"] = "off",
+            ["SATOU_CAPRI_LOCAL_TOOL_SYSTEM"] = "false",
+            ["SATOU_CAPRI_LOCAL_TOOL_AGENT"] = "false",
+            ["SATOU_CAPRI_LOCAL_TOOL_NOTEPAD"] = "false",
             // C6D explicit, scoped, revocable and versioned cloud-tool terms.
             // No blanket approval or sensitive/OS-control permissions.
             ["SATOU_CAPRI_CLOUD_TOOL_TERMS"] = "off",
@@ -125,6 +130,10 @@ internal static class SafeEnvSettings
             return key is "SATOU_MODEL_CHAT_SATOU" or "SATOU_MODEL_CHAT_CAPRI";
         return key switch {
             "SATOU_CAPRI_CLOUD_TOOL_TERMS" => value is "off" or "h36-c6d-v1",
+            "SATOU_CAPRI_LOCAL_TOOL_MODE" => value is "off" or "suggest" or "auto",
+            "SATOU_CAPRI_LOCAL_TOOL_TERMS" => value is "off" or "h36-c7b-v1",
+            "SATOU_CAPRI_LOCAL_TOOL_SYSTEM" or "SATOU_CAPRI_LOCAL_TOOL_AGENT"
+              or "SATOU_CAPRI_LOCAL_TOOL_NOTEPAD" => value is "true" or "false",
             "SATOU_CAPRI_GROQ_PLANNER_SHADOW"
               or "SATOU_CAPRI_GROQ_REVIEWED_SHADOW"
               or "SATOU_CAPRI_GROQ_GUI_PLANNER"

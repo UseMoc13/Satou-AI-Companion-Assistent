@@ -202,4 +202,38 @@ using (var rendererSource = typeof(CapriPlannerGuiContract).Assembly
     Check(inline.Match("Ini _miring_.").Value == "_miring_", "C7A.1 italic preserved");
     Check(inline.Match("Ini __tebal__.").Value == "__tebal__", "C7A.1 bold preserved");
 }
-Console.WriteLine($"H36-C7A.1 planner GUI/settings/identifier smoke: {pass}/{pass} PASS");
+// C7B local grants have a separate, explicit versioned receipt.
+var localRoot = Path.Combine(Path.GetTempPath(), "satou-c7b-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(localRoot);
+try
+{
+    var flags = new[] { "SATOU_CAPRI_LOCAL_TOOL_SYSTEM", "SATOU_CAPRI_LOCAL_TOOL_AGENT",
+                        "SATOU_CAPRI_LOCAL_TOOL_NOTEPAD" };
+    var defaults = SafeEnvSettings.Read(localRoot);
+    Check(defaults["SATOU_CAPRI_LOCAL_TOOL_MODE"] == "off", "C7B default mode off");
+    Check(defaults["SATOU_CAPRI_LOCAL_TOOL_TERMS"] == "off", "C7B default terms off");
+    foreach (var key in flags) Check(defaults[key] == "false", "C7B grant default off");
+    var values = new Dictionary<string, string> {
+        ["SATOU_CAPRI_LOCAL_TOOL_MODE"] = "auto",
+        ["SATOU_CAPRI_LOCAL_TOOL_TERMS"] = "h36-c7b-v1",
+    };
+    foreach (var key in flags) values[key] = "true";
+    Check(SafeEnvSettings.TrySave(localRoot, values, out _), "C7B explicit settings save");
+    var saved = SafeEnvSettings.Read(localRoot);
+    foreach (var pair in values) Check(saved[pair.Key] == pair.Value, "C7B roundtrip " + pair.Key);
+    Check(saved["SATOU_CAPRI_CLOUD_TOOL_TERMS"] == "off", "C7B does not grant cloud");
+    Check(!SafeEnvSettings.TrySave(localRoot, new Dictionary<string, string> {
+        ["SATOU_CAPRI_LOCAL_TOOL_MODE"] = "unrestricted",
+    }, out _), "C7B invalid mode refused");
+    Check(!SafeEnvSettings.TrySave(localRoot, new Dictionary<string, string> {
+        ["SATOU_CAPRI_LOCAL_TOOL_TERMS"] = "unknown",
+    }, out _), "C7B invalid receipt refused");
+    values["SATOU_CAPRI_LOCAL_TOOL_MODE"] = "off";
+    values["SATOU_CAPRI_LOCAL_TOOL_TERMS"] = "off";
+    foreach (var key in flags) values[key] = "false";
+    Check(SafeEnvSettings.TrySave(localRoot, values, out _), "C7B revoke saved");
+    saved = SafeEnvSettings.Read(localRoot);
+    foreach (var pair in values) Check(saved[pair.Key] == pair.Value, "C7B revoke " + pair.Key);
+}
+finally { Directory.Delete(localRoot, recursive: true); }
+Console.WriteLine($"H36-C7B planner GUI/settings/identifier/permission smoke: {pass}/{pass} PASS");

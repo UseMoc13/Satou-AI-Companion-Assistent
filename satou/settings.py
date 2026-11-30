@@ -52,6 +52,12 @@ class Settings:
     # C7A: preview only, never an execution or consent flag.
     capri_natural_intent_shadow_enabled: bool = (
         os.getenv("SATOU_CAPRI_NATURAL_INTENT_SHADOW", "false") == "true")
+    # C7B: local typed routing and independent per-tool standing consent.
+    capri_local_tool_mode: str = os.getenv("SATOU_CAPRI_LOCAL_TOOL_MODE", "off")
+    capri_local_tool_terms: str = os.getenv("SATOU_CAPRI_LOCAL_TOOL_TERMS", "off")
+    capri_local_tool_system: bool = os.getenv("SATOU_CAPRI_LOCAL_TOOL_SYSTEM", "false") == "true"
+    capri_local_tool_agent: bool = os.getenv("SATOU_CAPRI_LOCAL_TOOL_AGENT", "false") == "true"
+    capri_local_tool_notepad: bool = os.getenv("SATOU_CAPRI_LOCAL_TOOL_NOTEPAD", "false") == "true"
     stt_vocabulary_enabled: bool = _flag("SATOU_STT_VOCAB_ENABLED", True)
     stt_contextual_correction: bool = _flag("SATOU_STT_CONTEXTUAL_CORRECTION", True)
     stt_vocabulary_learning: bool = _flag("SATOU_STT_VOCAB_LEARNING", False)

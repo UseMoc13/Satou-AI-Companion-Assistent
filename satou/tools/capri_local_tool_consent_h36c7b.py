@@ -1,0 +1,122 @@
+"""C7B/C7C: closed, local, versioned consent for three bounded read tools.
+
+Never a cloud grant, arbitrary desktop observation, or permission for actions.
+New permissions require restart; revocation and mode changes are checked live.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from satou.settings import ROOT
+from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled, _OBSERVE_CODES
+from satou.tools.capri_cloud_tool_consent_h36c6d import _safe_result
+from satou.tools.contracts import PermissionTier
+from satou.tools.registry import SafeToolRegistry
+
+VERSION = "h36-c7b-v1"
+MODE = "SATOU_CAPRI_LOCAL_TOOL_MODE"
+TERMS = "SATOU_CAPRI_LOCAL_TOOL_TERMS"
+GRANTS = {
+    "system_status": ("SATOU_CAPRI_LOCAL_TOOL_SYSTEM", "capri_local_tool_system"),
+    "agent_desktop_status": ("SATOU_CAPRI_LOCAL_TOOL_AGENT", "capri_local_tool_agent"),
+    "agent_desktop_notepad_summary": ("SATOU_CAPRI_LOCAL_TOOL_NOTEPAD", "capri_local_tool_notepad"),
+}
+_NO_ARGS = {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
+
+
+def live_preferences(root: Path) -> dict[str, str] | None:
+    path = Path(root) / ".env"
+    allowed = {MODE: {"off", "suggest", "auto"}, TERMS: {"off", VERSION}}
+    allowed.update({key: {"true", "false"} for key, _ in GRANTS.values()})
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 256 * 1024:
+            return None
+        with path.open("rb") as stream:
+            raw = stream.read(256 * 1024 + 1)
+        if len(raw) > 256 * 1024:
+            return None
+        text = raw.decode("utf-8")
+    except (OSError, UnicodeError, ValueError):
+        return None
+    found = {}
+    for line in text.splitlines():
+        key, sep, value = line.partition("=")
+        key, value = key.strip(), value.strip()
+        if not sep or key not in allowed:
+            continue
+        if key in found or value not in allowed[key]:
+            return None
+        found[key] = value
+    return found if set(found) == set(allowed) else None
+
+
+def mode(settings, *, root: Path = ROOT) -> str:
+    if (getattr(settings, "character_id", "") != "capri"
+            or getattr(settings, "assistant_enabled", False) is not True):
+        return "off"
+    saved = getattr(settings, "capri_local_tool_mode", "off")
+    if saved not in ("suggest", "auto"):
+        return "off"
+    live = live_preferences(root)
+    if not live or live[MODE] == "off":
+        return "off"
+    return "auto" if saved == live[MODE] == "auto" else "suggest"
+
+
+def granted(settings, tool_id: str, *, root: Path = ROOT) -> bool:
+    if type(tool_id) is not str or tool_id not in GRANTS:
+        return False
+    if mode(settings, root=root) != "auto":
+        return False
+    if tool_id != "system_status" and not capri_agent_desktop_enabled(settings):
+        return False
+    key, attr = GRANTS[tool_id]
+    live = live_preferences(root)
+    return bool(live and live[MODE] == "auto" and live[TERMS] == VERSION
+                and live[key] == "true"
+                and getattr(settings, "capri_local_tool_terms", "") == VERSION
+                and getattr(settings, attr, False) is True)
+
+
+def registry_for(settings, tool_id: str, *, root: Path = ROOT):
+    if not granted(settings, tool_id, root=root):
+        return None
+    registry = SafeToolRegistry(settings.workspace,
+                                enable_agent_desktop=capri_agent_desktop_enabled(settings))
+    contract = next((c for c in registry.list_contracts() if c.tool_id == tool_id), None)
+    if (contract is None or contract.permission_tier != PermissionTier.LOCAL_READ
+            or contract.side_effects != () or contract.parameter_schema != _NO_ARGS):
+        return None
+    registry.validate(tool_id, {})
+    return registry
+
+
+def safe_result(tool_id: str, data: dict) -> dict | None:
+    if tool_id in ("system_status", "agent_desktop_status"):
+        checked = _safe_result(tool_id, data)
+        if (checked is not None and tool_id == "agent_desktop_status"
+                and checked["ready"] != (checked["reason"] == "read_only_ok")):
+            return None
+        return checked
+    if (tool_id != "agent_desktop_notepad_summary" or type(data) is not dict
+            or set(data) != {"ok", "element_count", "reason"}
+            or type(data["ok"]) is not bool
+            or type(data["element_count"]) is not int
+            or not 0 <= data["element_count"] <= 20000
+            or type(data["reason"]) is not str
+            or data["reason"] not in (_OBSERVE_CODES | {
+                "unsupported_platform", "desktop_input_busy", "observation_failed"})
+            or data["ok"] != (data["reason"] == "read_only_ok")
+            or (not data["ok"] and data["element_count"] != 0)):
+        return None
+    return dict(data)
+
+
+def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False) -> dict:
+    registry = registry_for(settings, tool_id, root=root)
+    if registry is None or cancelled() or not granted(settings, tool_id, root=root):
+        raise PermissionError("local_tool_not_granted")
+    result = safe_result(tool_id, registry.execute(tool_id, {}))
+    if result is None:
+        raise ValueError("unsafe_local_result")
+    return result

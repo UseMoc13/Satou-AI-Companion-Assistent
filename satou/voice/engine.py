@@ -2720,6 +2720,12 @@ class VoiceEngine:
         from satou.voice.capri_standing_auto_h36c6d import (
             finish_auto_read, revoke_auto_read,
         )
+        from satou.voice.capri_local_tool_routing_h36c7b import (
+            finish as finish_local_tool, revoke as revoke_local_tool,
+        )
+        if action == "capri_local_tool_complete":
+            finish_local_tool(self, payload)
+            return True
         if action == "gui_planner_auto_complete":
             finish_auto_read(self, payload)
             return True
@@ -2739,11 +2745,13 @@ class VoiceEngine:
         }:
             revoke_gui_planner(self)
             revoke_auto_read(self)
+            revoke_local_tool(self)
         if action == "gui_pc_session" and type(payload) is tuple and len(payload) == 2:
             event = payload[0]
             if getattr(event, "action", "") in ("start", "resume", "pause", "stop"):
                 revoke_gui_planner(self)
                 revoke_auto_read(self)
+                revoke_local_tool(self)
         # Voice tool choice never outlives explicit interruption, identity
         # change, another GUI conversation or an independent control path.
         if action in {"character_switch", "quit", "esc", "gui_chat",
@@ -3327,6 +3335,11 @@ class VoiceEngine:
                 feed.publish_chat_backend(request_id, "local")
                 feed.publish_result(request_id, capability)
                 print("[H36-C7A.1] local tool capability answer")
+                return True
+            # C7B: only the trusted typed owner path may propose/dispatch
+            # a bounded local read; never pass a recognized intent to Groq.
+            from satou.voice.capri_local_tool_routing_h36c7b import try_route
+            if try_route(self, request_id, text, feed, research=research):
                 return True
             # C7A local typed preview: this branch deliberately returns before
             # any model, workspace intent, worker, registry or planner call.
