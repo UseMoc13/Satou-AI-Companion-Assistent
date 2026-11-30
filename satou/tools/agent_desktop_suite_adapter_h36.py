@@ -337,7 +337,7 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         return result(True,"ok",f"Ada {len(_rows(adapter.call('list-displays'),limit=32))} display yang dilaporkan Agent Desktop.")
     if op == "list_notifications":
         rows = _rows(adapter.call("list-notifications","--limit","20"),limit=20)
-        lines = [str(x.get("index")) + ". " + (display(x.get("app_name"),60) or "Aplikasi") + ": " +
+        lines = [(str(x["index"]) if type(x.get("index")) is int else "?") + ". " + (display(x.get("app_name"),60) or "Aplikasi") + ": " +
                  display(x.get("title"),100) + " — " + display(x.get("body"),180) for x in rows]
         return _list_summary(lines,len(rows),"notifikasi yang dapat dibaca")
     if op == "clipboard_get":
@@ -456,7 +456,7 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
             return result(True,"ok","Aku menemukan elemen unik: " + display(node.get("name"),150) +
                           " (" + display(node.get("role"),60) + ").")
         data = _obj(adapter.call("get",ref,"--property","text"))
-        if data.get("property") != "text" or type(data.get("value")) is not str:
+        if data.get("ref") != ref or data.get("property") != "text" or type(data.get("value")) is not str:
             raise Failure("invalid_output")
         return result(True,"ok","Teks elemen lokal:\n" + (display(data["value"]) or "(kosong)"))
     if app not in TEST_APPS:
