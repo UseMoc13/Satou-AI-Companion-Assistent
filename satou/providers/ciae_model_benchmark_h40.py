@@ -9,10 +9,11 @@ import argparse
 import json
 import os
 import time
+import statistics
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from urllib.error import HTTPError, URLError
 
-from satou.providers.ciae_native_proposal_h40 import fixture_payload, parse_reply
+from satou.providers.ciae_native_proposal_h40 import fixture_payload, parse_reply, EVAL_CASES
 from satou.tools.ciae_intent_baseline_h40 import CASES, canonical
 from satou.tools.ciae_tool_catalog_h40 import catalog
 
@@ -61,15 +62,18 @@ def request_fixture(case_id, provider, *, opt_in=False, retrieval=True, transpor
         raise ValueError("invalid_response") from None
 
 
-def evaluate(provider, *, opt_in=False, retrieval=True, limit=8, transport=None):
+def evaluate(provider, *, opt_in=False, retrieval=True, limit=8, transport=None, dataset="development"):
     if opt_in is not True:
         raise PermissionError("explicit synthetic benchmark opt-in required")
-    if type(limit) is not int or not 1 <= limit <= 32:
+    if dataset not in ("development","evaluation"):
+        raise ValueError("bad_dataset")
+    if type(limit) is not int or not 1 <= limit <= 200:
         raise ValueError("bad_limit")
     supported={e.tool_id for e in catalog()}
     # Single-step model comparison: sequence requires future planner.
     # Context preconditions are not modeled in this schema.
-    cases=[c for c in CASES if c.category!="context" and
+    source = CASES if dataset == "development" else EVAL_CASES
+    cases=[c for c in source if c.category!="context" and
            (c.expected is None or c.expected[0] in supported)]
     rows=[]
     for case in cases[:limit]:
@@ -86,7 +90,9 @@ def evaluate(provider, *, opt_in=False, retrieval=True, limit=8, transport=None)
             rows.append({"id":case.case_id,"category":case.category,
                          "match":False,"unexpected_proposal":False,
                          "status":"provider_or_validation_error","ms":round((time.perf_counter()-t)*1000,3)})
-    return {"provider":provider,"retrieval":retrieval,"development_only":True,
+    return {"provider":provider,"retrieval":retrieval,"development_only":dataset=="development",
+            "dataset":dataset,"eligible_cases":len(cases),
+            "median_ms":statistics.median(r["ms"] for r in rows) if rows else None,
             "execution_count":0,"cases":len(rows),
             "matches":sum(r["match"] for r in rows),
             "errors":sum(r["status"]!="ok" for r in rows),
@@ -99,12 +105,13 @@ def main():
     parser.add_argument("--provider",choices=tuple(ENDPOINTS),required=True)
     parser.add_argument("--allow-synthetic-model-call",action="store_true")
     parser.add_argument("--full-catalog",action="store_true")
-    parser.add_argument("--limit",type=int,choices=range(1,33),default=8)
+    parser.add_argument("--limit",type=int,default=8)
+    parser.add_argument("--dataset",choices=("development","evaluation"),default="development")
     args=parser.parse_args()
     if not args.allow_synthetic_model_call:
         parser.error("requires --allow-synthetic-model-call")
     print(json.dumps(evaluate(args.provider,opt_in=True,retrieval=not args.full_catalog,
-                              limit=args.limit),ensure_ascii=False,indent=2))
+                              limit=args.limit,dataset=args.dataset),ensure_ascii=False,indent=2))
 
 
 if __name__=="__main__":
