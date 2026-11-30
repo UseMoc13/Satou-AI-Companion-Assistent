@@ -1,3 +1,9 @@
+## CIAE H41 — default browser runtime candidate (2026-11-30)
+
+Added agent_desktop_browser_navigate through existing local typed Chat/confirmed F8 voice gateway, independent h41-browser-v1 PC Control receipt (OFF default, separate from old suite grants), fixed YouTube/Google HTTPS navigation via Windows default association, unverified delivery, no silent explicit-browser fallback. Explicit browser approval and native page verification pending. Added seven Python gateway regression definitions, six managed checks and `Test-Capri-CIAE-Package02.ps1` (offline CIAE benchmarks + H36 regression). Prior CI 46443768831/46443769006 failed with no artifacts and 404 logs; current tests not verified, direct clone unavailable. H36-R3 remains active owner baseline. [Development notes](CIAE_PACKAGE_02_H40_H41_20261130.md).
+
+---
+
 ## CIAE H40–H41 — shadow intent binding and isolated browser delivery (2026-11-30)
 
 New local intent binding separates raw model proposal accuracy from bound candidates; retains conditions and refuses ambiguous/unrecognized actions. Windows browser delivery candidate uses exact request, approved executable identity, live authorization and cooperative lock, at most one dispatch, no page verification claim. 12/12 isolated simulated browser checks on exact two module copies; full CI and native QA pending. Previous CI 46432750522 failed, no artifacts; H39 also failed. No live Chat/voice routing or new permission UI. [Development notes](CIAE_PACKAGE_02_H40_H41_20261130.md). H36-R3 remains active owner baseline.
