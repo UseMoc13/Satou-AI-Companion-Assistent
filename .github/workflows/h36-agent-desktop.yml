@@ -14,6 +14,7 @@ on:
       - "feature/h36-c6a-*"
       - "feature/h36-c6b-*"
       - "feature/h36-c6c-*"
+      - "feature/h36-c6d-*"
   pull_request:
     paths:
       - "satou/tools/agent_desktop_readonly_h36.py"
@@ -47,6 +48,9 @@ on:
       - "satou/desktop_bridge/planner_gui_h36c6c.py"
       - "satou/voice/capri_planner_gui_h36c6c.py"
       - "tests/test_h36_c6c_gui_planner_consent.py"
+      - "satou/tools/capri_cloud_tool_consent_h36c6d.py"
+      - "satou/voice/capri_standing_auto_h36c6d.py"
+      - "tests/test_h36_c6d_cloud_tool_standing_consent.py"
       - "apps/satou-planner-gui-smoke/**"
       - "tests/test_h36_c5_capri_voice_tool_selection.py"
       - "apps/satou-hold-menu-smoke/**"
@@ -72,6 +76,9 @@ jobs:
       SATOU_CAPRI_GROQ_PLANNER_SHADOW: "false"
       SATOU_CAPRI_GROQ_REVIEWED_SHADOW: "false"
       SATOU_CAPRI_GROQ_GUI_PLANNER: "false"
+      SATOU_CAPRI_CLOUD_TOOL_TERMS: "off"
+      SATOU_CAPRI_CLOUD_TOOL_SYSTEM_STATUS: "false"
+      SATOU_CAPRI_CLOUD_TOOL_AGENT_STATUS: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -80,7 +87,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
       - name: Compile touched modules
-        run: python -m compileall -q satou/tools/agent_desktop_readonly_h36.py satou/tools/registry.py satou/voice/engine.py satou/memory/store.py satou/settings.py satou/control/agent_desktop_window_focus_h36c.py satou/desktop_bridge/pc_session_h36c2.py satou/control/pc_action_gateway_h36c3a.py satou/desktop_bridge/pc_action_wire_h36c3b.py satou/desktop_bridge/voice_feed.py satou/cli.py satou/voice/capri_tool_voice_h36c5.py satou/tools/capri_groq_planner_shadow_h36c6a.py satou/providers/groq_tool_shadow_h36c6a.py satou/core/capri_tool_shadow_cli_h36c6a.py satou/tools/capri_reviewed_intent_h36c6b.py satou/providers/groq_reviewed_shadow_h36c6b.py satou/core/capri_reviewed_shadow_cli_h36c6b.py satou/desktop_bridge/planner_gui_h36c6c.py satou/voice/capri_planner_gui_h36c6c.py
+        run: python -m compileall -q satou/tools/agent_desktop_readonly_h36.py satou/tools/registry.py satou/voice/engine.py satou/memory/store.py satou/settings.py satou/control/agent_desktop_window_focus_h36c.py satou/desktop_bridge/pc_session_h36c2.py satou/control/pc_action_gateway_h36c3a.py satou/desktop_bridge/pc_action_wire_h36c3b.py satou/desktop_bridge/voice_feed.py satou/cli.py satou/voice/capri_tool_voice_h36c5.py satou/tools/capri_groq_planner_shadow_h36c6a.py satou/providers/groq_tool_shadow_h36c6a.py satou/core/capri_tool_shadow_cli_h36c6a.py satou/tools/capri_reviewed_intent_h36c6b.py satou/providers/groq_reviewed_shadow_h36c6b.py satou/core/capri_reviewed_shadow_cli_h36c6b.py satou/desktop_bridge/planner_gui_h36c6c.py satou/voice/capri_planner_gui_h36c6c.py satou/tools/capri_cloud_tool_consent_h36c6d.py satou/voice/capri_standing_auto_h36c6d.py
       - name: Agent Desktop opt-in and consent mocks
         run: python -m unittest discover -s tests -p "test_h36_agent_desktop_capri_tools.py" -v
       - name: H36-C1 Notepad focus strict per-action approval and verification
@@ -99,6 +106,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_h36_c6b_reviewed_user_shadow.py" -v
       - name: H36-C6C GUI reviewed cloud and tool permission separation
         run: python -m unittest discover -s tests -p "test_h36_c6c_gui_planner_consent.py" -v
+      - name: H36-C6D versioned standing cloud-tool consent and live revoke
+        run: python -m unittest discover -s tests -p "test_h36_c6d_cloud_tool_standing_consent.py" -v
       - name: C16 G2-G5 synthetic regression
         run: |
           python -m unittest discover -s tests -p "test_c16_pc_g2_agent_desktop_observer.py" -v
