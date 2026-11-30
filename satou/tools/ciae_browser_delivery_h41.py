@@ -106,11 +106,13 @@ def deliver(text, plan, *, authorize, approved_executable=None,
             return Delivery("cancelled_after_dispatch","Izin dicabut setelah permintaan dikirim. Browser mungkin sudah membuka tujuan.")
         return Delivery("delivered_unverified","Permintaan navigasi dikirim. Halaman dan profil aktif belum terverifikasi.")
 
+    from satou.control.desktop_input_lock_g7 import InputLockDenied, run_with_input_lock
     if lock is None:
-        from satou.control.desktop_input_lock_g7 import run_with_input_lock
         lock=run_with_input_lock
     try:
         outcome=lock(locked)
+    except InputLockDenied:
+        return Delivery("desktop_busy","Kontrol desktop sedang tidak tersedia.")
     except Exception:
         # No automatic retry after a possible side effect.
         return Delivery("delivery_uncertain","Kontrol desktop tidak selesai; periksa browser sebelum mengulang.")
