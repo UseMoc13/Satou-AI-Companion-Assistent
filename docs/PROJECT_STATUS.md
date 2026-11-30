@@ -1,3 +1,9 @@
+## CIAE H40 — measured offline baseline and native pilot (2026-11-30)
+
+Owner report tests 2/2 PASS, cumulative 841/841 checks, both compact reports succeeded at ed50321b. Checkpoint `checkpoint/ciae-h40-841-checks-offline-metrics-20261130`. Legacy rules 23/32 dev, 89/200 evaluation, four unsafe proposals with zero execution; 32 context/condition cases deferred. Lexical recall@6 99/108 vs fuzzy 95/108; lexical provisional provider-pilot default. Added balanced 12-case synthetic pilot, redacted error counts/stop on blocking errors, four regression definitions. New tests and real provider metrics pending; no live runtime changes. [Measured evidence and commands](CIAE_PACKAGE_02_H40_H41_20261130.md).
+
+---
+
 ## CIAE H41 — owner automated checks pass; reporting fix (2026-11-30)
 
 Owner Windows 839/839 checks passed (49 CIAE + 435 regression Python + 355 managed), desktop build PASS, existing CS0649 warning; Agent Desktop 1.3.1 protocol 2.6. Scoped checkpoint `checkpoint/ciae-h41-839-checks-owner-pass-20261130`. Consolidated script still failed two benchmark report stages because nested quotes in Python -c were lost. Portable module-based report entry and two regression definitions added; metrics/new tests pending. No actual model calls, browser launch or new permissions tested natively. [Evidence and focused retest](CIAE_PACKAGE_02_H40_H41_20261130.md).
