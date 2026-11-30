@@ -91,6 +91,12 @@ class FakeCLI:
         self.wrong_ref=False
         self.apps_bad=False
         self.scoped_apps_missing=False
+        self.inventory_missing=False
+        self.surface_timeout=False
+        self.surface_visible=False
+        self.close_lands=True
+        self.digit_lands=True
+        self.calc_display="0"
         self.inventory_pid=9
         self.launch_timeout=False
         self.opened=True
@@ -104,17 +110,21 @@ class FakeCLI:
              "bounds":{"x":100,"y":100,"width":800,"height":600}}
         nodes=[{"ref_id":"@s:e1","role":"edit","name":"Text Editor"},
                {"ref_id":"@s:e2","role":"button","name":"One"},
-               {"ref_id":"@s:e3","role":"checkbox","name":"Word Wrap"}]
+               {"ref_id":"@s:e3","role":"checkbox","name":"Word Wrap"},
+               {"ref_id":"@s:e4","role":"button","name":"Close Calculator"},
+               {"ref_id":"@s:e5","role":"statictext","name":"Display is "+self.calc_display}]
         data={"disposition":{"delivery":self.delivery}}
         if cmd=="list-windows":
             data=([row,row] if self.ambiguous else [row]) if self.opened else []
         elif cmd=="list-apps":
             data={"unexpected": []} if self.apps_bad else {
                 "apps":[{"name":self.app,"pid":self.inventory_pid}]
-                if self.opened and not (self.scoped_apps_missing and "--app" in argv) else []}
+                if self.opened and not self.inventory_missing and not (self.scoped_apps_missing and "--app" in argv) else []}
         elif cmd=="list-displays":
             data=[{"id":"display-1"}]
         elif cmd=="snapshot":
+            if "--surface" in argv and not self.surface_visible:
+                return SimpleNamespace(returncode=1,stdout=json.dumps({"version":"2.6","command":cmd,"ok":False,"error":{"code":"WINDOW_NOT_FOUND"}}))
             data={"complete":True,"window":{"id":"w-9"},"tree":{"children":nodes}}
         elif cmd=="get":
             data={"ref":"@s:e9" if self.wrong_ref else "@s:e1","property":argv[-1],"value":"Synthetic text"}
@@ -127,6 +137,8 @@ class FakeCLI:
         elif cmd=="list-notifications":
             data={"count":1,"notifications":[{"index":1,"app_name":"Calculator","title":"Test","body":"Synthetic"}]}
         elif cmd=="open-system-surface":
+            if self.surface_timeout:
+                return SimpleNamespace(returncode=1,stdout=json.dumps({"version":"2.6","command":cmd,"ok":False,"error":{"code":"TIMEOUT","details":{"kind":"shell_surface_not_opened"}}}))
             data={"surface":argv[-1],"window":{"id":"w-9"}}
         elif cmd=="launch":
             self.app="calc.exe"
@@ -136,6 +148,11 @@ class FakeCLI:
             data={"app":"calculator","pid":10}
         elif cmd=="close-app":
             self.opened=False
+        elif cmd=="click":
+            if argv[-1]=="@s:e4" and self.close_lands:
+                self.opened=False
+            elif argv[-1]=="@s:e2" and self.digit_lands:
+                self.calc_display="1"
         elif cmd=="version":
             data={"version":"1.3.1"}
         elif cmd=="permissions":
@@ -269,6 +286,49 @@ class AdapterTests(unittest.TestCase):
         self.fake.app="calc.exe"
         self.assertEqual(self.run_intent("Tutup kalkulator")["reason"],"verified")
         self.assertFalse(self.fake.opened)
+
+    def test_packaged_calculator_close_missing_inventory(self):
+        self.fake.app="calc.exe"
+        self.fake.inventory_missing=True
+        self.fake.delivery="delivered_unverified"
+        self.assertEqual(self.run_intent("Tutup kalkulator")["reason"],"verified")
+        self.assertFalse(self.fake.opened)
+        self.assertEqual(sum(argv[1]=="click" for argv,_ in self.fake.calls),1)
+        self.assertFalse(any("close-app" in argv or "--force" in argv for argv,_ in self.fake.calls))
+
+    def test_calculator_close_no_retry_or_false_success(self):
+        self.fake.app="calc.exe"
+        self.fake.inventory_missing=True
+        self.fake.close_lands=False
+        self.fake.delivery="delivered_unverified"
+        with patch("satou.tools.agent_desktop_suite_adapter_h36.time.sleep"):
+            self.assertEqual(self.run_intent("Tutup kalkulator")["reason"],"unverified")
+        self.assertEqual(sum(argv[1]=="click" for argv,_ in self.fake.calls),1)
+        self.fake.ambiguous=True
+        with self.assertRaises(Failure):
+            self.run_intent("Tutup kalkulator")
+        self.assertEqual(sum(argv[1]=="click" for argv,_ in self.fake.calls),1)
+
+    def test_calc_digit_readback_without_repeat(self):
+        self.fake.app="calc.exe"
+        self.fake.delivery="delivered_unverified"
+        self.assertEqual(self.run_intent('Klik tombol "One" di kalkulator')["reason"],"verified")
+        self.assertEqual(sum(argv[1]=="click" for argv,_ in self.fake.calls),1)
+        self.fake.calc_display="0"
+        self.fake.digit_lands=False
+        with patch("satou.tools.agent_desktop_suite_adapter_h36.time.sleep"):
+            self.assertEqual(self.run_intent('Klik tombol "One" di kalkulator')["reason"],"unverified")
+        self.assertEqual(sum(argv[1]=="click" for argv,_ in self.fake.calls),2)
+
+    def test_surface_timeout_readback_without_toggle_retry(self):
+        self.fake.surface_timeout=True
+        self.fake.surface_visible=True
+        self.assertEqual(self.run_intent("Buka Action Center")["reason"],"verified")
+        self.fake.surface_visible=False
+        out=self.run_intent("Buka Action Center")
+        self.assertFalse(out["ok"])
+        self.assertIn("Win+N",out["message"])
+        self.assertEqual(sum("open-system-surface" in argv for argv,_ in self.fake.calls),2)
 
     def test_open_surface_receipt_and_notification_envelope(self):
         self.assertEqual(self.run_intent("Buka Action Center")["reason"],"verified")
