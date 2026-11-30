@@ -1,5 +1,7 @@
 ## H36-D1 / D2A — Agent Desktop Capability Audit & Count-only App/Window Inventory (2026-11-30)
 
+**Owner update (2026-11-30):** D1/D2 8/8, C7B 14/14, C7A.1 10/10, managed smoke 181/181 and WinForms build PASS (existing CS0649). Installed CLI audit and native D2 inventory not included in supplied output; remain unverified. Owner requests one consolidated integration package and one combined QA cycle instead of per-tool milestones. Preserve automated-only checkpoint; do not mark native acceptance.
+
 **Branch:** `feature/h36-d1-d2-agent-desktop-inventory`, stacked on C7B scoped owner checkpoint `cc951767bdb4e2fcdcba2ed283dbe98c2fc9dbdf`. Added pinned v1.3.1 documented command catalog and local installed version/help audit (advertised != operational). New `agent_desktop_inventory` natural typed read counts GUI apps/windows via fixed commands; private rows discarded; separate optional versioned inventory receipt, legacy grants unchanged. Capability/recommendation integrated; prior C7B owner worker, lock, budget and revoke maintained. CI/native pending. [D1/D2A specification and QA](H36_D1_D2_AGENT_DESKTOP_INVENTORY_20261130.md). Next D2B app name/selected window discovery, D3 scoped UIA; C7E voice remains planned.
 
 ---
