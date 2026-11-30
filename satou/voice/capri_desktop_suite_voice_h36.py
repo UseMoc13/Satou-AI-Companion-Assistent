@@ -23,6 +23,8 @@ def recognize(settings, text):
         return ("explain",capability)
     intent,suggestion = route_intent(text)
     if intent is not None:
+        if intent.tool_id not in SPECS and getattr(settings, "capri_suite_voice", "off") != "h36-suite-v1":
+            return None
         return ("suggest" if suggestion else "run",intent)
     if type(text) is str and text.casefold().startswith("jangan ") and route_intent(text[7:])[0] is not None:
         return ("explain","Baik, aku tidak akan menjalankan tool itu.")
@@ -31,7 +33,7 @@ def recognize(settings, text):
 
 def respond(engine, recognized, cancel, *, confirmed, feed):
     """Return (display, speech). Unreviewed transcripts can never execute."""
-    if not confirmed or cancel.is_set() or engine._cancel is not cancel:
+    if confirmed is not True or cancel.is_set() or engine._cancel is not cancel:
         return None
     settings = engine.settings
     if (getattr(settings,"character_id","") != "capri"
