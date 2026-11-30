@@ -130,6 +130,17 @@ def _app_inventory(data):
     return rows, complete
 
 
+def _notification_rows(data):
+    # Pinned v1.3.1 response is {count, notifications}, not a bare array.
+    if type(data) is list:
+        return _rows(data, limit=20)
+    data = _obj(data)
+    rows = _rows(data.get("notifications"), limit=20)
+    if type(data.get("count")) is not int or data["count"] != len(rows):
+        raise Failure("invalid_output")
+    return rows
+
+
 def physical_state():
     """Windows last-input guard before physical dispatch; not a global input hook."""
     if sys.platform != "win32":
@@ -351,9 +362,16 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
             raise Failure("invalid_output")
         return result(True,"ok","Status izin OS:\n" + "\n".join(lines))
     if op == "open_system_surface":
-        return adapter.action("open-system-surface","--surface",args[0],headed=True)
+        # This upstream operation returns surface + actual window, not an
+        # action disposition. Validate that explicit receipt on Windows.
+        data = _obj(adapter.call("open-system-surface","--surface",args[0],headed=True))
+        win = data.get("window")
+        if (data.get("surface") == args[0] and type(win) is dict
+                and type(win.get("id")) is str and _WINDOW.fullmatch(win["id"])):
+            return result(True,"verified","Panel sistem terbuka; Agent Desktop mengembalikan identitas jendelanya.")
+        return result(True,"unverified","Panel sistem diminta terbuka, tetapi identitas jendelanya belum terverifikasi.")
     if op == "dismiss_notification":
-        rows = _rows(adapter.call("list-notifications","--limit","20"),limit=20)
+        rows = _notification_rows(adapter.call("list-notifications","--limit","20"))
         matches = [x for x in rows if type(x.get("index")) is int and x["index"] == args[0]
                    and type(x.get("app_name")) is str and x["app_name"].casefold() == args[1].casefold()]
         if len(matches) != 1:
@@ -395,7 +413,7 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         return result(True,"ok",f"Ada {len(_rows(adapter.call('list-displays'),limit=32))} display yang dilaporkan Agent Desktop.")
     if op == "list_notifications":
         try:
-            rows = _rows(adapter.call("list-notifications","--limit","20"),limit=20)
+            rows = _notification_rows(adapter.call("list-notifications","--limit","20"))
         except Failure as exc:
             if exc.reason == "POLICY_DENIED":
                 return result(False,"POLICY_DENIED","Panel notifikasi belum dapat dibaca secara headless. Buka Action Center terlebih dahulu; aku tidak mengambil fokus tanpa instruksi.")
@@ -508,7 +526,15 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
                 raise
             return outcome
         if not remaining:
-            return result(True,"verified","Jendela aplikasi sudah tidak terdeteksi. Aku tidak mematikan proses secara paksa.")
+            try:
+                live_apps, complete = _app_inventory(adapter.call("list-apps","--app",name))
+            except Failure as exc:
+                if exc.reason == "cancelled":
+                    raise
+                complete, live_apps = False, []
+            if complete and not live_apps:
+                return result(True,"verified","Aplikasi dan jendelanya sudah tidak terdeteksi dalam inventaris. Aku tidak mematikan proses secara paksa.")
+            return result(True,"unverified","Jendela sudah tidak terdeteksi, tetapi aplikasi belum bisa dipastikan berhenti.")
         if outcome["ok"]:
             return result(True,"unverified","Perintah tutup dikirim, tetapi jendela masih terdeteksi. Periksa kemungkinan dialog simpan.")
         return outcome
