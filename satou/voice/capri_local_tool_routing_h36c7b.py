@@ -8,7 +8,7 @@ import time
 from satou.tools.capri_natural_intent_h36c7a import classify_natural_intent, IntentPreview
 from satou.tools.agent_desktop_inventory_h36d2 import TOOL_ID
 from satou.tools.agent_desktop_suite_catalog_h36 import SPECS as SUITE_SPECS, classify as classify_suite
-from satou.tools.capri_local_tool_consent_h36c7b import GRANTS, mode, granted, execute, safe_result
+from satou.tools.capri_local_tool_consent_h36c7b import GRANTS, mode, granted, execute, safe_result, group_granted
 from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled
 
 _REQUEST = re.compile(r"chat-[A-Za-z0-9_-]{1,40}")
@@ -89,6 +89,30 @@ def route_intent(text):
     return classify_suite(text) or _classify_inventory(text), False
 
 
+def can_run(settings, intent):
+    tool = intent.tool_id
+    if not granted(settings, tool):
+        return False
+    if tool == "agent_desktop_sequence":
+        return all(granted(settings, step.tool_id) for step in intent.args)
+    return True
+
+
+def reserve_budget(engine, intent):
+    tool = intent.tool_id
+    suite = tool in SUITE_SPECS
+    counter = "_capri_suite_runs" if suite else "_capri_local_tool_runs"
+    last = "_capri_suite_last" if suite else "_capri_local_tool_last"
+    cost = len(intent.args) if tool == "agent_desktop_sequence" else 1
+    limit, delay = (120, 0.5) if suite else (20, 2)
+    now = time.monotonic()
+    if getattr(engine, counter, 0) + cost > limit or now - getattr(engine, last, -1e9) < delay:
+        return False
+    setattr(engine, counter, getattr(engine, counter, 0) + cost)
+    setattr(engine, last, now)
+    return True
+
+
 def _available(engine, feed, *, idle):
     return (feed is not None and feed is getattr(engine, "_visual_feed", None)
             and getattr(feed, "_closed", True) is False
@@ -150,14 +174,14 @@ def try_route(engine, ident, text, feed, *, research):
         _reply(feed, ident, "Aku bisa memakai tool " + chr(96) + tool + chr(96) +
                " untuk " + label + ", tetapi Agent Desktop read-only masih nonaktif.")
         return True
-    if suggestion or current != "auto" or not granted(settings, tool):
+    if suggestion or current != "auto" or not can_run(settings, intent):
         if tool in SUITE_SPECS:
             spec = SUITE_SPECS[tool]
             message = "Tool yang cocok adalah " + chr(96) + tool + chr(96) + ". " + spec.description + ". Belum aku jalankan."
-            if granted(settings, tool):
+            if can_run(settings, intent):
                 message += " Kamu bisa meminta aku menjalankannya: " + spec.example
             else:
-                message += " Izin kategori " + spec.group + " tersedia di Settings > Assistant Tools > PC Control > Izin Tool Lokal."
+                message += " Aktifkan izin kategori " + spec.group + " dan izin tiap langkah bila memakai urutan, di Settings > Assistant Tools > PC Control."
             _reply(feed, ident, message)
             return True
         if tool == TOOL_ID:
@@ -173,8 +197,7 @@ def try_route(engine, ident, text, feed, *, research):
         return True
     if (not _available(engine, feed, idle=True)
             or getattr(engine, "_capri_local_tool_pending", None) is not None
-            or getattr(engine, "_capri_local_tool_runs", 0) >= 20
-            or time.monotonic() - getattr(engine, "_capri_local_tool_last", -1e9) < 2):
+            or not reserve_budget(engine, intent)):
         _reply(feed, ident, "Tool sedang tidak tersedia. Selesaikan sesi kontrol lain "
                "atau coba lagi setelah batas penggunaan memungkinkan.", error=True)
         return True
@@ -188,8 +211,7 @@ def try_route(engine, ident, text, feed, *, research):
     cancel = threading.Event()
     engine._cancel = cancel
     engine._capri_local_tool_pending = (ident, tool, cancel, feed, settings)
-    engine._capri_local_tool_runs = getattr(engine, "_capri_local_tool_runs", 0) + 1
-    engine._capri_local_tool_last = time.monotonic()
+    engine._capri_local_suite_intent = intent if tool in SUITE_SPECS else None
     engine.phase = VoicePhase.PROCESSING
     engine._worker = threading.Thread(target=_worker, args=(engine, ident, tool, cancel, feed, settings, intent),
                                       daemon=True, name="capri-local-tool")
@@ -197,6 +219,7 @@ def try_route(engine, ident, text, feed, *, research):
         engine._worker.start()
     except RuntimeError:
         engine._capri_local_tool_pending = None
+        engine._capri_local_suite_intent = None
         engine._worker = None
         engine.phase = VoicePhase.IDLE
         _reply(feed, ident, "Tool lokal gagal dimulai.", error=True)
@@ -222,9 +245,12 @@ def finish(engine, payload):
     if getattr(engine, "_capri_local_tool_pending", None) != (ident, tool, cancel, feed, settings):
         return
     engine._capri_local_tool_pending = None
+    suite_intent = getattr(engine, "_capri_local_suite_intent", None)
+    engine._capri_local_suite_intent = None
     if (cancel.is_set() or engine._cancel is not cancel or engine.settings is not settings
-            or not _available(engine, feed, idle=False) or not granted(settings, tool)):
-        _reply(feed, ident, "Pemeriksaan dibatalkan atau izin dicabut.", error=True)
+            or not _available(engine, feed, idle=False) or not granted(settings, tool)
+            or (tool in SUITE_SPECS and (suite_intent is None or not can_run(settings, suite_intent)))):
+        _reply(feed, ident, "Pemeriksaan dibatalkan atau izin dicabut. Aksi yang sudah terkirim mungkin telah terjadi." if tool in SUITE_SPECS else "Pemeriksaan dibatalkan atau izin dicabut.", error=True)
         return
     try:
         message = natural_result(tool, data)
@@ -243,8 +269,9 @@ def finish(engine, payload):
 def revoke(engine):
     pending = getattr(engine, "_capri_local_tool_pending", None)
     engine._capri_local_tool_pending = None
+    engine._capri_local_suite_intent = None
     if pending is not None:
-        ident, _, cancel, feed, _ = pending
+        ident, tool, cancel, feed, _ = pending
         cancel.set()
         if feed is getattr(engine, "_visual_feed", None) and not getattr(feed, "_closed", True):
-            _reply(feed, ident, "Pemeriksaan dibatalkan.", error=True)
+            _reply(feed, ident, "Pemeriksaan dibatalkan. Aksi yang sudah terkirim mungkin telah terjadi." if tool in SUITE_SPECS else "Pemeriksaan dibatalkan.", error=True)
