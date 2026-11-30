@@ -29,7 +29,18 @@ SYSTEM = (
 )
 
 
-def fixture_payload(case_id, provider, *, retrieval=True, k=6, fuzzy=True):
+OLLAMA_PROFILES = {
+    "baseline": (None, 256),
+    "no-think-128": (False, 128),
+    "no-think-256": (False, 256),
+    "no-think-512": (False, 512),
+    "default-512": (None, 512),
+}
+
+
+def fixture_payload(case_id, provider, *, retrieval=True, k=6, fuzzy=True, profile="baseline"):
+    if profile not in OLLAMA_PROFILES or (provider == "groq" and profile != "baseline"):
+        raise ValueError("bad_profile")
     if type(case_id) is not str or case_id not in FIXTURES:
         raise ValueError("unknown_fixture")
     if provider not in ("groq", "ollama") or type(retrieval) is not bool or type(fuzzy) is not bool:
@@ -52,7 +63,10 @@ def fixture_payload(case_id, provider, *, retrieval=True, k=6, fuzzy=True):
         body.update(tool_choice="auto",parallel_tool_calls=False,
                     reasoning_effort="low",include_reasoning=False,max_completion_tokens=256)
     else:
-        body["options"] = {"temperature":0,"num_ctx":4096,"num_predict":256}
+        thinking, budget = OLLAMA_PROFILES[profile]
+        body["options"] = {"temperature":0,"num_ctx":4096,"num_predict":budget}
+        if thinking is not None:
+            body["think"] = thinking
     if len(json.dumps(body,ensure_ascii=False).encode("utf-8")) > 50000:
         raise ValueError("request_too_large")
     return body,allowed
