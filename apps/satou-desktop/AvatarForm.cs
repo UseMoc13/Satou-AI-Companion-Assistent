@@ -5805,6 +5805,28 @@ public sealed partial class AvatarForm : Form
                             id, stage, intent, token, canonical)));
                     continue;
                 }
+                if (packetType == "planner.auto_result")
+                {
+                    // H36-C6D: fixed, schema-checked LOCAL tool result.
+                    // No arbitrary text, tool authorization or cloud packet.
+                    if (!root.TryGetProperty("request_id", out var autoId) ||
+                        autoId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("tool_id", out var autoTool) ||
+                        autoTool.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("data", out var autoData))
+                        continue;
+                    string ident = autoId.GetString() ?? "";
+                    string tool = autoTool.GetString() ?? "";
+                    if (payload.EnumerateObject().Count() != 2 ||
+                        !CapriPlannerGuiContract.IsValidAutoResult(
+                            ident, tool, autoData))
+                        continue;
+                    var safeData = autoData.Clone();
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => ApplyPlannerAutoResult(
+                            ident, tool, safeData)));
+                    continue;
+                }
                 if (packetType == "planner.proposal")
                 {
                     // Tool IDs are DISPLAY-ONLY. Must match active GUI request
