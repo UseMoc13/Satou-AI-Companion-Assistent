@@ -71,7 +71,9 @@ def fields(op):
             app = test_app
         return {"app": app}
     if op in ELEMENT:
-        return {"app": test_app if op not in {"find", "get"} else app, "element": _string()}
+        target = (_string(80, {"calculator"}) if op == "click" else
+                  test_app if op not in {"find", "get"} else app)
+        return {"app": target, "element": _string()}
     if op in {"type", "set_value"}:
         return {"app": _string(80, {"notepad"}), "text": _string(1000)}
     if op == "press":
@@ -123,7 +125,8 @@ def schema(tool_id):
     spec = SPECS[tool_id]
     return {"type": "function", "function": {
         "name": tool_id,
-        "description": spec.description + ". Contoh: " + spec.example,
+        "description": spec.description + ". Contoh: " + spec.example +
+            (". Kompatibilitas native belum lengkap." if tool_id.removeprefix(PREFIX) in LIMITED else ""),
         "parameters": {"type": "object", "properties": props,
                        "required": list(props), "additionalProperties": False}}}
 
