@@ -39,7 +39,8 @@ def _available(engine, feed, *, require_idle: bool) -> bool:
             or getattr(engine, "_pc_action_preparing", None) is not None
             or getattr(engine, "_pc_action_pending", None) is not None
             or getattr(engine, "_pc_action_running", None) is not None
-            or getattr(engine, "_avatar_tool", None) is not None):
+            or getattr(engine, "_avatar_tool", None) is not None
+            or getattr(engine, "_planner_auto_running", None) is not None):
         return False
     if require_idle:
         return (getattr(engine, "_voice_ready", False) is True
@@ -90,6 +91,13 @@ def handle_gui_planner(engine, payload):
         if not _tool_available(engine.settings, event.intent):
             _publish_error(feed, event.request_id, "off")
             return
+        from satou.tools.capri_cloud_tool_consent_h36c6d import is_preapproved
+        from satou.voice.capri_standing_auto_h36c6d import budget_available
+        if (is_preapproved(engine.settings, event.intent)
+                and budget_available(engine)):
+            _start_groq(engine, event.request_id, event.intent,
+                        feed, engine.settings, standing=True)
+            return
         try:
             canonical = _preview_intent(event.intent)
             token = uuid.uuid4().hex
@@ -129,17 +137,22 @@ def handle_gui_planner(engine, payload):
             or not _tool_available(settings, review.intent)):
         feed.publish_planner_proposal(event.request_id, "rejected")
         return
+    _start_groq(engine, review.request_id, review.intent, feed,
+                settings, standing=False)
+
+
+def _start_groq(engine, request_id, intent, feed, settings, *,
+                standing: bool) -> None:
     from satou.voice.engine import VoicePhase
     cancel = threading.Event()
     engine._cancel = cancel
     engine.phase = VoicePhase.PROCESSING
     engine._planner_gui_running = (
-        review.request_id, review.intent, cancel, feed, settings)
+        request_id, intent, cancel, feed, settings, standing)
     engine._planner_gui_delivery = None
     engine._worker = threading.Thread(
         target=_groq_proposal_worker,
-        args=(engine, review.request_id, review.intent,
-              feed, settings, cancel),
+        args=(engine, request_id, intent, feed, settings, cancel),
         daemon=True, name="capri-reviewed-groq-proposal")
     engine._worker.start()
 
@@ -182,14 +195,16 @@ def finish_gui_planner(engine, payload):
     request_id, intent, stage, tool_id, feed, settings, cancel = payload
     pending = getattr(engine, "_planner_gui_running", None)
     if (pending is None or pending != (
-            request_id, intent, cancel, feed, settings)
+            request_id, intent, cancel, feed, settings, pending[5])
             or engine._cancel is not cancel or cancel.is_set()):
         return
+    standing = pending[5]
     engine._planner_gui_running = None
     if (engine.settings is not settings
             or not _available(engine, feed, require_idle=False)):
         engine._planner_gui_delivery = (
-            request_id, intent, "rejected", "", feed, settings, cancel)
+            request_id, intent, "rejected", "", feed, settings,
+            cancel, standing)
         return
     if (stage not in {"suggested", "no_proposal", "rejected", "error"}
             or stage == "suggested" and (
@@ -198,7 +213,8 @@ def finish_gui_planner(engine, payload):
             or stage != "suggested" and tool_id):
         stage, tool_id = "rejected", ""
     engine._planner_gui_delivery = (
-        request_id, intent, stage, tool_id, feed, settings, cancel)
+        request_id, intent, stage, tool_id, feed, settings,
+        cancel, standing)
 
 
 def _tool_id_in_current_registry(settings, tool_id: str) -> bool:
@@ -215,7 +231,7 @@ def deliver_gui_planner(engine):
     engine._planner_gui_delivery = None
     if pending is None:
         return
-    request_id, intent, stage, tool_id, feed, settings, cancel = pending
+    request_id, intent, stage, tool_id, feed, settings, cancel, standing = pending
     if (engine._cancel is not cancel or cancel.is_set()
             or engine.settings is not settings
             or getattr(engine.phase, "value", None) != "idle"
@@ -225,6 +241,14 @@ def deliver_gui_planner(engine):
             tool_id != synthetic_expected(intent)
             or not _tool_id_in_current_registry(settings, tool_id)):
         stage, tool_id = "rejected", ""
+    if standing and stage == "suggested":
+        from satou.voice.capri_standing_auto_h36c6d import start_auto_read
+        if start_auto_read(
+                engine, request_id=request_id, intent=intent, feed=feed,
+                settings=settings, cancel=cancel):
+            return
+        feed.publish_planner_proposal(request_id, "rejected")
+        return
     feed.publish_planner_proposal(request_id, stage, tool_id)
 
 
@@ -239,7 +263,7 @@ def revoke_gui_planner(engine):
     running = getattr(engine, "_planner_gui_running", None)
     engine._planner_gui_running = None
     if running is not None:
-        ident, _intent, cancel, feed, _settings = running
+        ident, _intent, cancel, feed, _settings, _standing = running
         cancel.set()
         if feed is getattr(engine, "_visual_feed", None):
             feed.publish_planner_proposal(ident, "cancelled")
