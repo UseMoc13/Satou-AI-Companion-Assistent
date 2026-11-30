@@ -1,3 +1,9 @@
+## H36-C7B — Local Natural Tool Routing, Standing Consent & Natural Results (2026-11-30)
+
+**Branch:** `feature/h36-c7b-local-tool-routing-consent`, stacked on scoped owner-accepted C7A.1 `c67194f56b3f37b420bbbd6140071c1aa3f2b8f7`. Implements explicit managed typed Chat local routing for system_status, agent_desktop_status and agent_desktop_notepad_summary; separate OFF/Saran/Otomatis mode and versioned per-tool local standing permissions in Assistant Tools > PC Control. Actual results locally formatted in Indonesian, no repeated confirmation for granted bounded reads, no cloud/model call; no raw UI/file content or PC action authority. Worker guarded by owner, audit, idle, PC/Gesture exclusion, live revoke, STOP and budget. Focused tests and CI configured; native and CI verification pending. [Specification/owner QA](H36_C7B_LOCAL_TOOL_ROUTING_CONSENT_20261130.md). Full Agent Desktop roadmap remains active; further multi-app operations and voice are not implemented. Existing cloud consent separate and native C6D acceptance still pending.
+
+---
+
 ## H36-C7A.1 — Tool Capability Grounding & Identifier Formatting (2026-11-30)
 
 **Owner update (2026-11-30):** Python C7A.1 10/10, C7A 7/7, C6D 20/20, managed smoke 161/161 and WinForms build PASS (existing CS0649). Native capability answers matched registry, unknown tool rejected, agent ID underscores preserved, unrelated read_csv used ordinary Groq chat. H36 CI 46388238721 and H39 CI 46388238724 succeeded on dc9d78deac3553227d712045f3fa1bae012c79c7. Acceptance is limited to the reported cases; Notepad preview formatting, OFF-mode and live C6D consent/revoke were not independently exercised. Next C7B–D: local typed routing with separate per-tool standing permissions and natural result formatting.
