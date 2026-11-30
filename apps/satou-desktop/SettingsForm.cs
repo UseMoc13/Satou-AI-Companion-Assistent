@@ -5030,18 +5030,23 @@ internal sealed partial class SettingsForm : Form
         const string suiteVersion = "h36-suite-v1";
         string[] suiteKeys = { "SATOU_CAPRI_SUITE_DISCOVERY", "SATOU_CAPRI_SUITE_OBSERVE",
             "SATOU_CAPRI_SUITE_WINDOWS", "SATOU_CAPRI_SUITE_INTERACTION", "SATOU_CAPRI_SUITE_CLIPBOARD",
-            "SATOU_CAPRI_SUITE_NOTIFICATIONS", "SATOU_CAPRI_SUITE_CAPTURE" };
+            "SATOU_CAPRI_SUITE_NOTIFICATIONS", "SATOU_CAPRI_SUITE_CAPTURE", "SATOU_CAPRI_SUITE_PHYSICAL",
+            "SATOU_CAPRI_SUITE_ORCHESTRATION", "SATOU_CAPRI_SUITE_VOICE" };
         string[] suiteLabels = { "Aplikasi, jendela & monitor", "Observasi & pembacaan UI",
             "Manajemen aplikasi dan jendela", "Interaksi UI semantik", "Clipboard teks",
-            "Baca notifikasi", "Screenshot & OCR lokal" };
+            "Notifikasi lokal", "Screenshot & OCR lokal", "Keyboard & mouse berbasis elemen",
+            "Orkestrasi beberapa langkah", "Voice tool calling (F8)" };
         string[] suiteHelp = {
             "Daftar nama aplikasi, judul jendela, jendela aktif dan monitor.",
             "Baca struktur UI, nama dan teks elemen; termasuk editor Notepad. Data dapat bersifat pribadi.",
-            "Buka aplikasi bawaan yang dikenal; fokus, minimize, maximize, restore, move dan resize jendela unik.",
+            "Launch aplikasi bawaan yang dikenal, tutup normal aplikasi uji, fokus, minimize, maximize, restore, move, resize dan buka surface sistem.",
             "Operasi UI semantik terbatas pada Notepad, Calculator dan Paint. Tidak melakukan submit, simpan file atau input fisik.",
             "Baca, ganti dan kosongkan isi clipboard teks sesuai instruksi eksplisit.",
-            "Baca notifikasi yang sudah tersedia secara headless; tidak menekan aksi notifikasi.",
-            "Screenshot jendela terpilih disimpan di workspace/capri-captures; OCR memakai Tesseract lokal."
+            "Baca notifikasi yang sudah tersedia dan tutup satu notifikasi berfingerprint secara eksplisit; tidak menekan aksi outbound.",
+            "Screenshot jendela terpilih disimpan di workspace/capri-captures; OCR memakai Tesseract lokal.",
+            "Input fisik satu kali pada elemen unik aplikasi uji. Cek aktivitas pengguna sebelum dispatch. Tidak ada koordinat mentah, hold atau shortcut berbahaya.",
+            "2–4 langkah eksplisit, izin setiap langkah, berhenti jika gagal atau hasil belum terverifikasi.",
+            "Instruksi dan saran melalui F9/Mic sesudah review F8; tetap perlu izin kategori tool. Hasil sensitif ditampilkan di Chat, bukan dibacakan mentah."
         };
         panel.Controls.Add(TextLine("AGENT DESKTOP // IZIN FITUR TERINTEGRASI", 42, true));
         var suiteChoices = new CheckBox[suiteKeys.Length];
@@ -5069,7 +5074,7 @@ internal sealed partial class SettingsForm : Form
             "Izin lama tetap terbatas pada scope aslinya. Beberapa hasil seperti isi UI, judul jendela, clipboard dan notifikasi bisa sensitif; hasil tampil di Chat lokal " +
             "dan tidak dikirim ke model. Screenshot dapat tersimpan di workspace. Tidak ada shell bebas, force-close, transaksi, pengiriman pesan atau input fisik mentah. " +
             "STOP/ESC/F9, perubahan sesi, Gesture dan audit dapat membatalkan langkah berikutnya; aksi yang sudah terkirim tidak selalu bisa dibatalkan. " +
-            "Batas 20 panggilan per proses, jeda 2 detik. Cabut izin kapan saja.", 192));
+            "Tool suite: maksimal 120 langkah per proses, jeda 0,5 detik antarpermintaan. Tool lama tetap 20 panggilan dan 2 detik. Cabut izin kapan saja.", 220));
         panel.Controls.Add(SettingRow("Syarat & Ketentuan", "Centang untuk menyimpan izin berulang.", accepted, 86));
         var status = TextLine(saved ? "Izin tersimpan; dapat dicabut kapan saja." : "Belum ada izin berulang.", 60);
         status.ForeColor = Accent;
