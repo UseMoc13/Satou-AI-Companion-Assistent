@@ -11,7 +11,7 @@ import time
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from urllib.error import URLError, HTTPError
 
-from satou.tools.ciae_tool_catalog_h40 import catalog, ALIASES, PREFIX
+from satou.tools.ciae_tool_catalog_h40 import catalog, ALIASES, PREFIX, shortlist
 from satou.tools.ciae_eval_cases_h40 import ROWS
 from satou.tools.ciae_intent_baseline_h40 import CASES
 
@@ -66,6 +66,21 @@ def _embed(inputs, send):
         raise ValueError("embedding_unavailable") from None
 
 
+def _fuse(lexical, semantic, *, k=6):
+    """Equal-weight reciprocal rank fusion, ranks only, fixed before experiment."""
+    scores={}
+    for ranking in (lexical,semantic):
+        for rank,name in enumerate(ranking,1):
+            scores[name]=scores.get(name,0.0)+1/(60+rank)
+    return sorted(scores,key=lambda name:(-scores[name],name))[:k]
+
+
+def _metrics(results,key):
+    return {"top1":sum(r[key]==1 for r in results),
+            "recall_at_6":sum(r[key]>0 for r in results),
+            "mrr_at_6":sum(1/r[key] if r[key] else 0 for r in results)/len(results) if results else 0.0}
+
+
 def evaluate(*, opt_in=False, dataset="evaluation", limit=200, transport=None):
     if opt_in is not True:
         raise PermissionError("explicit local embedding benchmark opt-in required")
@@ -88,14 +103,26 @@ def evaluate(*, opt_in=False, dataset="evaluation", limit=200, transport=None):
     elapsed=(time.perf_counter()-start)*1000
     doc_vectors=all_vectors[:len(docs)]
     results=[]
+    ranking_start=time.perf_counter()
     for row, query in zip(rows,all_vectors[len(docs):]):
         ranked=sorted(zip(names,doc_vectors),key=lambda x:(-sum(a*b for a,b in zip(query,x[1])),x[0]))
         top=[x[0] for x in ranked[:6]]
         rank=top.index(row[2])+1 if row[2] in top else 0
-        results.append({"id":row[0],"rank":rank})
+        lexical=[name for name,_ in shortlist(row[1],k=12,fuzzy=False,include_limited=True)]
+        fuzzy=[name for name,_ in shortlist(row[1],k=12,fuzzy=True,include_limited=True)]
+        hybrid=_fuse(lexical,[x[0] for x in ranked[:12]])
+        def rank_in(items):
+            items=items[:6]
+            return items.index(row[2])+1 if row[2] in items else 0
+        results.append({"id":row[0],"rank":rank,"lexical_rank":rank_in(lexical),
+                        "fuzzy_rank":rank_in(fuzzy),"hybrid_rank":rank_in(hybrid)})
     return {"model":MODEL,"dataset":dataset,"eligible":len(rows),
             "top1":sum(r["rank"]==1 for r in results),
             "recall_at_6":sum(r["rank"]>0 for r in results),
+            "comparison":{name:_metrics(results,key) for name,key in
+                          (("semantic","rank"),("lexical","lexical_rank"),
+                           ("fuzzy","fuzzy_rank"),("hybrid","hybrid_rank"))},
+            "ranking_total_ms":round((time.perf_counter()-ranking_start)*1000,3),
             "batch_ms":round(elapsed,3),"execution_count":0,"results":results}
 
 
