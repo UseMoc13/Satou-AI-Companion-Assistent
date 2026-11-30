@@ -43,7 +43,13 @@ def route_intent(text):
         return None, False
     for prefix in ("tool apa untuk ", "tool apa yang cocok untuk ", "sarankan tool untuk "):
         if text.casefold().startswith(prefix):
-            return classify_natural_intent(text[len(prefix):]), True
+            tail = text[len(prefix):]
+            for inflected, plain in (("mengecek ", "cek "), ("memeriksa ", "periksa "),
+                                     ("menghitung ", "hitung "), ("membuka ", "buka ")):
+                if tail.casefold().startswith(inflected):
+                    tail = plain + tail[len(inflected):]
+                    break
+            return classify_natural_intent(tail), True
     return classify_natural_intent(text), False
 
 
@@ -77,6 +83,13 @@ def try_route(engine, ident, text, feed, *, research):
         return False
     current = mode(settings)
     if current == "off":
+        # A revoked/corrupt receipt in an already active session must not
+        # silently fall through to a cloud answer pretending to inspect PC.
+        if (getattr(settings, "character_id", "") == "capri"
+                and getattr(settings, "assistant_enabled", False) is True
+                and getattr(settings, "capri_local_tool_mode", "off") in ("suggest", "auto")):
+            _reply(feed, ident, "Izin atau mode tool lokal sudah nonaktif. Belum ada tool yang dijalankan.")
+            return True
         return False
     tool = intent.tool_id
     engine._capri_recent_model_answer = None
