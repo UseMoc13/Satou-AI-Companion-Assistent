@@ -105,7 +105,7 @@ class FakeCLI:
         if cmd=="list-windows":
             data=([row,row] if self.ambiguous else [row]) if self.opened else []
         elif cmd=="list-apps":
-            data={"unexpected": []} if self.apps_bad else {"apps":[{"name":self.app,"pid":9}]}
+            data={"unexpected": []} if self.apps_bad else {"apps":[{"name":self.app,"pid":9}] if self.opened else []}
         elif cmd=="list-displays":
             data=[{"id":"display-1"}]
         elif cmd=="snapshot":
@@ -119,7 +119,9 @@ class FakeCLI:
         elif cmd=="clipboard-clear":
             self.clipboard=None
         elif cmd=="list-notifications":
-            data=[{"index":1,"app_name":"Calculator","title":"Test","body":"Synthetic"}]
+            data={"count":1,"notifications":[{"index":1,"app_name":"Calculator","title":"Test","body":"Synthetic"}]}
+        elif cmd=="open-system-surface":
+            data={"surface":argv[-1],"window":{"id":"w-9"}}
         elif cmd=="launch":
             self.app="calc.exe"
             self.opened=True
@@ -226,6 +228,10 @@ class AdapterTests(unittest.TestCase):
         self.fake.app="calc.exe"
         self.assertEqual(self.run_intent("Tutup kalkulator")["reason"],"verified")
         self.assertFalse(self.fake.opened)
+
+    def test_open_surface_receipt_and_notification_envelope(self):
+        self.assertEqual(self.run_intent("Buka Action Center")["reason"],"verified")
+        self.assertIn("Synthetic",self.run_intent("Baca notifikasi")["message"])
 
     def test_speech_redacts_private_output(self):
         for tool in ("agent_desktop_read_notepad","agent_desktop_clipboard_get","agent_desktop_ocr","agent_desktop_list_windows","agent_desktop_sequence"):
