@@ -16,7 +16,7 @@ namespace Satou.Desktop;
 /// typed chat. Python remains authoritative for audio, models and tool grants.
 /// Sprite artwork loads from local user profiles; geometric fallback is original.
 /// </summary>
-public sealed class AvatarForm : Form
+public sealed partial class AvatarForm : Form
 {
     private static readonly Color TransparentColor = Color.FromArgb(3, 4, 5);
     private static readonly IntPtr HwndTopmost = new(-1);
