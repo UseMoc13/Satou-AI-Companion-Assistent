@@ -1,3 +1,9 @@
+## H36-R3 — scoped core baseline; CIAE Package 02 transition (2026-11-30)
+
+Windows owner automated QA 784/784 (435 Python + 349 managed), build PASS; R3 native 3 PASS, 1 PARTIAL, 2 FAIL as reported. Exact Calculator launch/digit/close and sequence verified. R2 UI recovery retained. Parenthetical target and notification synonyms reveal intent gaps; actual notification voice read untested. Shell open timeout/not found remains a known limitation; no full native acceptance. TTS playback observed with higher first-audio latency (6.4–11.0s). Preserve `checkpoint/h36-r3-784-automated-core-stable-20261130`; begin Package 02 in isolation, benchmark proposals before runtime integration. [Evidence](H36_R_RUNTIME_STABILIZATION_20261130.md).
+
+---
+
 ## H36-R3 — R2 native UI recovery checkpoint (2026-11-30)
 
 Owner R2 Windows automated QA 780/780 (431 Python + 349 managed), build PASS, native retest 9/11 PASS. Snapshot/read/write/find/type and Calculator launch/sequence recovered. Ctrl+F and click manually passed but receipts unverified. Close inventory canonical match count zero; Action Center TIMEOUT. Scoped checkpoint `checkpoint/h36-r2-780-automated-ui-recovery-20261130`. R3 candidate adds unique Calculator window close-button fallback (no force or retry), bounded digit display readback, shell timeout read-only observation and diagnostics. No new grants. R3 validation pending; H36-R remains open. [Evidence and retest](H36_R_RUNTIME_STABILIZATION_20261130.md).
