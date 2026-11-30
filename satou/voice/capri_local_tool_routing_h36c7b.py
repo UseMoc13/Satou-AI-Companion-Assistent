@@ -7,7 +7,7 @@ import time
 
 from satou.tools.capri_natural_intent_h36c7a import classify_natural_intent, IntentPreview
 from satou.tools.agent_desktop_inventory_h36d2 import TOOL_ID
-from satou.tools.agent_desktop_suite_catalog_h36 import SPECS as SUITE_SPECS, classify as classify_suite
+from satou.tools.agent_desktop_suite_catalog_h36 import SPECS as SUITE_SPECS, classify as classify_suite, classify_browser
 from satou.tools.capri_local_tool_consent_h36c7b import GRANTS, mode, granted, execute, safe_result, group_granted
 from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled
 
@@ -85,8 +85,8 @@ def route_intent(text):
                 if tail.casefold().startswith(inflected):
                     tail = plain + tail[len(inflected):]
                     break
-            return classify_suite(tail) or _classify_inventory(tail), True
-    return classify_suite(text) or _classify_inventory(text), False
+            return classify_browser(tail) or classify_suite(tail) or _classify_inventory(tail), True
+    return classify_browser(text) or classify_suite(text) or _classify_inventory(text), False
 
 
 def can_run(settings, intent):
