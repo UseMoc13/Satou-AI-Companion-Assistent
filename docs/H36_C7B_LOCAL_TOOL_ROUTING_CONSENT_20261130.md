@@ -1,5 +1,7 @@
 # H36-C7B — Local Natural Tool Routing, Standing Consent & Natural Results
 
+**Owner Windows acceptance (2026-11-30):** Python C7B 14/14, C7A.1 10/10, C6D 20/20; smoke 181/181; build PASS with existing CS0649. Initial live route remained preview C7A; later owner confirmed saved and effective auto mode, all three local grants true, then fresh startup produced actual C7B results for system_status (Windows 11/Python 3.12.4/AMD64), agent_desktop_status (ready), and agent_desktop_notepad_summary (74 UI elements). Recommendation returned a suggestion only. Scoped native happy-path acceptance: three natural reads and one recommendation. No evidence of live revocation, repeated same-tool automatic calls, PC/Gesture collision or C6D cloud live consent; remain pending. Next D1/D2 capability inventory and bounded app/window discovery.
+
 Stacked on scoped H36-C7A.1 owner acceptance c67194f56b3f37b420bbbd6140071c1aa3f2b8f7. Owner logs: C7A.1 10/10, C7A 7/7, C6D 20/20, managed smoke 161/161 and build PASS; capability answers and agent ID correct. C7A.1 CI H36/H39 passed. Native C6D cloud grant/revoke, C5 voice and C6C multi-popup remain pending.
 
 ## User requirement
