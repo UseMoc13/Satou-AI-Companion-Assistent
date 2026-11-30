@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Text.Json;
 
 namespace Satou.Desktop;
 
@@ -95,6 +96,37 @@ internal static class CapriPlannerGuiContract
         return stage == "suggested"
             ? Expected.Values.Contains(tool)
             : tool.Length == 0;
+    }
+
+    // H36-C6D: read-only results are never model text and only have
+    // two tightly bounded, non-private schemas. No filenames/UI strings.
+    internal static bool IsValidAutoResult(string? requestId, string? tool,
+                                           JsonElement data)
+    {
+        if (!ValidId(requestId) ||
+            tool is not ("system_status" or "agent_desktop_status") ||
+            data.ValueKind != JsonValueKind.Object)
+            return false;
+        if (tool == "system_status")
+        {
+            var fields = new[] { "os", "release", "python", "architecture" };
+            if (data.EnumerateObject().Count() != fields.Length ||
+                data.EnumerateObject().Any(p => !fields.Contains(p.Name)))
+                return false;
+            return fields.All(name =>
+                data.TryGetProperty(name, out var item) &&
+                item.ValueKind == JsonValueKind.String &&
+                Regex.IsMatch(item.GetString() ?? "",
+                    @"\A[A-Za-z0-9._ -]{1,48}\z"));
+        }
+        if (data.EnumerateObject().Count() != 2 ||
+            data.EnumerateObject().Any(p => p.Name is not ("ready" or "reason")) ||
+            !data.TryGetProperty("ready", out var ready) ||
+            ready.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+            !data.TryGetProperty("reason", out var reason) ||
+            reason.ValueKind != JsonValueKind.String)
+            return false;
+        return Regex.IsMatch(reason.GetString() ?? "", @"\A[a-z_]{1,60}\z");
     }
 
     internal static bool ValidId(string? id) =>
