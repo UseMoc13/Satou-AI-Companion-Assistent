@@ -1,10 +1,13 @@
 import json
 import unittest
+from unittest.mock import patch
 
 from satou.tools.agent_desktop_suite_catalog_h36 import SPECS
 from satou.tools.ciae_tool_catalog_h40 import catalog, schema, decode, shortlist
 from satou.tools.ciae_retrieval_benchmark_h40 import compare
 from satou.providers.ciae_native_proposal_h40 import fixture_payload, parse_reply
+
+from satou.providers.ciae_model_benchmark_h40 import request_fixture, evaluate
 
 P = "agent_desktop_"
 
@@ -123,6 +126,41 @@ class ProviderTests(unittest.TestCase):
         calls.append(calls[0])
         with self.assertRaises(ValueError):
             parse_reply(json.dumps(raw),"groq",(name,))
+
+
+class TransportTests(unittest.TestCase):
+    def test_opt_in_and_fixture_check_before_transport(self):
+        def forbidden(*args,**kwargs):
+            self.fail("transport called")
+        with self.assertRaises(PermissionError):
+            request_fixture("D01","groq",transport=forbidden)
+        with self.assertRaises(ValueError):
+            request_fixture("private user input","groq",opt_in=True,transport=forbidden)
+        with self.assertRaises(PermissionError):
+            evaluate("ollama",transport=forbidden)
+
+    def test_fixed_endpoints_and_redacted_summary(self):
+        calls=[]
+        class Response:
+            status=200
+            def __enter__(self):
+                return self
+            def __exit__(self,*args):
+                return False
+            def read(self,limit):
+                return groq(P+"launch",'{"app":"calculator"}').encode()
+        def send(req,timeout):
+            calls.append((req,timeout))
+            return Response()
+        with patch.dict("os.environ",{"GROQ_API_KEY":"gsk_synthetic_fixture_key_not_real"}):
+            out=evaluate("groq",opt_in=True,limit=1,transport=send)
+        self.assertEqual(out["matches"],1)
+        self.assertEqual(out["execution_count"],0)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(calls[0][0].full_url,"https://api.groq.com/openai/v1/chat/completions")
+        self.assertEqual(calls[0][1],30)
+        self.assertNotIn("gsk_",json.dumps(out))
+        self.assertNotIn("calculator",json.dumps(out))
 
 
 if __name__ == "__main__":
