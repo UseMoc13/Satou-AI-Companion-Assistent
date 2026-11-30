@@ -1,3 +1,9 @@
+## H36-R — CIAE Package 01 stabilization candidate (2026-11-30)
+
+Pinned source audit confirms wrapped app/notification inventories and shell-surface receipt. Candidate changes: scoped UI snapshots and value read, launch/close readback without mutation retry, clipboard active-text verification, notification parsing, short physical input release window, local Chat tool-result TTS with sensitive content omitted, sanitized diagnostics and regression fixtures. [Scope and consolidated QA](H36_R_RUNTIME_STABILIZATION_20261130.md). New CI/native tests pending; not Package 01 acceptance. CIAE roadmap remains approved; Package 02 not started.
+
+---
+
 ## CIAE — approved roadmap and native baseline (2026-11-30)
 
 Owner approved selective adaptation of existing agent references and four consolidated implementation packages. Preserve Capri's personality, memory, gesture, avatar, Supertonic, registry and standing permissions. [Master roadmap](CAPRI_INTELLIGENT_AGENT_ENGINE_ROADMAP.md). Windows consolidated automated QA: 420 Python tests + 349 .NET assertions = 769/769; build PASS, pre-existing CS0649. Agent Desktop 1.3.1, envelope protocol 2.6. Native owner checklist: 26 PASS, 14 FAIL, 1 UNSUPPORTED as reported (some PASS have uncertain receipts; not native acceptance). Missing audio for tool responses, list-apps parsing, snapshot/get and dependent actions, launch timeout despite visible launch, close, notification reads, physical input guard, sequences, and clipboard readback/history distinction require stabilization. Preserve exact tested code at checkpoint; do not label release accepted. Package 01 H36-R first; no provider/framework migration until benchmark.
