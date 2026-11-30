@@ -1,3 +1,9 @@
+## CIAE Package 02 — H40 proposal layer and H41 preview (2026-11-30)
+
+Added closed single-step H36 catalog projection, lexical/fuzzy retrieval benchmark, native Groq/Ollama proposal formats and explicit synthetic-only transport, read-only App Paths candidate discovery and browser URL proposal helpers. Isolated offline tests/CI added. No live routing, launch or navigation, no new permission grants; actual model and Windows behavior pending. 32 development cases only; held-out 200, Pydantic AI, embedding experiment and live H41 integration pending. [Development documentation](CIAE_PACKAGE_02_H40_H41_20261130.md). H36-R3 remains owner runtime baseline; no owner retest until consolidated candidate.
+
+---
+
 ## H36-R3 — scoped core baseline; CIAE Package 02 transition (2026-11-30)
 
 Windows owner automated QA 784/784 (435 Python + 349 managed), build PASS; R3 native 3 PASS, 1 PARTIAL, 2 FAIL as reported. Exact Calculator launch/digit/close and sequence verified. R2 UI recovery retained. Parenthetical target and notification synonyms reveal intent gaps; actual notification voice read untested. Shell open timeout/not found remains a known limitation; no full native acceptance. TTS playback observed with higher first-audio latency (6.4–11.0s). Preserve `checkpoint/h36-r3-784-automated-core-stable-20261130`; begin Package 02 in isolation, benchmark proposals before runtime integration. [Evidence](H36_R_RUNTIME_STABILIZATION_20261130.md).
