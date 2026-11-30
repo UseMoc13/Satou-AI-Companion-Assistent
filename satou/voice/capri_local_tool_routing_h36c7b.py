@@ -1,0 +1,174 @@
+"""Trusted local typed routing, suggestions and natural result formatting."""
+from __future__ import annotations
+import re
+import sqlite3
+import threading
+import time
+
+from satou.tools.capri_natural_intent_h36c7a import classify_natural_intent
+from satou.tools.capri_local_tool_consent_h36c7b import GRANTS, mode, granted, execute, safe_result
+from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled
+
+_REQUEST = re.compile(r"chat-[A-Za-z0-9_-]{1,40}")
+_LABEL = {"system_status": "cek status sistem", "agent_desktop_status": "cek kesiapan Agent Desktop",
+          "agent_desktop_notepad_summary": "hitung elemen UI Notepad", "pc_control": "buka Settings PC Control"}
+_REASONS = {
+    "notepad_missing": "Notepad belum terbuka.",
+    "ambiguous_notepad": "Ada lebih dari satu jendela Notepad. Sisakan satu jendela.",
+    "desktop_input_busy": "Desktop sedang digunakan oleh kontrol lain.",
+    "unsupported_platform": "Fitur ini belum mendukung platform tersebut.",
+    "not_installed": "Agent Desktop belum terpasang.",
+    "timeout": "Pemeriksaan melewati batas waktu.",
+}
+
+
+def natural_result(tool, data):
+    data = safe_result(tool, data)
+    if data is None:
+        raise ValueError("invalid_result")
+    if tool == "system_status":
+        return (f"Komputermu menggunakan {data['os']} {data['release']}, "
+                f"dengan arsitektur {data['architecture']} dan Python {data['python']}.")
+    if tool == "agent_desktop_status" and data["ready"]:
+        return "Agent Desktop sudah siap digunakan untuk fitur yang diizinkan."
+    if tool == "agent_desktop_notepad_summary" and data["ok"]:
+        return (f"Aku menemukan {data['element_count']} elemen antarmuka Notepad. "
+                "Aku hanya menghitung elemen UI, bukan membaca isi dokumennya.")
+    return "Pemeriksaan belum berhasil. " + _REASONS.get(
+        data["reason"], "Agent Desktop belum dapat menyelesaikan pemeriksaan ini.")
+
+
+def route_intent(text):
+    if type(text) is not str:
+        return None, False
+    for prefix in ("tool apa untuk ", "tool apa yang cocok untuk ", "sarankan tool untuk "):
+        if text.casefold().startswith(prefix):
+            return classify_natural_intent(text[len(prefix):]), True
+    return classify_natural_intent(text), False
+
+
+def _available(engine, feed, *, idle):
+    return (feed is not None and feed is getattr(engine, "_visual_feed", None)
+            and getattr(feed, "_closed", True) is False
+            and getattr(engine, "_voice_ready", False) is True
+            and getattr(getattr(engine, "_managed_gesture_session", None), "session_id", None) is None
+            and getattr(getattr(engine, "_pc_session", None), "state", "unknown") == "off"
+            and all(getattr(engine, name, None) is None for name in (
+                "_pc_action_preparing", "_pc_action_pending", "_pc_action_running",
+                "_avatar_tool", "_planner_auto_running", "_planner_gui_running",
+                "_planner_gui_review", "_planner_gui_delivery"))
+            and (not idle or engine._workspace_idle()))
+
+
+def _reply(feed, ident, message, *, error=False):
+    feed.publish_chat_backend(ident, "local")
+    feed.publish_result(ident, message, error=error)
+
+
+def try_route(engine, ident, text, feed, *, research):
+    settings = engine.settings
+    if (research or feed is None or feed is not getattr(engine, "_visual_feed", None)
+            or getattr(feed, "_closed", True) is not False
+            or type(ident) is not str or not _REQUEST.fullmatch(ident)
+            or ident.startswith(("chat-ws-", "chat-voice-"))):
+        return False
+    intent, suggestion = route_intent(text)
+    if intent is None:
+        return False
+    current = mode(settings)
+    if current == "off":
+        return False
+    tool = intent.tool_id
+    engine._capri_recent_model_answer = None
+    engine._capri_guided_speech_pending = None
+    engine._desktop_groq_turn = None
+    engine._publish_guided_options(feed=feed)
+    label = _LABEL[tool]
+    if tool not in GRANTS:
+        _reply(feed, ident, "Untuk " + label +
+               ", gunakan Settings > Assistant Tools > PC Control. "
+               "Navigasi dan aksi PC belum dijalankan lewat jalur natural ini.")
+        return True
+    if tool != "system_status" and not capri_agent_desktop_enabled(settings):
+        _reply(feed, ident, "Aku bisa memakai tool " + chr(96) + tool + chr(96) +
+               " untuk " + label + ", tetapi Agent Desktop read-only masih nonaktif.")
+        return True
+    if suggestion or current != "auto" or not granted(settings, tool):
+        _reply(feed, ident, "Tool yang cocok untuk " + label + " adalah " +
+               chr(96) + tool + chr(96) + ". Belum aku jalankan. "
+               "Gunakan menu / untuk izin sekali pakai, atau Settings > Assistant Tools > "
+               "PC Control > Izin Tool Lokal untuk penggunaan berulang.")
+        return True
+    if (not _available(engine, feed, idle=True)
+            or getattr(engine, "_capri_local_tool_pending", None) is not None
+            or getattr(engine, "_capri_local_tool_runs", 0) >= 20
+            or time.monotonic() - getattr(engine, "_capri_local_tool_last", -1e9) < 2):
+        _reply(feed, ident, "Tool sedang tidak tersedia. Selesaikan sesi kontrol lain "
+               "atau coba lagi setelah batas penggunaan memungkinkan.", error=True)
+        return True
+    try:
+        engine.assistant.memory.audit_tool(tool, "proposed")
+        engine.assistant.memory.audit_tool(tool, "approved")
+    except (AttributeError, ValueError, OSError, sqlite3.Error):
+        _reply(feed, ident, "Izin tidak dapat diverifikasi melalui audit lokal.", error=True)
+        return True
+    from satou.voice.engine import VoicePhase
+    cancel = threading.Event()
+    engine._cancel = cancel
+    engine._capri_local_tool_pending = (ident, tool, cancel, feed, settings)
+    engine._capri_local_tool_runs = getattr(engine, "_capri_local_tool_runs", 0) + 1
+    engine._capri_local_tool_last = time.monotonic()
+    engine.phase = VoicePhase.PROCESSING
+    engine._worker = threading.Thread(target=_worker, args=(engine, ident, tool, cancel, feed, settings),
+                                      daemon=True, name="capri-local-tool")
+    try:
+        engine._worker.start()
+    except RuntimeError:
+        engine._capri_local_tool_pending = None
+        engine._worker = None
+        engine.phase = VoicePhase.IDLE
+        _reply(feed, ident, "Tool lokal gagal dimulai.", error=True)
+    return True
+
+
+def _worker(engine, ident, tool, cancel, feed, settings):
+    data = None
+    try:
+        if not cancel.is_set():
+            data = execute(settings, tool, cancelled=cancel.is_set)
+    except (ValueError, TypeError, PermissionError, RuntimeError, OSError):
+        pass
+    finally:
+        engine.events.put(("capri_local_tool_complete", (ident, tool, cancel, feed, settings, data)))
+        engine.events.put(("done", cancel))
+
+
+def finish(engine, payload):
+    if type(payload) is not tuple or len(payload) != 6:
+        return
+    ident, tool, cancel, feed, settings, data = payload
+    if getattr(engine, "_capri_local_tool_pending", None) != (ident, tool, cancel, feed, settings):
+        return
+    engine._capri_local_tool_pending = None
+    if (cancel.is_set() or engine._cancel is not cancel or engine.settings is not settings
+            or not _available(engine, feed, idle=False) or not granted(settings, tool)):
+        _reply(feed, ident, "Pemeriksaan dibatalkan atau izin dicabut.", error=True)
+        return
+    try:
+        message = natural_result(tool, data)
+        engine.assistant.memory.audit_tool(tool, "completed")
+    except (ValueError, TypeError, AttributeError, OSError, sqlite3.Error):
+        _reply(feed, ident, "Pemeriksaan lokal belum berhasil.", error=True)
+        return
+    _reply(feed, ident, message)
+    print("[H36-C7B] local tool result=" + tool)
+
+
+def revoke(engine):
+    pending = getattr(engine, "_capri_local_tool_pending", None)
+    engine._capri_local_tool_pending = None
+    if pending is not None:
+        ident, _, cancel, feed, _ = pending
+        cancel.set()
+        if feed is getattr(engine, "_visual_feed", None) and not getattr(feed, "_closed", True):
+            _reply(feed, ident, "Pemeriksaan dibatalkan.", error=True)
