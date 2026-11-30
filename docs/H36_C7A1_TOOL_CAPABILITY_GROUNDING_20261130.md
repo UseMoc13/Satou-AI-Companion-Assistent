@@ -1,5 +1,7 @@
 # H36-C7A.1 — Tool Capability Grounding & Identifier Formatting (2026-11-30)
 
+**Owner update (2026-11-30):** Python C7A.1 10/10, C7A 7/7, C6D 20/20, managed smoke 161/161 and WinForms build PASS (existing CS0649). Native capability answers matched registry, unknown tool rejected, agent ID underscores preserved, unrelated read_csv used ordinary Groq chat. H36 CI 46388238721 and H39 CI 46388238724 succeeded on dc9d78deac3553227d712045f3fa1bae012c79c7. Acceptance is limited to the reported cases; Notepad preview formatting, OFF-mode and live C6D consent/revoke were not independently exercised. Next C7B–D: local typed routing with separate per-tool standing permissions and natural result formatting.
+
 ## Parent and scope
 
 Stacked on owner-reported C7A 4/4 positive and 4/4 negative typed preview cases, checkpoint 4cffcbefb50fe1b6d8c73a58ca47c3ae002336ce. C7A CI H36 #46384364547 and H39 #46384364527 passed on 3a323bfadadfb6827fbabf6fa3d2913dc858361b. Owner observed missing underscores and an invented system_status capability (internet, disk, processes).
