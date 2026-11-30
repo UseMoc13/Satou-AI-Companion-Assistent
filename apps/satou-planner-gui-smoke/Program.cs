@@ -80,21 +80,21 @@ Check(CapriPlannerGuiContract.IsPlanSyntax("/plan unknown"),
 Check(!CapriPlannerGuiContract.IsPlanSyntax("/tools"),
       "legacy tools not intercepted");
 using (var json = JsonDocument.Parse(
-    "{\\"os\\":\\"Windows\\",\\"release\\":\\"11\\",\\"python\\":\\"3.12.4\\",\\"architecture\\":\\"AMD64\\"}"))
+    """{"os":"Windows","release":"11","python":"3.12.4","architecture":"AMD64"}"""))
 {
     Check(CapriPlannerGuiContract.IsValidAutoResult(
         id,"system_status",json.RootElement),
         "C6D fixed system receipt");
 }
 using (var json = JsonDocument.Parse(
-    "{\\"os\\":\\"Windows\\",\\"release\\":\\"11\\",\\"python\\":\\"3.12.4\\",\\"architecture\\":\\"AMD64\\",\\"file\\":\\"secret\\"}"))
+    """{"os":"Windows","release":"11","python":"3.12.4","architecture":"AMD64","file":"secret"}"""))
 {
     Check(!CapriPlannerGuiContract.IsValidAutoResult(
         id,"system_status",json.RootElement),
         "C6D no extra private field");
 }
 using (var json = JsonDocument.Parse(
-    "{\\"ready\\":true,\\"reason\\":\\"read_only_ok\\"}"))
+    """{"ready":true,"reason":"read_only_ok"}"""))
 {
     Check(CapriPlannerGuiContract.IsValidAutoResult(
         id,"agent_desktop_status",json.RootElement),
@@ -104,7 +104,7 @@ using (var json = JsonDocument.Parse(
         "C6D never auto-run PC control");
 }
 using (var json = JsonDocument.Parse(
-    "{\\"ready\\":true,\\"reason\\":\\"C:\\\\\\\\Private\\\\"}"))
+    """{"ready":true,"reason":"../private"}"""))
 {
     Check(!CapriPlannerGuiContract.IsValidAutoResult(
         id,"agent_desktop_status",json.RootElement),
