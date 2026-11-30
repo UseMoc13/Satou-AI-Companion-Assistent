@@ -5027,15 +5027,49 @@ internal sealed partial class SettingsForm : Form
         };
         panel.Controls.Add(SettingRow("agent_desktop_inventory (D2)",
             "Hitung aplikasi GUI dan jendela. Nama, judul, PID, dan isi tidak ditampilkan atau dikirim ke model. Izin baru terpisah.", inventoryChoice, 96));
+        const string suiteVersion = "h36-suite-v1";
+        string[] suiteKeys = { "SATOU_CAPRI_SUITE_DISCOVERY", "SATOU_CAPRI_SUITE_OBSERVE",
+            "SATOU_CAPRI_SUITE_WINDOWS", "SATOU_CAPRI_SUITE_INTERACTION", "SATOU_CAPRI_SUITE_CLIPBOARD",
+            "SATOU_CAPRI_SUITE_NOTIFICATIONS", "SATOU_CAPRI_SUITE_CAPTURE" };
+        string[] suiteLabels = { "Aplikasi, jendela & monitor", "Observasi & pembacaan UI",
+            "Manajemen aplikasi dan jendela", "Interaksi UI semantik", "Clipboard teks",
+            "Baca notifikasi", "Screenshot & OCR lokal" };
+        string[] suiteHelp = {
+            "Daftar nama aplikasi, judul jendela, jendela aktif dan monitor.",
+            "Baca struktur UI, nama dan teks elemen; termasuk editor Notepad. Data dapat bersifat pribadi.",
+            "Buka aplikasi bawaan yang dikenal; fokus, minimize, maximize, restore, move dan resize jendela unik.",
+            "Operasi UI semantik terbatas pada Notepad, Calculator dan Paint. Tidak melakukan submit, simpan file atau input fisik.",
+            "Baca, ganti dan kosongkan isi clipboard teks sesuai instruksi eksplisit.",
+            "Baca notifikasi yang sudah tersedia secara headless; tidak menekan aksi notifikasi.",
+            "Screenshot jendela terpilih disimpan di workspace/capri-captures; OCR memakai Tesseract lokal."
+        };
+        panel.Controls.Add(TextLine("AGENT DESKTOP // IZIN FITUR TERINTEGRASI", 42, true));
+        var suiteChoices = new CheckBox[suiteKeys.Length];
+        for (int i = 0; i < suiteKeys.Length; i++)
+        {
+            suiteChoices[i] = new CheckBox {
+                Text = "Izinkan berulang: " + suiteLabels[i],
+                Checked = saved && initialValues[suiteKeys[i]] == suiteVersion,
+                AutoSize = true, BackColor = Surface, ForeColor = Foreground,
+            };
+            panel.Controls.Add(SettingRow(suiteLabels[i], suiteHelp[i], suiteChoices[i], 108));
+        }
+        panel.Controls.Add(MakeButton("PILIH SEMUA IZIN FITUR SUITE", (_, _) => {
+            foreach (var choice in suiteChoices) choice.Checked = true;
+        }));
+        panel.Controls.Add(MakeButton("HAPUS PILIHAN IZIN FITUR SUITE", (_, _) => {
+            foreach (var choice in suiteChoices) choice.Checked = false;
+        }));
         var accepted = new CheckBox {
             Text = "Saya menyetujui akses lokal berulang untuk tool terpilih.",
             Checked = saved, AutoSize = true, BackColor = Surface, ForeColor = Foreground,
         };
         panel.Controls.Add(TextLine(
-            "Syarat h36-c7b-v1: tiga operasi baca lama; h36-d2-v1: tambahan hitung aplikasi GUI dan jendela jika dipilih. Maksimal 20 panggilan otomatis per proses, " +
-            "jeda minimal 2 detik. STOP/ESC/F9, perubahan sesi, Gesture dan audit dapat membatalkan. " +
-            "Tidak mengizinkan isi dokumen, file pribadi, screenshot, clipboard, mouse, keyboard, fokus atau aksi PC. " +
-            "Izin dapat dicabut kapan saja. Hasil tidak dipakai sebagai konteks model.", 145));
+            "Syarat h36-suite-v1: kategori yang dicentang mengizinkan operasi lokal yang dijelaskan, hanya saat kamu memberi instruksi yang dikenali. " +
+            "Izin lama tetap terbatas pada scope aslinya. Beberapa hasil seperti isi UI, judul jendela, clipboard dan notifikasi bisa sensitif; hasil tampil di Chat lokal " +
+            "dan tidak dikirim ke model. Screenshot dapat tersimpan di workspace. Tidak ada shell bebas, force-close, transaksi, pengiriman pesan atau input fisik mentah. " +
+            "STOP/ESC/F9, perubahan sesi, Gesture dan audit dapat membatalkan langkah berikutnya; aksi yang sudah terkirim tidak selalu bisa dibatalkan. " +
+            "Batas 20 panggilan per proses, jeda 2 detik. Cabut izin kapan saja.", 192));
         panel.Controls.Add(SettingRow("Syarat & Ketentuan", "Centang untuk menyimpan izin berulang.", accepted, 86));
         var status = TextLine(saved ? "Izin tersimpan; dapat dicabut kapan saja." : "Belum ada izin berulang.", 60);
         status.ForeColor = Accent;
@@ -5043,13 +5077,13 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(MakeButton("SIMPAN MODE & IZIN TOOL LOKAL · restart Capri", (_, _) => {
             string selectedMode = modeChoice.SelectedIndex == 2 ? "auto" :
                                   modeChoice.SelectedIndex == 1 ? "suggest" : "off";
-            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked;
+            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked || suiteChoices.Any(c => c.Checked);
             if (hasGrant && !accepted.Checked) {
                 status.Text = "Centang persetujuan syarat atau hapus pilihan tool.";
                 return;
             }
             if (hasGrant && MessageBox.Show(this,
-                "Simpan izin baca lokal berulang untuk tool yang dipilih? Tidak ada izin cloud atau aksi PC.",
+                "Simpan izin lokal berulang untuk kategori dan tool yang dipilih? Beberapa operasi dapat mengubah UI, jendela, dan clipboard. Hanya scope yang dijelaskan; bukan izin cloud.",
                 "Capri · Izin Tool Lokal", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             var values = new Dictionary<string, string>(StringComparer.Ordinal) {
@@ -5057,6 +5091,7 @@ internal sealed partial class SettingsForm : Form
             };
             for (int i = 0; i < keys.Length; i++) values[keys[i]] = choices[i].Checked ? "true" : "false";
             values[inventoryKey] = inventoryChoice.Checked ? inventoryVersion : "off";
+            for (int i = 0; i < suiteKeys.Length; i++) values[suiteKeys[i]] = suiteChoices[i].Checked ? suiteVersion : "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
                 status.Text = "Mode dan izin tersimpan. Restart Capri untuk grant baru.";
@@ -5068,10 +5103,12 @@ internal sealed partial class SettingsForm : Form
             };
             foreach (string key in keys) values[key] = "false";
             values[inventoryKey] = "off";
+            foreach (string key in suiteKeys) values[key] = "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
                 foreach (var choice in choices) choice.Checked = false;
                 inventoryChoice.Checked = false;
+                foreach (var choice in suiteChoices) choice.Checked = false;
                 accepted.Checked = false;
                 modeChoice.SelectedIndex = 0;
                 status.Text = "Semua izin tool lokal dicabut.";
