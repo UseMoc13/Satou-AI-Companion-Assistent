@@ -244,6 +244,17 @@ try
         "CLIPBOARD", "NOTIFICATIONS", "CAPTURE", "PHYSICAL", "ORCHESTRATION", "VOICE" }
         .Select(k => "SATOU_CAPRI_SUITE_" + k).ToArray();
     var initial = SafeEnvSettings.Read(suiteRoot);
+    const string browserKey = "SATOU_CAPRI_SUITE_BROWSER";
+    Check(initial[browserKey] == "off", "H41 browser default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [browserKey] = "h36-suite-v1" }, out _), "H41 rejects legacy consent");
+    Check(SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [browserKey] = "h41-browser-v1" }, out _), "H41 independent consent save");
+    Check(SafeEnvSettings.Read(suiteRoot)[browserKey] == "h41-browser-v1", "H41 persisted receipt");
+    Check(SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [browserKey] = "off" }, out _), "H41 revoke receipt");
+    Check(SafeEnvSettings.Read(suiteRoot)[browserKey] == "off", "H41 revoked receipt");
+
     foreach (var key in suiteKeys)
         Check(initial[key] == "off", "Suite default off: " + key);
     var allowed = suiteKeys.ToDictionary(k => k, _ => "h36-suite-v1");
