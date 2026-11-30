@@ -34,6 +34,12 @@ def handle_command(command: str, ai: Assistant) -> bool:
     from satou.core.manual_qwen_terminal_route_s16 import guard_active_slash
     if guard_active_slash(command, ai):
         return True
+    # H36-C6B: trusted terminal-only, strict LOCAL review of short typed
+    # intents, with source-owned canonical prompt only after per-turn consent.
+    # This never connects any proposed tool to GUI or PC execution.
+    from satou.core.capri_reviewed_shadow_cli_h36c6b import handle_review_command
+    if handle_review_command(command, ai):
+        return True
     # H36-C6A: trusted terminal-only, OFF-by-default synthetic Groq
     # proposal diagnostics. Never called from chat, F9/GUI or Agent Desktop.
     from satou.core.capri_tool_shadow_cli_h36c6a import handle_shadow_command
@@ -134,6 +140,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /groq-style [A|B|C|status] (opt-in Groq personality A/B test),')
         print('         /groq-intent status (opt-in privacy/intent diagnostics only),')
         print('         /capri-plan status|fixtures|qa|live-synthetic NAMA (H36-C6A, hanya contoh publik),')
+        print('         /capri-review status|examples|preview KALIMAT|shadow KALIMAT (H36-C6B),')
         print('         /groq-concept [on|off|status], /groq-concept flex [on|off|status],')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /tools --json, /ask PERMINTAAN, /route PERMINTAAN, /tool-audit,')
