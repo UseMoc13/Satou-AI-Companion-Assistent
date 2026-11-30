@@ -3310,6 +3310,26 @@ class VoiceEngine:
                                     f"{getattr(self.settings, 'name', 'Satou')} sedang sibuk; selesaikan voice terlebih dahulu.",
                                     error=True)
                 return True
+            # C7A local typed preview: this branch deliberately returns before
+            # any model, workspace intent, worker, registry or planner call.
+            from satou.tools.capri_natural_intent_h36c7a import (
+                preview_for_typed_chat, preview_receipt,
+            )
+            shadow = preview_for_typed_chat(
+                self.settings, request_id, text,
+                trusted_gui=(feed is not None and feed is self._visual_feed
+                             and getattr(feed, "_closed", True) is False),
+                research=research,
+            )
+            if shadow is not None:
+                self._capri_recent_model_answer = None
+                self._capri_guided_speech_pending = None
+                self._desktop_groq_turn = None
+                self._publish_guided_options(feed=feed)
+                feed.publish_chat_backend(request_id, "local")
+                feed.publish_result(request_id, preview_receipt(shadow))
+                print("[H36-C7A] local intent preview=" + shadow.intent)
+                return True
             # The local avatar-status response is NOT a Groq in-flight
             # turn, even when Groq is enabled for unrelated text questions.
             local_avatar_turn = False
