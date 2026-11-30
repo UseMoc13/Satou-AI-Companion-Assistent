@@ -1,3 +1,9 @@
+## H36 Integrated Desktop Suite — consolidated implementation (2026-11-30)
+
+**Branch:** `feature/h36-desktop-integrated-suite`. Owner requested batching instead of per-tool QA. 46 new typed operations, 10 scoped category receipts, local natural routing/capabilities, explicit sequences and F8-reviewed voice. Existing D2 automated-only checkpoint preserved. New integrated tests, settings smoke, CI workflow and one PowerShell QA entry point added. Native Windows verification and full upstream parity remain pending; no arbitrary shell/general-app mutation. [Scope, setup and consolidated manual QA](H36_INTEGRATED_DESKTOP_SUITE_20261130.md).
+
+---
+
 ## H36-D1 / D2A — Agent Desktop Capability Audit & Count-only App/Window Inventory (2026-11-30)
 
 **Owner update (2026-11-30):** D1/D2 8/8, C7B 14/14, C7A.1 10/10, managed smoke 181/181 and WinForms build PASS (existing CS0649). Installed CLI audit and native D2 inventory not included in supplied output; remain unverified. Owner requests one consolidated integration package and one combined QA cycle instead of per-tool milestones. Preserve automated-only checkpoint; do not mark native acceptance.
