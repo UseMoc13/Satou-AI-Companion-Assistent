@@ -1,3 +1,9 @@
+## CIAE H40 — frozen evaluation and reference experiments (2026-11-30)
+
+200 synthetic evaluation cases frozen; 138 single-step native model cases eligible, 62 planner/context/precondition cases deferred. Added offline evaluator, local Ollama embedding experiment, optional Pydantic AI deferred-call fake-model smoke, and diagnostic CI artifacts. Previous CIAE/H39 CI failed, detail logs unavailable (404); new tests/provider experiments not executed here. No accuracy claims or live routing changes. H41 remains preview only. [Development notes](CIAE_PACKAGE_02_H40_H41_20261130.md).
+
+---
+
 ## CIAE Package 02 — H40 proposal layer and H41 preview (2026-11-30)
 
 Added closed single-step H36 catalog projection, lexical/fuzzy retrieval benchmark, native Groq/Ollama proposal formats and explicit synthetic-only transport, read-only App Paths candidate discovery and browser URL proposal helpers. Isolated offline tests/CI added. No live routing, launch or navigation, no new permission grants; actual model and Windows behavior pending. 32 development cases only; held-out 200, Pydantic AI, embedding experiment and live H41 integration pending. [Development documentation](CIAE_PACKAGE_02_H40_H41_20261130.md). H36-R3 remains owner runtime baseline; no owner retest until consolidated candidate.
