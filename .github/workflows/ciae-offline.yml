@@ -1,0 +1,35 @@
+name: CIAE H40 H41 Offline Proposal QA
+on:
+  push:
+    branches:
+      - "feature/ciae-*"
+  pull_request:
+    paths:
+      - "satou/tools/ciae_*.py"
+      - "satou/providers/ciae_*.py"
+      - "tests/test_ciae_*.py"
+      - ".github/workflows/ciae-offline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python
+        run: python -m compileall -q satou
+      - name: CIAE offline tests
+        run: python -m unittest discover -s tests -p "test_ciae_*.py" -v
+      - name: Development baseline and retrieval metrics
+        run: python -m satou.tools.ciae_retrieval_benchmark_h40
