@@ -294,6 +294,11 @@ class Settings:
     # calling shadow. It NEVER receives live chat/desktop data or runs tools.
     capri_groq_planner_shadow_enabled: bool = _flag(
         "SATOU_CAPRI_GROQ_PLANNER_SHADOW", False)
+    # H36-C6B: an additional opt-in for closed-grammar real typed intents,
+    # mapped locally to source-owned canonical messages. OFF by default.
+    # Neither opt-in provides PC execution or permission to upload UIA data.
+    capri_groq_reviewed_shadow_enabled: bool = _flag(
+        "SATOU_CAPRI_GROQ_REVIEWED_SHADOW", False)
     # H39-B3.27e: separate explicit permission to compare Groq style profiles.
     groq_personality_ab_enabled: bool = _flag("SATOU_GROQ_PERSONA_AB_ENABLED", False)
     # H39-B3.28a: local, read-only intent diagnostics; never a cloud grant.
