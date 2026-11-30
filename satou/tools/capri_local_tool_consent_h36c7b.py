@@ -12,6 +12,7 @@ from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled, 
 from satou.tools.capri_cloud_tool_consent_h36c6d import _safe_result
 from satou.tools.contracts import PermissionTier
 from satou.tools.registry import SafeToolRegistry
+from satou.tools.agent_desktop_inventory_h36d2 import TOOL_ID, GRANT_KEY, GRANT_VERSION, validated_result
 
 VERSION = "h36-c7b-v1"
 MODE = "SATOU_CAPRI_LOCAL_TOOL_MODE"
@@ -28,6 +29,8 @@ def live_preferences(root: Path) -> dict[str, str] | None:
     path = Path(root) / ".env"
     allowed = {MODE: {"off", "suggest", "auto"}, TERMS: {"off", VERSION}}
     allowed.update({key: {"true", "false"} for key, _ in GRANTS.values()})
+    required = set(allowed)
+    allowed[GRANT_KEY] = {"off", GRANT_VERSION}
     try:
         if path.is_symlink() or not path.is_file() or path.stat().st_size > 256 * 1024:
             return None
@@ -47,7 +50,7 @@ def live_preferences(root: Path) -> dict[str, str] | None:
         if key in found or value not in allowed[key]:
             return None
         found[key] = value
-    return found if set(found) == set(allowed) else None
+    return found if required <= set(found) else None
 
 
 def mode(settings, *, root: Path = ROOT) -> str:
@@ -64,14 +67,19 @@ def mode(settings, *, root: Path = ROOT) -> str:
 
 
 def granted(settings, tool_id: str, *, root: Path = ROOT) -> bool:
-    if type(tool_id) is not str or tool_id not in GRANTS:
+    if type(tool_id) is not str or tool_id not in (*GRANTS, TOOL_ID):
         return False
     if mode(settings, root=root) != "auto":
         return False
     if tool_id != "system_status" and not capri_agent_desktop_enabled(settings):
         return False
-    key, attr = GRANTS[tool_id]
     live = live_preferences(root)
+    if tool_id == TOOL_ID:
+        return bool(live and live[MODE] == "auto" and live[TERMS] == VERSION
+                    and live.get(GRANT_KEY) == GRANT_VERSION
+                    and getattr(settings, "capri_local_tool_terms", "") == VERSION
+                    and getattr(settings, "capri_local_tool_inventory", "off") == GRANT_VERSION)
+    key, attr = GRANTS[tool_id]
     return bool(live and live[MODE] == "auto" and live[TERMS] == VERSION
                 and live[key] == "true"
                 and getattr(settings, "capri_local_tool_terms", "") == VERSION
@@ -82,7 +90,8 @@ def registry_for(settings, tool_id: str, *, root: Path = ROOT):
     if not granted(settings, tool_id, root=root):
         return None
     registry = SafeToolRegistry(settings.workspace,
-                                enable_agent_desktop=capri_agent_desktop_enabled(settings))
+                                enable_agent_desktop=capri_agent_desktop_enabled(settings),
+                                enable_inventory=tool_id == TOOL_ID)
     contract = next((c for c in registry.list_contracts() if c.tool_id == tool_id), None)
     if (contract is None or contract.permission_tier != PermissionTier.LOCAL_READ
             or contract.side_effects != () or contract.parameter_schema != _NO_ARGS):
@@ -92,6 +101,8 @@ def registry_for(settings, tool_id: str, *, root: Path = ROOT):
 
 
 def safe_result(tool_id: str, data: dict) -> dict | None:
+    if tool_id == TOOL_ID:
+        return validated_result(data)
     if tool_id in ("system_status", "agent_desktop_status"):
         checked = _safe_result(tool_id, data)
         if (checked is not None and tool_id == "agent_desktop_status"

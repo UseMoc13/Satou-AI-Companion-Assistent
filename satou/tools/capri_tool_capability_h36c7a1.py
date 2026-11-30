@@ -31,7 +31,8 @@ _LABELS = {
     "reason": "kode alasan", "ok": "status keberhasilan",
     "element_count": "jumlah elemen UI", "files": "daftar nama berkas",
     "truncated": "indikator pemotongan daftar", "path": "path relatif",
-    "content": "isi teks",
+    "content": "isi teks", "app_count": "jumlah aplikasi GUI",
+    "window_count": "jumlah jendela",
 }
 _NAV = "pc_control"
 
@@ -70,11 +71,11 @@ def capability_answer(settings, request_id: object, text: object, *,
         return None
 
     known = {c.tool_id: c for c in describe_registered_contracts(
-        enable_agent_desktop=True)}
+        enable_agent_desktop=True, enable_inventory=True)}
     assistant_on = getattr(settings, "assistant_enabled", False) is True
     desktop_on = capri_agent_desktop_enabled(settings)
     active = {c.tool_id for c in describe_registered_contracts(
-        enable_agent_desktop=desktop_on)} if assistant_on else set()
+        enable_agent_desktop=desktop_on, enable_inventory=desktop_on)} if assistant_on else set()
 
     if target == "overview":
         lines = ["Ini kemampuan tool lokal yang terdaftar di Capri:"]
