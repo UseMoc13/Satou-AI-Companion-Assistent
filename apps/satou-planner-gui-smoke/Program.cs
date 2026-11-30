@@ -1,4 +1,5 @@
 using Satou.Desktop;
+using System.Text.Json;
 
 int pass = 0;
 void Check(bool ok, string name) {
