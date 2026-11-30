@@ -1,3 +1,9 @@
+## H36-D1 / D2A — Agent Desktop Capability Audit & Count-only App/Window Inventory (2026-11-30)
+
+**Branch:** `feature/h36-d1-d2-agent-desktop-inventory`, stacked on C7B scoped owner checkpoint `cc951767bdb4e2fcdcba2ed283dbe98c2fc9dbdf`. Added pinned v1.3.1 documented command catalog and local installed version/help audit (advertised != operational). New `agent_desktop_inventory` natural typed read counts GUI apps/windows via fixed commands; private rows discarded; separate optional versioned inventory receipt, legacy grants unchanged. Capability/recommendation integrated; prior C7B owner worker, lock, budget and revoke maintained. CI/native pending. [D1/D2A specification and QA](H36_D1_D2_AGENT_DESKTOP_INVENTORY_20261130.md). Next D2B app name/selected window discovery, D3 scoped UIA; C7E voice remains planned.
+
+---
+
 ## H36-C7B — Local Natural Tool Routing, Standing Consent & Natural Results (2026-11-30)
 
 **Owner Windows acceptance (2026-11-30):** Python C7B 14/14, C7A.1 10/10, C6D 20/20; smoke 181/181; build PASS with existing CS0649. Initial live route remained preview C7A; later owner confirmed saved and effective auto mode, all three local grants true, then fresh startup produced actual C7B results for system_status (Windows 11/Python 3.12.4/AMD64), agent_desktop_status (ready), and agent_desktop_notepad_summary (74 UI elements). Recommendation returned a suggestion only. Scoped native happy-path acceptance: three natural reads and one recommendation. No evidence of live revocation, repeated same-tool automatic calls, PC/Gesture collision or C6D cloud live consent; remain pending. Next D1/D2 capability inventory and bounded app/window discovery.
