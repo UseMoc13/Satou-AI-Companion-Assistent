@@ -4650,7 +4650,11 @@ internal sealed partial class SettingsForm : Form
         var panel = Stack(page);
         panel.Controls.Add(TextLine(heading, 38, true));
         panel.Controls.Add(TextLine(introduction, 38));
-        if (title == "AI Models") BuildCloudAndKeyEditors(panel);
+        if (title == "AI Models")
+        {
+            BuildCloudAndKeyEditors(panel);
+            if (theme.IsCapri) BuildCapriCloudToolConsent(panel);
+        }
         foreach (var (key, label, help, options) in fields)
         {
             // Different personas see only their model-specific runtime
@@ -4816,6 +4820,124 @@ internal sealed partial class SettingsForm : Form
         // only an accepted explicit ON/OFF action changes the picker.
         if (cloudRoutePicker != null && reason is ("enabled" or "disabled" or "already_off"))
             cloudRoutePicker.SelectedIndex = active ? 1 : 0;
+    }
+
+    // H36-C6D: explicit, independent terms; NEVER grant every tool through a
+    // generic Save Settings click or the ordinary Groq chat toggle.
+    private void BuildCapriCloudToolConsent(FlowLayoutPanel panel)
+    {
+        const string terms = "SATOU_CAPRI_CLOUD_TOOL_TERMS";
+        const string system = "SATOU_CAPRI_CLOUD_TOOL_SYSTEM_STATUS";
+        const string agent = "SATOU_CAPRI_CLOUD_TOOL_AGENT_STATUS";
+        const string version = "h36-c6d-v1";
+        panel.Controls.Add(TextLine("CAPRI // SYARAT & PERSETUJUAN TOOL CLOUD", 42, true));
+        panel.Controls.Add(TextLine(
+            "Persetujuan tersimpan ini berlaku HANYA untuk tool baca-saja yang kamu pilih di bawah. " +
+            "Setelah disetujui dan Capri direstart, permintaan eksplisit /plan system atau /plan agent " +
+            "tidak perlu popup kirim Groq / tinjau usulan / Jalankan setiap kali. " +
+            "Model hanya mengusulkan ID tool, dan Python menguji izin serta " +
+            "menjalankan baca lokal. Semua hasil tetap di komputer, tidak dikirim ke Groq.",
+            118));
+        panel.Controls.Add(TextLine(
+            "Syarat versi h36-c6d-v1: (1) Groq masih menerima kalimat kanonik publik " +
+            "saat inferensi; ZDR bukan pemrosesan offline. (2) Tidak ada akses isi berkas, " +
+            "nama jendela, UIA, screenshot, kamera, clipboard, memori atau teks chat. " +
+            "(3) Fokus jendela, klik, ketik, hapus, web, pembacaan UI Notepad, dan akses " +
+            "sensitif TIDAK tercakup dan tetap meminta izin sendiri. (4) STOP/ESC, " +
+            "Gesture, pergantian sesi, batas jumlah dan audit dapat membatalkan " +
+            "permintaan. (5) Izin dapat dicabut kapan pun.",
+            166));
+        bool saved = initialValues[terms] == version;
+        var systemChoice = new CheckBox {
+            Text = "Izinkan berulang: system_status (OS, versi Python, arsitektur)",
+            Checked = saved && initialValues[system] == "true",
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground,
+        };
+        var agentChoice = new CheckBox {
+            Text = "Izinkan berulang: agent_desktop_status (siap / kode alasan)",
+            Checked = saved && initialValues[agent] == "true",
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground,
+        };
+        var acceptedTerms = new CheckBox {
+            Text = "Saya sudah membaca syarat di atas dan menyetujui " +
+                   "izin baca-saja berulang untuk tool yang saya pilih.",
+            Checked = saved, AutoSize = true,
+            BackColor = Surface, ForeColor = Foreground,
+        };
+        panel.Controls.Add(SettingRow("Pilih izin system_status",
+            "Tidak membaca layar atau file; hanya metadata OS dan Python.", systemChoice, 78));
+        panel.Controls.Add(SettingRow("Pilih izin agent_desktop_status",
+            "Memerlukan Agent Desktop read-only aktif secara terpisah. Tidak membaca UI Notepad.", agentChoice, 84));
+        panel.Controls.Add(SettingRow("Syarat & Ketentuan (wajib)",
+            "Persetujuan baru hanya sah setelah kamu sendiri mencentang dan menekan Simpan.",
+            acceptedTerms, 98));
+        var status = TextLine(saved
+            ? "Izin tersimpan; ubah pilihan atau cabut seluruh izin kapan saja."
+            : "OFF: belum ada persetujuan tersimpan.", 58);
+        status.ForeColor = Accent;
+        panel.Controls.Add(status);
+
+        panel.Controls.Add(MakeButton("SETUJUI & SIMPAN IZIN · restart Capri", (_, _) => {
+            if (!acceptedTerms.Checked ||
+                (!systemChoice.Checked && !agentChoice.Checked))
+            {
+                status.Text = "Centang syarat dan setidaknya satu tool baca-saja.";
+                return;
+            }
+            string selected = (systemChoice.Checked ? "system_status" : "") +
+                (systemChoice.Checked && agentChoice.Checked ? ", " : "") +
+                (agentChoice.Checked ? "agent_desktop_status" : "");
+            if (MessageBox.Show(this,
+                "Saya mengizinkan Capri/Groq mengusulkan dan menjalankan " +
+                "SECARA LOKAL tool berikut TANPA popup berulang:\\n\\n" +
+                selected +
+                "\\n\\nHanya saat saya meminta /plan yang sesuai. " +
+                "Hasil tidak dikirim ke Groq. Izin berlaku sampai dicabut " +
+                "atau syarat berubah. Lanjutkan?",
+                "Capri · Persetujuan Tool Cloud",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+            var values = new Dictionary<string, string>(StringComparer.Ordinal) {
+                [terms] = version,
+                [system] = systemChoice.Checked ? "true" : "false",
+                [agent] = agentChoice.Checked ? "true" : "false",
+            };
+            if (SafeEnvSettings.TrySave(projectRoot, values, out string response))
+            {
+                foreach (var pair in values) initialValues[pair.Key] = pair.Value;
+                status.Text = "Izin tersimpan. Restart Capri agar grant baru berlaku. " +
+                              "Cabut izin berlaku langsung pada pemeriksaan berikutnya.";
+            }
+            else status.Text = "Izin gagal disimpan: " + response;
+        }));
+        panel.Controls.Add(MakeButton("CABUT SEMUA IZIN CLOUD TOOL", (_, _) => {
+            if (MessageBox.Show(this,
+                "Cabut semua izin baca-saja berulang? Permintaan berikutnya " +
+                "kembali memakai popup masing-masing.",
+                "Capri · Cabut Izin",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+            var values = new Dictionary<string, string>(StringComparer.Ordinal) {
+                [terms] = "off", [system] = "false", [agent] = "false",
+            };
+            if (SafeEnvSettings.TrySave(projectRoot, values, out string response))
+            {
+                foreach (var pair in values) initialValues[pair.Key] = pair.Value;
+                acceptedTerms.Checked = false;
+                systemChoice.Checked = false;
+                agentChoice.Checked = false;
+                status.Text = "Semua izin berulang dicabut. Python memeriksa .env " +
+                              "sebelum eksekusi berikutnya.";
+            }
+            else status.Text = "Gagal mencabut izin: " + response;
+        }));
+        panel.Controls.Add(TextLine(
+            "Catatan: ini bukan izin universal model cloud. Tool yang tidak " +
+            "tercantum tetap memakai pemeriksaan dan persetujuan sebelumnya. " +
+            "Tiga sakelar Planner Shadow/GUI juga tetap harus ON.",
+            82));
     }
 
     private Panel BuildModes()
