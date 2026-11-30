@@ -16,6 +16,8 @@ GROUPS = {
     "clipboard": ("CLIPBOARD", "Baca, ganti dan kosongkan teks clipboard lokal."),
     "notifications": ("NOTIFICATIONS", "Baca notifikasi lokal yang tersedia; tidak membuka Action Center otomatis."),
     "capture": ("CAPTURE", "Screenshot jendela lokal dan OCR Tesseract; tidak dikirim ke model."),
+    "physical": ("PHYSICAL", "Input fisik satu kali pada elemen/aplikasi uji yang unik; tidak menahan tombol atau memakai koordinat mentah."),
+    "orchestration": ("ORCHESTRATION", "Urutan 2–4 instruksi eksplisit dengan izin setiap langkah, stop pada hasil tidak pasti."),
 }
 PREFIX = "SATOU_CAPRI_SUITE_"
 
@@ -61,18 +63,32 @@ _ROWS = (
     ("agent_desktop_list_notifications", "notifications", "Baca notifikasi yang tersedia secara headless tanpa membuka panel", "Baca notifikasi"),
     ("agent_desktop_screenshot", "capture", "Simpan screenshot satu jendela terpilih ke folder capture lokal", "Screenshot Notepad"),
     ("agent_desktop_ocr", "capture", "Baca teks screenshot satu jendela dengan Tesseract lokal", "OCR Notepad"),
+    ("agent_desktop_close_app", "windows", "Minta penutupan normal satu aplikasi uji tanpa force atau menjawab dialog simpan", "Tutup kalkulator"),
+    ("agent_desktop_open_system_surface", "windows", "Buka Start Menu atau Action Center secara eksplisit", "Buka Action Center"),
+    ("agent_desktop_version", "discovery", "Baca versi CLI yang terpasang", "Cek versi Agent Desktop"),
+    ("agent_desktop_permissions", "discovery", "Baca status izin OS tanpa meminta izin baru", "Cek izin sistem Agent Desktop"),
+    ("agent_desktop_dismiss_notification", "notifications", "Tutup satu notifikasi dengan nomor dan fingerprint aplikasi", 'Hapus notifikasi 1 dari "Calculator"'),
+    ("agent_desktop_double_click", "physical", "Klik dua kali elemen unik dalam aplikasi uji", 'Klik ganda "One" di kalkulator'),
+    ("agent_desktop_triple_click", "physical", "Klik tiga kali elemen unik dalam aplikasi uji", 'Klik tiga kali "Text Editor" di Notepad'),
+    ("agent_desktop_right_click", "physical", "Klik kanan elemen unik dalam aplikasi uji", 'Klik kanan "Text Editor" di Notepad'),
+    ("agent_desktop_hover", "physical", "Arahkan pointer ke elemen unik dalam aplikasi uji", 'Arahkan kursor ke "One" di kalkulator'),
+    ("agent_desktop_focus_element", "physical", "Fokuskan satu elemen unik dalam aplikasi uji", 'Fokus elemen "Text Editor" di Notepad'),
+    ("agent_desktop_type", "physical", "Ketik teks eksplisit pada editor Notepad tunggal", 'Ketik di Notepad: "Halo Capri"'),
+    ("agent_desktop_press", "physical", "Tekan shortcut atau tombol terbatas pada jendela aplikasi uji", "Tekan ctrl+f di Notepad"),
+    ("agent_desktop_drag", "physical", "Drag antara dua elemen unik pada snapshot yang sama di aplikasi uji", 'Drag "Item A" ke "Item B" di Paint'),
+    ("agent_desktop_wait", "orchestration", "Tunggu satu sampai lima detik secara lokal", "Tunggu 2 detik"),
+    ("agent_desktop_sequence", "orchestration", "Jalankan dua sampai empat instruksi yang dikenali, dengan izin setiap langkah", "Buka kalkulator lalu tunggu 2 detik lalu lihat UI kalkulator"),
 )
 SPECS = {row[0]: Spec(*row) for row in _ROWS}
 
 # These are not advertised as executable; they still have documented guidance.
 DEFERRED = {
-    "close-app": "Perlu penanganan dokumen belum disimpan dan konfirmasi target penutupan.",
-    "double-click/triple-click/right-click/type/focus/press/hover/drag/mouse-*": "Memerlukan jalur physical takeover dan verifikasi target tersendiri.",
+    "close-app --force": "Tidak mematikan paksa aplikasi atau menjawab dialog simpan otomatis.",
+    "mouse-move/mouse-click/mouse-wheel raw coordinates": "Koordinat tanpa identitas target belum dirilis; gunakan ref elemen.",
     "key-down/key-up/mouse-down/mouse-up": "Reserved upstream, bukan operasi yang didukung pada baseline.",
-    "dismiss-notification/notification-action": "Perlu fingerprint notifikasi dan konfirmasi tindakan.",
-    "batch/wait/session/trace/cursor-overlay": "Perlu orkestrasi berstatus, batas sesi dan recovery; tidak ada batch mentah.",
+    "dismiss-all-notifications/notification-action": "Tidak menghapus semua notifikasi atau menjalankan aksi outbound secara otomatis.",
+    "raw batch/session/trace/cursor-overlay": "Tidak mengekspos batch bebas, state sesi, trace atau overlay sebagai aksi model.",
     "sandbox": "Tidak memiliki provider Windows pada baseline.",
-    "open-system-surface": "Perlu izin foreground shell terpisah.",
     "permissions --request": "Tidak meminta izin OS otomatis.",
 }
 
@@ -94,6 +110,7 @@ APP_ALIASES = {
     "explorer.exe": ("file explorer", "explorer.exe"),
 }
 TEST_APPS = frozenset({"notepad", "calculator", "paint"})
+SAFE_KEYS = frozenset({"up","down","left","right","tab","escape","home","end","ctrl+f","ctrl+a","ctrl+z","ctrl+y"})
 
 
 @dataclass(frozen=True)
@@ -126,7 +143,7 @@ def _quoted(value, limit=250):
     return value
 
 
-def classify(text):
+def classify(text, *, allow_sequence=True):
     if type(text) is not str or not 4 <= len(text) <= 1400 or text != text.strip() or any(ord(c) < 32 or ord(c) == 127 for c in text):
         return None
     candidate = text
@@ -136,6 +153,15 @@ def classify(text):
     if candidate.endswith((".", "?", "!")):
         candidate = candidate[:-1]
     lower = candidate.casefold()
+    if allow_sequence:
+        parts = re.split(r'\s+(?:lalu|kemudian)\s+(?=(?:[^"]*"[^"]*")*[^"]*$)', candidate, flags=re.I)
+        if 2 <= len(parts) <= 4:
+            steps = tuple(classify(part.strip(), allow_sequence=False) for part in parts)
+            if all(step is not None and step.tool_id != "agent_desktop_sequence" for step in steps):
+                return request("agent_desktop_sequence", *steps)
+            return None
+        if len(parts) > 4:
+            return None
     simple = {
         "aplikasi apa saja yang sedang terbuka": "agent_desktop_list_apps",
         "aplikasi apa saja yang terbuka": "agent_desktop_list_apps",
@@ -152,7 +178,13 @@ def classify(text):
         "kosongkan clipboard": "agent_desktop_clipboard_clear",
         "baca notifikasi": "agent_desktop_list_notifications",
         "lihat notifikasi": "agent_desktop_list_notifications",
+        "cek versi agent desktop": "agent_desktop_version",
+        "cek izin sistem agent desktop": "agent_desktop_permissions",
+        "buka action center": "agent_desktop_open_system_surface",
+        "buka start menu": "agent_desktop_open_system_surface",
     }
+    if lower in ("buka action center","buka start menu"):
+        return request("agent_desktop_open_system_surface", "action-center" if lower == "buka action center" else "start-menu")
     if lower in simple:
         return request(simple[lower])
     # Avoid ambiguous multi-action requests; quoted text can contain conjunctions.
@@ -160,6 +192,29 @@ def classify(text):
     if re.search(r"\b(lalu|kemudian|setelah itu|dan hapus|dan klik|dan kirim|jangan|batal)\b", unquoted):
         return None
     try:
+        m = re.fullmatch(r'tunggu ([1-5]) detik', candidate, re.I)
+        if m:
+            return request("agent_desktop_wait", int(m[1]))
+        m = re.fullmatch(r'hapus notifikasi (\d{1,2}) dari "([^"]+)"', candidate, re.I)
+        if m and 1 <= int(m[1]) <= 20:
+            return request("agent_desktop_dismiss_notification", int(m[1]), _quoted(m[2],100))
+        m = re.fullmatch(r'(klik ganda|klik tiga kali|klik kanan|arahkan kursor ke|fokus elemen) "([^"]+)" di (.+)', candidate, re.I)
+        if m:
+            op = {"klik ganda":"double_click","klik tiga kali":"triple_click","klik kanan":"right_click",
+                  "arahkan kursor ke":"hover","fokus elemen":"focus_element"}[m[1].casefold()]
+            return request("agent_desktop_" + op, app_name(m[3]), _quoted(m[2]))
+        m = re.fullmatch(r'tekan ([A-Za-z+]+) di (.+)', candidate, re.I)
+        if m and m[1].casefold() in SAFE_KEYS:
+            return request("agent_desktop_press", app_name(m[2]), m[1].casefold())
+        m = re.fullmatch(r'drag "([^"]+)" ke "([^"]+)" di (.+)', candidate, re.I)
+        if m:
+            return request("agent_desktop_drag", app_name(m[3]), _quoted(m[1]), _quoted(m[2]))
+        m = re.fullmatch(r'ketik di notepad: "([^"]+)"', candidate, re.I)
+        if m:
+            return request("agent_desktop_type", "notepad", _quoted(m[1],1000))
+        m = re.fullmatch(r'tutup (.+)', candidate, re.I)
+        if m and app_name(m[1]) in TEST_APPS:
+            return request("agent_desktop_close_app", app_name(m[1]))
         m = re.fullmatch(r"(?:lihat ui|lihat antarmuka|snapshot|lihat elemen) (.+)", candidate, re.I)
         if m:
             return request("agent_desktop_snapshot", app_name(m[1]))
