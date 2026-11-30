@@ -238,21 +238,30 @@ def _worker(engine, ident, tool, cancel, feed, settings, intent=None):
         engine.events.put(("done", cancel))
 
 
-def spoken_result(tool, message):
+def spoken_result(tool, message, *, ok=True, reason=None):
     # Keep local document text, titles, OCR, clipboard, and notifications
     # visible in Chat only; acknowledge them without reading private content.
     group = SUITE_SPECS[tool].group if tool in SUITE_SPECS else ""
+    if not ok:
+        return ("Urutan belum selesai. Detailnya ada di chat." if group == "orchestration"
+                else "Tool belum berhasil. Detail kendalanya ada di chat.")
+    if tool == "agent_desktop_clipboard_clear" and reason == "verified":
+        return "Clipboard teks aktif sudah kosong. Riwayat Windows tetap tersimpan."
+    if tool == "agent_desktop_clipboard_set" and reason == "verified":
+        return "Teks sudah tersalin dan terverifikasi."
+    if reason == "unverified":
+        return "Perintah sudah dikirim, tetapi hasilnya belum bisa kupastikan."
     if group in {"discovery", "observe", "clipboard", "notifications", "capture", "orchestration"} or len(message) > 350:
         return "Hasil tool sudah aku tampilkan di chat."
     return message
 
 
-def _start_result_audio(engine, ident, tool, message, cancel, feed, settings):
+def _start_result_audio(engine, ident, tool, message, cancel, feed, settings, *, ok=True, reason=None):
     from satou.voice.capri_chat_speech_h39ne1f6 import plan_capri_chat_speech
     speak = getattr(engine, "_speak_gui_answer", None)
     if not callable(speak) or cancel.is_set() or engine._cancel is not cancel:
         return
-    spoken, _ = plan_capri_chat_speech(settings, spoken_result(tool, message))
+    spoken, _ = plan_capri_chat_speech(settings, spoken_result(tool, message, ok=ok, reason=reason))
     if not spoken:
         return
     # Owner has already accepted and published the result. Use a new
@@ -309,7 +318,8 @@ def finish(engine, payload):
     else:
         _reply(feed, ident, message)
         print("[H36-C7B] local tool result=" + tool)
-    _start_result_audio(engine, ident, tool, message, cancel, feed, settings)
+    _start_result_audio(engine, ident, tool, message, cancel, feed, settings,
+                        ok=data.get("ok", data.get("ready", True)), reason=data.get("reason"))
 
 
 def revoke(engine):
