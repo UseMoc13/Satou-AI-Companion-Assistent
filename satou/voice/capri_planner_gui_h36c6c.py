@@ -133,7 +133,8 @@ def handle_gui_planner(engine, payload):
     cancel = threading.Event()
     engine._cancel = cancel
     engine.phase = VoicePhase.PROCESSING
-    engine._planner_gui_running = (review.request_id, cancel, feed, settings)
+    engine._planner_gui_running = (
+        review.request_id, review.intent, cancel, feed, settings)
     engine._planner_gui_delivery = None
     engine._worker = threading.Thread(
         target=_groq_proposal_worker,
@@ -169,37 +170,35 @@ def _groq_proposal_worker(engine, request_id: str, intent: str,
         stage, tool_id = "error", ""
     finally:
         engine.events.put(("gui_planner_complete",
-                           (request_id, stage, tool_id, feed, settings, cancel)))
+                           (request_id, intent, stage, tool_id,
+                            feed, settings, cancel)))
         engine.events.put(("done", cancel))
 
 
 def finish_gui_planner(engine, payload):
     """Owner event-loop callback; never approve or execute a tool."""
-    if type(payload) is not tuple or len(payload) != 6:
+    if type(payload) is not tuple or len(payload) != 7:
         return
-    request_id, stage, tool_id, feed, settings, cancel = payload
+    request_id, intent, stage, tool_id, feed, settings, cancel = payload
     pending = getattr(engine, "_planner_gui_running", None)
-    if (pending is None or pending != (request_id, cancel, feed, settings)
+    if (pending is None or pending != (
+            request_id, intent, cancel, feed, settings)
             or engine._cancel is not cancel or cancel.is_set()):
         return
     engine._planner_gui_running = None
     if (engine.settings is not settings
             or not _available(engine, feed, require_idle=False)):
-        engine._planner_gui_delivery = (request_id, "rejected", "",
-                                        feed, settings, cancel)
+        engine._planner_gui_delivery = (
+            request_id, intent, "rejected", "", feed, settings, cancel)
         return
-    if (stage == "suggested" and
-            (tool_id != synthetic_expected_from_tool(tool_id)
-             or not _tool_id_in_current_registry(settings, tool_id))):
+    if (stage not in {"suggested", "no_proposal", "rejected", "error"}
+            or stage == "suggested" and (
+                tool_id != synthetic_expected(intent)
+                or not _tool_id_in_current_registry(settings, tool_id))
+            or stage != "suggested" and tool_id):
         stage, tool_id = "rejected", ""
     engine._planner_gui_delivery = (
-        request_id, stage, tool_id, feed, settings, cancel)
-
-
-def synthetic_expected_from_tool(tool_id: str) -> str:
-    """Closed token membership guard, never a command string."""
-    from satou.tools.capri_groq_planner_shadow_h36c6a import SHADOW_IDS
-    return tool_id if type(tool_id) is str and tool_id in SHADOW_IDS else ""
+        request_id, intent, stage, tool_id, feed, settings, cancel)
 
 
 def _tool_id_in_current_registry(settings, tool_id: str) -> bool:
@@ -216,13 +215,15 @@ def deliver_gui_planner(engine):
     engine._planner_gui_delivery = None
     if pending is None:
         return
-    request_id, stage, tool_id, feed, settings, cancel = pending
+    request_id, intent, stage, tool_id, feed, settings, cancel = pending
     if (engine._cancel is not cancel or cancel.is_set()
             or engine.settings is not settings
             or getattr(engine.phase, "value", None) != "idle"
             or not _available(engine, feed, require_idle=False)):
         return
-    if stage == "suggested" and not _tool_id_in_current_registry(settings, tool_id):
+    if stage == "suggested" and (
+            tool_id != synthetic_expected(intent)
+            or not _tool_id_in_current_registry(settings, tool_id)):
         stage, tool_id = "rejected", ""
     feed.publish_planner_proposal(request_id, stage, tool_id)
 
@@ -238,7 +239,7 @@ def revoke_gui_planner(engine):
     running = getattr(engine, "_planner_gui_running", None)
     engine._planner_gui_running = None
     if running is not None:
-        ident, cancel, feed, _ = running
+        ident, _intent, cancel, feed, _settings = running
         cancel.set()
         if feed is getattr(engine, "_visual_feed", None):
             feed.publish_planner_proposal(ident, "cancelled")
