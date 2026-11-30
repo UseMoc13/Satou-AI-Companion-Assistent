@@ -33,6 +33,8 @@ _MESSAGES = {
     "cancelled": "Permintaan dibatalkan atau izin dicabut. Aksi yang sudah terkirim mungkin telah terjadi.",
     "desktop_input_busy": "Kontrol desktop sedang digunakan.",
     "timeout": "Waktu pemeriksaan habis. Jika ini aksi, periksa keadaan aplikasi sebelum mengulang.",
+    "TIMEOUT": "Agent Desktop melewati batas waktu. Jika ini aksi, periksa keadaan aplikasi sebelum mengulang.",
+    "INTERNAL": "Agent Desktop mengalami kesalahan internal. Aku belum bisa memastikan hasilnya.",
     "invalid_output": "Format hasil Agent Desktop belum dapat diverifikasi.",
     "ambiguous": "Target tidak unik. Sisakan satu jendela atau pilih aplikasi lain.",
     "missing": "Target tidak ditemukan.",
@@ -164,6 +166,11 @@ class Adapter:
     def __init__(self, binary, root, authorize, runner):
         self.binary = binary
         self.root = Path(root)
+        # Windows upstream protects newly created private directories, but
+        # validates (rather than repairs) existing directories. Do not point
+        # AGENT_DESKTOP_HOME at Python's already-created TemporaryDirectory.
+        # Let the CLI create and protect its own child, isolated per request.
+        self.state_root = self.root / "agent-state"
         self.authorize = authorize
         self.runner = runner
         self.protocol = None
@@ -175,7 +182,7 @@ class Adapter:
             raise Failure("cancelled")
         self.last_command = command
         env = _local_env()
-        env["AGENT_DESKTOP_HOME"] = str(self.root)
+        env["AGENT_DESKTOP_HOME"] = str(self.state_root)
         argv = [self.binary, *(["--headed"] if headed else []), command, *args]
         try:
             output = self.runner(argv, input=stdin, capture_output=True, text=True,
@@ -196,14 +203,37 @@ class Adapter:
             raise Failure("invalid_output")
         if type(envelope) is not dict or envelope.get("command") != command:
             raise Failure("invalid_output")
-        if output.returncode != 0 or envelope.get("ok") is not True:
-            error = envelope.get("error")
-            code = error.get("code") if type(error) is dict else None
-            raise Failure(code if type(code) is str and code in _CODES else "execution_failed")
         protocol = envelope.get("version")
         if protocol not in ("2.6", "2.7") or (self.protocol is not None and self.protocol != protocol):
             raise Failure("invalid_output")
         self.protocol = protocol
+        if output.returncode != 0 or envelope.get("ok") is not True:
+            error = envelope.get("error")
+            code = error.get("code") if type(error) is dict else None
+            code = code if type(code) is str and code in _CODES else "execution_failed"
+            # Never print upstream messages: they can include document text,
+            # UI identities and paths. Only fixed diagnostic categories.
+            message = error.get("message", "") if type(error) is dict else ""
+            message = message.casefold() if type(message) is str else ""
+            details = error.get("details") if type(error) is dict else None
+            kind = details.get("kind") if type(details) is dict else None
+            if type(kind) is not str or kind not in {
+                "lock_timeout", "wait_timeout", "actionability_timeout",
+                "resolution_identity_unknown", "live_read_incomplete",
+                "focus_verification", "post_action_verification",
+                "surface_absent", "identity_not_unique",
+            }:
+                kind = "other"
+            category = "other"
+            if code == "INTERNAL":
+                if any(x in message for x in ("dacl", "untrusted principal", "private file parent", "private file", "ref store lock", "refstore.lock", "reparse point", "atomic replace")):
+                    category = "private_state"
+                elif any(x in message for x in ("access is denied", "access denied", "permission denied", "os error 5")):
+                    category = "access_denied"
+                elif "uia" in message or "automation" in message:
+                    category = "uia"
+            print("[H36-R2] command=" + command + "; code=" + code + "; kind=" + kind + "; category=" + category)
+            raise Failure(code)
         return envelope.get("data")
 
     def windows(self):
@@ -463,7 +493,8 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
             if exc.reason == "cancelled":
                 raise
             error = exc
-        for attempt in range(3):
+        deadline = time.monotonic() + 5.0
+        for attempt in range(8):
             if not adapter.authorize():
                 raise Failure("cancelled")
             try:
@@ -474,8 +505,10 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
                 break
             if rows:
                 return result(True,"verified","Aplikasi sudah terbuka dan jendelanya terdeteksi.")
-            if attempt < 2:
-                time.sleep(0.25)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or attempt == 7:
+                break
+            time.sleep(min(0.7, remaining))
         if error is not None:
             raise error
         if not isinstance(receipt.get("app"),str) or type(receipt.get("pid")) is not int or receipt["pid"] <= 0:
@@ -508,8 +541,26 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
             except ValueError:
                 continue
         if len(matching) != 1 or matching[0].get("pid") != identity[1]:
-            raise Failure("ambiguous")
+            # UWP may use a different inventory label than its window.
+            # A full, complete inventory can recover a scope-filter mismatch,
+            # but never weaken the canonical app and PID checks.
+            rows, complete = _app_inventory(adapter.call("list-apps"))
+            if not complete:
+                raise Failure("incomplete")
+            matching = []
+            for row in rows:
+                try:
+                    if app_name(row.get("name")) == app:
+                        matching.append(row)
+                except ValueError:
+                    continue
+            if len(matching) != 1 or matching[0].get("pid") != identity[1]:
+                print("[H36-R2] close_inventory_matches=" + str(len(matching)) +
+                      "; pid_match=" + str(any(type(row.get("pid")) is int and row["pid"] == identity[1] for row in matching)).lower())
+                raise Failure("ambiguous")
         name = matching[0]["name"]
+        if type(name) is not str or name.startswith("-") or type(matching[0].get("pid")) is not int:
+            raise Failure("invalid_output")
         adapter.unchanged(app,identity)
         try:
             outcome = adapter.action("close-app",name)
