@@ -97,6 +97,9 @@ def capability_answer(settings, request_id: object, text: object, *,
                 "Aksi PC membutuhkan persetujuan terpisah.")
     contract = known.get(target)
     if contract is None:
+        # Ordinary programming identifiers (e.g. read_csv) are not Capri tools.
+        if " tool " not in text.casefold() and not target.startswith("agent_desktop_"):
+            return None
         # Do not echo arbitrary user text or invent a capability.
         return ("ID tersebut tidak terdaftar dalam registry tool lokal Capri. "
                 "Aku tidak bisa memastikan fungsinya sebagai tool Capri.")
