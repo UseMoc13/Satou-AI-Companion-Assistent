@@ -1,0 +1,421 @@
+"""Local Agent Desktop suite adapter: fixed commands, typed targets, no raw CLI passthrough."""
+from __future__ import annotations
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import uuid
+
+from satou.tools.agent_desktop_suite_catalog_h36 import APP_ALIASES, TEST_APPS, SPECS, Intent, app_name
+
+MAX_OUTPUT = 2_000_000
+_REF = re.compile(r"@[A-Za-z0-9_-]{1,80}:e[0-9]{1,8}")
+_WINDOW = re.compile(r"w-[A-Za-z0-9_-]{1,80}")
+_CODES = frozenset({
+    "PERM_DENIED", "ELEMENT_NOT_FOUND", "STALE_REF", "AMBIGUOUS_TARGET",
+    "SNAPSHOT_NOT_FOUND", "APP_NOT_FOUND", "WINDOW_NOT_FOUND", "ACTION_FAILED",
+    "ACTION_NOT_SUPPORTED", "POLICY_DENIED", "APP_UNRESPONSIVE", "TIMEOUT",
+    "INVALID_ARGS", "PLATFORM_NOT_SUPPORTED", "INTERNAL",
+})
+_MESSAGES = {
+    "not_installed": "Agent Desktop belum terpasang.",
+    "unsupported_platform": "Fitur ini hanya tersedia pada Windows.",
+    "cancelled": "Permintaan dibatalkan atau izin dicabut. Aksi yang sudah terkirim mungkin telah terjadi.",
+    "desktop_input_busy": "Kontrol desktop sedang digunakan.",
+    "timeout": "Waktu pemeriksaan habis. Jika ini aksi, periksa keadaan aplikasi sebelum mengulang.",
+    "invalid_output": "Format hasil Agent Desktop belum dapat diverifikasi.",
+    "ambiguous": "Target tidak unik. Sisakan satu jendela atau pilih aplikasi lain.",
+    "missing": "Target tidak ditemukan.",
+    "unsupported_target": "Operasi ini belum mendukung target tersebut.",
+    "incomplete": "Struktur UI belum terbaca lengkap; aku tidak akan menebak target.",
+    "ocr_missing": "Tesseract belum ditemukan pada PATH.",
+    "capture_failed": "File screenshot belum dapat diverifikasi.",
+    "invalid_request": "Parameter tool tidak valid.",
+    "execution_failed": "Agent Desktop tidak menyelesaikan perintah. Periksa keadaan aplikasi sebelum mengulang.",
+    "PERM_DENIED": "Izin sistem operasi belum tersedia.",
+    "POLICY_DENIED": "Agent Desktop menolak jalur operasi ini.",
+    "AMBIGUOUS_TARGET": "Agent Desktop menemukan lebih dari satu target.",
+    "ELEMENT_NOT_FOUND": "Elemen tidak ditemukan.",
+    "STALE_REF": "Elemen sudah berubah. Lihat UI lagi sebelum mengulang.",
+    "ACTION_NOT_SUPPORTED": "Aplikasi tidak menyediakan mekanisme yang dibutuhkan.",
+    "PLATFORM_NOT_SUPPORTED": "Operasi tidak didukung pada platform ini.",
+    "ACTION_FAILED": "Hasil aksi belum dapat dipastikan. Periksa aplikasi sebelum mengulang.",
+    "APP_NOT_FOUND": "Aplikasi belum berjalan.",
+    "WINDOW_NOT_FOUND": "Jendela tidak ditemukan.",
+    "APP_UNRESPONSIVE": "Aplikasi tidak merespons. Periksa keadaan sebelum mengulang.",
+}
+_REASONS = frozenset(_MESSAGES) | _CODES | {"ok", "verified", "unverified", "not_delivered"}
+_SAFE_CALC = frozenset({
+    "zero","one","two","three","four","five","six","seven","eight","nine",
+    "plus","minus","multiply by","divide by","equals","decimal separator",
+    "0","1","2","3","4","5","6","7","8","9","+","-","×","÷","=",".",
+})
+_BAD_ROLE = frozenset({"password","securetextfield","securetext","protected"})
+_DENY_NAMES = re.compile(r"\b(delete|hapus|send|kirim|submit|pay|bayar|purchase|buy|beli|install|uninstall|password|security|permission|save|simpan|close|exit|quit|sign in|log in|login|logout)\b", re.I)
+
+
+class Failure(Exception):
+    def __init__(self, reason):
+        self.reason = reason
+
+
+def result(ok, reason, message):
+    return {"ok": ok, "reason": reason, "message": message}
+
+
+def failure(reason):
+    return result(False, reason, _MESSAGES.get(reason, _MESSAGES["execution_failed"]))
+
+
+def validated_result(data):
+    if (type(data) is not dict or set(data) != {"ok","reason","message"}
+            or type(data["ok"]) is not bool or type(data["reason"]) is not str
+            or data["reason"] not in _REASONS
+            or type(data["message"]) is not str or not 1 <= len(data["message"]) <= 4000
+            or data["ok"] != (data["reason"] in {"ok","verified","unverified"})):
+        return None
+    return dict(data)
+
+
+def display(value, limit=1800):
+    if type(value) is not str:
+        return ""
+    value = "".join(c if c in "\n\t" or (ord(c) >= 32 and ord(c) != 127) else " " for c in value)
+    value = value.replace(chr(96), "'").replace("<","‹").replace(">","›")
+    value = value.replace("[","(").replace("]",")").replace("*","∗").replace("_","＿")
+    return value[:limit] + (" …" if len(value) > limit else "")
+
+
+def _rows(data, limit=500):
+    if type(data) is not list or len(data) > limit or any(type(x) is not dict for x in data):
+        raise Failure("invalid_output")
+    return data
+
+
+def _obj(data):
+    if type(data) is not dict:
+        raise Failure("invalid_output")
+    return data
+
+
+class Adapter:
+    def __init__(self, binary, root, authorize, runner):
+        self.binary = binary
+        self.root = Path(root)
+        self.authorize = authorize
+        self.runner = runner
+
+    def call(self, command, *args, stdin=None, headed=False, timeout=12):
+        if not self.authorize():
+            raise Failure("cancelled")
+        env = {k:v for k,v in os.environ.items() if not k.startswith("AGENT_DESKTOP_")}
+        env["AGENT_DESKTOP_HOME"] = str(self.root)
+        argv = [self.binary, *(["--headed"] if headed else []), command, *args]
+        try:
+            output = self.runner(argv, input=stdin, capture_output=True, text=True,
+                                 encoding="utf-8", errors="strict", timeout=timeout,
+                                 check=False, shell=False, env=env)
+        except subprocess.TimeoutExpired:
+            raise Failure("timeout")
+        except (OSError, ValueError, UnicodeError):
+            raise Failure("execution_failed")
+        if not self.authorize():
+            raise Failure("cancelled")
+        raw = output.stdout
+        if type(raw) is not str or len(raw.encode("utf-8")) > MAX_OUTPUT:
+            raise Failure("invalid_output")
+        try:
+            envelope = json.loads(raw)
+        except (TypeError, ValueError):
+            raise Failure("invalid_output")
+        if type(envelope) is not dict or envelope.get("command") != command:
+            raise Failure("invalid_output")
+        if output.returncode != 0 or envelope.get("ok") is not True:
+            error = envelope.get("error")
+            code = error.get("code") if type(error) is dict else None
+            raise Failure(code if type(code) is str and code in _CODES else "execution_failed")
+        return envelope.get("data")
+
+    def windows(self):
+        return _rows(self.call("list-windows"))
+
+    def target(self, app):
+        matches = []
+        for row in self.windows():
+            try:
+                same = app_name(row.get("app_name")) == app
+            except ValueError:
+                same = False
+            if same:
+                matches.append(row)
+        if len(matches) != 1:
+            raise Failure("ambiguous" if matches else "missing")
+        ident = matches[0].get("id")
+        if type(ident) is not str or not _WINDOW.fullmatch(ident):
+            raise Failure("invalid_output")
+        return ident
+
+    def snapshot(self, ident):
+        data = _obj(self.call("snapshot", "--window-id", ident, "-i", "--compact",
+                              "--timeout-ms", "6000"))
+        if data.get("complete") is not True:
+            raise Failure("incomplete")
+        win = data.get("window")
+        if type(win) is not dict or win.get("id") != ident:
+            raise Failure("invalid_output")
+        stack = [data.get("tree")]
+        nodes = []
+        while stack:
+            node = stack.pop()
+            if type(node) is not dict or len(nodes) >= 20000:
+                raise Failure("invalid_output")
+            nodes.append(node)
+            children = node.get("children", [])
+            if type(children) is not list:
+                raise Failure("invalid_output")
+            stack.extend(reversed(children))
+        return nodes
+
+    def ref(self, ident, name=None, role=None):
+        matches = []
+        for node in self.snapshot(ident):
+            node_role, node_name = node.get("role"), node.get("name", "")
+            if type(node_role) is not str or type(node_name) is not str:
+                continue
+            if node_role.casefold() in _BAD_ROLE or node.get("secure") is True or node.get("protected") is True:
+                continue
+            states = node.get("states", [])
+            if type(states) is list and any(str(x).casefold() in {"protected","password","secure"} for x in states):
+                continue
+            if (name is None or node_name.casefold() == name.casefold()) and (role is None or node_role.casefold() in role):
+                ref = node.get("ref_id")
+                if type(ref) is str and _REF.fullmatch(ref):
+                    matches.append((ref,node))
+        if len(matches) != 1:
+            raise Failure("ambiguous" if matches else "missing")
+        return matches[0]
+
+    def action(self, command, *args, stdin=None, headed=False):
+        data = _obj(self.call(command, *args, stdin=stdin, headed=headed))
+        d = data.get("disposition")
+        delivery = d.get("delivery") if type(d) is dict else None
+        if delivery == "delivered_verified":
+            return result(True,"verified","Berhasil. Agent Desktop juga memverifikasi hasil operasinya.")
+        if delivery == "not_delivered":
+            return result(False,"not_delivered","Tidak ada tindakan yang terkirim.")
+        return result(True,"unverified","Perintah dikirim, tetapi hasil akhirnya belum dapat dipastikan. Periksa aplikasi sebelum mengulang.")
+
+    def capture(self, ident):
+        path = self.root / "capture.png"
+        self.call("screenshot", "--window-id", ident, str(path))
+        if not path.is_file() or path.is_symlink() or not 8 <= path.stat().st_size <= 20_000_000:
+            raise Failure("capture_failed")
+        with path.open("rb") as stream:
+            if stream.read(8) != b"\x89PNG\r\n\x1a\n":
+                raise Failure("capture_failed")
+        return path
+
+
+def _list_summary(lines, total, label):
+    visible = lines[:25]
+    text = f"Aku menemukan {total} {label}."
+    if visible:
+        text += "\n" + "\n".join("• " + line for line in visible)
+    if total > len(visible):
+        text += "\nDaftar dibatasi; masih ada entri lain."
+    return result(True,"ok",text[:3800])
+
+
+def dispatch(adapter, intent, workspace, *, locate=shutil.which):
+    op = intent.tool_id.removeprefix("agent_desktop_")
+    args = intent.args
+    if op == "list_apps":
+        rows = _rows(adapter.call("list-apps"))
+        return _list_summary([display(x.get("name"),100) or "(nama tidak tersedia)" for x in rows],len(rows),"aplikasi GUI")
+    if op in {"list_windows","active_window"}:
+        rows = adapter.windows()
+        if op == "active_window":
+            rows = [x for x in rows if x.get("is_focused") is True]
+            if len(rows) != 1:
+                raise Failure("ambiguous" if rows else "missing")
+        lines = [(display(x.get("app_name"),80) or "Aplikasi") + " — " +
+                 (display(x.get("title"),120) or "(tanpa judul)") for x in rows]
+        return _list_summary(lines,len(rows),"jendela" if op == "list_windows" else "jendela aktif")
+    if op == "list_displays":
+        return result(True,"ok",f"Ada {len(_rows(adapter.call('list-displays'),limit=32))} display yang dilaporkan Agent Desktop.")
+    if op == "list_notifications":
+        rows = _rows(adapter.call("list-notifications","--limit","20"),limit=20)
+        lines = [(display(x.get("app_name"),60) or "Aplikasi") + ": " +
+                 display(x.get("title"),100) + " — " + display(x.get("body"),180) for x in rows]
+        return _list_summary(lines,len(rows),"notifikasi yang dapat dibaca")
+    if op == "clipboard_get":
+        data = _obj(adapter.call("clipboard-get","--format","text"))
+        if data.get("type") != "text":
+            raise Failure("invalid_output")
+        if data.get("found") is False:
+            return result(True,"ok","Clipboard tidak berisi teks.")
+        if type(data.get("text")) is not str:
+            raise Failure("invalid_output")
+        return result(True,"ok","Isi clipboard lokal:\n" + (display(data["text"]) or "(kosong)"))
+    if op == "clipboard_set":
+        return adapter.action("clipboard-set","--stdin",stdin=args[0])
+    if op == "clipboard_clear":
+        return adapter.action("clipboard-clear")
+    app = "notepad" if op == "read_notepad" else args[0]
+    if op == "launch":
+        binary = next((v[1] for v in APP_ALIASES.values() if v[0] == app),None)
+        if binary is None:
+            raise Failure("unsupported_target")
+        data = _obj(adapter.call("launch",binary,timeout=15))
+        if not isinstance(data.get("app"),str) or type(data.get("pid")) is not int or data["pid"] <= 0:
+            raise Failure("invalid_output")
+        return result(True,"ok","Aplikasi dilaporkan berjalan. Kemunculan jendela belum tentu terverifikasi.")
+    ident = adapter.target(app)
+    if op in {"focus_window","minimize","maximize","restore","move_window","resize_window"}:
+        extra = ()
+        if op == "move_window":
+            extra = ("--x",str(args[1]),"--y",str(args[2]))
+        if op == "resize_window":
+            extra = ("--width",str(args[1]),"--height",str(args[2]))
+        return adapter.action(op.replace("_","-"),"--window-id",ident,*extra,headed=True)
+    if op == "snapshot":
+        nodes = adapter.snapshot(ident)
+        lines = [display(n.get("role"),50) + ": " + (display(n.get("name"),100) or "(tanpa nama)")
+                 for n in nodes if type(n.get("ref_id")) is str and _REF.fullmatch(n["ref_id"])]
+        return _list_summary(lines,len(lines),"elemen interaktif yang dapat dialamatkan")
+    if op == "list_surfaces":
+        data = adapter.call("list-surfaces","--window-id",ident)
+        return result(True,"ok",f"Agent Desktop melaporkan {len(_rows(data))} surface untuk jendela itu.")
+    if op in {"screenshot","ocr"}:
+        path = adapter.capture(ident)
+        if not adapter.authorize():
+            raise Failure("cancelled")
+        if op == "screenshot":
+            folder = Path(workspace) / "capri-captures"
+            if folder.is_symlink():
+                raise Failure("capture_failed")
+            folder.mkdir(parents=True,exist_ok=True)
+            if not folder.is_dir() or folder.is_symlink():
+                raise Failure("capture_failed")
+            target = folder / ("capture-" + uuid.uuid4().hex + ".png")
+            with target.open("xb") as stream, path.open("rb") as source:
+                shutil.copyfileobj(source,stream)
+            return result(True,"ok","Screenshot tersimpan secara lokal di workspace/capri-captures/" + target.name + ".")
+        binary = locate("tesseract")
+        if not binary:
+            raise Failure("ocr_missing")
+        try:
+            out = adapter.runner([binary,str(path),"stdout"],capture_output=True,text=True,
+                                 encoding="utf-8",errors="replace",timeout=15,check=False,shell=False)
+        except (OSError,ValueError,subprocess.TimeoutExpired):
+            raise Failure("execution_failed")
+        if not adapter.authorize():
+            raise Failure("cancelled")
+        if out.returncode != 0 or type(out.stdout) is not str or len(out.stdout) > MAX_OUTPUT:
+            raise Failure("invalid_output")
+        return result(True,"ok","Hasil OCR lokal:\n" + (display(out.stdout) or "(tidak ada teks terbaca)"))
+    if op in {"find","get","read_notepad"}:
+        ref,node = adapter.ref(ident,None if op == "read_notepad" else args[1],
+                               {"textfield","textarea","edit"} if op == "read_notepad" else None)
+        if op == "find":
+            return result(True,"ok","Aku menemukan elemen unik: " + display(node.get("name"),150) +
+                          " (" + display(node.get("role"),60) + ").")
+        data = _obj(adapter.call("get",ref,"--property","text"))
+        if data.get("property") != "text" or type(data.get("value")) is not str:
+            raise Failure("invalid_output")
+        return result(True,"ok","Teks elemen lokal:\n" + (display(data["value"]) or "(kosong)"))
+    if app not in TEST_APPS:
+        raise Failure("unsupported_target")
+    if op == "set_value":
+        if app != "notepad":
+            raise Failure("unsupported_target")
+        ref,_ = adapter.ref(ident,role={"textfield","textarea","edit"})
+        return adapter.action("set-value",ref,"--stdin",stdin=args[1])
+    name = args[1]
+    if _DENY_NAMES.search(name):
+        raise Failure("unsupported_target")
+    if op == "click":
+        if app != "calculator" or name.casefold() not in _SAFE_CALC:
+            raise Failure("unsupported_target")
+        ref,_ = adapter.ref(ident,name,{"button"})
+        return adapter.action("click",ref)
+    roles = {
+        "check":{"checkbox"},"uncheck":{"checkbox"},
+        "expand":{"disclosure","treeitem","combobox"},
+        "collapse":{"disclosure","treeitem","combobox"},
+        "scroll":{"scrollarea","scrollbar","document","textfield"},
+        "scroll_to":None,"select":{"combobox","listbox"},
+    }
+    if op not in roles:
+        raise Failure("unsupported_target")
+    ref,_ = adapter.ref(ident,name,roles[op])
+    if op == "scroll":
+        return adapter.action("scroll",ref,"--direction",args[2],"--amount","3")
+    if op == "select":
+        if _DENY_NAMES.search(args[2]) or args[2].startswith("-"):
+            raise Failure("unsupported_target")
+        return adapter.action("select",ref,args[2])
+    return adapter.action(op.replace("_","-"),ref)
+
+
+def _text(value,limit):
+    return type(value) is str and 1 <= len(value) <= limit and all(ord(c) >= 32 and ord(c) != 127 for c in value)
+
+
+def validate_intent(intent):
+    if type(intent) is not Intent or intent.tool_id not in SPECS or type(intent.args) is not tuple:
+        return False
+    op,args = intent.tool_id.removeprefix("agent_desktop_"),intent.args
+    if op in {"list_apps","list_windows","active_window","list_displays","read_notepad",
+              "clipboard_get","clipboard_clear","list_notifications"}:
+        return not args
+    if op == "clipboard_set":
+        return len(args) == 1 and _text(args[0],1000)
+    try:
+        if not args or app_name(args[0]) != args[0]:
+            return False
+    except ValueError:
+        return False
+    if op in {"snapshot","list_surfaces","launch","focus_window","minimize","maximize","restore","screenshot","ocr"}:
+        return len(args) == 1
+    if op in {"move_window","resize_window"}:
+        if len(args) != 3 or any(type(x) is not int for x in args[1:]):
+            return False
+        a,b = args[1:]
+        return (-16000 <= a <= 16000 and -16000 <= b <= 16000) if op == "move_window" else (200 <= a <= 7680 and 150 <= b <= 4320)
+    if op == "scroll":
+        return len(args) == 3 and _text(args[1],250) and args[2] in ("up","down","left","right")
+    if op == "select":
+        return len(args) == 3 and all(_text(x,250) for x in args[1:])
+    if op == "set_value":
+        return len(args) == 2 and args[0] == "notepad" and _text(args[1],1000)
+    return op in {"find","get","click","check","uncheck","expand","collapse","scroll_to"} and len(args) == 2 and _text(args[1],250)
+
+
+def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subprocess.run, platform=sys.platform):
+    if not validate_intent(intent):
+        return failure("invalid_request")
+    if platform != "win32":
+        return failure("unsupported_platform")
+    if not authorize():
+        return failure("cancelled")
+    binary = locate("agent-desktop")
+    if type(binary) is not str or not binary:
+        return failure("not_installed")
+    from satou.control.desktop_input_lock_g7 import InputLockDenied, run_with_input_lock
+    try:
+        def run():
+            with tempfile.TemporaryDirectory(prefix="capri-suite-") as tmp:
+                adapter = Adapter(binary,tmp,authorize,runner)
+                return dispatch(adapter,intent,workspace,locate=locate)
+        return run_with_input_lock(run)
+    except Failure as exc:
+        return failure(exc.reason)
+    except InputLockDenied:
+        return failure("desktop_input_busy")
+    except (OSError,ValueError,TypeError,RuntimeError):
+        return failure("execution_failed")
