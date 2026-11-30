@@ -90,21 +90,32 @@ if len(_TOOLS) != len(_HANDLERS) or any(
 SPECS: tuple[ToolSpec, ...] = tuple(tool.contract.summary() for tool in _TOOLS.values())
 
 
+def _registered_tools(enable_agent_desktop: bool) -> dict:
+    if type(enable_agent_desktop) is not bool:
+        raise TypeError("Trusted Agent Desktop tool flag required")
+    tools = dict(_TOOLS)
+    if enable_agent_desktop:
+        for tool in DESKTOP_READONLY_HANDLERS:
+            if (tool.contract.tool_id in tools
+                    or tool.contract.permission_tier != PermissionTier.LOCAL_READ
+                    or tool.contract.side_effects):
+                raise RuntimeError("Agent Desktop tools must be unique and read-only")
+            tools[tool.contract.tool_id] = tool
+    return tools
+
+
+def describe_registered_contracts(*, enable_agent_desktop: bool = False) -> tuple[ToolContract, ...]:
+    """Metadata only: no workspace resolution, probe, handler execution or grant."""
+    return tuple(deepcopy(tool.contract)
+                 for tool in _registered_tools(enable_agent_desktop).values())
+
+
 class SafeToolRegistry:
     """Single allowlist. Authorization stays with the existing callers."""
 
     def __init__(self, workspace: Path, *, enable_agent_desktop: bool = False):
-        if type(enable_agent_desktop) is not bool:
-            raise TypeError("Trusted Agent Desktop tool flag required")
+        self._tools = _registered_tools(enable_agent_desktop)
         self.workspace = Path(workspace).resolve()
-        self._tools = dict(_TOOLS)
-        if enable_agent_desktop:
-            for tool in DESKTOP_READONLY_HANDLERS:
-                if (tool.contract.tool_id in self._tools
-                        or tool.contract.permission_tier != PermissionTier.LOCAL_READ
-                        or tool.contract.side_effects):
-                    raise RuntimeError("Agent Desktop tools must be unique and read-only")
-                self._tools[tool.contract.tool_id] = tool
 
     def list_tools(self) -> tuple[ToolSpec, ...]:
         return tuple(tool.contract.summary() for tool in self._tools.values())
