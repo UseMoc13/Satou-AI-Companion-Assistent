@@ -28,6 +28,26 @@ def _project(intent):
     return decode(intent.tool_id, dict(zip(names,intent.args)), (intent.tool_id,))
 
 
+# Deliberately finite, independent of the model's proposed tool or target.
+# This shadow extension is not live routing and never treats desire as a command.
+_TARGETS = {"notepad":"notepad", "paint":"paint", "calculator":"calculator",
+            "kalkulator":"calculator", "calkulator":"calculator",
+            "kalkulatr":"calculator", "notepd":"notepad", "paimt":"paint"}
+_VERBS = {"buka":"buka", "bukakan":"buka", "bukain":"buka",
+          "jalankan program":"buka", "jalankan aplikasi":"buka",
+          "alihkan fokus ke":"fokus ke",
+          "kecilkan jendela":"minimize", "besarkan jendela":"maximize",
+          "perlihatkan elemen antarmuka":"lihat antarmuka"}
+# Keep the grammar fully anchored: no conditions, quotes, paths or extra actions.
+def _explicit_variant(text):
+    match = re.fullmatch(
+        r"(?:(?:capri, |capri |tolong )?)(buka|bukakan|bukain|jalankan program|jalankan aplikasi|alihkan fokus ke|kecilkan jendela|besarkan jendela|perlihatkan elemen antarmuka) ([a-z]+)(?: dong| ya)?[.!]?",
+        text.casefold())
+    if not match or match[2] not in _TARGETS:
+        return None
+    return classify(_VERBS[match[1]] + " " + _TARGETS[match[2]], allow_sequence=False)
+
+
 def bind(text, proposal):
     if (type(text) is not str or not 4 <= len(text) <= 1400
             or any(ord(c)<32 or ord(c)==127 for c in text)):
@@ -54,6 +74,8 @@ def bind(text, proposal):
     if "(" in visible or ")" in visible:
         return Binding("context_review_required")
     local=classify(text)
+    if local is None:
+        local=_explicit_variant(text)
     if local is None:
         return Binding("review_required" if proposal is not None else "unrecognized")
     if local.tool_id=="agent_desktop_sequence":
