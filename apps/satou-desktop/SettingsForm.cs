@@ -5065,13 +5065,22 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(MakeButton("HAPUS PILIHAN IZIN FITUR SUITE", (_, _) => {
             foreach (var choice in suiteChoices) choice.Checked = false;
         }));
+        const string browserKey = "SATOU_CAPRI_SUITE_BROWSER";
+        const string browserVersion = "h41-browser-v1";
+        var browserChoice = new CheckBox {
+            Text = "Izinkan berulang: Browser default (YouTube & Google)",
+            Checked = saved && initialValues[browserKey] == browserVersion,
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground,
+        };
+        panel.Controls.Add(SettingRow("Navigasi browser · H41",
+            "Kirim alamat HTTPS YouTube/Google atau kata pencarian yang kamu minta ke browser default Windows. Situs tujuan menerima kata pencarian. Tidak membaca profil, akun, atau isi halaman; tidak ada submit lain. Browser pilihan khusus belum diaktifkan.", browserChoice, 128));
         var accepted = new CheckBox {
             Text = "Saya menyetujui akses lokal berulang untuk tool terpilih.",
             Checked = saved, AutoSize = true, BackColor = Surface, ForeColor = Foreground,
         };
         panel.Controls.Add(TextLine(
             "Syarat h36-suite-v1: kategori yang dicentang mengizinkan operasi lokal yang dijelaskan, hanya saat kamu memberi instruksi yang dikenali. " +
-            "Izin lama tetap terbatas pada scope aslinya. Beberapa hasil seperti isi UI, judul jendela, clipboard dan notifikasi bisa sensitif; hasil tampil di Chat lokal " +
+            "Izin lama tetap terbatas pada scope aslinya. Navigasi browser memiliki persetujuan h41-browser-v1 terpisah; permintaan pencarian dikirim ke situs tujuan. Beberapa hasil seperti isi UI, judul jendela, clipboard dan notifikasi bisa sensitif; hasil tampil di Chat lokal " +
             "dan tidak dikirim ke model. Screenshot dapat tersimpan di workspace. Tidak ada shell bebas, force-close, transaksi, pengiriman pesan atau input fisik mentah. " +
             "STOP/ESC/F9, perubahan sesi, Gesture dan audit dapat membatalkan langkah berikutnya; aksi yang sudah terkirim tidak selalu bisa dibatalkan. " +
             "Tool suite: maksimal 120 langkah per proses, jeda 0,5 detik antarpermintaan. Tool lama tetap 20 panggilan dan 2 detik. Cabut izin kapan saja.", 220));
@@ -5082,7 +5091,7 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(MakeButton("SIMPAN MODE & IZIN TOOL LOKAL · restart Capri", (_, _) => {
             string selectedMode = modeChoice.SelectedIndex == 2 ? "auto" :
                                   modeChoice.SelectedIndex == 1 ? "suggest" : "off";
-            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked || suiteChoices.Any(c => c.Checked);
+            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked || suiteChoices.Any(c => c.Checked) || browserChoice.Checked;
             if (hasGrant && !accepted.Checked) {
                 status.Text = "Centang persetujuan syarat atau hapus pilihan tool.";
                 return;
@@ -5096,6 +5105,7 @@ internal sealed partial class SettingsForm : Form
             };
             for (int i = 0; i < keys.Length; i++) values[keys[i]] = choices[i].Checked ? "true" : "false";
             values[inventoryKey] = inventoryChoice.Checked ? inventoryVersion : "off";
+            values[browserKey] = browserChoice.Checked ? browserVersion : "off";
             for (int i = 0; i < suiteKeys.Length; i++) values[suiteKeys[i]] = suiteChoices[i].Checked ? suiteVersion : "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
@@ -5108,11 +5118,13 @@ internal sealed partial class SettingsForm : Form
             };
             foreach (string key in keys) values[key] = "false";
             values[inventoryKey] = "off";
+            values[browserKey] = "off";
             foreach (string key in suiteKeys) values[key] = "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
                 foreach (var choice in choices) choice.Checked = false;
                 inventoryChoice.Checked = false;
+                browserChoice.Checked = false;
                 foreach (var choice in suiteChoices) choice.Checked = false;
                 accepted.Checked = false;
                 modeChoice.SelectedIndex = 0;
