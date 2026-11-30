@@ -11,6 +11,8 @@ from satou.providers.ciae_model_benchmark_h40 import (
 from satou.providers.ciae_native_proposal_h40 import fixture_payload, GROQ_MODEL, parse_reply
 from satou.tools.agent_desktop_suite_catalog_h36 import request
 from satou.tools.ciae_intent_gate_h40 import bind
+from satou.providers.ciae_embedding_benchmark_h40 import _fuse, _metrics
+from satou.tools.ciae_application_preview_h41 import BrowserPlan, preview_browser, url_for
 
 
 class Response(io.BytesIO):
@@ -95,6 +97,19 @@ class ReliabilityTests(unittest.TestCase):
                 self.assertEqual(bind(text,action).status,"bound_candidate")
                 self.assertEqual(bind(text,request("agent_desktop_launch","notepad")).status,
                                  "proposal_mismatch")
+
+    def test_rank_fusion_deterministic(self):
+        self.assertEqual(_fuse(["b","a"],["c","a"]),["a","b","c"])
+        self.assertEqual(_metrics([{"rank":1},{"rank":0},{"rank":2}],"rank"),
+                         {"top1":1,"recall_at_6":2,"mrr_at_6":0.5})
+
+    def test_explicit_browser_search_is_one_plan(self):
+        text="Buka Firefox, cari musik instrumental di YouTube"
+        plan=preview_browser(text)
+        self.assertEqual(plan,BrowserPlan("firefox","youtube","musik instrumental"))
+        self.assertEqual(url_for(plan),"https://www.youtube.com/results?search_query=musik+instrumental")
+        self.assertIsNone(preview_browser("Buka Firefox, cari musik di YouTube lalu tutup Paint"))
+        self.assertIsNone(preview_browser("Jangan buka Firefox, cari musik di YouTube"))
 
     def test_no_binding_for_desire_conditions_or_extra_actions(self):
         action=request("agent_desktop_launch","calculator")
