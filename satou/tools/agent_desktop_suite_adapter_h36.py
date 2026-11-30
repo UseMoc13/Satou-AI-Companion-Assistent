@@ -14,7 +14,12 @@ from satou.tools.agent_desktop_suite_catalog_h36 import APP_ALIASES, TEST_APPS, 
 
 MAX_OUTPUT = 2_000_000
 _REF = re.compile(r"@[A-Za-z0-9_-]{1,80}:e[0-9]{1,8}")
-_WINDOW = re.compile(r"w-[A-Za-z0-9_-]{1,80}")
+_WINDOW = re.compile(r"[A-Za-z0-9][A-Za-z0-9_:.\-]{1,190}")
+_ENV_KEYS = frozenset({"PATH","PATHEXT","SYSTEMROOT","WINDIR","COMSPEC","TEMP","TMP","USERPROFILE","APPDATA","LOCALAPPDATA","PROGRAMFILES","PROGRAMFILES(X86)","PROGRAMDATA","HOMEDRIVE","HOMEPATH","SYSTEMDRIVE","OS","PROCESSOR_ARCHITECTURE","NUMBER_OF_PROCESSORS"})
+
+
+def _local_env():
+    return {key:value for key,value in os.environ.items() if key.upper() in _ENV_KEYS}
 _CODES = frozenset({
     "PERM_DENIED", "ELEMENT_NOT_FOUND", "STALE_REF", "AMBIGUOUS_TARGET",
     "SNAPSHOT_NOT_FOUND", "APP_NOT_FOUND", "WINDOW_NOT_FOUND", "ACTION_FAILED",
@@ -108,11 +113,12 @@ class Adapter:
         self.root = Path(root)
         self.authorize = authorize
         self.runner = runner
+        self.protocol = None
 
     def call(self, command, *args, stdin=None, headed=False, timeout=12):
         if not self.authorize():
             raise Failure("cancelled")
-        env = {k:v for k,v in os.environ.items() if not k.startswith("AGENT_DESKTOP_")}
+        env = _local_env()
         env["AGENT_DESKTOP_HOME"] = str(self.root)
         argv = [self.binary, *(["--headed"] if headed else []), command, *args]
         try:
@@ -138,6 +144,10 @@ class Adapter:
             error = envelope.get("error")
             code = error.get("code") if type(error) is dict else None
             raise Failure(code if type(code) is str and code in _CODES else "execution_failed")
+        protocol = envelope.get("version")
+        if protocol not in ("2.6", "2.7") or (self.protocol is not None and self.protocol != protocol):
+            raise Failure("invalid_output")
+        self.protocol = protocol
         return envelope.get("data")
 
     def windows(self):
@@ -154,15 +164,24 @@ class Adapter:
                 matches.append(row)
         if len(matches) != 1:
             raise Failure("ambiguous" if matches else "missing")
-        ident = matches[0].get("id")
-        if type(ident) is not str or not _WINDOW.fullmatch(ident):
+        row = matches[0]
+        ident, pid = row.get("id"), row.get("pid")
+        instance = row.get("process_instance")
+        if (type(ident) is not str or not _WINDOW.fullmatch(ident) or type(pid) is not int or pid <= 0
+                or instance is not None and (type(instance) is not str or len(instance) > 160)):
             raise Failure("invalid_output")
-        return ident
+        return ident, pid, instance, row
+
+    def unchanged(self, app, identity):
+        current = self.target(app)
+        if current[:3] != identity[:3]:
+            raise Failure("ambiguous")
+        return current[3]
 
     def snapshot(self, ident):
         data = _obj(self.call("snapshot", "--window-id", ident, "-i", "--compact",
                               "--timeout-ms", "6000"))
-        if data.get("complete") is not True:
+        if data.get("complete") is not True or data.get("identity_unproven") is True:
             raise Failure("incomplete")
         win = data.get("window")
         if type(win) is not dict or win.get("id") != ident:
@@ -207,6 +226,8 @@ class Adapter:
             return result(True,"verified","Berhasil. Agent Desktop juga memverifikasi hasil operasinya.")
         if delivery == "not_delivered":
             return result(False,"not_delivered","Tidak ada tindakan yang terkirim.")
+        if delivery is not None and delivery not in {"delivered_unverified", "delivery_uncertain"}:
+            raise Failure("invalid_output")
         return result(True,"unverified","Perintah dikirim, tetapi hasil akhirnya belum dapat dipastikan. Periksa aplikasi sebelum mengulang.")
 
     def capture(self, ident):
@@ -274,14 +295,36 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         if not isinstance(data.get("app"),str) or type(data.get("pid")) is not int or data["pid"] <= 0:
             raise Failure("invalid_output")
         return result(True,"ok","Aplikasi dilaporkan berjalan. Kemunculan jendela belum tentu terverifikasi.")
-    ident = adapter.target(app)
+    identity = adapter.target(app)
+    ident = identity[0]
     if op in {"focus_window","minimize","maximize","restore","move_window","resize_window"}:
         extra = ()
         if op == "move_window":
             extra = ("--x",str(args[1]),"--y",str(args[2]))
         if op == "resize_window":
             extra = ("--width",str(args[1]),"--height",str(args[2]))
-        return adapter.action(op.replace("_","-"),"--window-id",ident,*extra,headed=True)
+        adapter.unchanged(app, identity)
+        outcome = adapter.action(op.replace("_","-"),"--window-id",ident,*extra,headed=adapter.protocol == "2.7")
+        if not outcome["ok"]:
+            return outcome
+        try:
+            after = adapter.unchanged(app, identity)
+        except Failure:
+            return result(True,"unverified","Perintah dikirim; jendela tidak dapat diverifikasi kembali. Periksa aplikasi.")
+        verified = op == "focus_window" and after.get("is_focused") is True
+        bounds = after.get("bounds")
+        if type(bounds) is dict:
+            if op == "move_window":
+                verified = (bounds.get("x"),bounds.get("y")) == args[1:]
+            elif op == "resize_window":
+                verified = (bounds.get("width"),bounds.get("height")) == args[1:]
+        if op == "minimize":
+            verified = after.get("is_minimized") is True
+        if op == "maximize":
+            verified = after.get("is_maximized") is True
+        if op == "restore":
+            verified = after.get("is_minimized") is False
+        return result(True,"verified","Perubahan jendela berhasil dan terverifikasi.") if verified else outcome
     if op == "snapshot":
         nodes = adapter.snapshot(ident)
         lines = [display(n.get("role"),50) + ": " + (display(n.get("name"),100) or "(tanpa nama)")
@@ -291,6 +334,7 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         data = adapter.call("list-surfaces","--window-id",ident)
         return result(True,"ok",f"Agent Desktop melaporkan {len(_rows(data))} surface untuk jendela itu.")
     if op in {"screenshot","ocr"}:
+        adapter.unchanged(app, identity)
         path = adapter.capture(ident)
         if not adapter.authorize():
             raise Failure("cancelled")
@@ -310,7 +354,7 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
             raise Failure("ocr_missing")
         try:
             out = adapter.runner([binary,str(path),"stdout"],capture_output=True,text=True,
-                                 encoding="utf-8",errors="replace",timeout=15,check=False,shell=False)
+                                 encoding="utf-8",errors="replace",timeout=15,check=False,shell=False,env=_local_env())
         except (OSError,ValueError,subprocess.TimeoutExpired):
             raise Failure("execution_failed")
         if not adapter.authorize():
@@ -334,6 +378,7 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         if app != "notepad":
             raise Failure("unsupported_target")
         ref,_ = adapter.ref(ident,role={"textfield","textarea","edit"})
+        adapter.unchanged(app, identity)
         return adapter.action("set-value",ref,"--stdin",stdin=args[1])
     name = args[1]
     if _DENY_NAMES.search(name):
@@ -342,6 +387,7 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         if app != "calculator" or name.casefold() not in _SAFE_CALC:
             raise Failure("unsupported_target")
         ref,_ = adapter.ref(ident,name,{"button"})
+        adapter.unchanged(app, identity)
         return adapter.action("click",ref)
     roles = {
         "check":{"checkbox"},"uncheck":{"checkbox"},
@@ -353,6 +399,7 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
     if op not in roles:
         raise Failure("unsupported_target")
     ref,_ = adapter.ref(ident,name,roles[op])
+    adapter.unchanged(app, identity)
     if op == "scroll":
         return adapter.action("scroll",ref,"--direction",args[2],"--amount","3")
     if op == "select":
@@ -367,7 +414,8 @@ def _text(value,limit):
 
 
 def validate_intent(intent):
-    if type(intent) is not Intent or intent.tool_id not in SPECS or type(intent.args) is not tuple:
+    if (type(intent) is not Intent or intent.tool_id not in SPECS or type(intent.args) is not tuple
+            or intent.description != SPECS[intent.tool_id].description):
         return False
     op,args = intent.tool_id.removeprefix("agent_desktop_"),intent.args
     if op in {"list_apps","list_windows","active_window","list_displays","read_notepad",
