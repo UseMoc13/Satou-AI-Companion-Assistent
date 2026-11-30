@@ -18,6 +18,7 @@ GROUPS = {
     "capture": ("CAPTURE", "Screenshot jendela lokal dan OCR Tesseract; tidak dikirim ke model."),
     "physical": ("PHYSICAL", "Input fisik satu kali pada elemen/aplikasi uji yang unik; tidak menahan tombol atau memakai koordinat mentah."),
     "orchestration": ("ORCHESTRATION", "Urutan 2–4 instruksi eksplisit dengan izin setiap langkah, stop pada hasil tidak pasti."),
+    "voice": ("VOICE", "Eksekusi dan rekomendasi lewat suara hanya setelah konfirmasi transkrip F8."),
 }
 PREFIX = "SATOU_CAPRI_SUITE_"
 
