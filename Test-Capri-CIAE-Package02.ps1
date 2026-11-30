@@ -22,10 +22,10 @@ try {
         Invoke-PythonCheck @("-m","unittest","discover","-s","tests","-p","test_ciae_*.py","-v")
     }
     Invoke-QACheck "CIAE development metrics" {
-        Invoke-PythonCheck @("-c",'import json; from satou.tools.ciae_retrieval_benchmark_h40 import compare; r=compare(); r["rules"].pop("results",None); [v.pop("results",None) for v in r["retrieval"]]; print(json.dumps(r,ensure_ascii=False,indent=2))')
+        Invoke-PythonCheck @("-m","satou.tools.ciae_qa_report_h40","development")
     }
     Invoke-QACheck "CIAE frozen 200-case evaluation" {
-        Invoke-PythonCheck @("-c",'import json; from satou.tools.ciae_eval_runner_h40 import evaluate; r=evaluate(); r.pop("results",None); print(json.dumps(r,ensure_ascii=False,indent=2))')
+        Invoke-PythonCheck @("-m","satou.tools.ciae_qa_report_h40","evaluation")
     }
     Invoke-QACheck "H36 desktop and .NET regression" {
         & (Join-Path $PSScriptRoot "Test-Capri-Desktop-Suite.ps1")
