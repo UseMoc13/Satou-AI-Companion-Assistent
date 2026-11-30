@@ -7,5 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../satou-desktop/CapriPlannerGuiContract.cs" Link="CapriPlannerGuiContract.cs" />
+    <Compile Include="../satou-desktop/SafeEnvSettings.cs" Link="SafeEnvSettings.cs" />
+    <EmbeddedResource Include="../satou-desktop/SettingsForm.cs" LogicalName="SettingsForm.source" />
   </ItemGroup>
 </Project>
