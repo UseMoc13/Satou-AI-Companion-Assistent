@@ -13,7 +13,7 @@ from satou.tools.capri_cloud_tool_consent_h36c6d import _safe_result
 from satou.tools.contracts import PermissionTier
 from satou.tools.registry import SafeToolRegistry
 from satou.tools.agent_desktop_inventory_h36d2 import TOOL_ID, GRANT_KEY, GRANT_VERSION, validated_result
-from satou.tools.agent_desktop_suite_catalog_h36 import SPECS as SUITE_SPECS, GROUPS as SUITE_GROUPS, VERSION as SUITE_VERSION, PREFIX as SUITE_PREFIX
+from satou.tools.agent_desktop_suite_catalog_h36 import SPECS as SUITE_SPECS, GROUPS as SUITE_GROUPS, VERSION as SUITE_VERSION, PREFIX as SUITE_PREFIX, group_version
 from satou.tools.agent_desktop_suite_adapter_h36 import validated_result as suite_result, execute as execute_suite
 
 VERSION = "h36-c7b-v1"
@@ -33,8 +33,8 @@ def live_preferences(root: Path) -> dict[str, str] | None:
     allowed.update({key: {"true", "false"} for key, _ in GRANTS.values()})
     required = set(allowed)
     allowed[GRANT_KEY] = {"off", GRANT_VERSION}
-    for _, (suffix, _) in SUITE_GROUPS.items():
-        allowed[SUITE_PREFIX + suffix] = {"off", SUITE_VERSION}
+    for group, (suffix, _) in SUITE_GROUPS.items():
+        allowed[SUITE_PREFIX + suffix] = {"off", group_version(group)}
     try:
         if path.is_symlink() or not path.is_file() or path.stat().st_size > 256 * 1024:
             return None
@@ -82,9 +82,9 @@ def granted(settings, tool_id: str, *, root: Path = ROOT) -> bool:
         group = SUITE_SPECS[tool_id].group
         key = SUITE_PREFIX + SUITE_GROUPS[group][0]
         return bool(live and live[MODE] == "auto" and live[TERMS] == VERSION
-                    and live.get(key) == SUITE_VERSION
+                    and live.get(key) == group_version(group)
                     and getattr(settings, "capri_local_tool_terms", "") == VERSION
-                    and getattr(settings, "capri_suite_" + group, "off") == SUITE_VERSION)
+                    and getattr(settings, "capri_suite_" + group, "off") == group_version(group))
     if tool_id == TOOL_ID:
         return bool(live and live[MODE] == "auto" and live[TERMS] == VERSION
                     and live.get(GRANT_KEY) == GRANT_VERSION
@@ -102,9 +102,9 @@ def group_granted(settings, group: str, *, root: Path = ROOT) -> bool:
         return False
     live = live_preferences(root)
     return bool(live and live[MODE] == "auto" and live[TERMS] == VERSION
-                and live.get(SUITE_PREFIX + SUITE_GROUPS[group][0]) == SUITE_VERSION
+                and live.get(SUITE_PREFIX + SUITE_GROUPS[group][0]) == group_version(group)
                 and getattr(settings, "capri_local_tool_terms", "") == VERSION
-                and getattr(settings, "capri_suite_" + group, "off") == SUITE_VERSION)
+                and getattr(settings, "capri_suite_" + group, "off") == group_version(group))
 
 
 def request_granted(settings, intent, *, root: Path = ROOT):
