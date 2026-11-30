@@ -39,6 +39,13 @@ internal static class SafeEnvSettings
             ["SATOU_CAPRI_LOCAL_TOOL_AGENT"] = "false",
             ["SATOU_CAPRI_LOCAL_TOOL_NOTEPAD"] = "false",
             ["SATOU_CAPRI_LOCAL_TOOL_INVENTORY"] = "off",
+            ["SATOU_CAPRI_SUITE_DISCOVERY"] = "off",
+            ["SATOU_CAPRI_SUITE_OBSERVE"] = "off",
+            ["SATOU_CAPRI_SUITE_WINDOWS"] = "off",
+            ["SATOU_CAPRI_SUITE_INTERACTION"] = "off",
+            ["SATOU_CAPRI_SUITE_CLIPBOARD"] = "off",
+            ["SATOU_CAPRI_SUITE_NOTIFICATIONS"] = "off",
+            ["SATOU_CAPRI_SUITE_CAPTURE"] = "off",
             // C6D explicit, scoped, revocable and versioned cloud-tool terms.
             // No blanket approval or sensitive/OS-control permissions.
             ["SATOU_CAPRI_CLOUD_TOOL_TERMS"] = "off",
@@ -134,6 +141,14 @@ internal static class SafeEnvSettings
             "SATOU_CAPRI_LOCAL_TOOL_MODE" => value is "off" or "suggest" or "auto",
             "SATOU_CAPRI_LOCAL_TOOL_TERMS" => value is "off" or "h36-c7b-v1",
             "SATOU_CAPRI_LOCAL_TOOL_INVENTORY" => value is "off" or "h36-d2-v1",
+            "SATOU_CAPRI_SUITE_DISCOVERY"
+              or "SATOU_CAPRI_SUITE_OBSERVE"
+              or "SATOU_CAPRI_SUITE_WINDOWS"
+              or "SATOU_CAPRI_SUITE_INTERACTION"
+              or "SATOU_CAPRI_SUITE_CLIPBOARD"
+              or "SATOU_CAPRI_SUITE_NOTIFICATIONS"
+              or "SATOU_CAPRI_SUITE_CAPTURE"
+                => value is "off" or "h36-suite-v1",
             "SATOU_CAPRI_LOCAL_TOOL_SYSTEM" or "SATOU_CAPRI_LOCAL_TOOL_AGENT"
               or "SATOU_CAPRI_LOCAL_TOOL_NOTEPAD" => value is "true" or "false",
             "SATOU_CAPRI_GROQ_PLANNER_SHADOW"
