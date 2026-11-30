@@ -25,7 +25,7 @@ _CODES = frozenset({
     "PERM_DENIED", "ELEMENT_NOT_FOUND", "STALE_REF", "AMBIGUOUS_TARGET",
     "SNAPSHOT_NOT_FOUND", "APP_NOT_FOUND", "WINDOW_NOT_FOUND", "ACTION_FAILED",
     "ACTION_NOT_SUPPORTED", "POLICY_DENIED", "APP_UNRESPONSIVE", "TIMEOUT",
-    "INVALID_ARGS", "PLATFORM_NOT_SUPPORTED", "INTERNAL",
+    "INVALID_ARGS", "PLATFORM_NOT_SUPPORTED", "INTERNAL", "NOTIFICATION_NOT_FOUND",
 })
 _MESSAGES = {
     "not_installed": "Agent Desktop belum terpasang.",
@@ -33,6 +33,8 @@ _MESSAGES = {
     "cancelled": "Permintaan dibatalkan atau izin dicabut. Aksi yang sudah terkirim mungkin telah terjadi.",
     "desktop_input_busy": "Kontrol desktop sedang digunakan.",
     "timeout": "Waktu pemeriksaan habis. Jika ini aksi, periksa keadaan aplikasi sebelum mengulang.",
+    "TIMEOUT": "Agent Desktop melewati batas waktu. Jika ini aksi, periksa keadaan aplikasi sebelum mengulang.",
+    "INTERNAL": "Agent Desktop mengalami kesalahan internal. Aku belum bisa memastikan hasilnya.",
     "invalid_output": "Format hasil Agent Desktop belum dapat diverifikasi.",
     "ambiguous": "Target tidak unik. Sisakan satu jendela atau pilih aplikasi lain.",
     "missing": "Target tidak ditemukan.",
@@ -110,6 +112,37 @@ def _obj(data):
     return data
 
 
+def _app_inventory(data):
+    """v1.3.1 list-apps returns {apps:[...], complete?:false, skipped?:[...] }.
+    Accept the previously supported array form; never use partial inventory
+    for a destructive or app-wide action.
+    """
+    if type(data) is list:
+        return _rows(data), True
+    data = _obj(data)
+    if not set(data) <= {"apps", "complete", "skipped"}:
+        raise Failure("invalid_output")
+    rows = _rows(data.get("apps"))
+    complete = data.get("complete", True)
+    skipped = data.get("skipped", [])
+    if type(complete) is not bool or type(skipped) is not list or len(skipped) > 500:
+        raise Failure("invalid_output")
+    if skipped and complete:
+        raise Failure("invalid_output")
+    return rows, complete
+
+
+def _notification_rows(data):
+    # Pinned v1.3.1 response is {count, notifications}, not a bare array.
+    if type(data) is list:
+        return _rows(data, limit=20)
+    data = _obj(data)
+    rows = _rows(data.get("notifications"), limit=20)
+    if type(data.get("count")) is not int or data["count"] != len(rows):
+        raise Failure("invalid_output")
+    return rows
+
+
 def physical_state():
     """Windows last-input guard before physical dispatch; not a global input hook."""
     if sys.platform != "win32":
@@ -133,15 +166,23 @@ class Adapter:
     def __init__(self, binary, root, authorize, runner):
         self.binary = binary
         self.root = Path(root)
+        # Windows upstream protects newly created private directories, but
+        # validates (rather than repairs) existing directories. Do not point
+        # AGENT_DESKTOP_HOME at Python's already-created TemporaryDirectory.
+        # Let the CLI create and protect its own child, isolated per request.
+        self.state_root = self.root / "agent-state"
         self.authorize = authorize
         self.runner = runner
         self.protocol = None
+        self.last_command = "none"
+        self.last_target = None
 
     def call(self, command, *args, stdin=None, headed=False, timeout=12):
         if not self.authorize():
             raise Failure("cancelled")
+        self.last_command = command
         env = _local_env()
-        env["AGENT_DESKTOP_HOME"] = str(self.root)
+        env["AGENT_DESKTOP_HOME"] = str(self.state_root)
         argv = [self.binary, *(["--headed"] if headed else []), command, *args]
         try:
             output = self.runner(argv, input=stdin, capture_output=True, text=True,
@@ -162,20 +203,44 @@ class Adapter:
             raise Failure("invalid_output")
         if type(envelope) is not dict or envelope.get("command") != command:
             raise Failure("invalid_output")
-        if output.returncode != 0 or envelope.get("ok") is not True:
-            error = envelope.get("error")
-            code = error.get("code") if type(error) is dict else None
-            raise Failure(code if type(code) is str and code in _CODES else "execution_failed")
         protocol = envelope.get("version")
         if protocol not in ("2.6", "2.7") or (self.protocol is not None and self.protocol != protocol):
             raise Failure("invalid_output")
         self.protocol = protocol
+        if output.returncode != 0 or envelope.get("ok") is not True:
+            error = envelope.get("error")
+            code = error.get("code") if type(error) is dict else None
+            code = code if type(code) is str and code in _CODES else "execution_failed"
+            # Never print upstream messages: they can include document text,
+            # UI identities and paths. Only fixed diagnostic categories.
+            message = error.get("message", "") if type(error) is dict else ""
+            message = message.casefold() if type(message) is str else ""
+            details = error.get("details") if type(error) is dict else None
+            kind = details.get("kind") if type(details) is dict else None
+            if type(kind) is not str or kind not in {
+                "lock_timeout", "wait_timeout", "actionability_timeout",
+                "resolution_identity_unknown", "live_read_incomplete",
+                "focus_verification", "post_action_verification",
+                "surface_absent", "identity_not_unique", "shell_surface_not_opened",
+                "shell_surface_declined_foreground",
+            }:
+                kind = "other"
+            category = "other"
+            if code == "INTERNAL":
+                if any(x in message for x in ("dacl", "untrusted principal", "private file parent", "private file", "ref store lock", "refstore.lock", "reparse point", "atomic replace")):
+                    category = "private_state"
+                elif any(x in message for x in ("access is denied", "access denied", "permission denied", "os error 5")):
+                    category = "access_denied"
+                elif "uia" in message or "automation" in message:
+                    category = "uia"
+            print("[H36-R2] command=" + command + "; code=" + code + "; kind=" + kind + "; category=" + category)
+            raise Failure(code)
         return envelope.get("data")
 
     def windows(self):
         return _rows(self.call("list-windows"))
 
-    def target(self, app):
+    def app_windows(self, app):
         matches = []
         for row in self.windows():
             try:
@@ -184,6 +249,10 @@ class Adapter:
                 same = False
             if same:
                 matches.append(row)
+        return matches
+
+    def target(self, app):
+        matches = self.app_windows(app)
         if len(matches) != 1:
             raise Failure("ambiguous" if matches else "missing")
         row = matches[0]
@@ -192,6 +261,7 @@ class Adapter:
         if (type(ident) is not str or not _WINDOW.fullmatch(ident) or type(pid) is not int or pid <= 0
                 or instance is not None and (type(instance) is not str or len(instance) > 160)):
             raise Failure("invalid_output")
+        self.last_target = (ident, pid, instance, app)
         return ident, pid, instance, row
 
     def unchanged(self, app, identity):
@@ -201,8 +271,23 @@ class Adapter:
         return current[3]
 
     def snapshot(self, ident):
-        data = _obj(self.call("snapshot", "--window-id", ident, "-i", "--compact",
-                              "--timeout-ms", "6000"))
+        # Match the previously owner-tested scoped syntax.
+        rows = [r for r in self.windows() if r.get("id") == ident]
+        if len(rows) != 1:
+            raise Failure("ambiguous" if rows else "missing")
+        row = rows[0]
+        label = row.get("app_name")
+        try:
+            current = (ident, row.get("pid"), row.get("process_instance"), app_name(label))
+        except ValueError:
+            raise Failure("invalid_output")
+        if self.last_target != current:
+            raise Failure("ambiguous")
+        if (type(label) is not str or not 1 <= len(label) <= 100
+                or label.startswith("-") or any(ord(c) < 32 for c in label)):
+            raise Failure("invalid_output")
+        data = _obj(self.call("snapshot", "--app", label, "-i", "--compact",
+                              "--window-id", ident, timeout=20))
         if data.get("complete") is not True or data.get("identity_unproven") is True:
             raise Failure("incomplete")
         win = data.get("window")
@@ -308,9 +393,37 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
             raise Failure("invalid_output")
         return result(True,"ok","Status izin OS:\n" + "\n".join(lines))
     if op == "open_system_surface":
-        return adapter.action("open-system-surface","--surface",args[0],headed=True)
+        # This upstream operation returns surface + actual window, not an
+        # action disposition. Validate that explicit receipt on Windows.
+        try:
+            data = _obj(adapter.call("open-system-surface","--surface",args[0],headed=True))
+        except Failure as exc:
+            if exc.reason not in {"TIMEOUT", "timeout"}:
+                raise
+            # The accelerator may have landed. Observe the exact surface,
+            # never issue a second toggle after an uncertain dispatch.
+            try:
+                observed = _obj(adapter.call("snapshot","--surface",args[0],
+                                             "-i","--compact",timeout=15))
+            except Failure as check:
+                if check.reason == "cancelled":
+                    raise
+                return result(False,exc.reason,
+                              "Panel belum terverifikasi. Buka panel notifikasi dengan Win+N secara manual, lalu minta aku membaca notifikasi."
+                              if args[0] == "action-center" else
+                              "Panel sistem belum terverifikasi. Periksa apakah panel sudah terbuka.")
+            win = observed.get("window")
+            if (observed.get("complete") is True and observed.get("identity_unproven") is not True
+                    and type(win) is dict and type(win.get("id")) is str and _WINDOW.fullmatch(win["id"])):
+                return result(True,"verified","Panel sistem sudah terdeteksi melalui pembacaan ulang.")
+            return result(False,exc.reason,"Panel sistem belum terverifikasi; aku tidak mengulang tombol pembuka.")
+        win = data.get("window")
+        if (data.get("surface") == args[0] and type(win) is dict
+                and type(win.get("id")) is str and _WINDOW.fullmatch(win["id"])):
+            return result(True,"verified","Panel sistem terbuka; Agent Desktop mengembalikan identitas jendelanya.")
+        return result(True,"unverified","Panel sistem diminta terbuka, tetapi identitas jendelanya belum terverifikasi.")
     if op == "dismiss_notification":
-        rows = _rows(adapter.call("list-notifications","--limit","20"),limit=20)
+        rows = _notification_rows(adapter.call("list-notifications","--limit","20"))
         matches = [x for x in rows if type(x.get("index")) is int and x["index"] == args[0]
                    and type(x.get("app_name")) is str and x["app_name"].casefold() == args[1].casefold()]
         if len(matches) != 1:
@@ -322,8 +435,23 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         return adapter.action("dismiss-notification",str(args[0]),"--expected-app",app,
                               "--expected-title",title,headed=True)
     if op == "list_apps":
-        rows = _rows(adapter.call("list-apps"))
-        return _list_summary([display(x.get("name"),100) or "(nama tidak tersedia)" for x in rows],len(rows),"aplikasi GUI")
+        try:
+            rows, complete = _app_inventory(adapter.call("list-apps"))
+            if any(not _text(row.get("name"), 200) for row in rows):
+                raise Failure("invalid_output")
+            summary = _list_summary([display(x["name"],100) for x in rows],len(rows),"aplikasi GUI")
+            if not complete:
+                summary["message"] += "\nInventaris belum lengkap; beberapa aplikasi mungkin belum terbaca."
+            return summary
+        except Failure as exc:
+            if exc.reason not in {"invalid_output", "execution_failed", "ACTION_NOT_SUPPORTED"}:
+                raise
+            names = sorted({row["app_name"] for row in adapter.windows()
+                            if _text(row.get("app_name"), 200)}, key=str.casefold)
+            summary = _list_summary([display(name,100) for name in names],len(names),
+                                    "aplikasi dengan jendela terdeteksi")
+            summary["message"] += "\nDaftar ini berasal dari jendela, bukan seluruh aplikasi GUI."
+            return summary
     if op in {"list_windows","active_window"}:
         rows = adapter.windows()
         if op == "active_window":
@@ -336,7 +464,12 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
     if op == "list_displays":
         return result(True,"ok",f"Ada {len(_rows(adapter.call('list-displays'),limit=32))} display yang dilaporkan Agent Desktop.")
     if op == "list_notifications":
-        rows = _rows(adapter.call("list-notifications","--limit","20"),limit=20)
+        try:
+            rows = _notification_rows(adapter.call("list-notifications","--limit","20"))
+        except Failure as exc:
+            if exc.reason == "POLICY_DENIED":
+                return result(False,"POLICY_DENIED","Panel notifikasi belum dapat dibaca secara headless. Buka Action Center terlebih dahulu; aku tidak mengambil fokus tanpa instruksi.")
+            raise
         lines = [(str(x["index"]) if type(x.get("index")) is int else "?") + ". " + (display(x.get("app_name"),60) or "Aplikasi") + ": " +
                  display(x.get("title"),100) + " — " + display(x.get("body"),180) for x in rows]
         return _list_summary(lines,len(rows),"notifikasi yang dapat dibaca")
@@ -349,20 +482,67 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         if type(data.get("text")) is not str:
             raise Failure("invalid_output")
         return result(True,"ok","Isi clipboard lokal:\n" + (display(data["text"]) or "(kosong)"))
-    if op == "clipboard_set":
-        return adapter.action("clipboard-set","--stdin",stdin=args[0])
-    if op == "clipboard_clear":
-        return adapter.action("clipboard-clear")
+    if op in {"clipboard_set", "clipboard_clear"}:
+        outcome = (adapter.action("clipboard-set","--stdin",stdin=args[0])
+                   if op == "clipboard_set" else adapter.action("clipboard-clear"))
+        if not outcome["ok"]:
+            return outcome
+        try:
+            current = _obj(adapter.call("clipboard-get","--format","text"))
+        except Failure as exc:
+            if exc.reason == "cancelled":
+                raise
+            return result(True,"unverified","Perintah clipboard dikirim, tetapi hasil baca ulang belum tersedia.")
+        if current.get("type") == "text":
+            if op == "clipboard_set" and current.get("text") == args[0] and current.get("found") is not False:
+                return result(True,"verified","Teks sudah kusalin ke clipboard dan terverifikasi.")
+            if op == "clipboard_clear" and (current.get("found") is False or current.get("text") == ""):
+                return result(True,"verified","Clipboard teks aktif sudah kosong. Riwayat Windows (Win+V) tidak dihapus.")
+        return result(True,"unverified","Perintah clipboard dikirim, tetapi isi aktif belum sesuai. Riwayat Win+V tidak diubah.")
     app = "notepad" if op == "read_notepad" else args[0]
     if op == "launch":
         binary = next((v[1] for v in APP_ALIASES.values() if v[0] == app),None)
         if binary is None:
             raise Failure("unsupported_target")
-        data = _obj(adapter.call("launch",binary,timeout=15))
-        if not isinstance(data.get("app"),str) or type(data.get("pid")) is not int or data["pid"] <= 0:
+        before = adapter.app_windows(app)
+        if before:
+            return result(True,"verified","Aplikasi sudah terbuka.")
+        receipt = None
+        error = None
+        try:
+            receipt = _obj(adapter.call("launch",binary,"--timeout","8000",timeout=12))
+        except Failure as exc:
+            if exc.reason == "cancelled":
+                raise
+            error = exc
+        deadline = time.monotonic() + 5.0
+        for attempt in range(8):
+            if not adapter.authorize():
+                raise Failure("cancelled")
+            try:
+                rows = adapter.app_windows(app)
+            except Failure as exc:
+                if exc.reason == "cancelled":
+                    raise
+                break
+            if rows:
+                return result(True,"verified","Aplikasi sudah terbuka dan jendelanya terdeteksi.")
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or attempt == 7:
+                break
+            time.sleep(min(0.7, remaining))
+        if error is not None:
+            raise error
+        if not isinstance(receipt.get("app"),str) or type(receipt.get("pid")) is not int or receipt["pid"] <= 0:
             raise Failure("invalid_output")
-        return result(True,"ok","Aplikasi dilaporkan berjalan. Kemunculan jendela belum tentu terverifikasi.")
+        return result(True,"unverified","Proses aplikasi dilaporkan berjalan, tetapi jendela belum terverifikasi.")
     physical = SPECS[intent.tool_id].group == "physical"
+    # Allow submission key/mouse release before capturing the input baseline.
+    # Do not keep resetting it during target discovery or after a takeover.
+    if physical:
+        if not adapter.authorize():
+            raise Failure("cancelled")
+        time.sleep(0.25)
     baseline = physical_state() if physical else None
     if physical and (baseline is None or baseline[1] or app not in TEST_APPS):
         raise Failure("user_input" if app in TEST_APPS else "unsupported_target")
@@ -371,7 +551,10 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
     if op == "close_app":
         if app not in TEST_APPS:
             raise Failure("unsupported_target")
-        rows = _rows(adapter.call("list-apps"))
+        # A scoped inventory must be complete before an app-wide close.
+        rows, complete = _app_inventory(adapter.call("list-apps","--app",identity[3]["app_name"]))
+        if not complete:
+            raise Failure("incomplete")
         matching = []
         for row in rows:
             try:
@@ -380,10 +563,84 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
             except ValueError:
                 continue
         if len(matching) != 1 or matching[0].get("pid") != identity[1]:
-            raise Failure("ambiguous")
+            # UWP may use a different inventory label than its window.
+            # A full, complete inventory can recover a scope-filter mismatch,
+            # but never weaken the canonical app and PID checks.
+            rows, complete = _app_inventory(adapter.call("list-apps"))
+            if not complete:
+                raise Failure("incomplete")
+            matching = []
+            for row in rows:
+                try:
+                    if app_name(row.get("name")) == app:
+                        matching.append(row)
+                except ValueError:
+                    continue
+            if not matching and app == "calculator":
+                # Some packaged Calculator windows are discoverable through
+                # list-windows, but absent from GUI process inventory. No
+                # close mutation has been attempted. Use only the unique,
+                # scoped Calculator title-bar close button, never kill a PID.
+                ref, _ = adapter.ref(ident,"Close Calculator",{"button"})
+                adapter.unchanged(app,identity)
+                try:
+                    outcome = adapter.action("click",ref)
+                except Failure as exc:
+                    if exc.reason == "cancelled":
+                        raise
+                    outcome = failure(exc.reason)
+                # Verify absence of the unique window, not process exit.
+                for attempt in range(5):
+                    if not adapter.authorize():
+                        raise Failure("cancelled")
+                    try:
+                        remaining = adapter.app_windows(app)
+                    except Failure as exc:
+                        if exc.reason == "cancelled":
+                            raise
+                        break
+                    if not remaining:
+                        return result(True,"verified","Jendela Kalkulator sudah ditutup. Aku tidak mematikan proses secara paksa.")
+                    if attempt < 4:
+                        time.sleep(0.4)
+                if outcome["ok"]:
+                    return result(True,"unverified","Perintah tutup Kalkulator dikirim, tetapi jendelanya masih terdeteksi.")
+                return outcome
+            if len(matching) != 1 or matching[0].get("pid") != identity[1]:
+                print("[H36-R2] close_inventory_matches=" + str(len(matching)) +
+                      "; pid_match=" + str(any(type(row.get("pid")) is int and row["pid"] == identity[1] for row in matching)).lower())
+                raise Failure("ambiguous")
         name = matching[0]["name"]
+        if type(name) is not str or name.startswith("-") or type(matching[0].get("pid")) is not int:
+            raise Failure("invalid_output")
         adapter.unchanged(app,identity)
-        return adapter.action("close-app",name)
+        try:
+            outcome = adapter.action("close-app",name)
+        except Failure as exc:
+            if exc.reason == "cancelled":
+                raise
+            outcome = failure(exc.reason)
+        # A disappearing exact window alone is not proof that the entire
+        # process exited. Report the observed window state, not force-close.
+        try:
+            remaining = adapter.app_windows(app)
+        except Failure as exc:
+            if exc.reason == "cancelled":
+                raise
+            return outcome
+        if not remaining:
+            try:
+                live_apps, complete = _app_inventory(adapter.call("list-apps","--app",name))
+            except Failure as exc:
+                if exc.reason == "cancelled":
+                    raise
+                complete, live_apps = False, []
+            if complete and not live_apps:
+                return result(True,"verified","Aplikasi dan jendelanya sudah tidak terdeteksi dalam inventaris. Aku tidak mematikan proses secara paksa.")
+            return result(True,"unverified","Jendela sudah tidak terdeteksi, tetapi aplikasi belum bisa dipastikan berhenti.")
+        if outcome["ok"]:
+            return result(True,"unverified","Perintah tutup dikirim, tetapi jendela masih terdeteksi. Periksa kemungkinan dialog simpan.")
+        return outcome
     if op in {"focus_window","minimize","maximize","restore","move_window","resize_window"}:
         extra = ()
         if op == "move_window":
@@ -418,7 +675,8 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
                  for n in nodes if type(n.get("ref_id")) is str and _REF.fullmatch(n["ref_id"])]
         return _list_summary(lines,len(lines),"elemen interaktif yang dapat dialamatkan")
     if op == "list_surfaces":
-        data = adapter.call("list-surfaces","--window-id",ident)
+        adapter.unchanged(app, identity)
+        data = adapter.call("list-surfaces","--app",identity[3]["app_name"])
         return result(True,"ok",f"Agent Desktop melaporkan {len(_rows(data))} surface untuk jendela itu.")
     if op in {"screenshot","ocr"}:
         adapter.unchanged(app, identity)
@@ -455,8 +713,9 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         if op == "find":
             return result(True,"ok","Aku menemukan elemen unik: " + display(node.get("name"),150) +
                           " (" + display(node.get("role"),60) + ").")
-        data = _obj(adapter.call("get",ref,"--property","text"))
-        if data.get("ref") != ref or data.get("property") != "text" or type(data.get("value")) is not str:
+        prop = "value" if op == "read_notepad" else "text"
+        data = _obj(adapter.call("get",ref,"--property",prop))
+        if data.get("ref") != ref or data.get("property") != prop or type(data.get("value")) is not str:
             raise Failure("invalid_output")
         return result(True,"ok","Teks elemen lokal:\n" + (display(data["value"]) or "(kosong)"))
     if app not in TEST_APPS:
@@ -494,16 +753,43 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
             raise Failure("unsupported_target")
         ref,_ = adapter.ref(ident,role={"textfield","textarea","edit"})
         adapter.unchanged(app, identity)
-        return adapter.action("set-value",ref,"--stdin",stdin=args[1])
+        return adapter.action("set-value",ref,"--stdin","--timeout-ms","5000",stdin=args[1])
     name = args[1]
     if _DENY_NAMES.search(name):
         raise Failure("unsupported_target")
     if op == "click":
         if app != "calculator" or name.casefold() not in _SAFE_CALC:
             raise Failure("unsupported_target")
-        ref,_ = adapter.ref(ident,name,{"button"})
+        nodes = adapter.snapshot(ident)
+        ref,_ = adapter.ref(ident,name,{"button"},nodes=nodes)
+        # Verify the common zero -> single nonzero digit case independently.
+        # Other calculator states have more complex semantics; do not guess.
+        digits = dict(zip(("one","two","three","four","five","six","seven","eight","nine"),"123456789"))
+        digits.update({d:d for d in "123456789"})
+        digit = digits.get(name.casefold())
+        before = [n.get("name") for n in nodes if n.get("role") == "statictext"
+                  and type(n.get("name")) is str and n["name"].startswith("Display is ")]
         adapter.unchanged(app, identity)
-        return adapter.action("click",ref)
+        outcome = adapter.action("click",ref)
+        if outcome["reason"] != "unverified" or digit is None or before != ["Display is 0"]:
+            return outcome
+        for attempt in range(3):
+            if not adapter.authorize():
+                raise Failure("cancelled")
+            try:
+                adapter.unchanged(app,identity)
+                after = adapter.snapshot(ident)
+            except Failure as exc:
+                if exc.reason == "cancelled":
+                    raise
+                break
+            values = [n.get("name") for n in after if n.get("role") == "statictext"
+                      and type(n.get("name")) is str and n["name"].startswith("Display is ")]
+            if values == ["Display is " + digit]:
+                return result(True,"verified","Tombol " + digit + " sudah ditekan dan tampilan Kalkulator terverifikasi.")
+            if attempt < 2:
+                time.sleep(0.2)
+        return outcome
     roles = {
         "check":{"checkbox"},"uncheck":{"checkbox"},
         "expand":{"disclosure","treeitem","combobox"},
@@ -594,13 +880,19 @@ def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subproc
                                 raise Failure("cancelled")
                             outcome = dispatch(adapter,step,workspace,locate=locate)
                         except Failure as exc:
+                            print("[H36-R] command=" + adapter.last_command + "; reason=" + exc.reason)
                             outcome = failure(exc.reason)
                         messages.append(str(index) + ". " + outcome["message"])
                         if not outcome["ok"] or outcome["reason"] == "unverified":
                             return result(False,"sequence_stopped",
                                           ("Urutan berhenti pada langkah " + str(index) + ".\n" + "\n".join(messages))[:3800])
                     return result(True,"ok",("Semua langkah selesai.\n" + "\n".join(messages))[:3800])
-                return dispatch(adapter,intent,workspace,locate=locate)
+                try:
+                    return dispatch(adapter,intent,workspace,locate=locate)
+                except Failure as exc:
+                    # Fixed command name and reason only. No argv, UI, or raw output.
+                    print("[H36-R] command=" + adapter.last_command + "; reason=" + exc.reason)
+                    return failure(exc.reason)
         return run_with_input_lock(run)
     except Failure as exc:
         return failure(exc.reason)

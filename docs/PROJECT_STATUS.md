@@ -1,3 +1,27 @@
+## H36-R3 — scoped core baseline; CIAE Package 02 transition (2026-11-30)
+
+Windows owner automated QA 784/784 (435 Python + 349 managed), build PASS; R3 native 3 PASS, 1 PARTIAL, 2 FAIL as reported. Exact Calculator launch/digit/close and sequence verified. R2 UI recovery retained. Parenthetical target and notification synonyms reveal intent gaps; actual notification voice read untested. Shell open timeout/not found remains a known limitation; no full native acceptance. TTS playback observed with higher first-audio latency (6.4–11.0s). Preserve `checkpoint/h36-r3-784-automated-core-stable-20261130`; begin Package 02 in isolation, benchmark proposals before runtime integration. [Evidence](H36_R_RUNTIME_STABILIZATION_20261130.md).
+
+---
+
+## H36-R3 — R2 native UI recovery checkpoint (2026-11-30)
+
+Owner R2 Windows automated QA 780/780 (431 Python + 349 managed), build PASS, native retest 9/11 PASS. Snapshot/read/write/find/type and Calculator launch/sequence recovered. Ctrl+F and click manually passed but receipts unverified. Close inventory canonical match count zero; Action Center TIMEOUT. Scoped checkpoint `checkpoint/h36-r2-780-automated-ui-recovery-20261130`. R3 candidate adds unique Calculator window close-button fallback (no force or retry), bounded digit display readback, shell timeout read-only observation and diagnostics. No new grants. R3 validation pending; H36-R remains open. [Evidence and retest](H36_R_RUNTIME_STABILIZATION_20261130.md).
+
+---
+
+## H36-R2 — native R1 baseline and storage compatibility candidate (2026-11-30)
+
+Owner R1 Windows automated QA 777/777 (428 Python + 349 managed), build PASS, v1.3.1 protocol 2.6. Scoped checkpoint `checkpoint/h36-r1-777-automated-native-partial-20261130`. Native list-apps and clipboard clear PASS, Supertonic playback logged; snapshot INTERNAL, dependent reads/writes fail, launch partial, close ambiguous, Action Center TIMEOUT. R2 lets Agent Desktop initialize its own private state child, adds redacted diagnostic classifications, extends launch readback, safely recovers scoped inventory mismatch and distinguishes spoken failure/uncertainty. New validation pending; no Package 01 acceptance. [Evidence and retest](H36_R_RUNTIME_STABILIZATION_20261130.md).
+
+---
+
+## H36-R — CIAE Package 01 stabilization candidate (2026-11-30)
+
+Pinned source audit confirms wrapped app/notification inventories and shell-surface receipt. Candidate changes: scoped UI snapshots and value read, launch/close readback without mutation retry, clipboard active-text verification, notification parsing, short physical input release window, local Chat tool-result TTS with sensitive content omitted, sanitized diagnostics and regression fixtures. [Scope and consolidated QA](H36_R_RUNTIME_STABILIZATION_20261130.md). New CI/native tests pending; not Package 01 acceptance. CIAE roadmap remains approved; Package 02 not started.
+
+---
+
 ## CIAE — approved roadmap and native baseline (2026-11-30)
 
 Owner approved selective adaptation of existing agent references and four consolidated implementation packages. Preserve Capri's personality, memory, gesture, avatar, Supertonic, registry and standing permissions. [Master roadmap](CAPRI_INTELLIGENT_AGENT_ENGINE_ROADMAP.md). Windows consolidated automated QA: 420 Python tests + 349 .NET assertions = 769/769; build PASS, pre-existing CS0649. Agent Desktop 1.3.1, envelope protocol 2.6. Native owner checklist: 26 PASS, 14 FAIL, 1 UNSUPPORTED as reported (some PASS have uncertain receipts; not native acceptance). Missing audio for tool responses, list-apps parsing, snapshot/get and dependent actions, launch timeout despite visible launch, close, notification reads, physical input guard, sequences, and clipboard readback/history distinction require stabilization. Preserve exact tested code at checkpoint; do not label release accepted. Package 01 H36-R first; no provider/framework migration until benchmark.

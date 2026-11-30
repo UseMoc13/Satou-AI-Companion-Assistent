@@ -49,6 +49,12 @@ def count_inventory(*, locate=shutil.which, runner=subprocess.run):
                 or envelope.get("command") != command):
             return _failure("invalid_output")
         rows = envelope.get("data")
+        if command == "list-apps" and type(rows) is dict:
+            if (not set(rows) <= {"apps", "complete", "skipped"}
+                    or rows.get("complete", True) is not True
+                    or rows.get("skipped", []) != []):
+                return _failure("invalid_output")
+            rows = rows.get("apps")
         if (type(rows) is not list or len(rows) > _LIMIT
                 or not all(type(row) is dict for row in rows)):
             return _failure("invalid_output")

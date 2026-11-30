@@ -238,6 +238,60 @@ def _worker(engine, ident, tool, cancel, feed, settings, intent=None):
         engine.events.put(("done", cancel))
 
 
+def spoken_result(tool, message, *, ok=True, reason=None):
+    # Keep local document text, titles, OCR, clipboard, and notifications
+    # visible in Chat only; acknowledge them without reading private content.
+    group = SUITE_SPECS[tool].group if tool in SUITE_SPECS else ""
+    if not ok:
+        return ("Urutan belum selesai. Detailnya ada di chat." if group == "orchestration"
+                else "Tool belum berhasil. Detail kendalanya ada di chat.")
+    if tool == "agent_desktop_clipboard_clear" and reason == "verified":
+        return "Clipboard teks aktif sudah kosong. Riwayat Windows tetap tersimpan."
+    if tool == "agent_desktop_clipboard_set" and reason == "verified":
+        return "Teks sudah tersalin dan terverifikasi."
+    if reason == "unverified":
+        return "Perintah sudah dikirim, tetapi hasilnya belum bisa kupastikan."
+    if group in {"discovery", "observe", "clipboard", "notifications", "capture", "orchestration"} or len(message) > 350:
+        return "Hasil tool sudah aku tampilkan di chat."
+    return message
+
+
+def _start_result_audio(engine, ident, tool, message, cancel, feed, settings, *, ok=True, reason=None):
+    from satou.voice.capri_chat_speech_h39ne1f6 import plan_capri_chat_speech
+    speak = getattr(engine, "_speak_gui_answer", None)
+    if not callable(speak) or cancel.is_set() or engine._cancel is not cancel:
+        return
+    spoken, _ = plan_capri_chat_speech(settings, spoken_result(tool, message, ok=ok, reason=reason))
+    if not spoken:
+        return
+    # Owner has already accepted and published the result. Use a new
+    # cancellation token so the completed executor's queued done event
+    # cannot reset the phase while speech is in progress.
+    audio_cancel = threading.Event()
+    previous_worker = engine._worker
+    def play():
+        try:
+            if (not audio_cancel.is_set() and engine.settings is settings
+                    and granted(settings, tool)
+                    and _available(engine, feed, idle=False)
+                    and engine._await_confirmation_audio_idle()
+                    and not audio_cancel.is_set()
+                    and granted(settings, tool)):
+                speak(ident, spoken, audio_cancel, feed, force_full=True)
+        except Exception:
+            if not audio_cancel.is_set():
+                engine.events.put(("warning", "TTS hasil tool lokal gagal. Hasil teks tetap tersedia."))
+        finally:
+            engine.events.put(("done", audio_cancel))
+    engine._cancel = audio_cancel
+    engine._worker = threading.Thread(target=play, daemon=True, name="capri-local-tool-audio")
+    try:
+        engine._worker.start()
+    except RuntimeError:
+        engine._cancel = cancel
+        engine._worker = previous_worker
+
+
 def finish(engine, payload):
     if type(payload) is not tuple or len(payload) != 6:
         return
@@ -254,7 +308,7 @@ def finish(engine, payload):
         return
     try:
         message = natural_result(tool, data)
-        engine.assistant.memory.audit_tool(tool, "completed")
+        engine.assistant.memory.audit_tool(tool, "failed" if tool in SUITE_SPECS and not data["ok"] else "completed")
     except (ValueError, TypeError, AttributeError, OSError, sqlite3.Error):
         _reply(feed, ident, "Pemeriksaan lokal belum berhasil.", error=True)
         return
@@ -264,6 +318,8 @@ def finish(engine, payload):
     else:
         _reply(feed, ident, message)
         print("[H36-C7B] local tool result=" + tool)
+    _start_result_audio(engine, ident, tool, message, cancel, feed, settings,
+                        ok=data.get("ok", data.get("ready", True)), reason=data.get("reason"))
 
 
 def revoke(engine):

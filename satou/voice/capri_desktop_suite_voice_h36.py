@@ -10,7 +10,7 @@ from satou.tools.agent_desktop_suite_catalog_h36 import SPECS
 from satou.tools.capri_tool_capability_h36c7a1 import capability_answer
 from satou.tools.capri_local_tool_consent_h36c7b import mode, group_granted, execute
 from satou.voice.capri_local_tool_routing_h36c7b import (
-    route_intent, can_run, reserve_budget, _available, natural_result,
+    route_intent, can_run, reserve_budget, _available, natural_result, spoken_result,
 )
 
 
@@ -74,8 +74,6 @@ def respond(engine, recognized, cancel, *, confirmed, feed):
     print("[H36-SUITE] confirmed voice result=" + tool)
     # UI, clipboard, notifications, screenshots and sequence results may contain
     # private data. Keep them visible in local chat rather than speaking aloud.
-    group = SPECS[tool].group if tool in SPECS else ""
-    spoken = ("Hasil tool sudah aku tampilkan di chat." if group in
-              {"discovery","observe","clipboard","notifications","capture","orchestration"}
-              or len(message)>350 else message)
+    spoken = spoken_result(tool, message, ok=data.get("ok", data.get("ready", True)),
+                           reason=data.get("reason"))
     return message,spoken
