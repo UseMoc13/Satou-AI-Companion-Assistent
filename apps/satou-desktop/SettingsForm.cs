@@ -4989,12 +4989,92 @@ internal sealed partial class SettingsForm : Form
     // H36-B1: PC mode is explicitly a local READ-ONLY session indicator.
     // Settings cannot grant clicks/typing, and neither a saved preference nor
     // the gesture Open Palm may resume Agent Desktop without fresh consent.
+    private void BuildCapriLocalToolPermissions(FlowLayoutPanel panel)
+    {
+        const string mode = "SATOU_CAPRI_LOCAL_TOOL_MODE";
+        const string terms = "SATOU_CAPRI_LOCAL_TOOL_TERMS";
+        const string version = "h36-c7b-v1";
+        string[] keys = { "SATOU_CAPRI_LOCAL_TOOL_SYSTEM", "SATOU_CAPRI_LOCAL_TOOL_AGENT",
+                          "SATOU_CAPRI_LOCAL_TOOL_NOTEPAD" };
+        string[] names = { "system_status", "agent_desktop_status", "agent_desktop_notepad_summary" };
+        string[] help = { "OS, versi Python dan arsitektur; tanpa layar/file.",
+                          "Kesiapan Agent Desktop; memerlukan opt-in read-only.",
+                          "Jumlah elemen UI pada tepat satu Notepad; bukan isi teks; memerlukan opt-in read-only." };
+        panel.Controls.Add(TextLine("CAPRI // IZIN TOOL LOKAL", 42, true));
+        panel.Controls.Add(TextLine(
+            "Pilih OFF, Saran, atau Otomatis. Otomatis hanya untuk permintaan Chat eksplisit " +
+            "yang dikenali dan tool yang sudah kamu setujui. Tidak perlu popup setiap penggunaan. " +
+            "Tidak ada data tool yang dikirim ke model cloud. Izin ini terpisah dari izin Groq.", 108));
+        var modeChoice = MakeChoice(new[] { "OFF", "Saran", "Otomatis" },
+            initialValues[mode] == "auto" ? 2 : initialValues[mode] == "suggest" ? 1 : 0);
+        panel.Controls.Add(SettingRow("Mode Tool Calling", "Restart untuk mengaktifkan mode baru. OFF dapat menghentikan akses berikutnya.", modeChoice, 80));
+        bool saved = initialValues[terms] == version;
+        var choices = new CheckBox[keys.Length];
+        for (int i = 0; i < keys.Length; i++)
+        {
+            choices[i] = new CheckBox {
+                Text = "Izinkan berulang: " + names[i], Checked = saved && initialValues[keys[i]] == "true",
+                AutoSize = true, BackColor = Surface, ForeColor = Foreground,
+            };
+            panel.Controls.Add(SettingRow(names[i], help[i], choices[i], 84));
+        }
+        var accepted = new CheckBox {
+            Text = "Saya menyetujui akses lokal berulang untuk tool terpilih.",
+            Checked = saved, AutoSize = true, BackColor = Surface, ForeColor = Foreground,
+        };
+        panel.Controls.Add(TextLine(
+            "Syarat h36-c7b-v1: hanya tiga operasi baca di atas. Maksimal 20 panggilan otomatis per proses, " +
+            "jeda minimal 2 detik. STOP/ESC/F9, perubahan sesi, Gesture dan audit dapat membatalkan. " +
+            "Tidak mengizinkan isi dokumen, file pribadi, screenshot, clipboard, mouse, keyboard, fokus atau aksi PC. " +
+            "Izin dapat dicabut kapan saja. Hasil tidak dipakai sebagai konteks model.", 145));
+        panel.Controls.Add(SettingRow("Syarat & Ketentuan", "Centang untuk menyimpan izin berulang.", accepted, 86));
+        var status = TextLine(saved ? "Izin tersimpan; dapat dicabut kapan saja." : "Belum ada izin berulang.", 60);
+        status.ForeColor = Accent;
+        panel.Controls.Add(status);
+        panel.Controls.Add(MakeButton("SIMPAN MODE & IZIN TOOL LOKAL · restart Capri", (_, _) => {
+            string selectedMode = modeChoice.SelectedIndex == 2 ? "auto" :
+                                  modeChoice.SelectedIndex == 1 ? "suggest" : "off";
+            bool hasGrant = choices.Any(c => c.Checked);
+            if (hasGrant && !accepted.Checked) {
+                status.Text = "Centang persetujuan syarat atau hapus pilihan tool.";
+                return;
+            }
+            if (hasGrant && MessageBox.Show(this,
+                "Simpan izin baca lokal berulang untuk tool yang dipilih? Tidak ada izin cloud atau aksi PC.",
+                "Capri · Izin Tool Lokal", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            var values = new Dictionary<string, string>(StringComparer.Ordinal) {
+                [mode] = selectedMode, [terms] = hasGrant ? version : "off",
+            };
+            for (int i = 0; i < keys.Length; i++) values[keys[i]] = choices[i].Checked ? "true" : "false";
+            if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
+                foreach (var pair in values) initialValues[pair.Key] = pair.Value;
+                status.Text = "Mode dan izin tersimpan. Restart Capri untuk grant baru.";
+            } else status.Text = "Gagal menyimpan: " + response;
+        }));
+        panel.Controls.Add(MakeButton("CABUT SEMUA IZIN TOOL LOKAL", (_, _) => {
+            var values = new Dictionary<string, string>(StringComparer.Ordinal) {
+                [mode] = "off", [terms] = "off",
+            };
+            foreach (string key in keys) values[key] = "false";
+            if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
+                foreach (var pair in values) initialValues[pair.Key] = pair.Value;
+                foreach (var choice in choices) choice.Checked = false;
+                accepted.Checked = false;
+                modeChoice.SelectedIndex = 0;
+                status.Text = "Semua izin tool lokal dicabut.";
+            } else status.Text = "Gagal mencabut: " + response;
+        }));
+    }
+
     private Panel BuildCapriPcControl()
     {
         var page = NewPage("Capri PC Control");
         pcControlPage = page;
         var panel = Stack(page);
         var saved = CapriPcControlPreferences.Load(projectRoot);
+
+        BuildCapriLocalToolPermissions(panel);
 
         panel.Controls.Add(TextLine("CAPRI // PC CONTROL MANAGER", 36, true));
         panel.Controls.Add(TextLine(
