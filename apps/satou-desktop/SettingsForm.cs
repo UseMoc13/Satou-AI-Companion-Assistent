@@ -609,6 +609,7 @@ internal sealed partial class SettingsForm : Form
             "Model lokal · override",
             "Pilih Local (Qwen) atau Cloud (Groq) untuk chat teks Capri, masukkan API key tersensor, dan ubah override model lokal di bagian bawah.",
             new[] {
+                ("SATOU_CAPRI_NATURAL_INTENT_SHADOW", "Capri · Natural Tool Intent Preview (C7A)", "OFF (default). ON: Chat mengenali beberapa permintaan tool natural secara lokal, menampilkan kandidat saja. Tidak menjalankan tool, membaca desktop, atau mengirim intent ke Groq. Berlaku setelah restart.", new[] {"false", "true"}),
                 ("SATOU_CAPRI_GROQ_PLANNER_SHADOW", "Capri · Groq Tool Planner SHADOW", "OFF (default): Groq tidak menerima tugas planner. ON: hanya mengizinkan perintah terminal manual /capri-plan live-synthetic NAMA dengan konfirmasi KIRIM SINTETIS. Seluruh prompt tetap contoh publik tertanam; tidak membaca GUI/chat, tidak menjalankan tool, tidak memberi izin PC. ZDR bukan izin upload data. Restart.", new[] {"false", "true"}),
                 ("SATOU_CAPRI_GROQ_REVIEWED_SHADOW", "Capri · Reviewed Intent SHADOW", "OFF (default). ON bersama Planner SHADOW: perintah terminal /capri-review preview atau shadow KALIMAT mengenali hanya kalimat yang didukung, menampilkan teks kanonik publik, lalu meminta KIRIM INTENT AMAN sebelum kirim SATU permintaan Groq. Teks mentah, UI dan file tidak dikirim; tidak menjalankan tool. Berlaku setelah restart.", new[] {"false", "true"}),
                 ("SATOU_CAPRI_GROQ_GUI_PLANNER", "Capri · GUI Planner Proposal (C6C)", "OFF (default). ON bersama dua pengaturan Shadow: ketik /plan system, /plan agent, /plan notepad, atau /plan pc_settings di Capri Chat. Python mengirim kalimat kanonik untuk dilihat; YES hanya izin upload ke Groq. Setelah usulan kembali, pilih Tinjau Tool, lalu izin Jalankan/Batal tetap terpisah. Tidak membaca chat/layar, tidak eksekusi otomatis, tidak tersedia lewat F9. Restart.", new[] {"false", "true"}),
@@ -4661,6 +4662,8 @@ internal sealed partial class SettingsForm : Form
             // override; shared local engine controls remain accessible.
             if (theme.IsCapri && key == "SATOU_MODEL_CHAT_SATOU" ||
                 !theme.IsCapri && key == "SATOU_MODEL_CHAT_CAPRI")
+                continue;
+            if (!theme.IsCapri && key == "SATOU_CAPRI_NATURAL_INTENT_SHADOW")
                 continue;
             // A schema mismatch must not prevent the entire Settings window opening.
             // Unknown keys are never editable or included in envEditors / TrySave.
