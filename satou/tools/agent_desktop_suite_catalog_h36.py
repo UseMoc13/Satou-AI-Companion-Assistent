@@ -78,11 +78,20 @@ DEFERRED = {
 
 APP_ALIASES = {
     "notepad": ("notepad", "notepad.exe"),
+    "notepad.exe": ("notepad", "notepad.exe"),
     "kalkulator": ("calculator", "calc.exe"),
     "calculator": ("calculator", "calc.exe"),
+    "calc": ("calculator", "calc.exe"),
+    "calc.exe": ("calculator", "calc.exe"),
+    "calculatorapp": ("calculator", "calc.exe"),
+    "calculatorapp.exe": ("calculator", "calc.exe"),
+    "windows calculator": ("calculator", "calc.exe"),
     "paint": ("paint", "mspaint.exe"),
+    "mspaint": ("paint", "mspaint.exe"),
+    "mspaint.exe": ("paint", "mspaint.exe"),
     "file explorer": ("file explorer", "explorer.exe"),
     "explorer": ("file explorer", "explorer.exe"),
+    "explorer.exe": ("file explorer", "explorer.exe"),
 }
 TEST_APPS = frozenset({"notepad", "calculator", "paint"})
 
