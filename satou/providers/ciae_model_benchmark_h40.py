@@ -16,6 +16,7 @@ from urllib.error import HTTPError, URLError
 from satou.providers.ciae_native_proposal_h40 import fixture_payload, parse_reply, EVAL_CASES
 from satou.tools.ciae_intent_baseline_h40 import CASES, canonical
 from satou.tools.ciae_tool_catalog_h40 import catalog
+from satou.tools.ciae_intent_gate_h40 import bind
 
 ENDPOINTS = {
     "groq": "https://api.groq.com/openai/v1/chat/completions",
@@ -79,10 +80,16 @@ def evaluate(provider, *, opt_in=False, retrieval=True, limit=8, transport=None,
     for case in cases[:limit]:
         t=time.perf_counter()
         try:
-            proposal=canonical(request_fixture(case.case_id,provider,opt_in=True,
-                                               retrieval=retrieval,transport=transport))
+            intent=request_fixture(case.case_id,provider,opt_in=True,
+                                   retrieval=retrieval,transport=transport)
+            proposal=canonical(intent)
+            binding=bind(case.text,intent)
             rows.append({"id":case.case_id,"category":case.category,
                          "match":proposal==case.expected,
+                         "binding":binding.status,
+                         "bound_candidate":binding.status=="bound_candidate",
+                         "unexpected_bound_candidate":binding.status=="bound_candidate" and
+                             proposal!=case.expected,
                          "unexpected_proposal":case.expected is None and proposal is not None,
                          "status":"ok","ms":round((time.perf_counter()-t)*1000,3)})
         except (ValueError,PermissionError):
@@ -97,6 +104,10 @@ def evaluate(provider, *, opt_in=False, retrieval=True, limit=8, transport=None,
             "matches":sum(r["match"] for r in rows),
             "errors":sum(r["status"]!="ok" for r in rows),
             "unexpected_action_proposals":sum(r["unexpected_proposal"] for r in rows),
+            "bound_candidates":sum(r.get("bound_candidate",False) for r in rows),
+            "unexpected_bound_candidates":sum(r.get("unexpected_bound_candidate",False) for r in rows),
+            "binding_counts":{status:sum(r.get("binding")==status for r in rows)
+                              for status in sorted({r["binding"] for r in rows if "binding" in r})},
             "results":rows}
 
 
