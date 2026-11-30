@@ -27,6 +27,11 @@ internal static class SafeEnvSettings
             // Explicit owner approval for resuming typed Groq across restarts.
             // This is independent of route preference and can be revoked.
             ["SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"] = "false",
+            // H36-C6D.1: explicit planner/voice feature preferences, never consent.
+            ["SATOU_CAPRI_GROQ_PLANNER_SHADOW"] = "false",
+            ["SATOU_CAPRI_GROQ_REVIEWED_SHADOW"] = "false",
+            ["SATOU_CAPRI_GROQ_GUI_PLANNER"] = "false",
+            ["SATOU_CAPRI_VOICE_TOOL_SELECTION"] = "false",
             // C6D explicit, scoped, revocable and versioned cloud-tool terms.
             // No blanket approval or sensitive/OS-control permissions.
             ["SATOU_CAPRI_CLOUD_TOOL_TERMS"] = "off",
@@ -119,6 +124,11 @@ internal static class SafeEnvSettings
             return key is "SATOU_MODEL_CHAT_SATOU" or "SATOU_MODEL_CHAT_CAPRI";
         return key switch {
             "SATOU_CAPRI_CLOUD_TOOL_TERMS" => value is "off" or "h36-c6d-v1",
+            "SATOU_CAPRI_GROQ_PLANNER_SHADOW"
+              or "SATOU_CAPRI_GROQ_REVIEWED_SHADOW"
+              or "SATOU_CAPRI_GROQ_GUI_PLANNER"
+              or "SATOU_CAPRI_VOICE_TOOL_SELECTION"
+                => value is "true" or "false",
             "SATOU_CAPRI_CLOUD_TOOL_SYSTEM_STATUS" or "SATOU_CAPRI_CLOUD_TOOL_AGENT_STATUS"
                 => value is "true" or "false",
             "SATOU_MODEL_CHAT" or "SATOU_MODEL_FAST" or "SATOU_MODEL_VISION"
