@@ -1,5 +1,7 @@
 ## H36-C7A — Local Natural Language Tool Intent Preview (2026-11-30)
 
+**Owner update:** 4 positive + 4 negative typed intent cases PASS; H36 and H39 CI succeeded on 3a323bfadadfb6827fbabf6fa3d2913dc858361b. Tool ID underscore display and ungrounded capability explanation require C7A.1. Native OFF-mode, execution and live consent remain unverified; keep Draft PR #87.
+
 **Branch:** `feature/h36-c7a-local-natural-intent-shadow`, stacked on owner-reported H36-C6D.1 Settings recovery checkpoint `b52a269566d1b138b29ffca55f19c8e951b93a80`. New OFF-by-default Capri-only preview in managed typed Chat uses bounded complete-phrase local grammar for four existing intent candidates; fixed receipt, no model, registry, desktop read, execution, consent grant or TTS. Unknown input retains prior chat routing. Added focused tests and H36 workflow coverage; CI/native QA pending at authoring. [Implementation and owner QA](H36_C7A_LOCAL_NATURAL_INTENT_SHADOW_20261130.md). Prior native C6D standing-consent/revocation, C6C multi-popup and C5 voice acceptance remain unverified. Keep stacked Draft PR.
 
 ---
