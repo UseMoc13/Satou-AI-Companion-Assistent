@@ -80,7 +80,7 @@ def capability_answer(settings, request_id: object, text: object, *,
 
     if target in SUITE_SPECS:
         answer = suite_explanation(target)
-        from satou.tools.capri_local_tool_consent_h36c7b import granted
+        from satou.tools.capri_local_tool_consent_h36c7b import granted, group_granted
         return answer + (" Izin tersimpan aktif." if granted(settings, target) else " Izin belum aktif pada konfigurasi ini.")
     if target == "overview":
         lines = ["Ini kemampuan tool lokal yang terdaftar di Capri:"]
@@ -88,12 +88,14 @@ def capability_answer(settings, request_id: object, text: object, *,
             state = "tersedia dengan izin" if name in active else "nonaktif pada konfigurasi ini"
             lines.append("- " + chr(96) + name + chr(96) + ": " +
                          contract.description + " (" + state + ").")
-        from satou.tools.capri_local_tool_consent_h36c7b import granted
+        from satou.tools.capri_local_tool_consent_h36c7b import granted, group_granted
         lines.append("\nAgent Desktop Suite — izin per kategori di PC Control:")
         for group in SUITE_GROUPS:
             group_specs = [spec for spec in SUITE_SPECS.values() if spec.group == group]
-            state = "izin aktif" if group_specs and granted(settings, group_specs[0].tool_id) else "izin belum aktif"
+            state = "izin aktif" if (group_granted(settings, group) if group == "voice" else group_specs and granted(settings, group_specs[0].tool_id)) else "izin belum aktif"
             lines.append(group + " (" + state + "):")
+            if group == "voice":
+                lines.append("- Perintah suara setelah review transkrip F8; izin tool tetap berlaku.")
             for spec in group_specs:
                 lines.append("- " + chr(96) + spec.tool_id + chr(96) + ": " + spec.description + ".")
         lines.extend([
