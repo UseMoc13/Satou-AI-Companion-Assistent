@@ -130,6 +130,7 @@ var featureFlags = new[] {
     "SATOU_CAPRI_GROQ_REVIEWED_SHADOW",
     "SATOU_CAPRI_GROQ_GUI_PLANNER",
     "SATOU_CAPRI_VOICE_TOOL_SELECTION",
+    "SATOU_CAPRI_NATURAL_INTENT_SHADOW",
 };
 var tempRoot = Path.Combine(Path.GetTempPath(), "satou-c6d1-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(tempRoot);
