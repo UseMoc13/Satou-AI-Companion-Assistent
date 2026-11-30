@@ -1,5 +1,7 @@
 # H36-D1 / D2A — Agent Desktop capability audit and count-only inventory
 
+**Owner update (2026-11-30):** D1/D2 8/8, C7B 14/14, C7A.1 10/10, managed smoke 181/181 and WinForms build PASS (existing CS0649). Installed CLI audit and native D2 inventory not included in supplied output; remain unverified. Owner requests one consolidated integration package and one combined QA cycle instead of per-tool milestones. Preserve automated-only checkpoint; do not mark native acceptance.
+
 ## Baseline
 
 Stacked on scoped owner-accepted C7B checkpoint cc951767bdb4e2fcdcba2ed283dbe98c2fc9dbdf. Owner C7B three actual natural reads and one recommendation passed; CI H36 46397810164 and H39 46397809893 succeeded on 94f01651043d056698ac2daee39dfc343efb72b4. Live revocation, same-tool repeated usage, takeover and voice acceptance remain pending.
