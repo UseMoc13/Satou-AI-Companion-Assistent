@@ -105,7 +105,7 @@ class FakeCLI:
         if cmd=="list-windows":
             data=([row,row] if self.ambiguous else [row]) if self.opened else []
         elif cmd=="list-apps":
-            data={"unexpected": []} if self.apps_bad else [{"name":self.app,"pid":9}]
+            data={"unexpected": []} if self.apps_bad else {"apps":[{"name":self.app,"pid":9}]}
         elif cmd=="list-displays":
             data=[{"id":"display-1"}]
         elif cmd=="snapshot":
