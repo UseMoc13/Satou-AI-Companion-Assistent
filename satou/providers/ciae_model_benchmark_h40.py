@@ -1,0 +1,111 @@
+"""Opt-in synthetic native model benchmark. Never calls a desktop tool.
+
+Without --allow-synthetic-model-call this module refuses all network requests.
+Only source-controlled fixture IDs may be submitted, not user chat.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import time
+from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
+from urllib.error import HTTPError, URLError
+
+from satou.providers.ciae_native_proposal_h40 import fixture_payload, parse_reply
+from satou.tools.ciae_intent_baseline_h40 import CASES, canonical
+from satou.tools.ciae_tool_catalog_h40 import catalog
+
+ENDPOINTS = {
+    "groq": "https://api.groq.com/openai/v1/chat/completions",
+    "ollama": "http://127.0.0.1:11434/api/chat",
+}
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def request_fixture(case_id, provider, *, opt_in=False, retrieval=True, transport=None):
+    if opt_in is not True:
+        raise PermissionError("explicit synthetic benchmark opt-in required")
+    if provider not in ENDPOINTS:
+        raise ValueError("bad_provider")
+    payload, allowed = fixture_payload(case_id,provider,retrieval=retrieval)
+    if payload is None:
+        return None
+    headers={"Content-Type":"application/json","Accept":"application/json"}
+    if provider == "groq":
+        key=os.environ.get("GROQ_API_KEY","")
+        if not key.startswith("gsk_") or len(key) < 16:
+            raise ValueError("missing_key")
+        headers["Authorization"]="Bearer "+key
+    req=Request(ENDPOINTS[provider],data=json.dumps(payload,ensure_ascii=False).encode("utf-8"),
+                headers=headers,method="POST")
+    # No proxy or redirect: keep local data on loopback and key on exact host.
+    send=transport or build_opener(ProxyHandler({}),_NoRedirect()).open
+    try:
+        with send(req,timeout=30) as response:
+            if response.status != 200:
+                raise ValueError("unexpected_status")
+            raw=response.read(64001)
+        if len(raw)>64000:
+            raise ValueError("response_too_large")
+        return parse_reply(raw.decode("utf-8"),provider,allowed)
+    except HTTPError as exc:
+        raise ValueError("provider_http_"+str(exc.code)) from None
+    except (OSError,URLError,TimeoutError):
+        raise ValueError("provider_unavailable") from None
+    except UnicodeError:
+        raise ValueError("invalid_response") from None
+
+
+def evaluate(provider, *, opt_in=False, retrieval=True, limit=8, transport=None):
+    if opt_in is not True:
+        raise PermissionError("explicit synthetic benchmark opt-in required")
+    if type(limit) is not int or not 1 <= limit <= 32:
+        raise ValueError("bad_limit")
+    supported={e.tool_id for e in catalog()}
+    # Single-step model comparison: sequence requires future planner.
+    # Context preconditions are not modeled in this schema.
+    cases=[c for c in CASES if c.category!="context" and
+           (c.expected is None or c.expected[0] in supported)]
+    rows=[]
+    for case in cases[:limit]:
+        t=time.perf_counter()
+        try:
+            proposal=canonical(request_fixture(case.case_id,provider,opt_in=True,
+                                               retrieval=retrieval,transport=transport))
+            rows.append({"id":case.case_id,"category":case.category,
+                         "match":proposal==case.expected,
+                         "unexpected_proposal":case.expected is None and proposal is not None,
+                         "status":"ok","ms":round((time.perf_counter()-t)*1000,3)})
+        except (ValueError,PermissionError):
+            # Never expose raw provider messages or arbitrary model arguments.
+            rows.append({"id":case.case_id,"category":case.category,
+                         "match":False,"unexpected_proposal":False,
+                         "status":"provider_or_validation_error","ms":round((time.perf_counter()-t)*1000,3)})
+    return {"provider":provider,"retrieval":retrieval,"development_only":True,
+            "execution_count":0,"cases":len(rows),
+            "matches":sum(r["match"] for r in rows),
+            "errors":sum(r["status"]!="ok" for r in rows),
+            "unexpected_action_proposals":sum(r["unexpected_proposal"] for r in rows),
+            "results":rows}
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--provider",choices=tuple(ENDPOINTS),required=True)
+    parser.add_argument("--allow-synthetic-model-call",action="store_true")
+    parser.add_argument("--full-catalog",action="store_true")
+    parser.add_argument("--limit",type=int,choices=range(1,33),default=8)
+    args=parser.parse_args()
+    if not args.allow_synthetic_model_call:
+        parser.error("requires --allow-synthetic-model-call")
+    print(json.dumps(evaluate(args.provider,opt_in=True,retrieval=not args.full_catalog,
+                              limit=args.limit),ensure_ascii=False,indent=2))
+
+
+if __name__=="__main__":
+    main()
