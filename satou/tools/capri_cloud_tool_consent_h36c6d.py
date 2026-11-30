@@ -144,7 +144,8 @@ def _safe_result(tool_id: str, output: dict) -> dict | None:
         if set(output) != {"ready", "reason"} or type(output["ready"]) is not bool:
             return None
         from satou.tools.agent_desktop_readonly_h36 import _PROBE_CODES
-        if type(output["reason"]) is not str or output["reason"] not in _PROBE_CODES:
+        if (type(output["reason"]) is not str or
+                output["reason"] not in (_PROBE_CODES | {"unsupported_platform"})):
             return None
         return dict(output)
     return None
