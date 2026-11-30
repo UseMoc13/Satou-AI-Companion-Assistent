@@ -38,6 +38,7 @@ internal static class SafeEnvSettings
             ["SATOU_CAPRI_LOCAL_TOOL_SYSTEM"] = "false",
             ["SATOU_CAPRI_LOCAL_TOOL_AGENT"] = "false",
             ["SATOU_CAPRI_LOCAL_TOOL_NOTEPAD"] = "false",
+            ["SATOU_CAPRI_LOCAL_TOOL_INVENTORY"] = "off",
             // C6D explicit, scoped, revocable and versioned cloud-tool terms.
             // No blanket approval or sensitive/OS-control permissions.
             ["SATOU_CAPRI_CLOUD_TOOL_TERMS"] = "off",
@@ -132,6 +133,7 @@ internal static class SafeEnvSettings
             "SATOU_CAPRI_CLOUD_TOOL_TERMS" => value is "off" or "h36-c6d-v1",
             "SATOU_CAPRI_LOCAL_TOOL_MODE" => value is "off" or "suggest" or "auto",
             "SATOU_CAPRI_LOCAL_TOOL_TERMS" => value is "off" or "h36-c7b-v1",
+            "SATOU_CAPRI_LOCAL_TOOL_INVENTORY" => value is "off" or "h36-d2-v1",
             "SATOU_CAPRI_LOCAL_TOOL_SYSTEM" or "SATOU_CAPRI_LOCAL_TOOL_AGENT"
               or "SATOU_CAPRI_LOCAL_TOOL_NOTEPAD" => value is "true" or "false",
             "SATOU_CAPRI_GROQ_PLANNER_SHADOW"
