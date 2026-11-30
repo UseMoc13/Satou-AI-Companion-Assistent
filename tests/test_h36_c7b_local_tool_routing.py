@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from satou.tools.capri_local_tool_consent_h36c7b import (
-    MODE, TERMS, VERSION, GRANTS, mode, granted, registry_for, safe_result,
+    MODE, TERMS, VERSION, GRANTS, mode, granted, registry_for, safe_result, execute,
 )
 from satou.voice.capri_local_tool_routing_h36c7b import (
     natural_result, route_intent, try_route, finish, revoke,
@@ -44,6 +44,18 @@ class PolicyTests(unittest.TestCase):
             self.assertIsNotNone(registry_for(self.settings, tool, root=self.root))
         for tool in ("workspace_files", "read_workspace_file", "pc_control", "click"):
             self.assertFalse(granted(self.settings, tool, root=self.root))
+
+    def test_real_local_system_read_and_revoked_dispatch(self):
+        data = execute(self.settings, "system_status", root=self.root)
+        self.assertEqual(set(data), {"os", "release", "architecture", "python"})
+        with patch("satou.tools.registry.SafeToolRegistry.execute") as run:
+            with self.assertRaises(PermissionError):
+                execute(self.settings, "system_status", root=self.root, cancelled=lambda: True)
+            self.values[GRANTS["system_status"][0]] = "false"
+            self.write()
+            with self.assertRaises(PermissionError):
+                execute(self.settings, "system_status", root=self.root)
+        run.assert_not_called()
 
     def test_no_cloud_grant_substitution(self):
         s = config(capri_local_tool_terms="off", capri_cloud_tool_terms="h36-c6d-v1",
