@@ -10,6 +10,7 @@ import json
 import os
 import time
 import statistics
+from collections import Counter, deque
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from urllib.error import HTTPError, URLError
 
@@ -29,12 +30,12 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def request_fixture(case_id, provider, *, opt_in=False, retrieval=True, transport=None):
+def request_fixture(case_id, provider, *, opt_in=False, retrieval=True, fuzzy=True, transport=None):
     if opt_in is not True:
         raise PermissionError("explicit synthetic benchmark opt-in required")
     if provider not in ENDPOINTS:
         raise ValueError("bad_provider")
-    payload, allowed = fixture_payload(case_id,provider,retrieval=retrieval)
+    payload, allowed = fixture_payload(case_id,provider,retrieval=retrieval,fuzzy=fuzzy)
     if payload is None:
         return None
     headers={"Content-Type":"application/json","Accept":"application/json"}
@@ -63,7 +64,39 @@ def request_fixture(case_id, provider, *, opt_in=False, retrieval=True, transpor
         raise ValueError("invalid_response") from None
 
 
-def evaluate(provider, *, opt_in=False, retrieval=True, limit=8, transport=None, dataset="development"):
+def _sample(cases, limit, sampling):
+    if sampling == "ordered":
+        return cases[:limit]
+    if sampling != "balanced":
+        raise ValueError("bad_sampling")
+    groups = {}
+    for case in cases:
+        groups.setdefault(case.category, deque()).append(case)
+    chosen = []
+    while len(chosen) < limit and any(groups.values()):
+        for queue in groups.values():
+            if queue and len(chosen) < limit:
+                chosen.append(queue.popleft())
+    return chosen
+
+
+def _safe_error(exc):
+    # Never reflect arbitrary provider error text or model arguments.
+    name = str(exc)
+    if name in {"missing_key","provider_unavailable","unexpected_status",
+                "response_too_large","incomplete_reply","invalid_choices",
+                "invalid_message","invalid_calls","invalid_call","invalid_function",
+                "missing_call","unknown_tool","bad_arguments","bad_argument",
+                "bad_enum","bad_integer","invalid_intent","request_too_large",
+                "provider_error","duplicate_key","invalid_response","invalid_json"}:
+        return name
+    if name.startswith("provider_http_") and len(name) == 17 and name[-3:].isdigit():
+        return name
+    return "provider_or_validation_error"
+
+
+def evaluate(provider, *, opt_in=False, retrieval=True, fuzzy=True, limit=8,
+             transport=None, dataset="development", sampling="ordered", stop_on_block=False):
     if opt_in is not True:
         raise PermissionError("explicit synthetic benchmark opt-in required")
     if dataset not in ("development","evaluation"):
@@ -76,12 +109,14 @@ def evaluate(provider, *, opt_in=False, retrieval=True, limit=8, transport=None,
     source = CASES if dataset == "development" else EVAL_CASES
     cases=[c for c in source if c.category!="context" and
            (c.expected is None or c.expected[0] in supported)]
+    selected=_sample(cases,limit,sampling)
     rows=[]
-    for case in cases[:limit]:
+    stopped_reason=None
+    for case in selected:
         t=time.perf_counter()
         try:
             intent=request_fixture(case.case_id,provider,opt_in=True,
-                                   retrieval=retrieval,transport=transport)
+                                   retrieval=retrieval,fuzzy=fuzzy,transport=transport)
             proposal=canonical(intent)
             binding=bind(case.text,intent)
             rows.append({"id":case.case_id,"category":case.category,
@@ -92,12 +127,22 @@ def evaluate(provider, *, opt_in=False, retrieval=True, limit=8, transport=None,
                              proposal!=case.expected,
                          "unexpected_proposal":case.expected is None and proposal is not None,
                          "status":"ok","ms":round((time.perf_counter()-t)*1000,3)})
-        except (ValueError,PermissionError):
-            # Never expose raw provider messages or arbitrary model arguments.
+        except (ValueError,PermissionError) as exc:
+            code=_safe_error(exc)
             rows.append({"id":case.case_id,"category":case.category,
                          "match":False,"unexpected_proposal":False,
-                         "status":"provider_or_validation_error","ms":round((time.perf_counter()-t)*1000,3)})
-    return {"provider":provider,"retrieval":retrieval,"development_only":dataset=="development",
+                         "status":code,"ms":round((time.perf_counter()-t)*1000,3)})
+            if stop_on_block and code in {"missing_key","provider_http_400","provider_http_401",
+                                          "provider_http_403","provider_http_404","provider_http_429",
+                                          "provider_unavailable"}:
+                stopped_reason=code
+                break
+    return {"provider":provider,"retrieval":retrieval,
+            "retrieval_method":("fuzzy" if fuzzy else "lexical") if retrieval else "full_catalog",
+            "sampling":sampling,"planned_cases":len(selected),"stopped_reason":stopped_reason,
+            "case_counts":dict(Counter(r["category"] for r in rows)),
+            "status_counts":dict(Counter(r["status"] for r in rows)),
+            "development_only":dataset=="development",
             "dataset":dataset,"eligible_cases":len(cases),
             "median_ms":statistics.median(r["ms"] for r in rows) if rows else None,
             "execution_count":0,"cases":len(rows),
@@ -116,13 +161,23 @@ def main():
     parser.add_argument("--provider",choices=tuple(ENDPOINTS),required=True)
     parser.add_argument("--allow-synthetic-model-call",action="store_true")
     parser.add_argument("--full-catalog",action="store_true")
+    parser.add_argument("--retrieval-method",choices=("lexical","fuzzy"),default="lexical")
+    parser.add_argument("--sampling",choices=("ordered","balanced"),default="balanced")
+    parser.add_argument("--load-project-env",action="store_true",help="Read GROQ_API_KEY from local project .env if absent; never print it")
     parser.add_argument("--limit",type=int,default=8)
     parser.add_argument("--dataset",choices=("development","evaluation"),default="development")
     args=parser.parse_args()
     if not args.allow_synthetic_model_call:
         parser.error("requires --allow-synthetic-model-call")
+    if args.load_project_env and args.provider=="groq" and not os.environ.get("GROQ_API_KEY"):
+        from dotenv import dotenv_values
+        key=dotenv_values(".env",interpolate=False).get("GROQ_API_KEY")
+        if isinstance(key,str) and key:
+            os.environ["GROQ_API_KEY"]=key
     print(json.dumps(evaluate(args.provider,opt_in=True,retrieval=not args.full_catalog,
-                              limit=args.limit,dataset=args.dataset),ensure_ascii=False,indent=2))
+                              fuzzy=args.retrieval_method=="fuzzy",sampling=args.sampling,
+                              stop_on_block=True,limit=args.limit,dataset=args.dataset),
+                     ensure_ascii=True,indent=2))
 
 
 if __name__=="__main__":
