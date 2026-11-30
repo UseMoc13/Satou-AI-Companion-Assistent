@@ -9,6 +9,7 @@ import platform
 from satou.tools.contracts import BaseTool, PermissionTier, ToolContract, ToolSpec, ToolValidationError
 from satou.tools.pc import read_text
 from satou.tools.agent_desktop_readonly_h36 import DESKTOP_READONLY_HANDLERS
+from satou.tools.agent_desktop_inventory_h36d2 import AgentDesktopInventory
 
 
 def _object_schema(properties, *, required=None):
@@ -90,12 +91,12 @@ if len(_TOOLS) != len(_HANDLERS) or any(
 SPECS: tuple[ToolSpec, ...] = tuple(tool.contract.summary() for tool in _TOOLS.values())
 
 
-def _registered_tools(enable_agent_desktop: bool) -> dict:
-    if type(enable_agent_desktop) is not bool:
+def _registered_tools(enable_agent_desktop: bool, enable_inventory: bool = False) -> dict:
+    if type(enable_agent_desktop) is not bool or type(enable_inventory) is not bool:
         raise TypeError("Trusted Agent Desktop tool flag required")
     tools = dict(_TOOLS)
     if enable_agent_desktop:
-        for tool in DESKTOP_READONLY_HANDLERS:
+        for tool in (*DESKTOP_READONLY_HANDLERS, *((AgentDesktopInventory(),) if enable_inventory else ())):
             if (tool.contract.tool_id in tools
                     or tool.contract.permission_tier != PermissionTier.LOCAL_READ
                     or tool.contract.side_effects):
@@ -104,17 +105,17 @@ def _registered_tools(enable_agent_desktop: bool) -> dict:
     return tools
 
 
-def describe_registered_contracts(*, enable_agent_desktop: bool = False) -> tuple[ToolContract, ...]:
+def describe_registered_contracts(*, enable_agent_desktop: bool = False, enable_inventory: bool = False) -> tuple[ToolContract, ...]:
     """Metadata only: no workspace resolution, probe, handler execution or grant."""
     return tuple(deepcopy(tool.contract)
-                 for tool in _registered_tools(enable_agent_desktop).values())
+                 for tool in _registered_tools(enable_agent_desktop, enable_inventory).values())
 
 
 class SafeToolRegistry:
     """Single allowlist. Authorization stays with the existing callers."""
 
-    def __init__(self, workspace: Path, *, enable_agent_desktop: bool = False):
-        self._tools = _registered_tools(enable_agent_desktop)
+    def __init__(self, workspace: Path, *, enable_agent_desktop: bool = False, enable_inventory: bool = False):
+        self._tools = _registered_tools(enable_agent_desktop, enable_inventory)
         self.workspace = Path(workspace).resolve()
 
     def list_tools(self) -> tuple[ToolSpec, ...]:
