@@ -221,7 +221,8 @@ class Adapter:
                 "lock_timeout", "wait_timeout", "actionability_timeout",
                 "resolution_identity_unknown", "live_read_incomplete",
                 "focus_verification", "post_action_verification",
-                "surface_absent", "identity_not_unique",
+                "surface_absent", "identity_not_unique", "shell_surface_not_opened",
+                "shell_surface_declined_foreground",
             }:
                 kind = "other"
             category = "other"
@@ -394,7 +395,28 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
     if op == "open_system_surface":
         # This upstream operation returns surface + actual window, not an
         # action disposition. Validate that explicit receipt on Windows.
-        data = _obj(adapter.call("open-system-surface","--surface",args[0],headed=True))
+        try:
+            data = _obj(adapter.call("open-system-surface","--surface",args[0],headed=True))
+        except Failure as exc:
+            if exc.reason not in {"TIMEOUT", "timeout"}:
+                raise
+            # The accelerator may have landed. Observe the exact surface,
+            # never issue a second toggle after an uncertain dispatch.
+            try:
+                observed = _obj(adapter.call("snapshot","--surface",args[0],
+                                             "-i","--compact",timeout=15))
+            except Failure as check:
+                if check.reason == "cancelled":
+                    raise
+                return result(False,exc.reason,
+                              "Panel belum terverifikasi. Buka panel notifikasi dengan Win+N secara manual, lalu minta aku membaca notifikasi."
+                              if args[0] == "action-center" else
+                              "Panel sistem belum terverifikasi. Periksa apakah panel sudah terbuka.")
+            win = observed.get("window")
+            if (observed.get("complete") is True and observed.get("identity_unproven") is not True
+                    and type(win) is dict and type(win.get("id")) is str and _WINDOW.fullmatch(win["id"])):
+                return result(True,"verified","Panel sistem sudah terdeteksi melalui pembacaan ulang.")
+            return result(False,exc.reason,"Panel sistem belum terverifikasi; aku tidak mengulang tombol pembuka.")
         win = data.get("window")
         if (data.get("surface") == args[0] and type(win) is dict
                 and type(win.get("id")) is str and _WINDOW.fullmatch(win["id"])):
@@ -554,6 +576,36 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
                         matching.append(row)
                 except ValueError:
                     continue
+            if not matching and app == "calculator":
+                # Some packaged Calculator windows are discoverable through
+                # list-windows, but absent from GUI process inventory. No
+                # close mutation has been attempted. Use only the unique,
+                # scoped Calculator title-bar close button, never kill a PID.
+                ref, _ = adapter.ref(ident,"Close Calculator",{"button"})
+                adapter.unchanged(app,identity)
+                try:
+                    outcome = adapter.action("click",ref)
+                except Failure as exc:
+                    if exc.reason == "cancelled":
+                        raise
+                    outcome = failure(exc.reason)
+                # Verify absence of the unique window, not process exit.
+                for attempt in range(5):
+                    if not adapter.authorize():
+                        raise Failure("cancelled")
+                    try:
+                        remaining = adapter.app_windows(app)
+                    except Failure as exc:
+                        if exc.reason == "cancelled":
+                            raise
+                        break
+                    if not remaining:
+                        return result(True,"verified","Jendela Kalkulator sudah ditutup. Aku tidak mematikan proses secara paksa.")
+                    if attempt < 4:
+                        time.sleep(0.4)
+                if outcome["ok"]:
+                    return result(True,"unverified","Perintah tutup Kalkulator dikirim, tetapi jendelanya masih terdeteksi.")
+                return outcome
             if len(matching) != 1 or matching[0].get("pid") != identity[1]:
                 print("[H36-R2] close_inventory_matches=" + str(len(matching)) +
                       "; pid_match=" + str(any(type(row.get("pid")) is int and row["pid"] == identity[1] for row in matching)).lower())
@@ -708,9 +760,36 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
     if op == "click":
         if app != "calculator" or name.casefold() not in _SAFE_CALC:
             raise Failure("unsupported_target")
-        ref,_ = adapter.ref(ident,name,{"button"})
+        nodes = adapter.snapshot(ident)
+        ref,_ = adapter.ref(ident,name,{"button"},nodes=nodes)
+        # Verify the common zero -> single nonzero digit case independently.
+        # Other calculator states have more complex semantics; do not guess.
+        digits = dict(zip(("one","two","three","four","five","six","seven","eight","nine"),"123456789"))
+        digits.update({d:d for d in "123456789"})
+        digit = digits.get(name.casefold())
+        before = [n.get("name") for n in nodes if n.get("role") == "statictext"
+                  and type(n.get("name")) is str and n["name"].startswith("Display is ")]
         adapter.unchanged(app, identity)
-        return adapter.action("click",ref)
+        outcome = adapter.action("click",ref)
+        if outcome["reason"] != "unverified" or digit is None or before != ["Display is 0"]:
+            return outcome
+        for attempt in range(3):
+            if not adapter.authorize():
+                raise Failure("cancelled")
+            try:
+                adapter.unchanged(app,identity)
+                after = adapter.snapshot(ident)
+            except Failure as exc:
+                if exc.reason == "cancelled":
+                    raise
+                break
+            values = [n.get("name") for n in after if n.get("role") == "statictext"
+                      and type(n.get("name")) is str and n["name"].startswith("Display is ")]
+            if values == ["Display is " + digit]:
+                return result(True,"verified","Tombol " + digit + " sudah ditekan dan tampilan Kalkulator terverifikasi.")
+            if attempt < 2:
+                time.sleep(0.2)
+        return outcome
     roles = {
         "check":{"checkbox"},"uncheck":{"checkbox"},
         "expand":{"disclosure","treeitem","combobox"},
