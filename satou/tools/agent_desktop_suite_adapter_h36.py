@@ -8,9 +8,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 
-from satou.tools.agent_desktop_suite_catalog_h36 import APP_ALIASES, TEST_APPS, SPECS, Intent, app_name
+from satou.tools.agent_desktop_suite_catalog_h36 import APP_ALIASES, TEST_APPS, SAFE_KEYS, SPECS, Intent, app_name
 
 MAX_OUTPUT = 2_000_000
 _REF = re.compile(r"@[A-Za-z0-9_-]{1,80}:e[0-9]{1,8}")
@@ -40,6 +41,8 @@ _MESSAGES = {
     "ocr_missing": "Tesseract belum ditemukan pada PATH.",
     "capture_failed": "File screenshot belum dapat diverifikasi.",
     "invalid_request": "Parameter tool tidak valid.",
+    "user_input": "Input fisik pengguna terdeteksi atau tidak dapat diperiksa. Aku tidak mengambil alih.",
+    "sequence_stopped": "Urutan dihentikan; lihat hasil langkah sebelumnya.",
     "execution_failed": "Agent Desktop tidak menyelesaikan perintah. Periksa keadaan aplikasi sebelum mengulang.",
     "PERM_DENIED": "Izin sistem operasi belum tersedia.",
     "POLICY_DENIED": "Agent Desktop menolak jalur operasi ini.",
@@ -105,6 +108,25 @@ def _obj(data):
     if type(data) is not dict:
         raise Failure("invalid_output")
     return data
+
+
+def physical_state():
+    """Windows last-input guard before physical dispatch; not a global input hook."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        class LastInput(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+        info = LastInput(ctypes.sizeof(LastInput), 0)
+        u = ctypes.windll.user32
+        if not u.GetLastInputInfo(ctypes.byref(info)):
+            return None
+        pressed = any(u.GetAsyncKeyState(key) & 0x8000 for key in (1,2,4,0x10,0x11,0x12))
+        return int(info.dwTime), bool(pressed)
+    except (AttributeError, OSError, ValueError):
+        return None
 
 
 class Adapter:
@@ -199,9 +221,9 @@ class Adapter:
             stack.extend(reversed(children))
         return nodes
 
-    def ref(self, ident, name=None, role=None):
+    def ref(self, ident, name=None, role=None, nodes=None):
         matches = []
-        for node in self.snapshot(ident):
+        for node in self.snapshot(ident) if nodes is None else nodes:
             node_role, node_name = node.get("role"), node.get("name", "")
             if type(node_role) is not str or type(node_name) is not str:
                 continue
@@ -230,6 +252,12 @@ class Adapter:
             raise Failure("invalid_output")
         return result(True,"unverified","Perintah dikirim, tetapi hasil akhirnya belum dapat dipastikan. Periksa aplikasi sebelum mengulang.")
 
+    def physical(self, baseline, command, *args, stdin=None):
+        now = physical_state()
+        if baseline is None or now is None or baseline[1] or now[1] or now[0] != baseline[0]:
+            raise Failure("user_input")
+        return self.action(command,*args,stdin=stdin,headed=True)
+
     def capture(self, ident):
         path = self.root / "capture.png"
         self.call("screenshot", "--window-id", ident, str(path))
@@ -254,6 +282,45 @@ def _list_summary(lines, total, label):
 def dispatch(adapter, intent, workspace, *, locate=shutil.which):
     op = intent.tool_id.removeprefix("agent_desktop_")
     args = intent.args
+    if op == "wait":
+        end = time.monotonic() + args[0]
+        while time.monotonic() < end:
+            if not adapter.authorize():
+                raise Failure("cancelled")
+            time.sleep(min(0.1,max(0,end-time.monotonic())))
+        return result(True,"ok",f"Aku sudah menunggu {args[0]} detik.")
+    if op == "version":
+        data = _obj(adapter.call("version"))
+        version = data.get("version")
+        if type(version) is not str or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]{1,32})?",version):
+            raise Failure("invalid_output")
+        return result(True,"ok","Versi Agent Desktop yang terpasang: " + version + ".")
+    if op == "permissions":
+        data = _obj(adapter.call("permissions"))
+        labels = {"accessibility":"Accessibility", "screen_recording":"Screen recording","automation":"Automation"}
+        states = {"granted":"diizinkan","denied":"ditolak","not_required":"tidak diperlukan","unknown":"belum diketahui"}
+        lines = []
+        for key,label in labels.items():
+            state = data.get(key)
+            if type(state) is dict and state.get("state") in states:
+                lines.append(label + ": " + states[state["state"]])
+        if not lines:
+            raise Failure("invalid_output")
+        return result(True,"ok","Status izin OS:\n" + "\n".join(lines))
+    if op == "open_system_surface":
+        return adapter.action("open-system-surface","--surface",args[0],headed=True)
+    if op == "dismiss_notification":
+        rows = _rows(adapter.call("list-notifications","--limit","20"),limit=20)
+        matches = [x for x in rows if type(x.get("index")) is int and x["index"] == args[0]
+                   and type(x.get("app_name")) is str and x["app_name"].casefold() == args[1].casefold()]
+        if len(matches) != 1:
+            raise Failure("ambiguous" if matches else "missing")
+        row = matches[0]
+        title, app = row.get("title"),row["app_name"]
+        if not _text(title,250) or not _text(app,100) or title.startswith("-") or app.startswith("-"):
+            raise Failure("unsupported_target")
+        return adapter.action("dismiss-notification",str(args[0]),"--expected-app",app,
+                              "--expected-title",title,headed=True)
     if op == "list_apps":
         rows = _rows(adapter.call("list-apps"))
         return _list_summary([display(x.get("name"),100) or "(nama tidak tersedia)" for x in rows],len(rows),"aplikasi GUI")
@@ -270,7 +337,7 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         return result(True,"ok",f"Ada {len(_rows(adapter.call('list-displays'),limit=32))} display yang dilaporkan Agent Desktop.")
     if op == "list_notifications":
         rows = _rows(adapter.call("list-notifications","--limit","20"),limit=20)
-        lines = [(display(x.get("app_name"),60) or "Aplikasi") + ": " +
+        lines = [str(x.get("index")) + ". " + (display(x.get("app_name"),60) or "Aplikasi") + ": " +
                  display(x.get("title"),100) + " — " + display(x.get("body"),180) for x in rows]
         return _list_summary(lines,len(rows),"notifikasi yang dapat dibaca")
     if op == "clipboard_get":
@@ -295,8 +362,28 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         if not isinstance(data.get("app"),str) or type(data.get("pid")) is not int or data["pid"] <= 0:
             raise Failure("invalid_output")
         return result(True,"ok","Aplikasi dilaporkan berjalan. Kemunculan jendela belum tentu terverifikasi.")
+    physical = SPECS[intent.tool_id].group == "physical"
+    baseline = physical_state() if physical else None
+    if physical and (baseline is None or baseline[1] or app not in TEST_APPS):
+        raise Failure("user_input" if app in TEST_APPS else "unsupported_target")
     identity = adapter.target(app)
     ident = identity[0]
+    if op == "close_app":
+        if app not in TEST_APPS:
+            raise Failure("unsupported_target")
+        rows = _rows(adapter.call("list-apps"))
+        matching = []
+        for row in rows:
+            try:
+                if app_name(row.get("name")) == app:
+                    matching.append(row)
+            except ValueError:
+                continue
+        if len(matching) != 1 or matching[0].get("pid") != identity[1]:
+            raise Failure("ambiguous")
+        name = matching[0]["name"]
+        adapter.unchanged(app,identity)
+        return adapter.action("close-app",name)
     if op in {"focus_window","minimize","maximize","restore","move_window","resize_window"}:
         extra = ()
         if op == "move_window":
@@ -374,6 +461,34 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         return result(True,"ok","Teks elemen lokal:\n" + (display(data["value"]) or "(kosong)"))
     if app not in TEST_APPS:
         raise Failure("unsupported_target")
+    if physical:
+        if op == "press":
+            adapter.unchanged(app,identity)
+            return adapter.physical(baseline,"press",args[1],"--window-id",ident)
+        if op == "type":
+            if app != "notepad":
+                raise Failure("unsupported_target")
+            ref,_ = adapter.ref(ident,role={"textfield","textarea","edit"})
+            adapter.unchanged(app,identity)
+            return adapter.physical(baseline,"type",ref,"--stdin",stdin=args[1])
+        if op == "drag":
+            if app != "paint" or _DENY_NAMES.search(args[1]) or _DENY_NAMES.search(args[2]):
+                raise Failure("unsupported_target")
+            nodes = adapter.snapshot(ident)
+            first,_ = adapter.ref(ident,args[1],nodes=nodes)
+            second,_ = adapter.ref(ident,args[2],nodes=nodes)
+            if first == second:
+                raise Failure("ambiguous")
+            adapter.unchanged(app,identity)
+            return adapter.physical(baseline,"drag","--from",first,"--to",second)
+        name = args[1]
+        if _DENY_NAMES.search(name):
+            raise Failure("unsupported_target")
+        if op in {"double_click","triple_click"} and app == "calculator" and name.casefold() not in _SAFE_CALC:
+            raise Failure("unsupported_target")
+        ref,_ = adapter.ref(ident,name)
+        adapter.unchanged(app,identity)
+        return adapter.physical(baseline,"focus" if op == "focus_element" else op.replace("_","-"),ref)
     if op == "set_value":
         if app != "notepad":
             raise Failure("unsupported_target")
@@ -419,8 +534,16 @@ def validate_intent(intent):
         return False
     op,args = intent.tool_id.removeprefix("agent_desktop_"),intent.args
     if op in {"list_apps","list_windows","active_window","list_displays","read_notepad",
-              "clipboard_get","clipboard_clear","list_notifications"}:
+              "clipboard_get","clipboard_clear","list_notifications","version","permissions"}:
         return not args
+    if op == "sequence":
+        return 2 <= len(args) <= 4 and all(type(step) is Intent and step.tool_id != intent.tool_id and validate_intent(step) for step in args)
+    if op == "wait":
+        return len(args) == 1 and type(args[0]) is int and 1 <= args[0] <= 5
+    if op == "open_system_surface":
+        return len(args) == 1 and args[0] in ("action-center","start-menu")
+    if op == "dismiss_notification":
+        return len(args) == 2 and type(args[0]) is int and 1 <= args[0] <= 20 and _text(args[1],100)
     if op == "clipboard_set":
         return len(args) == 1 and _text(args[0],1000)
     try:
@@ -428,7 +551,7 @@ def validate_intent(intent):
             return False
     except ValueError:
         return False
-    if op in {"snapshot","list_surfaces","launch","focus_window","minimize","maximize","restore","screenshot","ocr"}:
+    if op in {"snapshot","list_surfaces","launch","focus_window","minimize","maximize","restore","screenshot","ocr","close_app"}:
         return len(args) == 1
     if op in {"move_window","resize_window"}:
         if len(args) != 3 or any(type(x) is not int for x in args[1:]):
@@ -439,9 +562,13 @@ def validate_intent(intent):
         return len(args) == 3 and _text(args[1],250) and args[2] in ("up","down","left","right")
     if op == "select":
         return len(args) == 3 and all(_text(x,250) for x in args[1:])
-    if op == "set_value":
+    if op in {"set_value","type"}:
         return len(args) == 2 and args[0] == "notepad" and _text(args[1],1000)
-    return op in {"find","get","click","check","uncheck","expand","collapse","scroll_to"} and len(args) == 2 and _text(args[1],250)
+    if op == "press":
+        return len(args) == 2 and args[0] in TEST_APPS and args[1] in SAFE_KEYS
+    if op == "drag":
+        return len(args) == 3 and args[0] == "paint" and all(_text(x,250) for x in args[1:])
+    return op in {"find","get","click","check","uncheck","expand","collapse","scroll_to","double_click","triple_click","right_click","hover","focus_element"} and len(args) == 2 and _text(args[1],250)
 
 
 def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subprocess.run, platform=sys.platform):
@@ -459,6 +586,20 @@ def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subproc
         def run():
             with tempfile.TemporaryDirectory(prefix="capri-suite-") as tmp:
                 adapter = Adapter(binary,tmp,authorize,runner)
+                if intent.tool_id == "agent_desktop_sequence":
+                    messages = []
+                    for index,step in enumerate(intent.args,1):
+                        try:
+                            if not authorize():
+                                raise Failure("cancelled")
+                            outcome = dispatch(adapter,step,workspace,locate=locate)
+                        except Failure as exc:
+                            outcome = failure(exc.reason)
+                        messages.append(str(index) + ". " + outcome["message"])
+                        if not outcome["ok"] or outcome["reason"] == "unverified":
+                            return result(False,"sequence_stopped",
+                                          ("Urutan berhenti pada langkah " + str(index) + ".\n" + "\n".join(messages))[:3800])
+                    return result(True,"ok",("Semua langkah selesai.\n" + "\n".join(messages))[:3800])
                 return dispatch(adapter,intent,workspace,locate=locate)
         return run_with_input_lock(run)
     except Failure as exc:
