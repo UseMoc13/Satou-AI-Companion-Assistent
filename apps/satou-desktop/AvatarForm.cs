@@ -5777,6 +5777,56 @@ public sealed partial class AvatarForm : Form
                         }));
                     continue;
                 }
+                if (packetType == "planner.review.result")
+                {
+                    // Python owner sends only source-controlled canonical
+                    // public text and a one-shot, expiring review token.
+                    if (!root.TryGetProperty("request_id", out var plannerId) ||
+                        plannerId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("state", out var stateEl) ||
+                        stateEl.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("intent", out var intentEl) ||
+                        intentEl.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("token", out var tokenEl) ||
+                        tokenEl.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("canonical", out var canonicalEl) ||
+                        canonicalEl.ValueKind != JsonValueKind.String)
+                        continue;
+                    string id = plannerId.GetString() ?? "";
+                    string stage = stateEl.GetString() ?? "";
+                    string intent = intentEl.GetString() ?? "";
+                    string token = tokenEl.GetString() ?? "";
+                    string canonical = canonicalEl.GetString() ?? "";
+                    if (!CapriPlannerGuiContract.IsValidReview(
+                            id, stage, intent, token, canonical))
+                        continue;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => ApplyPlannerReview(
+                            id, stage, intent, token, canonical)));
+                    continue;
+                }
+                if (packetType == "planner.proposal")
+                {
+                    // Tool IDs are DISPLAY-ONLY. Must match active GUI request
+                    // and prior intent before a human may opt into local
+                    // ToolPermissionGateway's independent preview.
+                    if (!root.TryGetProperty("request_id", out var plannerId) ||
+                        plannerId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("state", out var stageEl) ||
+                        stageEl.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("tool_id", out var toolEl) ||
+                        toolEl.ValueKind != JsonValueKind.String)
+                        continue;
+                    string id = plannerId.GetString() ?? "";
+                    string stage = stageEl.GetString() ?? "";
+                    string tool = toolEl.GetString() ?? "";
+                    if (!CapriPlannerGuiContract.IsValidProposal(id, stage, tool))
+                        continue;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => ApplyPlannerProposal(
+                            id, stage, tool)));
+                    continue;
+                }
                 if (packetType == "voice.tool.choice")
                 {
                     // H36-C5 only fixed, local owner-generated enums.
