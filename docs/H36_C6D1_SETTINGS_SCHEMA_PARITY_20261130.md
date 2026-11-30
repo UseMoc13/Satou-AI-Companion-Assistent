@@ -1,5 +1,9 @@
 # H36-C6D.1 — Settings Configuration Schema Parity & Runtime Recovery (2026-11-30)
 
+## Owner acceptance update — 2026-11-30
+
+On branch feature/h36-c6d1-settings-schema-parity, the owner reported Settings safe again, focused Python 20/20 PASS, planner GUI/settings schema smoke 148/148 PASS, desktop build PASS (one existing CS0649 warning), and successful Capri startup twice. H36 and H39 GitHub workflow runs 46382172575 and 46382172470 completed successfully on 621a87ad1c4c3ee5acad1493a5934538ef596da3. Settings recovery is owner-reported PASS; detailed individual page persistence, native live standing consent, revocation, C6C multi-popup and C5 voice acceptance are not established by this log. Preserve the scoped checkpoint and keep Draft PR #86 unmerged. Next H36-C7A is preview-only, no new tool authority.
+
 ## Baseline and incident
 
 Stacked on `feature/h36-c6d-cloud-tool-standing-consent` at `09001816cfd1788428d5a8726702a267639dfd66`. Preserve the previous synthetic checkpoint and Draft PR; do not merge.
