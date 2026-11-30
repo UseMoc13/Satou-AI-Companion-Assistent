@@ -299,6 +299,10 @@ class Settings:
     # Neither opt-in provides PC execution or permission to upload UIA data.
     capri_groq_reviewed_shadow_enabled: bool = _flag(
         "SATOU_CAPRI_GROQ_REVIEWED_SHADOW", False)
+    # H36-C6C: optional GUI cloud review -> model proposal -> existing
+    # local tool preview. This is NOT tool execution consent. OFF by default.
+    capri_groq_gui_planner_enabled: bool = _flag(
+        "SATOU_CAPRI_GROQ_GUI_PLANNER", False)
     # H39-B3.27e: separate explicit permission to compare Groq style profiles.
     groq_personality_ab_enabled: bool = _flag("SATOU_GROQ_PERSONA_AB_ENABLED", False)
     # H39-B3.28a: local, read-only intent diagnostics; never a cloud grant.
