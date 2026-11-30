@@ -85,6 +85,11 @@ class VoiceEngine:
         # a Groq/Qwen tool call or desktop action authorization.
         self._capri_voice_tool_mode = None
         self._capri_voice_tool_delivery = None
+        # H36-C6C: independent, owner-bound GUI cloud review + result.
+        # Never an action permission; all outstanding state lives in RAM.
+        self._planner_gui_review = None
+        self._planner_gui_running = None
+        self._planner_gui_delivery = None
         self._gesture_mic_seen_signals: set[str] = set()
         self._gesture_mic_started_ms: int | None = None
         self._gesture_mic_owner_key = object()
@@ -2706,6 +2711,28 @@ class VoiceEngine:
             else ("blocked", ""))
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        from satou.voice.capri_planner_gui_h36c6c import (
+            handle_gui_planner, finish_gui_planner, revoke_gui_planner,
+        )
+        if action == "gui_planner":
+            handle_gui_planner(self, payload)
+            return True
+        if action == "gui_planner_complete":
+            finish_gui_planner(self, payload)
+            return True
+        if action in {
+            "character_switch", "quit", "esc", "f9",
+            "gui_chat", "gui_research", "gui_tool_prepare",
+            "gui_tool_decision", "gui_voice_control", "gui_groq_control",
+            "gui_gesture_session", "gui_gesture_disconnect",
+            "gui_pc_action", "gui_pc_disconnect", "workspace_change",
+            "productivity_request",
+        }:
+            revoke_gui_planner(self)
+        if action == "gui_pc_session" and type(payload) is tuple and len(payload) == 2:
+            event = payload[0]
+            if getattr(event, "action", "") in ("start", "resume", "pause", "stop"):
+                revoke_gui_planner(self)
         # Voice tool choice never outlives explicit interruption, identity
         # change, another GUI conversation or an independent control path.
         if action in {"character_switch", "quit", "esc", "gui_chat",
@@ -3527,6 +3554,8 @@ class VoiceEngine:
                 return True
             self._worker = None
             self.phase = VoicePhase.IDLE
+            from satou.voice.capri_planner_gui_h36c6c import deliver_gui_planner
+            deliver_gui_planner(self)
             pending_voice_tool = getattr(self, "_capri_voice_tool_delivery", None)
             self._capri_voice_tool_delivery = None
             if pending_voice_tool is not None and not self._cancel.is_set():
