@@ -27,6 +27,11 @@ internal static class SafeEnvSettings
             // Explicit owner approval for resuming typed Groq across restarts.
             // This is independent of route preference and can be revoked.
             ["SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"] = "false",
+            // C6D explicit, scoped, revocable and versioned cloud-tool terms.
+            // No blanket approval or sensitive/OS-control permissions.
+            ["SATOU_CAPRI_CLOUD_TOOL_TERMS"] = "off",
+            ["SATOU_CAPRI_CLOUD_TOOL_SYSTEM_STATUS"] = "false",
+            ["SATOU_CAPRI_CLOUD_TOOL_AGENT_STATUS"] = "false",
             ["SATOU_DIALOGUE_TONE_SATOU"] = "normal",
             ["SATOU_DIALOGUE_TONE_CAPRI"] = "normal",
             ["SATOU_MODEL_CHAT"] = "qwen3.5:4b-q4_K_M",
