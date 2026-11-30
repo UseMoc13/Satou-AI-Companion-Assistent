@@ -103,7 +103,7 @@ def preview_receipt(preview: IntentPreview) -> str:
         raise ValueError("Unknown intent preview")
     return (
         "Aku mengenali permintaanmu untuk " + preview.description + ".\n"
-        "Kandidat tool: " + preview.tool_id + "\n"
+        "Kandidat tool: `" + preview.tool_id + "`\n"
         "Mode uji intent lokal (C7A): belum menjalankan tool, "
         "belum membaca desktop, dan tidak mengirim permintaan ini ke Groq."
     )
