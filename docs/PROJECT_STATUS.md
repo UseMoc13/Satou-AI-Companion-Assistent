@@ -1,3 +1,9 @@
+## CIAE H40–H41 — shadow intent binding and isolated browser delivery (2026-11-30)
+
+New local intent binding separates raw model proposal accuracy from bound candidates; retains conditions and refuses ambiguous/unrecognized actions. Windows browser delivery candidate uses exact request, approved executable identity, live authorization and cooperative lock, at most one dispatch, no page verification claim. 12/12 isolated simulated browser checks on exact two module copies; full CI and native QA pending. Previous CI 46432750522 failed, no artifacts; H39 also failed. No live Chat/voice routing or new permission UI. [Development notes](CIAE_PACKAGE_02_H40_H41_20261130.md). H36-R3 remains active owner baseline.
+
+---
+
 ## CIAE H40 — frozen evaluation and reference experiments (2026-11-30)
 
 200 synthetic evaluation cases frozen; 138 single-step native model cases eligible, 62 planner/context/precondition cases deferred. Added offline evaluator, local Ollama embedding experiment, optional Pydantic AI deferred-call fake-model smoke, and diagnostic CI artifacts. Previous CIAE/H39 CI failed, detail logs unavailable (404); new tests/provider experiments not executed here. No accuracy claims or live routing changes. H41 remains preview only. [Development notes](CIAE_PACKAGE_02_H40_H41_20261130.md).
