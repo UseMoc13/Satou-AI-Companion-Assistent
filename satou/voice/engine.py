@@ -427,6 +427,31 @@ class VoiceEngine:
                                      (cancel, stage, target_id,
                                       previous_token)))
                 return
+            # H36 suite: exact local capability/suggestion/operation intents
+            # are intercepted before web/model routes. The existing owner
+            # supplies confirmed_text only after human transcript review.
+            if getattr(self.settings, "character_id", "") == "capri" and self._visual_feed is not None:
+                from satou.voice.capri_desktop_suite_voice_h36 import recognize, respond
+                recognized = recognize(self.settings, transcript)
+                if recognized is not None:
+                    if confirmed_text is None:
+                        if getattr(self.settings, "voice_confirmation", True):
+                            self.events.put(("confirm_required", transcript))
+                        else:
+                            print("[H36-SUITE] Aktifkan review transkrip F8 untuk tool suara.")
+                        return
+                    voice_reply = respond(self, recognized, cancel, confirmed=True,
+                                          feed=self._visual_feed)
+                    if voice_reply is not None and not cancel.is_set():
+                        answer, spoken = voice_reply
+                        visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
+                        self._visual("publish_voice_text", "voice.question", visual_id, transcript)
+                        self._visual("publish_chat_backend", visual_id, "local")
+                        visual_answer(answer)
+                        if self._await_confirmation_audio_idle():
+                            self._speak_gui_answer(visual_id, spoken, cancel, self._visual_feed,
+                                                   force_full=True)
+                    return
             web_chat = getattr(self, "_capri_web_chat", None)
             if (web_chat is not None and web_chat.pending is not None
                     and self._visual_feed is not None
