@@ -58,6 +58,7 @@ class Settings:
     capri_local_tool_system: bool = os.getenv("SATOU_CAPRI_LOCAL_TOOL_SYSTEM", "false") == "true"
     capri_local_tool_agent: bool = os.getenv("SATOU_CAPRI_LOCAL_TOOL_AGENT", "false") == "true"
     capri_local_tool_notepad: bool = os.getenv("SATOU_CAPRI_LOCAL_TOOL_NOTEPAD", "false") == "true"
+    capri_local_tool_inventory: str = os.getenv("SATOU_CAPRI_LOCAL_TOOL_INVENTORY", "off")
     stt_vocabulary_enabled: bool = _flag("SATOU_STT_VOCAB_ENABLED", True)
     stt_contextual_correction: bool = _flag("SATOU_STT_CONTEXTUAL_CORRECTION", True)
     stt_vocabulary_learning: bool = _flag("SATOU_STT_VOCAB_LEARNING", False)
