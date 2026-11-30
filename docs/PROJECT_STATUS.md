@@ -1,3 +1,9 @@
+## CIAE H40 — native pilot evidence and reliability candidate (2026-11-30)
+
+Owner pilot 4/4 PASS at ffb8e42e, cumulative 845/845 (not fresh full regression); checkpoint `checkpoint/ciae-h40-845-checks-native-pilot-20261130`. Groq HTTP403 first of 12; Ollama 8/12 exact, four incomplete, median 14.25s, 2 bound candidates, zero execution. New candidate: fixed Groq access probe, Ollama profile A/B and telemetry, finite shadow intent variants, hybrid retrieval comparison, explicit browser search preview, 11 new test definitions and combined developer QA script. New automated results not verified (container DNS prevents GitHub clone); no provider winner, permission expansion or full Package 02 acceptance. [Details and commands](CIAE_PACKAGE_02_H40_H41_20261130.md).
+
+---
+
 ## CIAE H40 — measured offline baseline and native pilot (2026-11-30)
 
 Owner report tests 2/2 PASS, cumulative 841/841 checks, both compact reports succeeded at ed50321b. Checkpoint `checkpoint/ciae-h40-841-checks-offline-metrics-20261130`. Legacy rules 23/32 dev, 89/200 evaluation, four unsafe proposals with zero execution; 32 context/condition cases deferred. Lexical recall@6 99/108 vs fuzzy 95/108; lexical provisional provider-pilot default. Added balanced 12-case synthetic pilot, redacted error counts/stop on blocking errors, four regression definitions. New tests and real provider metrics pending; no live runtime changes. [Measured evidence and commands](CIAE_PACKAGE_02_H40_H41_20261130.md).
