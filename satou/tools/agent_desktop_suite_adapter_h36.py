@@ -136,10 +136,13 @@ class Adapter:
         self.authorize = authorize
         self.runner = runner
         self.protocol = None
+        self.last_command = "none"
+        self.last_target = None
 
     def call(self, command, *args, stdin=None, headed=False, timeout=12):
         if not self.authorize():
             raise Failure("cancelled")
+        self.last_command = command
         env = _local_env()
         env["AGENT_DESKTOP_HOME"] = str(self.root)
         argv = [self.binary, *(["--headed"] if headed else []), command, *args]
@@ -196,6 +199,7 @@ class Adapter:
         if (type(ident) is not str or not _WINDOW.fullmatch(ident) or type(pid) is not int or pid <= 0
                 or instance is not None and (type(instance) is not str or len(instance) > 160)):
             raise Failure("invalid_output")
+        self.last_target = (ident, pid, instance, app)
         return ident, pid, instance, row
 
     def unchanged(self, app, identity):
@@ -209,7 +213,14 @@ class Adapter:
         rows = [r for r in self.windows() if r.get("id") == ident]
         if len(rows) != 1:
             raise Failure("ambiguous" if rows else "missing")
-        label = rows[0].get("app_name")
+        row = rows[0]
+        label = row.get("app_name")
+        try:
+            current = (ident, row.get("pid"), row.get("process_instance"), app_name(label))
+        except ValueError:
+            raise Failure("invalid_output")
+        if self.last_target != current:
+            raise Failure("ambiguous")
         if (type(label) is not str or not 1 <= len(label) <= 100
                 or label.startswith("-") or any(ord(c) < 32 for c in label)):
             raise Failure("invalid_output")
@@ -360,7 +371,12 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
     if op == "list_displays":
         return result(True,"ok",f"Ada {len(_rows(adapter.call('list-displays'),limit=32))} display yang dilaporkan Agent Desktop.")
     if op == "list_notifications":
-        rows = _rows(adapter.call("list-notifications","--limit","20"),limit=20)
+        try:
+            rows = _rows(adapter.call("list-notifications","--limit","20"),limit=20)
+        except Failure as exc:
+            if exc.reason == "POLICY_DENIED":
+                return result(False,"POLICY_DENIED","Panel notifikasi belum dapat dibaca secara headless. Buka Action Center terlebih dahulu; aku tidak mengambil fokus tanpa instruksi.")
+            raise
         lines = [(str(x["index"]) if type(x.get("index")) is int else "?") + ". " + (display(x.get("app_name"),60) or "Aplikasi") + ": " +
                  display(x.get("title"),100) + " — " + display(x.get("body"),180) for x in rows]
         return _list_summary(lines,len(rows),"notifikasi yang dapat dibaca")
@@ -425,6 +441,12 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
             raise Failure("invalid_output")
         return result(True,"unverified","Proses aplikasi dilaporkan berjalan, tetapi jendela belum terverifikasi.")
     physical = SPECS[intent.tool_id].group == "physical"
+    # Allow submission key/mouse release before capturing the input baseline.
+    # Do not keep resetting it during target discovery or after a takeover.
+    if physical:
+        if not adapter.authorize():
+            raise Failure("cancelled")
+        time.sleep(0.25)
     baseline = physical_state() if physical else None
     if physical and (baseline is None or baseline[1] or app not in TEST_APPS):
         raise Failure("user_input" if app in TEST_APPS else "unsupported_target")
@@ -445,7 +467,25 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
             raise Failure("ambiguous")
         name = matching[0]["name"]
         adapter.unchanged(app,identity)
-        return adapter.action("close-app",name)
+        try:
+            outcome = adapter.action("close-app",name)
+        except Failure as exc:
+            if exc.reason == "cancelled":
+                raise
+            outcome = failure(exc.reason)
+        # A disappearing exact window alone is not proof that the entire
+        # process exited. Report the observed window state, not force-close.
+        try:
+            remaining = adapter.app_windows(app)
+        except Failure as exc:
+            if exc.reason == "cancelled":
+                raise
+            return outcome
+        if not remaining:
+            return result(True,"verified","Jendela aplikasi sudah tidak terdeteksi. Aku tidak mematikan proses secara paksa.")
+        if outcome["ok"]:
+            return result(True,"unverified","Perintah tutup dikirim, tetapi jendela masih terdeteksi. Periksa kemungkinan dialog simpan.")
+        return outcome
     if op in {"focus_window","minimize","maximize","restore","move_window","resize_window"}:
         extra = ()
         if op == "move_window":
@@ -657,13 +697,19 @@ def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subproc
                                 raise Failure("cancelled")
                             outcome = dispatch(adapter,step,workspace,locate=locate)
                         except Failure as exc:
+                            print("[H36-R] command=" + adapter.last_command + "; reason=" + exc.reason)
                             outcome = failure(exc.reason)
                         messages.append(str(index) + ". " + outcome["message"])
                         if not outcome["ok"] or outcome["reason"] == "unverified":
                             return result(False,"sequence_stopped",
                                           ("Urutan berhenti pada langkah " + str(index) + ".\n" + "\n".join(messages))[:3800])
                     return result(True,"ok",("Semua langkah selesai.\n" + "\n".join(messages))[:3800])
-                return dispatch(adapter,intent,workspace,locate=locate)
+                try:
+                    return dispatch(adapter,intent,workspace,locate=locate)
+                except Failure as exc:
+                    # Fixed command name and reason only. No argv, UI, or raw output.
+                    print("[H36-R] command=" + adapter.last_command + "; reason=" + exc.reason)
+                    return failure(exc.reason)
         return run_with_input_lock(run)
     except Failure as exc:
         return failure(exc.reason)
