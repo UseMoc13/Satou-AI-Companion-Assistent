@@ -2,6 +2,15 @@
 
 ## Owner and milestone gates
 
+**Owner live Groq Function Calling result (2026-11-30):** In native Windows terminal, with the independent shadow opt-in enabled, the owner ran `/capri-plan live-synthetic system`, explicitly typed `KIRIM SINTETIS`, and received:
+
+```text
+[H36-C6A] fixture=system; outcome=suggested; tool=system_status; reason=shadow_only; executed=false; desktop_read=false; ui_uploaded=false
+```
+
+This is the **real-network synthetic `system` fixture's first confirmed owner-reported success**, unlike the offline `/capri-plan qa` mock. It confirms the tool proposal was accepted by the parser; the code path remains non-executing. No other fixture has owner-reported live success. This does NOT verify Groq ZDR configuration, any accessibility-tree upload, real user request planning, actual desktop manipulation, or H36-C5 voice and GUI. The latter remains **NOT TESTED**.
+
+
 H36-C5 **HAS NOT BEEN TESTED NATIVELY** on Windows F9/F8 or in the GUI. Owner explicitly deferred voice and GUI tests; 23/23 Python unit tests, 33/33 .NET smoke tests and successful WinForms build do NOT amount to owner acceptance. Keep Draft PR #81 pending. H36-C4 slash catalog main path and H36-C3B.1 Notepad focus happy path had separate owner acceptance, but native STOP/restart/Gesture safety cases remain pending.
 
 This C6A milestone is stacked on C5 but adds no dependency on unverified voice behavior.
