@@ -1708,6 +1708,24 @@ internal sealed class ChatPanel : Form
         FitWindow();
     }
 
+    // H36-C6D: display only the Python-owned, schema-checked result.
+    // This bypasses no tool gate: Python already verified the versioned
+    // standing consent, audited and performed ONE local read. Never send
+    // this receipt back to Groq or ordinary chat.submit.
+    internal void ShowPreapprovedToolResult(string requestId, string toolId,
+                                             string formattedResult)
+    {
+        if (!IsCapriPanel || IsDisposed || awaitingId != null ||
+            toolPreviewToken != null || characterSwitchPending ||
+            requestId.Length != 37 || !requestId.StartsWith("plan-") ||
+            toolId is not ("system_status" or "agent_desktop_status") ||
+            formattedResult.Length is < 2 or > 600)
+            return;
+        CompletePlannerRequest();
+        AddQuestion(requestId, toolId);
+        ShowAnswer(requestId, formattedResult, isError: false);
+    }
+
     public void ShowVoiceQuestion(string id, string question)
     {
         acceptedVoiceId = id;

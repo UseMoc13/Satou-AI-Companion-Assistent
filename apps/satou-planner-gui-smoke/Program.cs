@@ -1,4 +1,5 @@
 using Satou.Desktop;
+using System.Text.Json;
 
 int pass = 0;
 void Check(bool ok, string name) {
@@ -78,4 +79,35 @@ Check(CapriPlannerGuiContract.IsPlanSyntax("/plan unknown"),
       "unknown planner slash consumed locally");
 Check(!CapriPlannerGuiContract.IsPlanSyntax("/tools"),
       "legacy tools not intercepted");
-Console.WriteLine($"H36-C6C planner GUI smoke: {pass}/{pass} PASS");
+using (var json = JsonDocument.Parse(
+    """{"os":"Windows","release":"11","python":"3.12.4","architecture":"AMD64"}"""))
+{
+    Check(CapriPlannerGuiContract.IsValidAutoResult(
+        id,"system_status",json.RootElement),
+        "C6D fixed system receipt");
+}
+using (var json = JsonDocument.Parse(
+    """{"os":"Windows","release":"11","python":"3.12.4","architecture":"AMD64","file":"secret"}"""))
+{
+    Check(!CapriPlannerGuiContract.IsValidAutoResult(
+        id,"system_status",json.RootElement),
+        "C6D no extra private field");
+}
+using (var json = JsonDocument.Parse(
+    """{"ready":true,"reason":"read_only_ok"}"""))
+{
+    Check(CapriPlannerGuiContract.IsValidAutoResult(
+        id,"agent_desktop_status",json.RootElement),
+        "C6D fixed agent receipt");
+    Check(!CapriPlannerGuiContract.IsValidAutoResult(
+        id,"pc_control",json.RootElement),
+        "C6D never auto-run PC control");
+}
+using (var json = JsonDocument.Parse(
+    """{"ready":true,"reason":"../private"}"""))
+{
+    Check(!CapriPlannerGuiContract.IsValidAutoResult(
+        id,"agent_desktop_status",json.RootElement),
+        "C6D no path in reason");
+}
+Console.WriteLine($"H36-C6D planner GUI smoke: {pass}/{pass} PASS");

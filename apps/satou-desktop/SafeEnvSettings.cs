@@ -27,6 +27,11 @@ internal static class SafeEnvSettings
             // Explicit owner approval for resuming typed Groq across restarts.
             // This is independent of route preference and can be revoked.
             ["SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"] = "false",
+            // C6D explicit, scoped, revocable and versioned cloud-tool terms.
+            // No blanket approval or sensitive/OS-control permissions.
+            ["SATOU_CAPRI_CLOUD_TOOL_TERMS"] = "off",
+            ["SATOU_CAPRI_CLOUD_TOOL_SYSTEM_STATUS"] = "false",
+            ["SATOU_CAPRI_CLOUD_TOOL_AGENT_STATUS"] = "false",
             ["SATOU_DIALOGUE_TONE_SATOU"] = "normal",
             ["SATOU_DIALOGUE_TONE_CAPRI"] = "normal",
             ["SATOU_MODEL_CHAT"] = "qwen3.5:4b-q4_K_M",
@@ -113,6 +118,9 @@ internal static class SafeEnvSettings
         if (value.Length == 0)
             return key is "SATOU_MODEL_CHAT_SATOU" or "SATOU_MODEL_CHAT_CAPRI";
         return key switch {
+            "SATOU_CAPRI_CLOUD_TOOL_TERMS" => value is "off" or "h36-c6d-v1",
+            "SATOU_CAPRI_CLOUD_TOOL_SYSTEM_STATUS" or "SATOU_CAPRI_CLOUD_TOOL_AGENT_STATUS"
+                => value is "true" or "false",
             "SATOU_MODEL_CHAT" or "SATOU_MODEL_FAST" or "SATOU_MODEL_VISION"
               or "SATOU_MODEL_EMBED" or "SATOU_MODEL_CHAT_SATOU" or "SATOU_MODEL_CHAT_CAPRI"
                 => ModelName.IsMatch(value),

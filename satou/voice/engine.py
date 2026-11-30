@@ -90,6 +90,9 @@ class VoiceEngine:
         self._planner_gui_review = None
         self._planner_gui_running = None
         self._planner_gui_delivery = None
+        self._planner_auto_running = None
+        self._cloud_tool_auto_runs = 0
+        self._cloud_tool_last_run = -1e9
         self._gesture_mic_seen_signals: set[str] = set()
         self._gesture_mic_started_ms: int | None = None
         self._gesture_mic_owner_key = object()
@@ -2714,6 +2717,12 @@ class VoiceEngine:
         from satou.voice.capri_planner_gui_h36c6c import (
             handle_gui_planner, finish_gui_planner, revoke_gui_planner,
         )
+        from satou.voice.capri_standing_auto_h36c6d import (
+            finish_auto_read, revoke_auto_read,
+        )
+        if action == "gui_planner_auto_complete":
+            finish_auto_read(self, payload)
+            return True
         if action == "gui_planner":
             handle_gui_planner(self, payload)
             return True
@@ -2729,10 +2738,12 @@ class VoiceEngine:
             "productivity_request",
         }:
             revoke_gui_planner(self)
+            revoke_auto_read(self)
         if action == "gui_pc_session" and type(payload) is tuple and len(payload) == 2:
             event = payload[0]
             if getattr(event, "action", "") in ("start", "resume", "pause", "stop"):
                 revoke_gui_planner(self)
+                revoke_auto_read(self)
         # Voice tool choice never outlives explicit interruption, identity
         # change, another GUI conversation or an independent control path.
         if action in {"character_switch", "quit", "esc", "gui_chat",
