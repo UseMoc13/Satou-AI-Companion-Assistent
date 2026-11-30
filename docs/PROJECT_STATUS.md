@@ -1,3 +1,9 @@
+## H36-C7A.1 — Tool Capability Grounding & Identifier Formatting (2026-11-30)
+
+**Branch:** `feature/h36-c7a1-tool-capability-grounding`, stacked on scoped owner-accepted C7A checkpoint `4cffcbefb50fe1b6d8c73a58ca47c3ae002336ce`. Owner observed underscore loss and fabricated tool capability. Added local registry-contract grounded answers for bounded typed Capri capability questions, configured availability, code-formatted IDs and Markdown underscore boundary repair. No new execution, provider routing or permission. Focused tests and CI updated; native QA pending. [Implementation and owner QA](H36_C7A1_TOOL_CAPABILITY_GROUNDING_20261130.md). [Full Agent Desktop roadmap](H36_FULL_AGENT_DESKTOP_ROADMAP.md) records owner direction for compatible desktop operations beyond current limited registry; future milestones not implemented. C6D live grant/revoke and C5/C6C native QA remain unverified.
+
+---
+
 ## H36-C7A — Local Natural Language Tool Intent Preview (2026-11-30)
 
 **Owner update:** 4 positive + 4 negative typed intent cases PASS; H36 and H39 CI succeeded on 3a323bfadadfb6827fbabf6fa3d2913dc858361b. Tool ID underscore display and ungrounded capability explanation require C7A.1. Native OFF-mode, execution and live consent remain unverified; keep Draft PR #87.
