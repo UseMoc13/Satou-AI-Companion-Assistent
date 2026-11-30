@@ -70,6 +70,7 @@ class Settings:
     capri_suite_physical: str = os.getenv("SATOU_CAPRI_SUITE_PHYSICAL", "off")
     capri_suite_orchestration: str = os.getenv("SATOU_CAPRI_SUITE_ORCHESTRATION", "off")
     capri_suite_voice: str = os.getenv("SATOU_CAPRI_SUITE_VOICE", "off")
+    capri_suite_browser: str = os.getenv("SATOU_CAPRI_SUITE_BROWSER", "off")
     stt_vocabulary_enabled: bool = _flag("SATOU_STT_VOCAB_ENABLED", True)
     stt_contextual_correction: bool = _flag("SATOU_STT_CONTEXTUAL_CORRECTION", True)
     stt_vocabulary_learning: bool = _flag("SATOU_STT_VOCAB_LEARNING", False)
