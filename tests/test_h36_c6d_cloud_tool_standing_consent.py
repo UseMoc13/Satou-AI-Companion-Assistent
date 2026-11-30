@@ -241,9 +241,12 @@ class EngineTests(unittest.TestCase):
     def test_approved_explicit_intent_starts_without_prompt(self):
         e = self.make_engine()
         with patch("satou.tools.capri_cloud_tool_consent_h36c6d.is_preapproved",
-                   return_value=True):
+                   return_value=True), patch(
+            "satou.providers.groq_reviewed_shadow_h36c6b.request_reviewed_shadow",
+            return_value=llm_response()):
             handle_gui_planner(e, (PlannerPacket("review",ID,intent="system"),
                                    e._visual_feed))
+            e._worker.join(2)
         self.assertIsNotNone(e._planner_gui_running)
         self.assertIsNone(e._planner_gui_review)
         self.assertEqual(e._visual_feed.review, [])
