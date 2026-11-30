@@ -29,14 +29,14 @@ SYSTEM = (
 )
 
 
-def fixture_payload(case_id, provider, *, retrieval=True, k=6):
+def fixture_payload(case_id, provider, *, retrieval=True, k=6, fuzzy=True):
     if type(case_id) is not str or case_id not in FIXTURES:
         raise ValueError("unknown_fixture")
-    if provider not in ("groq", "ollama") or type(retrieval) is not bool:
+    if provider not in ("groq", "ollama") or type(retrieval) is not bool or type(fuzzy) is not bool:
         raise ValueError("bad_provider")
     case = FIXTURES[case_id]
     if retrieval:
-        allowed = tuple(name for name, _ in shortlist(case.text,k=k,include_limited=True))
+        allowed = tuple(name for name, _ in shortlist(case.text,k=k,fuzzy=fuzzy,include_limited=True))
     else:
         allowed = tuple(entry.tool_id for entry in catalog())
     # Empty shortlist means abstain locally, not send a model request.
