@@ -10,22 +10,22 @@ from satou.tools.agent_desktop_suite_catalog_h36 import SPECS
 from satou.tools.capri_tool_capability_h36c7a1 import capability_answer
 from satou.tools.capri_local_tool_consent_h36c7b import mode, group_granted, execute
 from satou.voice.capri_local_tool_routing_h36c7b import (
-    runtime_intent, can_run, reserve_budget, _available, natural_result, spoken_result,
+    runtime_intent, runtime_with_context, can_run, reserve_budget, _available, natural_result, spoken_result,
 )
 
 
-def recognize(settings, text):
+def recognize(settings, text, *, context=None):
     if getattr(settings, "character_id", "") != "capri":
         return None
     capability = capability_answer(settings,"chat-suite-voice",text,
                                    trusted_gui=True,research=False)
     if capability is not None:
         return ("explain",capability)
-    intent,suggestion,adaptive = runtime_intent(settings,text)
+    intent,suggestion,adaptive,contextual = runtime_with_context(settings,text,context)
     if intent is not None:
         if intent.tool_id not in SPECS and getattr(settings, "capri_suite_voice", "off") != "h36-suite-v1":
             return None
-        return ("suggest" if suggestion else "adaptive_run" if adaptive else "run",intent)
+        return ("suggest" if suggestion else "context_run" if contextual else "adaptive_run" if adaptive else "run",intent)
     if type(text) is str and text.casefold().startswith("jangan ") and runtime_intent(settings,text[7:])[0] is not None:
         return ("explain","Baik, aku tidak akan menjalankan tool itu.")
     return None
@@ -41,6 +41,7 @@ def respond(engine, recognized, cancel, *, confirmed, feed):
             or feed is None or feed is not engine._visual_feed
             or getattr(feed,"_closed",True) is not False):
         return None
+    engine._ciae_context=None
     kind,item = recognized
     if kind == "explain":
         return item, item if len(item) <= 350 else "Penjelasan tool sudah aku tampilkan di chat."
@@ -48,10 +49,13 @@ def respond(engine, recognized, cancel, *, confirmed, feed):
     if kind == "suggest":
         message = "Tool yang cocok adalah " + tool + ". " + item.description + ". Belum aku jalankan."
         return message,message
-    if kind not in ("run","adaptive_run"):
+    if kind not in ("run","adaptive_run","context_run"):
         return None
     adaptive = kind == "adaptive_run"
+    contextual = kind == "context_run"
     def permitted():
+        if contextual:
+            return can_run(settings,item,contextual=True)
         return can_run(settings,item,adaptive=True) if adaptive else can_run(settings,item)
     if not group_granted(settings,"voice") or mode(settings) != "auto" or not permitted():
         message = "Aku mengenali tool " + tool + ", tetapi izin suara atau kategori tool belum aktif. Atur di PC Control."
@@ -67,16 +71,21 @@ def respond(engine, recognized, cancel, *, confirmed, feed):
         engine.assistant.memory.audit_tool(tool,"proposed")
         engine.assistant.memory.audit_tool(tool,"approved")
         kwargs = {"adaptive":True} if adaptive else {}
+        if contextual:
+            kwargs["contextual"]=True
         data = execute(settings,tool,cancelled=revoked,intent=item,**kwargs)
         if revoked():
             return None
-        message = natural_result(tool,data)
+        message = natural_result(tool,data,intent=item)
         engine.assistant.memory.audit_tool(tool,"failed" if tool in SPECS and not data["ok"] else "completed")
     except (AttributeError,ValueError,TypeError,RuntimeError,OSError,sqlite3.Error):
         if revoked():
             return None
         message = "Tool lokal belum berhasil. Periksa aplikasi sebelum mencoba lagi."
         return message,message
+    if tool in SPECS:
+        from satou.tools.ciae_working_context import remember
+        remember(engine,item,data)
     print("[H36-SUITE] confirmed voice result=" + tool)
     # UI, clipboard, notifications, screenshots and sequence results may contain
     # private data. Keep them visible in local chat rather than speaking aloud.
