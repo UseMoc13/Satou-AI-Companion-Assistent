@@ -97,6 +97,11 @@ def runtime_intent(settings, text):
     the expanded command, so it is denied locally rather than sent to a model.
     """
     if getattr(settings,"character_id","")=="capri":
+        from satou.tools.ciae_task_plan import classify_plan, VERSION as PLAN_VERSION
+        if getattr(settings,"capri_suite_task_plan","off")==PLAN_VERSION:
+            item=classify_plan(text)
+            if item is not None:
+                return item,False,False
         from satou.tools.agent_desktop_suite_catalog_h36 import classify_registered_window
         item=classify_registered_window(text)
         if item is not None:
@@ -138,8 +143,8 @@ def can_run(settings, intent, *, adaptive=False, contextual=False):
     tool = intent.tool_id
     if not granted(settings, tool):
         return False
-    from satou.tools.agent_desktop_suite_catalog_h36 import REGISTERED_WINDOW_TOOL
-    if tool == REGISTERED_WINDOW_TOOL:
+    from satou.tools.agent_desktop_suite_catalog_h36 import REGISTERED_WINDOW_TOOL, TASK_PLAN_TOOL
+    if tool in (REGISTERED_WINDOW_TOOL,TASK_PLAN_TOOL):
         from satou.tools.capri_local_tool_consent_h36c7b import request_granted
         return request_granted(settings,intent)
     if tool == "agent_desktop_sequence":
@@ -152,7 +157,14 @@ def reserve_budget(engine, intent):
     suite = tool in SUITE_SPECS
     counter = "_capri_suite_runs" if suite else "_capri_local_tool_runs"
     last = "_capri_suite_last" if suite else "_capri_local_tool_last"
-    cost = len(intent.args) if tool == "agent_desktop_sequence" else 1
+    if tool == "agent_desktop_task_plan":
+        from satou.tools.ciae_task_plan import compile_plan
+        plan=compile_plan(intent.args[0]) if len(intent.args)==1 else None
+        if plan is None:
+            return False
+        cost=len(plan.steps)
+    else:
+        cost = len(intent.args) if tool == "agent_desktop_sequence" else 1
     limit, delay = (120, 0.5) if suite else (20, 2)
     now = time.monotonic()
     if getattr(engine, counter, 0) + cost > limit or now - getattr(engine, last, -1e9) < delay:
@@ -313,6 +325,8 @@ def spoken_result(tool, message, *, ok=True, reason=None):
     # Keep local document text, titles, OCR, clipboard, and notifications
     # visible in Chat only; acknowledge them without reading private content.
     group = SUITE_SPECS[tool].group if tool in SUITE_SPECS else ""
+    if group == "task_plan":
+        return message if len(message)<=180 else "Hasil urutan ada di chat."
     if not ok:
         return ("Urutan belum selesai. Detailnya ada di chat." if group == "orchestration"
                 else "Tool belum berhasil. Detail kendalanya ada di chat.")
