@@ -96,6 +96,11 @@ def runtime_intent(settings, text):
     Startup receipt controls recognition. Revoked live receipt still recognizes
     the expanded command, so it is denied locally rather than sent to a model.
     """
+    if getattr(settings,"character_id","")=="capri":
+        from satou.tools.agent_desktop_suite_catalog_h36 import classify_registered_window
+        item=classify_registered_window(text)
+        if item is not None:
+            return item,False,False
     intent,suggestion = route_intent(text)
     if intent is not None or suggestion:
         return intent,suggestion,False
@@ -133,6 +138,10 @@ def can_run(settings, intent, *, adaptive=False, contextual=False):
     tool = intent.tool_id
     if not granted(settings, tool):
         return False
+    from satou.tools.agent_desktop_suite_catalog_h36 import REGISTERED_WINDOW_TOOL
+    if tool == REGISTERED_WINDOW_TOOL:
+        from satou.tools.capri_local_tool_consent_h36c7b import request_granted
+        return request_granted(settings,intent)
     if tool == "agent_desktop_sequence":
         return all(granted(settings, step.tool_id) for step in intent.args)
     return True
