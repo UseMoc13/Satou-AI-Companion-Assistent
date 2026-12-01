@@ -20,8 +20,9 @@ POLL_SECONDS=0.25
 def window_exists(path):
     """True for a visible top-level window with exact executable path.
 
-    False means no matching window found in this bounded pass. None means
-    unsupported or incomplete observation. No HWND/PID/path leaves this helper.
+    False means no matching window found among accessible processes in this
+    bounded pass (inaccessible processes may be skipped). None means unsupported
+    or an aborted observation. No HWND/PID/path leaves this helper.
     """
     if sys.platform!="win32" or type(path) is not str or not ntpath.isabs(path):
         return None
@@ -66,12 +67,15 @@ def window_exists(path):
                     handle=kernel.OpenProcess(0x1000,False,pid.value)
                     if not handle:
                         cache[pid.value]=False
+                        incomplete=True
                     else:
                         try:
                             buf=c.create_unicode_buffer(32768)
                             size=w.DWORD(len(buf))
-                            cache[pid.value]=bool(kernel.QueryFullProcessImageNameW(handle,0,buf,c.byref(size))
-                                and ntpath.normcase(ntpath.normpath(buf.value))==target)
+                            queried=kernel.QueryFullProcessImageNameW(handle,0,buf,c.byref(size))
+                            if not queried:
+                                incomplete=True
+                            cache[pid.value]=bool(queried and ntpath.normcase(ntpath.normpath(buf.value))==target)
                         finally:
                             kernel.CloseHandle(handle)
                 if cache[pid.value]:
@@ -86,7 +90,7 @@ def window_exists(path):
                 incomplete=True
                 return False
         completed=user.EnumWindows(visit,0)
-        return True if found else None if incomplete or not completed else False
+        return True if found else None if not completed else False
     except (OSError,ValueError,AttributeError,TypeError):
         return None
 
