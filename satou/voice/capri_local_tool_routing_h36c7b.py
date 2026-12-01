@@ -124,9 +124,10 @@ def runtime_intent(settings, text):
 
 def runtime_with_context(settings,text,context=None):
     from satou.tools.ciae_working_context import followup
-    from satou.tools.ciae_task_plan import SEPARATOR
-    # A sequence is never rewritten into one context-dependent search.
-    if type(text) is str and SEPARATOR.search(text):
+    from satou.tools.ciae_task_plan import compile_plan, VERSION as PLAN_VERSION
+    # Preserve site-first search ("di YouTube, cari ...") and legacy context.
+    if (getattr(settings,"capri_suite_task_plan","off")==PLAN_VERSION
+            and compile_plan(text) is not None):
         intent,suggestion,adaptive=runtime_intent(settings,text)
         return intent,suggestion,adaptive,False
     if getattr(settings,"character_id","")=="capri" and context is not None:
