@@ -21,12 +21,14 @@ from satou.memory.store import MemoryStore
 
 class CatalogTests(unittest.TestCase):
     def test_all_catalog_examples_parse_and_validate(self):
-        self.assertEqual(len(SPECS), 49)
+        from satou.tools.ciae_task_plan import classify_plan, TOOL
+        self.assertEqual(len(SPECS), 50)
         for tool, spec in SPECS.items():
             with self.subTest(tool=tool):
                 intent = (classify_browser(spec.example) if tool == BROWSER_TOOL else
                           classify_registered(spec.example) if tool == REGISTERED_LAUNCH_TOOL else
-                          classify_registered_window(spec.example) if tool == REGISTERED_WINDOW_TOOL else classify(spec.example))
+                          classify_registered_window(spec.example) if tool == REGISTERED_WINDOW_TOOL else
+                          classify_plan(spec.example) if tool == TOOL else classify(spec.example))
                 self.assertIsNotNone(intent)
                 self.assertEqual(intent.tool_id, tool)
                 self.assertTrue(validate_intent(intent))
@@ -81,7 +83,7 @@ class ConsentTests(unittest.TestCase):
             for tool in (*SPECS,"agent_desktop_inventory"):
                 store.audit_tool(tool,"approved")
             with store.connect() as db:
-                self.assertEqual(db.execute("SELECT count(*) FROM tool_audit").fetchone()[0],50)
+                self.assertEqual(db.execute("SELECT count(*) FROM tool_audit").fetchone()[0],51)
 
 
 class FakeCLI:
