@@ -7,7 +7,7 @@ from satou.tools.ciae_app_approval_h41 import _EXCLUDED, issue_approval, launch_
 from satou.tools.ciae_browser_receipt_h41 import fingerprint
 from satou.tools.ciae_browser_delivery_h41 import Delivery
 
-KEY="SATOU_CAPRI_APP_LAUNCH"
+KEY="SATOU_CAPRI_SUITE_APP_LAUNCH"
 VERSION="ciae-app-v1"
 SLOTS=tuple("SATOU_CAPRI_APP_SLOT_"+str(i) for i in range(1,9))
 NAME_PATTERN=r"[a-z0-9][a-z0-9 _-]{0,79}"
