@@ -115,6 +115,26 @@ class PlanTests(unittest.TestCase):
         self.assertEqual([c.args[0].tool_id for c in self.dispatch.call_args_list],
                          [REGISTERED_LAUNCH_TOOL,REGISTERED_WINDOW_TOOL])
 
+    def test_progress_is_bounded_and_before_each_dispatch(self):
+        events=[]
+        def progress(index,total,tool):
+            events.append(("progress",index,total,tool))
+        def dispatch(step,stop):
+            events.append(("dispatch",step.tool_id))
+            return VERIFIED
+        result=self.run_plan(progress=progress,dispatch=dispatch)
+        self.assertEqual(result["reason"],"verified")
+        self.assertEqual(events,[
+            ("progress",1,2,REGISTERED_LAUNCH_TOOL),("dispatch",REGISTERED_LAUNCH_TOOL),
+            ("progress",2,2,REGISTERED_WINDOW_TOOL),("dispatch",REGISTERED_WINDOW_TOOL)])
+
+    def test_cancel_during_progress_prevents_dispatch(self):
+        def progress(index,total,tool):
+            self.cancelled=True
+        result=self.run_plan(progress=progress)
+        self.assertEqual(result["reason"],"cancelled")
+        self.dispatch.assert_not_called()
+
     def test_unverified_intermediate_stops_without_retry(self):
         self.dispatch.return_value=UNVERIFIED
         out=self.run_plan()
