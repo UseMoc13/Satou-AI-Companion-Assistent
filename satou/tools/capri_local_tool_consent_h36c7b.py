@@ -188,9 +188,12 @@ def safe_result(tool_id: str, data: dict) -> dict | None:
     return dict(data)
 
 
-def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None, adaptive=False, contextual=False) -> dict:
+def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None, adaptive=False, contextual=False, planned=False) -> dict:
     from satou.tools.ciae_working_context import context_enabled
-    from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL
+    from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, TASK_PLAN_TOOL
+    if type(planned) is not bool or (planned and (tool_id!=REGISTERED_LAUNCH_TOOL or
+            not granted(settings,TASK_PLAN_TOOL,root=root) or not group_granted(settings,"orchestration",root=root))):
+        raise PermissionError("plan_launch_not_granted")
     if type(contextual) is not bool or (contextual and (tool_id != BROWSER_TOOL or not context_enabled(settings,root=root))):
         raise PermissionError("context_route_not_granted")
     if type(adaptive) is not bool or (adaptive and not adaptive_granted(settings, intent, root=root)):
@@ -204,11 +207,13 @@ def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: Fals
                     and (not contextual or context_enabled(settings,root=root)))
         from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, REGISTERED_WINDOW_TOOL, TASK_PLAN_TOOL
         if tool_id == TASK_PLAN_TOOL:
-            from satou.tools.ciae_task_plan import run
+            from satou.tools.ciae_task_plan import run,compile_plan
             return run(settings,intent.args[0],root=root,authorize=authorize,cancelled=cancelled,
                        permission=lambda step:request_granted(settings,step,root=root),
                        dispatch=lambda step,stop:execute(settings,step.tool_id,root=root,
-                                                         cancelled=stop,intent=step),
+                                                         cancelled=stop,intent=step,
+                                                         planned=step.tool_id==REGISTERED_LAUNCH_TOOL and
+                                                         step!=compile_plan(intent.args[0]).steps[-1]),
                        check=safe_result)
         if tool_id == REGISTERED_WINDOW_TOOL:
             from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
@@ -227,7 +232,7 @@ def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: Fals
             def observe_authorize():
                 return authorize() and group_granted(settings,"discovery",root=root)
             outcome=execute_registered(settings,intent.args[0],root=root,authorize=authorize,
-                                       observe_authorize=observe_authorize)
+                                       observe_authorize=observe_authorize,**({"planned":True} if planned else {}))
             reason={"delivered_unverified":"unverified","window_verified":"verified",
                     "already_open_verified":"verified","denied":"cancelled",
                     "cancelled_after_dispatch":"cancelled","desktop_busy":"desktop_input_busy",
