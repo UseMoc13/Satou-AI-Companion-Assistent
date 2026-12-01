@@ -33,7 +33,8 @@ class Approval:
 
 
 def _permitted_name(name, scope):
-    return name in _BROWSERS if scope=="browser" else scope=="launch" and name not in _EXCLUDED and name not in _BROWSERS
+    return (name in _BROWSERS if scope=="browser" else
+            name not in _EXCLUDED and (scope=="registered_launch" or (scope=="launch" and name not in _BROWSERS)))
 
 
 def issue_approval(selected, *, scope, confirmed=False, authorize, inventory=discover_app_paths,
@@ -45,7 +46,7 @@ def issue_approval(selected, *, scope, confirmed=False, authorize, inventory=dis
     """
     if (sys.platform if platform is None else platform)!="win32" or confirmed is not True or not _allowed(authorize):
         return None
-    if type(selected) is not AppCandidate or scope not in ("browser","launch"):
+    if type(selected) is not AppCandidate or scope not in ("browser","launch","registered_launch"):
         return None
     try:
         checked=app_candidate(selected.name,selected.executable,selected.source)
@@ -105,7 +106,8 @@ def launch_name(text):
 
 
 def _launch(path):
-    subprocess.Popen([path],shell=False,close_fds=True)
+    from satou.tools.agent_desktop_suite_adapter_h36 import _local_env
+    subprocess.Popen([path],shell=False,close_fds=True,env=_local_env())
 
 
 def launch_approved(text, *, receipt, authorize, inventory=discover_app_paths,
@@ -117,10 +119,14 @@ def launch_approved(text, *, receipt, authorize, inventory=discover_app_paths,
     """
     if (sys.platform if platform is None else platform)!="win32":
         return Delivery("unsupported_platform","Peluncuran aplikasi hanya tersedia di Windows.")
-    name=launch_name(text)
+    if type(receipt) is Approval and receipt.scope=="registered_launch":
+        from satou.tools.ciae_registered_launch import launch_target
+        name=launch_target(text)
+    else:
+        name=launch_name(text)
     if name is None:
         return Delivery("intent_mismatch","Perintah membuka satu aplikasi belum jelas.")
-    if type(receipt) is not Approval or receipt.scope!="launch" or receipt.candidate.name!=name:
+    if type(receipt) is not Approval or receipt.scope not in ("launch","registered_launch") or receipt.candidate.name!=name:
         return Delivery("approval_required","Aplikasi belum memiliki persetujuan identitas yang sesuai.")
     if not _allowed(authorize):
         return Delivery("denied","Izin membuka aplikasi tidak aktif.")
