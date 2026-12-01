@@ -124,6 +124,11 @@ def runtime_intent(settings, text):
 
 def runtime_with_context(settings,text,context=None):
     from satou.tools.ciae_working_context import followup
+    from satou.tools.ciae_task_plan import SEPARATOR
+    # A sequence is never rewritten into one context-dependent search.
+    if type(text) is str and SEPARATOR.search(text):
+        intent,suggestion,adaptive=runtime_intent(settings,text)
+        return intent,suggestion,adaptive,False
     if getattr(settings,"character_id","")=="capri" and context is not None:
         item=followup(text,context)
         if item is not None:
@@ -326,7 +331,9 @@ def spoken_result(tool, message, *, ok=True, reason=None):
     # visible in Chat only; acknowledge them without reading private content.
     group = SUITE_SPECS[tool].group if tool in SUITE_SPECS else ""
     if group == "task_plan":
-        return message if len(message)<=180 else "Hasil urutan ada di chat."
+        return ("Urutan belum selesai. Detailnya ada di chat." if not ok else
+                "Semua langkah sudah terverifikasi." if reason=="verified" else
+                "Langkah terakhir sudah kukirim. Rinciannya ada di chat.")
     if not ok:
         return ("Urutan belum selesai. Detailnya ada di chat." if group == "orchestration"
                 else "Tool belum berhasil. Detail kendalanya ada di chat.")
@@ -366,7 +373,7 @@ def _start_result_audio(engine, ident, tool, message, cancel, feed, settings, *,
                     and not audio_cancel.is_set()
                     and granted(settings, tool)):
                 from satou.voice.ciae_action_audio import speak_action
-                if not (ok and reason in ("verified","unverified") and speak_action(
+                if not ((not ok or reason in ("verified","unverified")) and speak_action(
                         tool,spoken,settings,audio_cancel,
                         on_speaking=lambda:engine.events.put(("speaking",None)))):
                     speak(ident, spoken, audio_cancel, feed, force_full=True)
