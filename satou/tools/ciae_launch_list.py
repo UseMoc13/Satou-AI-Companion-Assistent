@@ -180,7 +180,10 @@ def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None
         if observing:
             from satou.tools.ciae_window_observation import observed,wait_for_window,window_exists
             probe=window_exists if observe is None else observe
-            if observed(observation_path,authorize=may_observe,observe=probe) is True:
+            existing=observed(observation_path,authorize=may_observe,observe=probe)
+            if planned and existing is None:
+                return Delivery("readiness_unavailable","Belum dapat memeriksa jendela sebelum peluncuran.")
+            if existing is True:
                 if not _allowed(authorize):
                     return Delivery("denied","Izin shortcut dicabut.")
                 if may_observe() and runtime_unchanged() and may_observe():
@@ -189,6 +192,8 @@ def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None
                     return Delivery("already_open_verified","Jendela aplikasi sudah terdeteksi; tidak dibuka ulang.")
         if not _allowed(authorize):
             return Delivery("denied","Izin shortcut dicabut.")
+        if planned and not may_observe():
+            return Delivery("denied","Izin pemeriksaan kesiapan dicabut.")
         if observing and may_observe():
             # Observation can take time. Recheck identity before dispatch.
             try:
@@ -196,7 +201,7 @@ def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None
                     raise ValueError("identity")
             except (OSError,ValueError,TypeError,IndexError):
                 return Delivery("identity_mismatch","File aplikasi berubah. Setujui ulang di PC Control.")
-        if not _allowed(authorize):
+        if not _allowed(authorize) or (planned and not may_observe()):
             return Delivery("denied","Izin shortcut dicabut.")
         try:
             if entry.kind=="app":
