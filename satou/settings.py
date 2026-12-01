@@ -1,5 +1,5 @@
 """Settings loaded once, paths relative to project root, not current shell directory."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 import os
 
@@ -16,6 +16,10 @@ def _flag(key: str, default: bool = False) -> bool:
 def _path(key: str, default: str) -> Path:
     p = Path(os.environ.get(key, default)).expanduser()
     return (p if p.is_absolute() else ROOT / p).resolve()
+
+def _launch_list_snapshot():
+    from satou.tools.ciae_launch_list import snapshot
+    return snapshot(ROOT)
 
 @dataclass(frozen=True)
 class Settings:
@@ -73,6 +77,7 @@ class Settings:
     capri_suite_browser: str = os.getenv("SATOU_CAPRI_SUITE_BROWSER", "off")
     capri_adaptive_route: str = os.getenv("SATOU_CAPRI_ADAPTIVE_ROUTE", "off")
     capri_suite_app_launch: str = os.getenv("SATOU_CAPRI_SUITE_APP_LAUNCH", "off")
+    capri_launch_list: tuple | None = field(default_factory=_launch_list_snapshot, repr=False)
     capri_context_route: str = os.getenv("SATOU_CAPRI_CONTEXT_ROUTE", "off")
     capri_app_slot_1: str = os.getenv("SATOU_CAPRI_APP_SLOT_1", "off")
     capri_app_slot_2: str = os.getenv("SATOU_CAPRI_APP_SLOT_2", "off")
