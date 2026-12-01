@@ -88,6 +88,17 @@ def compile_plan(text):
     return Plan(tuple(steps))
 
 
+def clarify_unparsed(text):
+    """Recognize unsupported compound commands without granting execution."""
+    if type(text) is not str or not 8<=len(text)<=700 or any(ord(c)<32 or ord(c)==127 for c in text):
+        return None
+    if not SEPARATOR.search(text) or not re.match(r"^(?:capri,? )?(?:tolong |coba )?(?:buka|bukain|jalankan|minimize|maximize|restore|kecilkan|perkecil|besarkan|perbesar|fokus|fokuskan|pulihkan|kembalikan)\s+",text.strip(),re.I):
+        return None
+    if compile_plan(text) is None:
+        return "Aku belum memahami seluruh urutannya. Periksa nama aplikasi dan langkahnya; belum ada tindakan."
+    return None
+
+
 def classify_plan(text):
     plan=compile_plan(text)
     return request(TOOL,text) if plan else None
@@ -152,10 +163,12 @@ def run(settings,text,*,root,authorize,cancelled,permission,dispatch,check,clock
         if stopped():
             return result(False,"cancelled",f"Urutan dihentikan pada langkah {index}/{total}. Terverifikasi: {verified}.")
         if data is None or not data["ok"]:
-            return result(False,"execution_failed",f"Urutan berhenti pada langkah {index}/{total}. Terverifikasi: {verified}.")
+            detail= data["message"][:350] if data else "Hasil langkah tidak tersedia."
+            return result(False,"execution_failed",f"Urutan berhenti pada langkah {index}/{total}. Terverifikasi: {verified}. {detail}")
         if data["reason"]!="verified":
             if index==total and data["reason"]=="unverified":
                 return result(True,"unverified",f"{verified} langkah terverifikasi. Perintah terakhir sudah dikirim.")
-            return result(False,"execution_failed",f"Langkah {index}/{total} belum terverifikasi. Langkah berikutnya tidak dijalankan.")
+            detail="Jendela belum siap dalam batas pemeriksaan." if step.tool_id==REGISTERED_LAUNCH_TOOL else "Keadaan akhir belum terverifikasi."
+            return result(False,"execution_failed",f"Langkah {index}/{total}: {detail} Langkah berikutnya tidak dijalankan.")
         verified+=1
     return result(True,"verified",f"Semua {total} langkah sudah terverifikasi.")
