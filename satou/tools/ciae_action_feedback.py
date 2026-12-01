@@ -37,7 +37,7 @@ def format_action(tool,data,intent,*,choose=choice):
                        f"Oke, perintah buka {label} sudah kukirim. Belum kupastikan jendelanya."))
     if tool=="agent_desktop_launch" and getattr(intent,"args",()):
         label=APP_LABEL.get(intent.args[0])
-        if label and data["ok"] and reason=="verified":
+        if label and data["ok"] and reason=="verified" and data["message"] in {"Aplikasi sudah terbuka.","Aplikasi sudah terbuka dan jendelanya terdeteksi."}:
             if data["message"]=="Aplikasi sudah terbuka.":
                 return choose((f"{label} sudah terbuka, kok.",f"{label} sudah ada di komputer kamu. Jendelanya terdeteksi."))
             return choose((f"Sudah kubuka {label}.",f"Oke, jendela {label} sudah terdeteksi."))
