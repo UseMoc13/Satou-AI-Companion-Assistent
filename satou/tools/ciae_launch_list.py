@@ -145,7 +145,7 @@ def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None
             return Delivery("delivery_uncertain","Perintah mungkin terkirim. Periksa sebelum mengulang.")
         if not _allowed(authorize):
             return Delivery("cancelled_after_dispatch","Izin dicabut setelah perintah dikirim.")
-        return Delivery("delivered_unverified","Perintah sudah dikirim. Hasilnya belum kucek.")
+        return Delivery("delivered_unverified", "Link sudah dikirim ke browser. Halaman belum kucek." if entry.kind=="url" else "Perintah sudah dikirim. Hasilnya belum kucek.")
     from satou.control.desktop_input_lock_g7 import InputLockDenied,run_with_input_lock
     try:
         outcome=(run_with_input_lock if lock is None else lock)(locked)
