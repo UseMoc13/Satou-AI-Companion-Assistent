@@ -168,9 +168,17 @@ def evaluate(*,opt_in=False,profile="default-512",limit=28,transport=None):
 
 
 def offline_report():
-    return {"dataset":"ciae-intent-review-v1-developer-authored","cases":len(ROWS),
-            "local_matches":sum((local_signature(text) or [])==expected for _,_,text,expected in ROWS),
-            "categories":dict(Counter(row[1] for row in ROWS)),"execution_count":0,"network_count":0}
+    rows=[(category,local_signature(text) or [],expected) for _,category,text,expected in ROWS]
+    groups={}
+    for category,actual,expected in rows:
+        group=groups.setdefault(category,{"cases":0,"matches":0,"unexpected_proposals":0})
+        group["cases"]+=1
+        group["matches"]+=int(actual==expected)
+        group["unexpected_proposals"]+=int(not expected and bool(actual))
+    return {"dataset":"ciae-intent-review-v1-developer-authored","cases":len(rows),
+            "local_matches":sum(actual==expected for _,actual,expected in rows),
+            "local_unexpected_proposals":sum(not expected and bool(actual) for _,actual,expected in rows),
+            "groups":groups,"execution_count":0,"network_count":0}
 
 
 def main():
@@ -195,6 +203,8 @@ def main():
         return
     result=evaluate(opt_in=True,profile=args.profile,limit=args.limit) if args.allow_local_model else offline_report()
     print(json.dumps(result,indent=2,ensure_ascii=True))
+    if args.allow_local_model and result["status_counts"].get("ok",0)!=result["planned"]:
+        raise SystemExit(2)  # incomplete provider pilot is not a successful QA stage
 
 
 if __name__=="__main__":
