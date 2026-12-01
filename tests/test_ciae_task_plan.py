@@ -200,6 +200,19 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(match_proposal(TEXT,json.dumps({"steps":[{**plan[0],"path":"C:/secret"},plan[1]]})),"invalid")
         self.assertEqual(match_proposal(TEXT,'{"steps":[],"steps":[]}'),"invalid")
 
+    def test_completed_plan_remembers_final_browser_not_query(self):
+        from satou.tools.ciae_working_context import remember, current, KEY, VERSION as CONTEXT_VERSION
+        self.settings.capri_context_route=CONTEXT_VERSION
+        self.values[KEY]=CONTEXT_VERSION
+        self.save()
+        engine=SimpleNamespace(settings=self.settings,_visual_feed=object())
+        with patch("satou.settings.ROOT",self.root):
+            remember(engine,classify_plan(BROWSER_TEXT),UNVERIFIED,now=10)
+            self.assertEqual(current(engine,now=11),Context("firefox","youtube",100))
+            self.assertNotIn("Mabagal",repr(engine._ciae_context[2]))
+            remember(engine,classify_plan(BROWSER_TEXT),{"ok":False,"reason":"execution_failed","message":"fixture"},now=12)
+            self.assertIsNone(current(engine,now=13))
+
     def test_final_speech_cache_preserves_outcome(self):
         for ok,reason in ((True,"verified"),(True,"unverified"),(False,"execution_failed")):
             msg=spoken_result(TOOL,"private fixture",ok=ok,reason=reason)
