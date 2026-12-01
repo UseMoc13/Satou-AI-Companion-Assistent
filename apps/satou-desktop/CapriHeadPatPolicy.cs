@@ -5,12 +5,17 @@ namespace Satou.Desktop;
 
 // Direct owner click only. Approximate upper silhouette, not a per-pixel
 // semantic head mask. Caller must supply a valid sprite alpha bounding box.
-internal readonly record struct CapriHeadPatTuning(int DurationMs, int SquashPercent, int IntervalMs, bool HandGif)
+internal readonly record struct CapriHeadPatTuning(int DurationMs, int SquashPercent, int IntervalMs, bool HandGif,
+    int GifSize = 65, int GifX = 0, int GifY = 0, int GifSpeed = 100,
+    bool GifFlip = false, bool Rub = false)
 {
     internal static CapriHeadPatTuning Default => new(280, 10, 300, false);
-    internal bool Valid => DurationMs is 160 or 220 or 280 or 400 or 560 &&
+    internal const int MinDuration = 120, MaxDuration = 1200;
+    internal bool Valid => DurationMs is >= MinDuration and <= MaxDuration &&
         SquashPercent is 5 or 10 or 15 &&
-        IntervalMs is 200 or 300 or 500 or 800;
+        IntervalMs is >= 120 and <= 2000 &&
+        GifSize is >= 25 and <= 150 && GifX is >= -100 and <= 100 &&
+        GifY is >= -100 and <= 100 && GifSpeed is >= 50 and <= 200;
     internal int EffectiveInterval => Math.Max(DurationMs, IntervalMs);
 }
 
@@ -54,10 +59,25 @@ internal static class CapriHeadPatPolicy
     }
 
     // The hand animation is time-scaled to one pulse, not a separate timer.
-    internal static int HandFrame(long age, int duration, int frameCount)
+    internal static int HandFrame(long age, int duration, int frameCount, int speed = 100)
     {
         if (duration <= 0 || frameCount <= 0 || age < 0 || age >= duration) return -1;
-        return (int)(age * frameCount / duration);
+        if (speed is < 50 or > 200) return -1;
+        return (int)Math.Min(frameCount - 1L, age * frameCount * speed / (duration * 100L));
+    }
+
+    internal static RectangleF HandBounds(Rectangle body, Size canvas, Size image, CapriHeadPatTuning tuning)
+    {
+        if (!tuning.Valid || body.IsEmpty || canvas.Width <= 0 || canvas.Height <= 0 ||
+            image.Width <= 0 || image.Height <= 0) return RectangleF.Empty;
+        float w = Math.Min(canvas.Width, Math.Max(12f, body.Width * tuning.GifSize / 100f));
+        float h = w * image.Height / image.Width;
+        if (h > canvas.Height) { w *= canvas.Height / h; h = canvas.Height; }
+        float x = Math.Clamp(body.Left + (body.Width - w) / 2f + body.Width * tuning.GifX / 100f,
+            0f, Math.Max(0f, canvas.Width - w));
+        float y = Math.Clamp(body.Top - h * .65f + body.Height * tuning.GifY / 100f,
+            0f, Math.Max(0f, canvas.Height - h));
+        return new RectangleF(x, y, w, h);
     }
 
     internal static Rectangle SquashedBounds(Rectangle sprite, float scale)
@@ -91,7 +111,7 @@ internal sealed class CapriHeadPatPulse
 
     internal int HandFrame(long now, CapriInteractionContext context, int frameCount) =>
         Active && tuning.HandGif && now >= startedAt && CapriHeadPatPolicy.Eligible(context)
-            ? CapriHeadPatPolicy.HandFrame(now - startedAt, tuning.DurationMs, frameCount) : -1;
+            ? CapriHeadPatPolicy.HandFrame(now - startedAt, tuning.DurationMs, frameCount, tuning.GifSpeed) : -1;
 
     internal bool Tick(long now, CapriInteractionContext context)
     {
@@ -113,5 +133,35 @@ internal sealed class CapriHeadPatPulse
     {
         lifecycle.Cancel();
         startedAt = -1;
+    }
+}
+
+// Local mouse movement only. A deliberate left/right reversal is required;
+// passive hover, stationary pointer and ordinary drag do not count.
+internal sealed class CapriHeadRub
+{
+    private long last = -1;
+    private int anchor, direction, travel;
+    internal void Reset() { last = -1; direction = travel = 0; }
+    internal bool Move(long now, Point point, bool allowed)
+    {
+        if (!allowed || now < 0) { Reset(); return false; }
+        if (last < 0 || now < last || now - last > 500)
+        {
+            Reset(); anchor = point.X; last = now; return false;
+        }
+        last = now;
+        long dx = (long)point.X - anchor;
+        if (Math.Abs(dx) < 4) return false;
+        if (Math.Abs(dx) > 64) { Reset(); return false; }
+        anchor = point.X;
+        int sign = Math.Sign(dx);
+        if (direction != 0 && direction != sign && travel >= 8)
+        {
+            direction = sign; travel = (int)Math.Abs(dx); return true;
+        }
+        travel = direction == sign ? Math.Min(64, travel + (int)Math.Abs(dx)) : (int)Math.Abs(dx);
+        direction = sign;
+        return false;
     }
 }

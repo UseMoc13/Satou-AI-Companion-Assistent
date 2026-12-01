@@ -44,7 +44,7 @@ internal sealed class CapriInteractionLifecycle
         int duration = CapriInteractionPolicy.MaxDurationMs(kind);
         if (headPatDurationMs is int custom)
         {
-            if (kind != CapriInteractionEvent.HeadPat || custom < 160 || custom > 560) return false;
+            if (kind != CapriInteractionEvent.HeadPat || custom < CapriHeadPatTuning.MinDuration || custom > CapriHeadPatTuning.MaxDuration) return false;
             duration = custom;
         }
         if (duration <= 0 || now >= long.MaxValue - duration ||

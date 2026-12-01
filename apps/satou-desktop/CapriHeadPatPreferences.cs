@@ -51,17 +51,27 @@ internal static class CapriHeadPatPreferences
     internal static CapriHeadPatTuning ParseTuning(string text)
     {
         var values = text.Split(',');
-        if (values.Length != 4 ||
+        if (values.Length is not (4 or 10) ||
             !int.TryParse(values[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int duration) ||
             !int.TryParse(values[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int squash) ||
             !int.TryParse(values[2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int interval) ||
             values[3] is not ("0" or "1")) return CapriHeadPatTuning.Default;
         var result = new CapriHeadPatTuning(duration, squash, interval, values[3] == "1");
+        if (values.Length == 10)
+        {
+            if (!int.TryParse(values[4], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int size) ||
+                !int.TryParse(values[5], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int x) ||
+                !int.TryParse(values[6], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int y) ||
+                !int.TryParse(values[7], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int speed) ||
+                values[8] is not ("0" or "1") || values[9] is not ("0" or "1")) return CapriHeadPatTuning.Default;
+            result = result with { GifSize = size, GifX = x, GifY = y, GifSpeed = speed,
+                GifFlip = values[8] == "1", Rub = values[9] == "1" };
+        }
         return result.Valid ? result : CapriHeadPatTuning.Default;
     }
 
     internal static string FormatTuning(CapriHeadPatTuning tuning) =>
-        FormattableString.Invariant($"{tuning.DurationMs},{tuning.SquashPercent},{tuning.IntervalMs},{(tuning.HandGif ? 1 : 0)}");
+        FormattableString.Invariant($"{tuning.DurationMs},{tuning.SquashPercent},{tuning.IntervalMs},{(tuning.HandGif ? 1 : 0)},{tuning.GifSize},{tuning.GifX},{tuning.GifY},{tuning.GifSpeed},{(tuning.GifFlip ? 1 : 0)},{(tuning.Rub ? 1 : 0)}");
 
     internal static CapriHeadPatTuning LoadTuning(string? root)
     {
@@ -71,7 +81,7 @@ internal static class CapriHeadPatPreferences
             var path = TuningPathFor(root);
             if (!SafePath(path)) return CapriHeadPatTuning.Default;
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (stream.Length is < 1 or > 32) return CapriHeadPatTuning.Default;
+            if (stream.Length is < 1 or > 80) return CapriHeadPatTuning.Default;
             var bytes = new byte[(int)stream.Length];
             stream.ReadExactly(bytes);
             return ParseTuning(Encoding.ASCII.GetString(bytes));

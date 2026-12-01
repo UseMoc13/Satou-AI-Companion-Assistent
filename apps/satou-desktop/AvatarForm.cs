@@ -620,6 +620,8 @@ public sealed partial class AvatarForm : Form
                 Program.LogDesktopLifecycle("avatar_hidden");
                 aieProbe.Cancel();
                 headPatPressAt = -1;
+                headRub.Reset();
+                rubPulse = false;
                 headPatPulse.Cancel();
                 CancelHoldRest();
                 StopWalk();
@@ -6439,6 +6441,7 @@ public sealed partial class AvatarForm : Form
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
+        StopHeadRub();
         if (e.Button != MouseButtons.Left) CancelHeadPat();
         if (e.Button == MouseButtons.Right)
         {
@@ -6497,7 +6500,7 @@ public sealed partial class AvatarForm : Form
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (!dragging) return;
+        if (!dragging) { TrackHeadRub(PointToScreen(e.Location), Environment.TickCount64); return; }
         Point pointer = MousePosition;
         Point priorLocation = Location;
         int dx = pointer.X - mouseStart.X;
@@ -6562,6 +6565,12 @@ public sealed partial class AvatarForm : Form
         else CancelHoldRest();
         EnsureTopmost();
         Invalidate();
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        StopHeadRub();
     }
 
     protected override void OnMouseUp(MouseEventArgs e)

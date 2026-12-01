@@ -80,6 +80,32 @@ public sealed partial class AvatarForm
     private bool headPatEnabled;
     private CapriHeadPatTuning headPatTuning = CapriHeadPatTuning.Default;
     private CapriHeadPatHandFrames? headPatHand;
+    private readonly CapriHeadRub headRub = new();
+    private bool rubPulse;
+
+    private bool RubModifier => System.Windows.Forms.Control.ModifierKeys == System.Windows.Forms.Keys.Shift &&
+        System.Windows.Forms.Control.MouseButtons == System.Windows.Forms.MouseButtons.None;
+
+    private void TrackHeadRub(System.Drawing.Point screen, long now)
+    {
+        bool allowed = headPatTuning.Rub && RubModifier && !dragging && !rightPending &&
+            CapriHeadPatPolicy.Eligible(HeadPatContext(now)) && HeadPatHit(screen, now);
+        if (!allowed) { StopHeadRub(); return; }
+        if (headRub.Move(now, screen, true) && headPatPulse.TryStart(now, HeadPatContext(now), headPatTuning))
+        {
+            rubPulse = true;
+            UpdateAnimationCadence();
+            Invalidate();
+        }
+    }
+
+    private void StopHeadRub()
+    {
+        headRub.Reset();
+        if (!rubPulse) return;
+        rubPulse = false;
+        CancelHeadPat();
+    }
 
     private void ReloadHeadPatHand()
     {
@@ -106,12 +132,21 @@ public sealed partial class AvatarForm
                 (int)Math.Round(CapriGravityMotion.BobY(now, capriGravity.Hovering(now))));
         visual = CapriHeadPatPolicy.SquashedBounds(visual, headPatPulse.ScaleY(now, context));
         var frame = headPatHand[index];
-        float w = Math.Min(Width, Math.Max(12f, visual.Width * .65f));
-        float h = w * frame.Height / frame.Width;
-        if (h > Height) { w *= Height / h; h = Height; }
-        float x = Math.Clamp(visual.Left - Left + (visual.Width - w) / 2f, 0f, Math.Max(0f, Width - w));
-        float y = Math.Clamp(visual.Top - Top - h * .65f, 0f, Math.Max(0f, Height - h));
-        g.DrawImage(frame, new System.Drawing.RectangleF(x, y, w, h));
+        visual.Offset(-Left, -Top);
+        var target = CapriHeadPatPolicy.HandBounds(visual, Size, frame.Size, headPatTuning);
+        if (target.IsEmpty) return;
+        if (!headPatTuning.GifFlip) g.DrawImage(frame, target);
+        else
+        {
+            var state = g.Save();
+            try
+            {
+                g.TranslateTransform(target.Left + target.Right, 0);
+                g.ScaleTransform(-1, 1);
+                g.DrawImage(frame, target);
+            }
+            finally { g.Restore(state); }
+        }
     }
 
     private long headPatPressAt = -1;
@@ -147,6 +182,8 @@ public sealed partial class AvatarForm
     private void CancelHeadPat()
     {
         headPatPressAt = -1;
+        headRub.Reset();
+        rubPulse = false;
         if (!headPatPulse.Active) return;
         headPatPulse.Cancel();
         UpdateAnimationCadence();
@@ -199,10 +236,16 @@ public sealed partial class AvatarForm
 
     private void TickHeadPat(long now)
     {
+        if (!headPatTuning.Rub || !RubModifier || !CapriHeadPatPolicy.Eligible(HeadPatContext(now)))
+            StopHeadRub();
+        if (rubPulse && !HeadPatHit(System.Windows.Forms.Control.MousePosition, now)) StopHeadRub();
         if (headPatPressAt >= 0 &&
             !CapriHeadPatPolicy.PendingTap(headPatPressAt, now, dragMoved))
             CancelHeadPat();
         if (headPatPulse.Active && !headPatPulse.Tick(now, HeadPatContext(now)))
+        {
+            rubPulse = false;
             UpdateAnimationCadence();
+        }
     }
 }
