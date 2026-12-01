@@ -6,9 +6,9 @@ import re
 from pathlib import Path
 
 PHRASES = {
-    "warning-0": "Hei, pelan-pelan.",
+    "warning-0": "Hei! Pelan-pelan, dong.",
     "warning-1": "Sudah hampir cukup.",
-    "warning-2": "Kau belum bosan?",
+    "warning-2": "Hah, belum bosan juga?",
     "reject-0": "Tidak, nanti lagi!",
     "reject-1": "Sudah cukup!",
     "reject-2": "Hei, berhenti dulu!",
@@ -67,6 +67,24 @@ def read_mode(root=None):
     except (OSError, ValueError):
         return "off"
 
+# The local Supertonic backend supports speed, not independent emotional
+# conditioning. Relative timing varies per cue; never mutate main settings.
+_SPEED = {"warning-0": .94, "warning-1": .97, "warning-2": 1.055,
+          "reject-0": 1.04, "reject-1": 1.07, "reject-2": 1.05, "reject-3": .94}
+
+def reaction_settings(cue, settings):
+    import math
+    if (type(cue) is not str or cue not in _SPEED
+            or getattr(settings, "character_id", None) != "capri"
+            or getattr(settings, "tts_backend", None) != "supertonic"
+            or getattr(settings, "capri_emotional_voice_mode", "subtle") not in ("subtle", "expressive")):
+        return settings
+    speed = getattr(settings, "supertonic_speed", 1.05)
+    if type(speed) not in (int, float) or not math.isfinite(speed) or not .7 <= speed <= 1.5:
+        return settings
+    from satou.voice.runtime_style import voice_settings
+    return voice_settings(settings, None, supertonic_speed=round(max(.7, min(1.5, speed * _SPEED[cue])), 4))
+
 def cache_path(cue, settings, *, root=None):
     if type(cue) is not str or cue not in PHRASES:
         return None
@@ -74,8 +92,9 @@ def cache_path(cue, settings, *, root=None):
     from satou.voice.runtime_style import preset_for
     if root is None:
         from satou.settings import ROOT
-        root = ROOT / "workspace" / "audio_cache" / "headpat" / "capri"
-    return cache_path_for(PHRASES[cue], settings, preset_for(settings, "supertonic"), root=Path(root))
+        root = ROOT / "workspace" / "audio_cache" / "headpat" / "capri" / "v2"
+    effective = reaction_settings(cue, settings)
+    return cache_path_for(PHRASES[cue], effective, preset_for(effective, "supertonic"), root=Path(root))
 
 def speak_reaction(cue, settings, cancel, on_speaking=None):
     if cancel.is_set() or not mode_allows(read_mode(), cue):
@@ -86,5 +105,7 @@ def speak_reaction(cue, settings, cancel, on_speaking=None):
     from satou.voice.audio_cache_store import valid_wav
     from satou.voice.tts import speak
     print("[AIE-AUDIO] headpat cache=" + ("HIT" if valid_wav(path) else "MISS"))
-    speak(PHRASES[cue], settings, cancel, on_speaking=on_speaking, cache_path=path)
+    if cancel.is_set() or not mode_allows(read_mode(), cue):
+        return False
+    speak(PHRASES[cue], reaction_settings(cue, settings), cancel, on_speaking=on_speaking, cache_path=path)
     return True

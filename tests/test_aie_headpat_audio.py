@@ -7,7 +7,7 @@ from threading import Event
 from unittest.mock import patch
 
 from satou.voice.aie_headpat_audio import (
-    PHRASES, validate_packet, mode_allows, read_mode, cache_path, speak_reaction,
+    PHRASES, validate_packet, mode_allows, read_mode, cache_path, speak_reaction, reaction_settings,
 )
 
 class HeadPatAudioTests(unittest.TestCase):
@@ -71,6 +71,25 @@ class HeadPatAudioTests(unittest.TestCase):
         cancel.clear()
         with patch("satou.voice.aie_headpat_audio.read_mode", return_value="off"):
             self.assertFalse(speak_reaction("reject-0", None, cancel))
+
+    def test_reaction_speed_is_local_and_bounded(self):
+        settings = SimpleNamespace(character_id="capri", tts_backend="supertonic",
+                                   supertonic_speed=1.0, capri_emotional_voice_mode="expressive")
+        self.assertLess(reaction_settings("warning-0", settings).supertonic_speed, 1.0)
+        self.assertGreater(reaction_settings("warning-2", settings).supertonic_speed, 1.0)
+        self.assertEqual(settings.supertonic_speed, 1.0)
+        settings.supertonic_speed = 1.5
+        self.assertEqual(reaction_settings("reject-1", settings).supertonic_speed, 1.5)
+        settings.capri_emotional_voice_mode = "off"
+        self.assertIs(reaction_settings("warning-0", settings), settings)
+
+    def test_mode_rechecked_before_speech(self):
+        with patch("satou.voice.aie_headpat_audio.read_mode", side_effect=["all", "off"]), \
+             patch("satou.voice.aie_headpat_audio.cache_path", return_value=Path("fixed.wav")), \
+             patch("satou.voice.audio_cache_store.valid_wav", return_value=True), \
+             patch("satou.voice.tts.speak") as speak:
+            self.assertFalse(speak_reaction("reject-1", None, Event()))
+            speak.assert_not_called()
 
     def test_speech_uses_fixed_text(self):
         with patch("satou.voice.aie_headpat_audio.read_mode", return_value="all"), \

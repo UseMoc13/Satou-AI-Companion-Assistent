@@ -13,7 +13,7 @@ internal sealed partial class SettingsForm
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-02D", 42, true));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-02D1", 42, true));
         panel.Controls.Add(TextLine("HEAD PAT", 36, true));
         panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Tubuh menyusut lalu pulih cepat; posisi jendela tetap. Tutup Settings sebelum mencoba.", 76));
         var headPatStatus = TextLine("Head Pat OFF", 44);
@@ -120,7 +120,7 @@ internal sealed partial class SettingsForm
         var tolerance = CapriHeadPatPreferences.ParseTolerance(aieProbeCommand?.Invoke("headpat-tolerance") ?? "");
         var toleranceEnabled = new CheckBox { Text = "Aktifkan toleransi Head Pat", Checked = tolerance.Enabled,
             AutoSize = true, ForeColor = Foreground, BackColor = Surface };
-        var escape = new CheckBox { Text = "Teleport saat menolak", Checked = tolerance.Teleport,
+        var escape = new CheckBox { Text = "Teleport saat menolak dan klik ulang selama recovery", Checked = tolerance.Teleport,
             AutoSize = true, ForeColor = Foreground, BackColor = Surface };
         var limit = Number(3, 30, 1, tolerance.Limit);
         var recovery = Number(5, 120, 1, tolerance.RecoverySeconds);
@@ -152,7 +152,7 @@ internal sealed partial class SettingsForm
         int voiceIndex = Array.IndexOf(voiceModes, aieProbeCommand?.Invoke("headpat-voice") ?? "off");
         var voiceChoice = MakeChoice(new[] {"OFF · teks saja", "Penolakan saja", "Peringatan + penolakan"}, Math.Max(0, voiceIndex));
         panel.Controls.Add(SettingRow("Voice Reaction", "Supertonic lokal · hanya saat voice idle; tanpa model. Peringatan bersuara bisa menunda pat berikutnya.", voiceChoice, 112));
-        var voiceStatus = TextLine("OFF secara default. Audio pertama dapat lebih lambat (cache MISS).", 64);
+        var voiceStatus = TextLine("OFF secara default · bubble tanpa riwayat. Audio baru dapat lebih lambat (cache MISS).", 64);
         panel.Controls.Add(MakeButton("Simpan voice reaction", (_, _) => {
             if (voiceChoice.SelectedIndex < 0) return;
             string result = aieProbeCommand?.Invoke("headpat-voice:" + voiceModes[voiceChoice.SelectedIndex]) ?? "SAVE_FAILED";

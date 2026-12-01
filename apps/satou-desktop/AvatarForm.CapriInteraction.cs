@@ -61,6 +61,7 @@ public sealed partial class AvatarForm
                     string next = command["headpat-voice:".Length..];
                     if (!CapriHeadPatPreferences.SaveVoiceMode(FindProjectRoot(), next)) return "SAVE_FAILED";
                     headPatVoiceMode = next;
+                    ClearPatHint();
                     return "SAVED";
                 }
                 if (command.StartsWith("headpat-tolerance:", StringComparison.Ordinal))
@@ -108,6 +109,12 @@ public sealed partial class AvatarForm
     private long pendingPatAt = -1;
     private long patHintUntil = -1;
     private bool patEscape;
+    private bool patEscapeRepeat;
+    private long patEscapePressAt = -1;
+    private CapriAnswerBox? patBubble;
+    private string? patVoiceId;
+    private bool patVoiceOwned;
+    private bool PatOwnVoice => patVoiceOwned && (voicePhase is "idle" or "processing" or "speaking");
     private string headPatVoiceMode = "off";
     private int lastPatLine = -1;
     private string lastPatKind = "";
@@ -116,27 +123,48 @@ public sealed partial class AvatarForm
         if (managedPack != "capri-desktop" || !voiceReady || !CanPresentPatReaction() ||
             !CapriHeadPatVoicePolicy.Allowed(headPatVoiceMode, kind, index)) return;
         // Fixed enum only; no chat text, prompt, tool or arbitrary speech.
-        WriteGuiPacket(System.Text.Json.JsonSerializer.Serialize(new {
+        string id = "pat-" + Guid.NewGuid().ToString("N");
+        if (WriteGuiPacket(System.Text.Json.JsonSerializer.Serialize(new {
             version = 1, type = "avatar.headpat.voice",
-            request_id = "pat-" + Guid.NewGuid().ToString("N"),
+            request_id = id,
             payload = new { cue = kind + "-" + index }
-        }));
+        }), 512)) patVoiceId = id;
     }
-    private readonly System.Windows.Forms.ToolTip patHint = new() { ShowAlways = true };
-
     private void ClearPatHint()
     {
-        if (patHintUntil < 0) return;
         patHintUntil = -1;
-        patHint.Hide(this);
+        patVoiceId = null;
+        patVoiceOwned = false;
+        patBubble?.Hide();
+    }
+
+    private void ApplyPatVoiceState(string id, string state)
+    {
+        if (id != patVoiceId || patHintUntil < 0) return;
+        long now = Environment.TickCount64;
+        if (state is "started" or "speaking")
+        {
+            if (!CanPresentPatReaction(allowOwnVoice: true, acceptingVoice: true))
+            { ClearPatHint(); return; }
+            patVoiceOwned = true;
+            patHintUntil = now + 12000;
+        }
+        else
+        {
+            patVoiceOwned = false;
+            patVoiceId = null;
+            if (state == "cancelled") ClearPatHint();
+            else patHintUntil = now + 1000;
+        }
     }
 
     private void ClearPatReaction()
     {
         pendingPatReaction = CapriHeadPatReaction.None;
         pendingPatAt = -1;
+        patEscapePressAt = -1;
         ClearPatHint();
-        if (patEscape) { patEscape = false; CancelSceneTeleport(); }
+        if (patEscape) { patEscape = patEscapeRepeat = false; CancelSceneTeleport(); }
     }
 
     private void ResetHeadPatTolerance()
@@ -160,30 +188,53 @@ public sealed partial class AvatarForm
         return reaction != CapriHeadPatReaction.Reject;
     }
 
-    private bool CanPresentPatReaction()
+    private bool CanPresentPatReaction(bool allowOwnVoice = false, bool acceptingVoice = false)
     {
         var c = AieLocalContext();
         return headPatEnabled && headPatToleranceSettings.Enabled && c.CapriActive &&
-            !c.Dragging && !c.VoiceBusy && !c.GestureActive && !c.DesktopTaskActive && !c.FocusMode &&
+            !c.Dragging && (!c.VoiceBusy || allowOwnVoice && (PatOwnVoice || acceptingVoice &&
+                (voicePhase is "processing" or "speaking"))) &&
+            pendingMicRequestId == null && pendingStudioRequest == null &&
+            pendingGroqRequestId == null && pendingPlannerRequestId == null &&
+            !guiMicCaptureActive && !gestureMicListening &&
+            !c.GestureActive && !c.DesktopTaskActive && !c.FocusMode &&
             settingsPanel?.Visible != true && chatPanel?.Visible != true &&
-            capriAnswerBox?.Visible != true && !rightPending &&
+            capriAnswerBox?.Visible != true && capriComposer?.Visible != true &&
+            capriVoiceConfirmation?.Visible != true && capriGuidedChoices?.Visible != true &&
+            !rightPending &&
             WindowState != System.Windows.Forms.FormWindowState.Minimized;
     }
 
     private void TickPatReaction(long now)
     {
         headPatTolerance.Blocked(now, headPatToleranceSettings);
-        if (!CanPresentPatReaction())
+        if (!CanPresentPatReaction(allowOwnVoice: true))
         {
+            // A short local press prepares a drag; keep the in-flight
+            // reaction during that press only, not after a real drag.
+            if (patEscapePressAt >= 0 && dragging && !dragMoved &&
+                CapriHeadPatPolicy.PendingTap(patEscapePressAt, now, dragMoved)) return;
             ClearPatReaction();
             return;
         }
         if (patHintUntil >= 0 && now >= patHintUntil) ClearPatHint();
         if (patEscape)
         {
-            if (sceneTeleportStartedAt >= 0) return;
-            patEscape = false;
-            ShowPatHint("reject", now);
+            if (sceneTeleportStartedAt >= 0) { patBubble?.Hide(); return; }
+            bool repeat = patEscapeRepeat;
+            patEscape = patEscapeRepeat = false;
+            if (!repeat) ShowPatHint("reject", now);
+        }
+        if (patHintUntil >= 0 && patBubble is { IsDisposed: false } bubble)
+        {
+            if (CanShowPassiveCapriAnswer())
+            {
+                if (bubble.Visible) bubble.Follow(HoverVisualBounds(),
+                    System.Windows.Forms.Screen.FromControl(this).WorkingArea, ActiveCapriOverlayReservation());
+                else bubble.ShowAnswerNear(HoverVisualBounds(),
+                    System.Windows.Forms.Screen.FromControl(this).WorkingArea, this, ActiveCapriOverlayReservation());
+            }
+            else bubble.Hide();
         }
         if (pendingPatReaction == CapriHeadPatReaction.None) return;
         if (now < pendingPatAt || now - pendingPatAt > 1500)
@@ -192,33 +243,47 @@ public sealed partial class AvatarForm
         var reaction = pendingPatReaction;
         pendingPatReaction = CapriHeadPatReaction.None;
         pendingPatAt = -1;
-        if (reaction == CapriHeadPatReaction.Reject && headPatToleranceSettings.Teleport &&
-            !stayTeleport && CapriHeadPatPolicy.Eligible(HeadPatContext(now)) &&
-            CapriHeadPatTolerance.TryDestination(System.Windows.Forms.Screen.FromControl(this).WorkingArea,
-                Size, Location, out var target))
-        {
-            ClearPatHint();
-            BeginRandomSceneTeleport(fixedDestination: target, fixedPose: "floating");
-            if (sceneTeleportStartedAt >= 0) { patEscape = true; return; }
-        }
+        if (reaction == CapriHeadPatReaction.Reject && TryPatEscape(repeat: false)) return;
         ShowPatHint(reaction == CapriHeadPatReaction.Warning ? "warning" : "reject", now);
+    }
+
+    private bool TryPatEscape(bool repeat)
+    {
+        if (!headPatToleranceSettings.Teleport || stayTeleport || patEscape ||
+            !CanPresentPatReaction(allowOwnVoice: repeat) || Capture ||
+            AieLocalContext().Transitioning ||
+            !CapriHeadPatTolerance.TryDestination(System.Windows.Forms.Screen.FromControl(this).WorkingArea,
+                Size, Location, out var target)) return false;
+        if (!repeat) ClearPatHint();
+        else patBubble?.Hide();
+        BeginRandomSceneTeleport(fixedDestination: target, fixedPose: "floating",
+            headPatEscape: repeat);
+        if (sceneTeleportStartedAt < 0) return false;
+        patEscape = true;
+        patEscapeRepeat = repeat;
+        return true;
     }
 
     private void ShowPatHint(string kind, long now)
     {
         string[] lines = kind == "warning"
-            ? new[] { "Hei, pelan-pelan.", "Sudah hampir cukup.", "Kau belum bosan?" }
+            ? new[] { "Hei! Pelan-pelan, dong.", "Sudah hampir cukup.", "Hah, belum bosan juga?" }
             : new[] { "Tidak, nanti lagi!", "Sudah cukup!", "Hei, berhenti dulu!", "Aku istirahat dulu." };
         int index = sceneRandom.Next(lines.Length);
         if (kind == lastPatKind && index == lastPatLine) index = (index + 1) % lines.Length;
         lastPatLine = index;
         lastPatKind = kind;
         ClearPatHint();
-        // Separate local tooltip: never overwrite voice review, chat or history.
-        var visual = HoverVisualBounds();
-        var pos = PointToClient(new System.Drawing.Point(visual.Right + 5, visual.Top));
-        patHint.Show(lines[index], this, pos.X, pos.Y, 2400);
-        patHintUntil = now + 2400;
+        // Same visual class as the ordinary bubble, separate instance and
+        // lifecycle. No ChatPanel answer/history/voice-review mutation.
+        if (chatPanel == null || !CanShowPassiveCapriAnswer()) return;
+        if (patBubble == null || patBubble.IsDisposed)
+            patBubble = new CapriAnswerBox(dockPrefs.Theme, 0, () => {}, chatPanel.Preferences);
+        patBubble.ApplyAppearance(chatPanel.Preferences);
+        patBubble.ApplyAnswer(lines[index], false, false, 0);
+        patBubble.ShowAnswerNear(HoverVisualBounds(),
+            System.Windows.Forms.Screen.FromControl(this).WorkingArea, this, ActiveCapriOverlayReservation());
+        patHintUntil = now + 3000;
         SendPatReactionVoice(kind, index);
     }
 

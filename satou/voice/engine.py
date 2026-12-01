@@ -2791,6 +2791,7 @@ class VoiceEngine:
             return
         self._headpat_voice_at = now
         self._headpat_voice_id = ident
+        self._headpat_voice_cue = cue
         self._cancel = cancel = threading.Event()
         self._headpat_voice_cancel = cancel
         settings = self.settings
@@ -2802,6 +2803,9 @@ class VoiceEngine:
                 print("[AIE-AUDIO] reaction unavailable: " + type(exc).__name__)
             finally:
                 self.events.put(("headpat_voice_done", cancel))
+        publish = getattr(feed, "publish_headpat_voice_state", None)
+        if callable(publish):
+            publish(ident, "started")
         self.phase = VoicePhase.PROCESSING
         self._worker = threading.Thread(target=run, daemon=True, name="satou-headpat-voice")
         self._worker.start()
@@ -2814,12 +2818,18 @@ class VoiceEngine:
             if (payload is not None and payload is getattr(self, "_headpat_voice_cancel", None)
                     and payload is self._cancel and not payload.is_set()
                     and self.phase == VoicePhase.PROCESSING):
+                publish = getattr(self._visual_feed, "publish_headpat_voice_state", None)
+                if callable(publish):
+                    publish(self._headpat_voice_id, "speaking")
                 self.phase = VoicePhase.SPEAKING
             return True
         if action == "headpat_voice_done":
             if (payload is not None and payload is getattr(self, "_headpat_voice_cancel", None)
                     and payload is self._cancel):
                 self._headpat_voice_cancel = None
+                publish = getattr(self._visual_feed, "publish_headpat_voice_state", None)
+                if callable(publish):
+                    publish(self._headpat_voice_id, "cancelled" if payload.is_set() else "done")
                 if self.phase in (VoicePhase.PROCESSING, VoicePhase.SPEAKING):
                     self._worker = None
                     self.phase = VoicePhase.IDLE
@@ -2833,6 +2843,9 @@ class VoiceEngine:
             "studio_request", "workspace_change", "productivity_request",
         }:
             reaction_cancel.set()
+            publish = getattr(self._visual_feed, "publish_headpat_voice_state", None)
+            if callable(publish):
+                publish(self._headpat_voice_id, "cancelled")
             # Existing busy-state guards stay authoritative; no deferred mic or
             # chat retry is created automatically while audio winds down.
 
@@ -3880,6 +3893,14 @@ class VoiceEngine:
             self._voice_ready = True
             self._visual("publish_voice_ready")
             while True:
+                reaction_cancel = getattr(self, "_headpat_voice_cancel", None)
+                if reaction_cancel is not None and not reaction_cancel.is_set():
+                    from satou.voice.aie_headpat_audio import mode_allows, read_mode
+                    if not mode_allows(read_mode(), getattr(self, "_headpat_voice_cue", None)):
+                        reaction_cancel.set()
+                        publish = getattr(self._visual_feed, "publish_headpat_voice_state", None)
+                        if callable(publish):
+                            publish(self._headpat_voice_id, "cancelled")
                 try:
                     action, payload = self.events.get(timeout=0.1)
                     if not self._handle(action, payload):

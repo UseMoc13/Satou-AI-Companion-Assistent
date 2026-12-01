@@ -93,6 +93,7 @@ public sealed partial class AvatarForm : Form
             if (packId == "capri-desktop")
             {
                 ReassertCapriOverlay(capriAnswerBox);
+                ReassertCapriOverlay(patBubble);
                 ReassertCapriOverlay(capriGuidedChoices);
                 ReassertCapriOverlay(capriHoverBar);
                 // Mic transcript confirmation must sit ABOVE other Capri
@@ -693,7 +694,8 @@ public sealed partial class AvatarForm : Form
             StopPreviewBridge();
         };
         FormClosed += (_, _) => {
-            patHint.Dispose();
+            patBubble?.Dispose();
+            patBubble = null;
             headPatHand?.Dispose();
             headPatHand = null;
             characterSwitchWatchdog.Stop();
@@ -2844,9 +2846,9 @@ public sealed partial class AvatarForm : Form
 
     private void BeginRandomSceneTeleport(bool ambient = false,
         Point? fixedDestination = null, string fixedPose = "idle",
-        IntPtr fixedWindow = default, bool fixedTaskbar = false)
+        IntPtr fixedWindow = default, bool fixedTaskbar = false, bool headPatEscape = false)
     {
-        if (stayTeleport || closing || !Visible || voicePhase != "idle" ||
+        if (stayTeleport || closing || !Visible || (voicePhase != "idle" && !(headPatEscape && PatOwnVoice)) ||
             motionMode == "static" || transit.Active || dragging ||
             sceneTeleportStartedAt >= 0 ||
             packId != "capri-desktop" || desktopAnimations == null)
@@ -3626,11 +3628,11 @@ public sealed partial class AvatarForm : Form
     private void TickScene(long now)
     {
         // Rejection owns only the avatar transition. Recheck before moving it.
-        if (patEscape && !CanPresentPatReaction()) ClearPatReaction();
+        if (patEscape && !CanPresentPatReaction(allowOwnVoice: true)) ClearPatReaction();
         if (TickDropRest(now)) return;
         if (sceneTeleportStartedAt >= 0)
         {
-            if (voicePhase != "idle" || closing || !Visible ||
+            if ((voicePhase != "idle" && !(patEscape && PatOwnVoice)) || closing || !Visible ||
                 motionMode == "static" || transit.Active)
                 CancelSceneTeleport();
         }
@@ -6075,6 +6077,18 @@ public sealed partial class AvatarForm : Form
                         }));
                     continue;
                 }
+                if (packetType == "avatar.headpat.voice.state")
+                {
+                    if (!root.TryGetProperty("request_id", out var patId) || patId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("state", out var patState) || patState.ValueKind != JsonValueKind.String)
+                        continue;
+                    string? id = patId.GetString(), state = patState.GetString();
+                    if (id == null || id.Length != 36 || !id.StartsWith("pat-", StringComparison.Ordinal) ||
+                        state is not ("started" or "speaking" or "done" or "cancelled")) continue;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => { if (!closing && !IsDisposed) ApplyPatVoiceState(id, state); }));
+                    continue;
+                }
                 if (packetType == "voice.ready")
                 {
                     if (!payload.TryGetProperty("ready", out var ready) ||
@@ -6448,8 +6462,17 @@ public sealed partial class AvatarForm : Form
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        ClearPatHint();
-        if (patEscape) { patEscape = false; CancelSceneTeleport(); }
+        long patNow = Environment.TickCount64;
+        // A second left click during a running escape is consumed, never
+        // queued or used to restart the same transition.
+        if (e.Button == MouseButtons.Left && patEscape && sceneTeleportStartedAt >= 0) return;
+        patEscapePressAt = -1;
+        if (e.Button == MouseButtons.Left && headPatToleranceSettings.Teleport &&
+            headPatTolerance.Blocked(patNow, headPatToleranceSettings) &&
+            CanPresentPatReaction(allowOwnVoice: true) && !AieLocalContext().Transitioning)
+            patEscapePressAt = patNow;
+        else ClearPatHint();
+        if (patEscape) { patEscape = patEscapeRepeat = false; CancelSceneTeleport(); }
         StopHeadRub();
         if (e.Button != MouseButtons.Left) CancelHeadPat();
         if (e.Button == MouseButtons.Right)
@@ -6602,7 +6625,12 @@ public sealed partial class AvatarForm : Form
         if (e.Button == MouseButtons.Left)
         {
             bool clicked = dragging && !dragMoved;
-            bool deferHeadPat = clicked && scenePose != "sleep" && headPatPressAt >= 0;
+            bool escapeTap = clicked && CapriHeadPatPolicy.ShortPress(patEscapePressAt,
+                Environment.TickCount64, dragMoved) &&
+                CapriHeadPatPolicy.WithinTapSlop(mouseStart, PointToScreen(e.Location)) &&
+                headPatTolerance.Blocked(Environment.TickCount64, headPatToleranceSettings);
+            patEscapePressAt = -1;
+            bool deferHeadPat = clicked && scenePose != "sleep" && (headPatPressAt >= 0 || escapeTap);
             bool exceeded = dragging && dragMoved && dragDangle;
             CancelHoldRest();
             dragging = false;
@@ -6640,7 +6668,12 @@ public sealed partial class AvatarForm : Form
                     dragWasFloating, dragWasFalling, Environment.TickCount64);
             }
             // Resolve direct taps after restoring the pre-press gravity state.
-            if (deferHeadPat && !FinishHeadPatPress(PointToScreen(e.Location), Environment.TickCount64))
+            if (escapeTap)
+            {
+                Capture = false;
+                TryPatEscape(repeat: true);
+            }
+            else if (deferHeadPat && !FinishHeadPatPress(PointToScreen(e.Location), Environment.TickCount64))
                 TriggerVisual("avatar.clicked");
             headPatPressAt = -1;
             dragWasFloating = dragWasFalling = false;
@@ -6673,6 +6706,7 @@ public sealed partial class AvatarForm : Form
     {
         base.OnMouseCaptureChanged(e);
         if (!dragging || Capture) return;
+        patEscapePressAt = -1;
         CancelHeadPat();
         // Capture can be lost without mouse-up (Alt-Tab or another window).
         bool detached = dragMoved && dragDangle;

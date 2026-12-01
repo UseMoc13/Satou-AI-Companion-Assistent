@@ -1083,6 +1083,16 @@ class VisualVoiceFeed:
         }, separators=(",", ":")))
         return self._messages.put_latest(packet) is True
 
+    def publish_headpat_voice_state(self, request_id: str, state: str) -> None:
+        from satou.voice.aie_headpat_audio import valid_id
+        if (not valid_id(request_id) or state not in ("started", "speaking", "done", "cancelled")
+                or self._closed or self._process.poll() is not None):
+            return
+        self._enqueue(_VoiceControlAck(json.dumps({
+            "version": 1, "type": "avatar.headpat.voice.state",
+            "request_id": request_id, "payload": {"state": state},
+        }, separators=(",", ":"))))
+
     def publish_gesture_mic_state(self, state: str) -> None:
         """Display-only owned mic status; no frame, audio or transcript."""
         if state not in ("started", "ended", "cancelled", "failed"):
