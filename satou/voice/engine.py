@@ -432,7 +432,12 @@ class VoiceEngine:
             # supplies confirmed_text only after human transcript review.
             if getattr(self.settings, "character_id", "") == "capri" and self._visual_feed is not None:
                 from satou.voice.capri_desktop_suite_voice_h36 import recognize, respond
-                recognized = recognize(self.settings, transcript)
+                from satou.tools.ciae_working_context import current as current_context
+                task_context = current_context(self)
+                recognized = (recognize(self.settings, transcript, context=task_context)
+                              if task_context is not None else recognize(self.settings, transcript))
+                if confirmed_text is not None or not getattr(self.settings,"voice_confirmation",True):
+                    self._ciae_context=None
                 if recognized is not None:
                     if confirmed_text is None:
                         if getattr(self.settings, "voice_confirmation", True):
