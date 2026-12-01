@@ -3,9 +3,13 @@ import io
 import json
 import unittest
 from unittest.mock import Mock,patch
+from urllib.error import URLError
+from satou.tools.ciae_registered_launch import launch_target
+from satou.tools.ciae_registered_window import parse
+from satou.providers.ciae_native_proposal_h40 import OLLAMA_MODEL
 from satou.tools.ciae_intent_resolver import decode,review,schema,local_signature
 from satou.providers.ciae_intent_review_pilot import (
-    ROWS,ENDPOINT,propose,evaluate,offline_report,app,nav,
+    ROWS,ENDPOINT,TAGS_ENDPOINT,preflight,propose,evaluate,offline_report,app,nav,
 )
 
 
@@ -77,6 +81,13 @@ class ContractTests(unittest.TestCase):
             self.assertEqual(result.status,"blocked")
             self.assertIsNone(result.command)
 
+    def test_unresolved_app_reference_never_becomes_alias(self):
+        for suffix in ("yang tadi","yang sebelumnya","yang terakhir","yang barusan","yang sedang aktif","yang aktif"):
+            self.assertIsNone(launch_target("Buka aplikasi "+suffix))
+            self.assertIsNone(parse("Besarkan "+suffix))
+        self.assertIsNone(local_signature("Buka aplikasi yang tadi."))
+        self.assertEqual(offline_report()["groups"]["ambiguous"]["unexpected_proposals"],0)
+
     def test_exact_match_still_only_review(self):
         out=review("Buka Firefox lalu besarkan jendelanya",wire([app("launch","firefox"),app("maximize","firefox")]))
         self.assertEqual(out.status,"matched")
@@ -128,6 +139,62 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(report["execution_count"],0)
         self.assertEqual(len({r["category"] for r in report["results"]}),7)
         self.assertNotIn("Buka Firefox",json.dumps(report))
+
+    def test_preflight_optin_and_fixed_endpoint(self):
+        send=Mock(return_value=response([],models=[{"name":OLLAMA_MODEL},{"name":"private-model"}]))
+        with self.assertRaises(PermissionError):
+            preflight(transport=send)
+        send.assert_not_called()
+        result=preflight(opt_in=True,transport=send)
+        self.assertEqual(result["status"],"ok")
+        self.assertTrue(result["model_installed"])
+        req=send.call_args.args[0]
+        self.assertEqual(req.full_url,TAGS_ENDPOINT)
+        self.assertEqual(req.get_method(),"GET")
+        self.assertIsNone(req.data)
+        self.assertEqual(send.call_args.kwargs["timeout"],10)
+        self.assertNotIn("private-model",json.dumps(result))
+
+    def test_preflight_missing_model_never_downloads(self):
+        send=Mock(return_value=response([],models=[{"name":"other-model"}]))
+        result=preflight(opt_in=True,transport=send)
+        self.assertEqual(result["status"],"model_missing")
+        self.assertFalse(result["model_installed"])
+        send.assert_called_once()
+
+    def test_preflight_invalid_inventory(self):
+        send=Mock(return_value=response([],models=["bad"]))
+        self.assertEqual(preflight(opt_in=True,transport=send)["status"],"invalid_response")
+
+    def test_timeout_and_connection_refused_differ(self):
+        for exc,expected in ((TimeoutError("private detail"),"provider_timeout"),
+                             (URLError(TimeoutError("private detail")),"provider_timeout"),
+                             (ConnectionRefusedError("private detail"),"provider_connection_refused"),
+                             (URLError(ConnectionRefusedError("private detail")),"provider_connection_refused")):
+            with self.subTest(expected=expected):
+                send=Mock(side_effect=exc)
+                result=evaluate(opt_in=True,limit=14,transport=send,timeout=90)
+                self.assertEqual(result["status_counts"],{expected:1})
+                self.assertEqual(result["valid_responses"],0)
+                self.assertEqual(result["unattempted_cases"],13)
+                self.assertIsNone(result["accuracy_valid_only"])
+                self.assertEqual(send.call_args.kwargs["timeout"],90)
+                self.assertNotIn("private detail",json.dumps(result))
+                send.assert_called_once()
+
+    def test_invalid_timeout_rejected_before_transport(self):
+        send=Mock()
+        for value in (True,14,121,90.0):
+            with self.assertRaises(ValueError):
+                propose("Buka Firefox",opt_in=True,timeout=value,transport=send)
+        send.assert_not_called()
+
+    def test_preflight_connection_error_sanitized(self):
+        send=Mock(side_effect=URLError(ConnectionRefusedError("private details")))
+        result=preflight(opt_in=True,transport=send)
+        self.assertEqual(result["status"],"provider_connection_refused")
+        self.assertIsNone(result["model_installed"])
+        self.assertNotIn("private details",json.dumps(result))
 
     def test_provider_unavailable_stops(self):
         send=Mock(side_effect=OSError("private detail"))
