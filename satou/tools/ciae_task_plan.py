@@ -19,7 +19,7 @@ MAX_STEPS=4
 MAX_SECONDS=30
 BROWSERS=frozenset({"firefox","chrome","msedge"})
 GUARD=re.compile(r"\b(jangan|jgn|tidak|tak|batal|urungkan|kalau|jika|bila|seandainya|andaikan|sebelum|setelah|atau|mungkin|seharusnya|misalnya|contoh|bagaimana)\b",re.I)
-SEPARATOR=re.compile(r",?\s+(?:lalu|kemudian|terus)\s+",re.I)
+SEPARATOR=re.compile(r",?\s+(?:lalu|kemudian|terus)\s+|,\s+(?=(?:buka|bukain|jalankan|fokus|fokuskan|alihkan|minimize|kecilkan|perkecil|maximize|besarkan|perbesar|restore|pulihkan|kembalikan|cari)\b)",re.I)
 CANONICAL={"focus":"Fokus ke","minimize":"Minimize","maximize":"Maximize","restore":"Restore"}
 
 
@@ -97,6 +97,7 @@ def preflight(settings,plan,*,root,permission):
     """Check all current approvals before first dispatch; no OS or network."""
     if type(plan) is not Plan or not 2<=len(plan.steps)<=MAX_STEPS:
         return False
+    from satou.tools.capri_local_tool_consent_h36c7b import group_granted
     from satou.tools.ciae_browser_receipt_h41 import persisted_receipt
     from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
     for index,step in enumerate(plan.steps):
@@ -111,6 +112,8 @@ def preflight(settings,plan,*,root,permission):
             if browser.browser!="default" and persisted_receipt(settings,browser.browser,root=root) is None:
                 return False
         else:
+            if step.tool_id==REGISTERED_LAUNCH_TOOL and index<len(plan.steps)-1 and not group_granted(settings,"discovery",root=root):
+                return False
             name=launch_target(step.args[0]) if step.tool_id==REGISTERED_LAUNCH_TOOL else window_parse(step.args[0])[1]
             entry=select(settings,name,root=root)
             if entry is None or entry.kind!="app":
