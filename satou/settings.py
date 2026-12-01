@@ -73,6 +73,7 @@ class Settings:
     capri_suite_browser: str = os.getenv("SATOU_CAPRI_SUITE_BROWSER", "off")
     capri_adaptive_route: str = os.getenv("SATOU_CAPRI_ADAPTIVE_ROUTE", "off")
     capri_suite_app_launch: str = os.getenv("SATOU_CAPRI_SUITE_APP_LAUNCH", "off")
+    capri_context_route: str = os.getenv("SATOU_CAPRI_CONTEXT_ROUTE", "off")
     capri_app_slot_1: str = os.getenv("SATOU_CAPRI_APP_SLOT_1", "off")
     capri_app_slot_2: str = os.getenv("SATOU_CAPRI_APP_SLOT_2", "off")
     capri_app_slot_3: str = os.getenv("SATOU_CAPRI_APP_SLOT_3", "off")
