@@ -33,6 +33,11 @@ def recognize(settings, text, *, context=None):
             return ("explain",question)
     if type(text) is str and text.casefold().startswith("jangan ") and runtime_intent(settings,text[7:])[0] is not None:
         return ("explain","Baik, aku tidak akan menjalankan tool itu.")
+    from satou.tools.ciae_task_plan import clarify_unparsed, VERSION as PLAN_VERSION
+    if getattr(settings,"capri_suite_task_plan","off")==PLAN_VERSION:
+        message=clarify_unparsed(text)
+        if message is not None:
+            return ("explain",message)
     return None
 
 
@@ -63,7 +68,8 @@ def respond(engine, recognized, cancel, *, confirmed, feed):
             return can_run(settings,item,contextual=True)
         return can_run(settings,item,adaptive=True) if adaptive else can_run(settings,item)
     if not group_granted(settings,"voice") or mode(settings) != "auto" or not permitted():
-        message = "Aku mengenali tool " + tool + ", tetapi izin suara atau kategori tool belum aktif. Atur di PC Control."
+        message = ("Aku belum bisa menjalankan urutan itu. Periksa nama aplikasi pada transkrip, daftar Generic Launch, dan izin setiap langkah di PC Control." if tool=="agent_desktop_task_plan" else
+                   "Aku mengenali tool " + tool + ", tetapi izin suara atau kategori tool belum aktif. Atur di PC Control.")
         return message,message
     def revoked():
         return (cancel.is_set() or engine._cancel is not cancel or engine.settings is not settings
@@ -91,7 +97,7 @@ def respond(engine, recognized, cancel, *, confirmed, feed):
     if tool in SPECS:
         from satou.tools.ciae_working_context import remember
         remember(engine,item,data)
-    print("[H36-SUITE] confirmed voice result=" + tool)
+    print("[H36-SUITE] confirmed voice result=" + tool + ("; reason="+data["reason"] if tool in SPECS else ""))
     # UI, clipboard, notifications, screenshots and sequence results may contain
     # private data. Keep them visible in local chat rather than speaking aloud.
     spoken = spoken_result(tool, message, ok=data.get("ok", data.get("ready", True)),
