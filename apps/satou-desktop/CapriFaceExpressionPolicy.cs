@@ -180,4 +180,47 @@ internal static class CapriFaceExpressionPolicy
         return TryParseLive(string.Join(",", parts, 0, 7), out eye, out mouth,
             out offset, out flip, out panel, out width, out position);
     }
+
+    // Diagnostic starts idle, but ordinary voice phases may remain visible.
+    // Higher-priority desktop/gesture, transition and fullscreen guards still win.
+    internal static bool CanKeepLive(CapriInteractionContext context, string phase, bool otherVoiceWork) =>
+        !otherVoiceWork && phase is ("idle" or "recording" or "confirming" or "processing" or "speaking") &&
+        CanShowLive(context with { VoiceBusy = false });
+
+    private static readonly int[] SpeechMouths = Array.ConvertAll(new[] {
+        "mouth_closed.png", "mouth_half.png", "mouth_open.png", "mouth_round.png", "mouth_wide.png"
+    }, name => Array.IndexOf(Mouths, name));
+
+    internal static bool ValidMouthMode(string mode) => mode is "off" or "chunk" or "continuous";
+
+    internal static int[] NeededMouths(int mouth, string mode)
+    {
+        var result = new System.Collections.Generic.HashSet<int> { mouth };
+        if (mode is "chunk" or "continuous")
+            foreach (int index in SpeechMouths) result.Add(index);
+        var indices = new int[result.Count];
+        result.CopyTo(indices);
+        return indices;
+    }
+
+    internal static int ResolveMouth(int mouth, string mode, string phase, int lipFrame)
+    {
+        if (mode is not ("chunk" or "continuous") || phase != "speaking") return mouth;
+        return SpeechMouths[lipFrame >= 0 && lipFrame < SpeechMouths.Length ? lipFrame : 0];
+    }
+
+    internal static bool TryParseLiveSpeech(string payload, out int eye, out int mouth,
+        out int offset, out bool flip, out bool panel, out int width, out int position,
+        out bool gaze, out bool blink, out string mode)
+    {
+        eye = mouth = offset = width = position = 0;
+        flip = panel = gaze = blink = false;
+        mode = "off";
+        if (payload.Length > 64) return false;
+        var parts = payload.Split(',');
+        if (parts.Length != 10 || !ValidMouthMode(parts[9])) return false;
+        mode = parts[9];
+        return TryParseLiveAnimation(string.Join(",", parts, 0, 9), out eye, out mouth,
+            out offset, out flip, out panel, out width, out position, out gaze, out blink);
+    }
 }

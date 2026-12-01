@@ -440,3 +440,38 @@ Check(CapriFaceExpressionPolicy.BlinkDurationMs == 150 &&
     CapriFaceExpressionPolicy.MinBlinkIntervalMs == 2500 &&
     CapriFaceExpressionPolicy.MaxBlinkIntervalMs == 5500,"blink timing");
 Console.WriteLine($"AIE-03C side placement + gaze + blink: {passed}/{passed} PASS");
+
+Check(CapriFaceExpressionPolicy.TryParseLiveSpeech("5,1,0,0,1,240,5,1,1,chunk",
+    out _,out _,out _,out _,out _,out _,out _,out _,out _,out string digitalMode) &&
+    digitalMode == "chunk","speech payload");
+foreach (string invalidSpeech in new[] {"5,1,0,0,1,240,5,1,1","5,1,0,0,1,240,5,1,1,other",
+    "5,1,0,0,1,240,5,1,1,chunk,0","5,1,0,0,1,240,6,1,1,chunk"})
+    Check(!CapriFaceExpressionPolicy.TryParseLiveSpeech(invalidSpeech,
+        out _,out _,out _,out _,out _,out _,out _,out _,out _,out _),"invalid speech payload");
+int digitalSmile = Array.IndexOf(CapriFaceExpressionPolicy.Mouths,"mouth_smile.png");
+string[] digitalShapes = {"closed","half","open","round","wide"};
+for (int df = 0; df < digitalShapes.Length; df++)
+    Check(CapriFaceExpressionPolicy.Mouths[CapriFaceExpressionPolicy.ResolveMouth(digitalSmile,"chunk","speaking",df)] ==
+        "mouth_" + digitalShapes[df] + ".png","playback frame maps to mouth shape");
+foreach (string silentPhase in new[] {"idle","recording","confirming","processing"})
+    Check(CapriFaceExpressionPolicy.ResolveMouth(digitalSmile,"chunk",silentPhase,4) == digitalSmile,"no speech animation outside playback");
+Check(CapriFaceExpressionPolicy.ResolveMouth(digitalSmile,"off","speaking",4) == digitalSmile,"mouth off preserves selection");
+Check(CapriFaceExpressionPolicy.Mouths[CapriFaceExpressionPolicy.ResolveMouth(digitalSmile,"chunk","speaking",-1)] ==
+    "mouth_closed.png","between chunks closed");
+Check(CapriFaceExpressionPolicy.Mouths[CapriFaceExpressionPolicy.ResolveMouth(digitalSmile,"continuous","speaking",4)] ==
+    "mouth_wide.png","continuous frame");
+Check(CapriFaceExpressionPolicy.NeededMouths(digitalSmile,"chunk").Length == 6,"bounded mouth cache");
+Check(CapriFaceExpressionPolicy.NeededMouths(digitalSmile,"off").Length == 1,"static mouth cache");
+Check(CapriFaceExpressionPolicy.NeededMouths(Array.IndexOf(CapriFaceExpressionPolicy.Mouths,"mouth_closed.png"),"chunk").Length == 5,"deduplicated cache");
+foreach (string allowedPhase in new[] {"idle","recording","confirming","processing","speaking"})
+    Check(CapriFaceExpressionPolicy.CanKeepLive(ready with {VoiceBusy=true},allowedPhase,false),"normal voice keeps face");
+Check(!CapriFaceExpressionPolicy.CanKeepLive(ready,"unknown",false),"unknown phase denied");
+Check(!CapriFaceExpressionPolicy.CanKeepLive(ready,"speaking",true),"other voice work blocks");
+Check(!CapriFaceExpressionPolicy.CanKeepLive(ready with {GestureActive=true},"speaking",false),"gesture wins");
+Check(!CapriFaceExpressionPolicy.CanKeepLive(ready with {DesktopTaskActive=true},"speaking",false),"desktop wins");
+Check(!CapriFaceExpressionPolicy.CanKeepLive(ready with {Fullscreen=true},"speaking",false),"fullscreen wins");
+Check(!CapriFaceExpressionPolicy.CanKeepLive(ready with {Transitioning=true},"speaking",false),"transition wins");
+Check(!CapriFaceExpressionPolicy.CanKeepLive(ready with {Dragging=true},"speaking",false),"drag wins");
+Check(!CapriFaceExpressionPolicy.CanKeepLive(ready with {FocusMode=true},"speaking",false),"focus wins");
+Check(!CapriFaceExpressionPolicy.CanKeepLive(default,"speaking",false),"inactive owner denied");
+Console.WriteLine($"AIE-03D mouth animation + voice guard: {passed}/{passed} PASS");

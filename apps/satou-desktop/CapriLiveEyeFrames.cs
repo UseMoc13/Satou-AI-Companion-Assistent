@@ -6,16 +6,35 @@ using System.Drawing.Imaging;
 
 namespace Satou.Desktop;
 
-// Bounded session-owned frame cache. No disk I/O or bitmap allocation on
-// animation ticks. At most ten output-sized frames (under 8.3 MB of pixels).
+// Cache independent eye/panel and mouth layers rather than the cartesian
+// product of expressions. At most 10 eyes + 6 mouths, ~12.7 MiB pixels.
+// No asset reads or managed bitmap allocations on animation ticks.
 internal sealed class CapriLiveEyeFrames : IDisposable
 {
-    private readonly Dictionary<int, Bitmap> frames = new();
+    private readonly Dictionary<int, Bitmap> eyes = new();
+    private readonly Dictionary<int, Bitmap> mouths = new();
 
-    internal Bitmap? Get(int eye) => frames.TryGetValue(eye, out var frame) ? frame : null;
+    internal Bitmap? Get(int eye) => eyes.TryGetValue(eye, out var frame) ? frame : null;
+    internal Bitmap? GetMouth(int mouth) => mouths.TryGetValue(mouth, out var frame) ? frame : null;
+
+    private static void AddLayer(Dictionary<int, Bitmap> target, int index, Bitmap source, Size size)
+    {
+        var frame = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb);
+        try
+        {
+            using var g = Graphics.FromImage(frame);
+            g.CompositingMode = CompositingMode.SourceCopy;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.DrawImage(source, new Rectangle(Point.Empty, size),
+                new Rectangle(Point.Empty, source.Size), GraphicsUnit.Pixel);
+            target.Add(index, frame);
+        }
+        catch { frame.Dispose(); throw; }
+    }
 
     internal static CapriLiveEyeFrames? TryCreate(string? root, int eye, int mouth,
-        int offset, bool flip, bool panel, bool gaze, bool blink, Size size)
+        int offset, bool flip, bool panel, bool gaze, bool blink, string mode, Size size)
     {
         var cache = new CapriLiveEyeFrames();
         bool complete = false;
@@ -23,29 +42,34 @@ internal sealed class CapriLiveEyeFrames : IDisposable
         {
             if (size.Width < CapriFaceExpressionPolicy.MinLiveWidth ||
                 size.Width > CapriFaceExpressionPolicy.MaxLiveWidth ||
-                size.Height <= 0 || size.Height > 480) return null;
+                size.Height <= 0 || size.Height > 480 ||
+                !CapriFaceExpressionPolicy.ValidMouthMode(mode)) return null;
+            using var blankMouth = new Bitmap(1024,339,PixelFormat.Format32bppPArgb);
+            using var blankEyes = new Bitmap(1024,342,PixelFormat.Format32bppPArgb);
             foreach (int index in CapriFaceExpressionPolicy.NeededEyes(eye, gaze, blink))
             {
-                if (!CapriFacePreviewAssets.TryLoadPair(root, index, mouth, out var eyes, out var lips))
+                if (!CapriFacePreviewAssets.TryLoadPair(root, index, mouth, out var layer, out var unused))
                     return null;
-                using (eyes)
-                using (lips)
+                using (layer)
+                using (unused)
                 {
-                    if (eyes == null || lips == null) return null;
-                    using var composite = CapriFacePreviewAssets.Compose(eyes, lips, offset, flip, panel);
+                    if (layer == null) return null;
+                    using var composite = CapriFacePreviewAssets.Compose(layer, blankMouth, offset, flip, panel);
                     if (composite == null) return null;
-                    var frame = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb);
-                    try
-                    {
-                        using var g = Graphics.FromImage(frame);
-                        g.CompositingMode = CompositingMode.SourceCopy;
-                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                        g.DrawImage(composite, new Rectangle(Point.Empty,size),
-                            new Rectangle(Point.Empty,composite.Size), GraphicsUnit.Pixel);
-                        cache.frames.Add(index, frame);
-                    }
-                    catch { frame.Dispose(); throw; }
+                    AddLayer(cache.eyes, index, composite, size);
+                }
+            }
+            foreach (int index in CapriFaceExpressionPolicy.NeededMouths(mouth, mode))
+            {
+                if (!CapriFacePreviewAssets.TryLoadPair(root, eye, index, out var unused, out var layer))
+                    return null;
+                using (unused)
+                using (layer)
+                {
+                    if (layer == null) return null;
+                    using var composite = CapriFacePreviewAssets.Compose(blankEyes, layer, offset, flip, false);
+                    if (composite == null) return null;
+                    AddLayer(cache.mouths, index, composite, size);
                 }
             }
             complete = true;
@@ -59,7 +83,9 @@ internal sealed class CapriLiveEyeFrames : IDisposable
 
     public void Dispose()
     {
-        foreach (var frame in frames.Values) frame.Dispose();
-        frames.Clear();
+        foreach (var frame in eyes.Values) frame.Dispose();
+        foreach (var frame in mouths.Values) frame.Dispose();
+        eyes.Clear();
+        mouths.Clear();
     }
 }
