@@ -5314,6 +5314,15 @@ internal sealed partial class SettingsForm : Form
         }
         const string appLaunchKey = "SATOU_CAPRI_SUITE_APP_LAUNCH";
         const string appLaunchVersion = "ciae-app-v1";
+        const string windowKey = "SATOU_CAPRI_SUITE_REGISTERED_WINDOW";
+        const string windowVersion = "ciae-window-v1";
+        var windowChoice = new CheckBox {
+            Text = "Izinkan kontrol jendela aplikasi terdaftar",
+            Checked = saved && initialValues[windowKey] == windowVersion,
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground,
+        };
+        panel.Controls.Add(SettingRow("Active Application Control · CIAE",
+            "Fokus, minimize, maximize dan restore satu jendela unik aplikasi dalam daftar Generic Launch. Memerlukan izin Discovery, Windows dan Generic Launch. Default OFF. Tidak membaca isi atau menutup aplikasi.", windowChoice, 132));
         const string contextKey = "SATOU_CAPRI_CONTEXT_ROUTE";
         const string contextVersion = "ciae-context-v1";
         var appLaunchChoice = new CheckBox {
@@ -5523,7 +5532,7 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(MakeButton("SIMPAN MODE & IZIN TOOL LOKAL · restart Capri", (_, _) => {
             string selectedMode = modeChoice.SelectedIndex == 2 ? "auto" :
                                   modeChoice.SelectedIndex == 1 ? "suggest" : "off";
-            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked || suiteChoices.Any(c => c.Checked) || browserChoice.Checked || adaptiveChoice.Checked || appLaunchChoice.Checked || contextChoice.Checked;
+            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked || suiteChoices.Any(c => c.Checked) || browserChoice.Checked || adaptiveChoice.Checked || appLaunchChoice.Checked || contextChoice.Checked || windowChoice.Checked;
             if (hasGrant && !accepted.Checked) {
                 status.Text = "Centang persetujuan syarat atau hapus pilihan tool.";
                 return;
@@ -5541,6 +5550,7 @@ internal sealed partial class SettingsForm : Form
             values[adaptiveKey] = adaptiveChoice.Checked ? adaptiveVersion : "off";
             values[appLaunchKey] = appLaunchChoice.Checked ? appLaunchVersion : "off";
             values[contextKey] = contextChoice.Checked ? contextVersion : "off";
+            values[windowKey] = windowChoice.Checked ? windowVersion : "off";
             for (int i = 0; i < suiteKeys.Length; i++) values[suiteKeys[i]] = suiteChoices[i].Checked ? suiteVersion : "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
@@ -5558,6 +5568,7 @@ internal sealed partial class SettingsForm : Form
             values[adaptiveKey] = "off";
             values[appLaunchKey] = "off";
             values[contextKey] = "off";
+            values[windowKey] = "off";
             foreach (string key in appSlotKeys) values[key] = "off";
             foreach (string key in suiteKeys) values[key] = "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
@@ -5569,6 +5580,7 @@ internal sealed partial class SettingsForm : Form
                 adaptiveChoice.Checked = false;
                 appLaunchChoice.Checked = false;
                 contextChoice.Checked = false;
+                windowChoice.Checked = false;
                 if (!SaveLaunchRows(new List<LaunchListEntry>()))
                     appStatus.Text="Izin global OFF, tetapi daftar belum dapat dihapus. Jangan aktifkan kembali sebelum reset.";
                 foreach (var choice in suiteChoices) choice.Checked = false;
