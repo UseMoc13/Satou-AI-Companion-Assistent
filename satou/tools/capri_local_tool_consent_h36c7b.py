@@ -198,13 +198,17 @@ def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: Fals
             from satou.tools.ciae_registered_launch import execute_registered
             if not validate_intent(intent):
                 raise PermissionError("invalid_registered_launch")
-            outcome=execute_registered(settings,intent.args[0],root=root,authorize=authorize)
-            reason={"delivered_unverified":"unverified","denied":"cancelled",
+            def observe_authorize():
+                return authorize() and group_granted(settings,"discovery",root=root)
+            outcome=execute_registered(settings,intent.args[0],root=root,authorize=authorize,
+                                       observe_authorize=observe_authorize)
+            reason={"delivered_unverified":"unverified","window_verified":"verified",
+                    "already_open_verified":"verified","denied":"cancelled",
                     "cancelled_after_dispatch":"cancelled","desktop_busy":"desktop_input_busy",
                     "unsupported_platform":"unsupported_platform","approval_required":"unsupported_target",
                     "identity_mismatch":"unsupported_target","identity_unavailable":"unsupported_target",
                     "intent_mismatch":"invalid_request"}.get(outcome.status,"execution_failed")
-            return {"ok":reason=="unverified","reason":reason,"message":outcome.message}
+            return {"ok":reason in ("verified","unverified"),"reason":reason,"message":outcome.message}
         if tool_id == BROWSER_TOOL:
             from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
             if not validate_intent(intent):
