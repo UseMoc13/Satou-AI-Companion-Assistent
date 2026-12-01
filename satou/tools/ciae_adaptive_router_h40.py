@@ -1,7 +1,7 @@
 """H40 adaptive routing research: local proposals only, never dispatch.
 
 The route is a classification, not a permission or a provider call.
-Unknown requests remain review-only. Existing live H36 routing is untouched.
+Unknown requests remain review-only. A separate opt-in runtime bridge may use fast candidates.
 """
 from __future__ import annotations
 
@@ -24,6 +24,23 @@ class Route:
     lane: str
     reason: str
     intent: Intent | None = None
+
+
+def fast_scope(intent):
+    """Check a typed intent independently before granting the expanded lane."""
+    from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
+    from satou.tools.ciae_tool_catalog_h40 import schema, decode
+    try:
+        if type(intent) is not Intent or not validate_intent(intent):
+            return False
+        op = intent.tool_id.removeprefix(_PREFIX)
+        names = schema(intent.tool_id)["function"]["parameters"]["required"]
+        if len(names) != len(intent.args) or decode(intent.tool_id,dict(zip(names,intent.args)),(intent.tool_id,)) != intent:
+            return False
+        return ((op in _READ_OPS and not intent.args) or
+                (op in _APP_OPS and len(intent.args)==1 and intent.args[0] in _FAST_APPS))
+    except (AttributeError,ValueError,TypeError,KeyError):
+        return False
 
 
 def route(text):
