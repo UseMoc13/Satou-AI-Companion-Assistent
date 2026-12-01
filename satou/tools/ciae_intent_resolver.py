@@ -18,6 +18,7 @@ from satou.tools.ciae_application_preview_h41 import preview_browser
 ACTIONS=("launch","focus","minimize","maximize","restore")
 BROWSERS=("default","firefox","chrome","msedge")
 SITES=("youtube","google")
+REVIEW_BLOCK=re.compile(r"\b(?:aku|saya)\s+(?:ingin|mau|pengen|pengin)\b|\b(?:yang tadi|yang itu|nanti|hapus|kirim|powershell|cmd|password)\b",re.I)
 
 
 @dataclass(frozen=True)
@@ -119,7 +120,7 @@ def review(owner_text,raw):
         return Review("invalid_proposal")
     if not steps:
         return Review("abstained")
-    if GUARD.search(owner_text) or owner_text.rstrip().endswith("?"):
+    if GUARD.search(owner_text) or REVIEW_BLOCK.search(owner_text) or owner_text.rstrip().endswith("?"):
         return Review("blocked")
     baseline=local_signature(owner_text)
     if baseline is not None and baseline!=steps:
