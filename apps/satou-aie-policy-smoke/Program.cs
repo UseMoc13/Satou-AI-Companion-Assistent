@@ -128,3 +128,53 @@ Check(repeat.TryStart(700, ready), "repeat after cancellation cooldown");
 Check(!repeat.Tick(710, ready with { Falling = true }), "fall cancels");
 Check(repeat.ScaleY(710, ready) == 1f, "fall restores baseline");
 Console.WriteLine($"AIE-02A2 squash + repeat: {passed}/{passed} PASS");
+
+var tune = CapriHeadPatTuning.Default;
+Check(tune.Valid && tune.DurationMs == 280 && tune.SquashPercent == 10 && tune.EffectiveInterval == 300 && !tune.HandGif, "accepted defaults");
+var fast = new CapriHeadPatTuning(160, 5, 200, true);
+var slow = new CapriHeadPatTuning(560, 15, 200, true);
+Check(fast.Valid && slow.Valid, "preset bounds");
+Check(slow.EffectiveInterval == 560, "interval at least duration");
+Check(!new CapriHeadPatTuning(0, 10, 300, false).Valid, "invalid duration");
+Check(!new CapriHeadPatTuning(280, 99, 300, false).Valid, "invalid intensity");
+Check(!new CapriHeadPatTuning(280, 10, 1, false).Valid, "invalid interval");
+Check(Math.Abs(CapriHeadPatPolicy.ScaleY(40, fast) - .95f) < .001f, "fast peak");
+Check(Math.Abs(CapriHeadPatPolicy.ScaleY(140, slow) - .85f) < .001f, "slow peak");
+Check(CapriHeadPatPolicy.ScaleY(560, slow) == 1f, "slow recovery");
+Check(CapriHeadPatPolicy.HandFrame(0, 280, 7) == 0, "gif first");
+Check(CapriHeadPatPolicy.HandFrame(279, 280, 7) == 6, "gif last");
+Check(CapriHeadPatPolicy.HandFrame(280, 280, 7) == -1, "gif expired");
+Check(CapriHeadPatPolicy.HandFrame(-1, 280, 7) == -1, "gif negative age");
+Check(CapriHeadPatPolicy.HandFrame(10, 280, 0) == -1, "gif missing");
+var tunedPulse = new CapriHeadPatPulse();
+Check(tunedPulse.TryStart(1000, ready, slow), "slow admitted");
+Check(tunedPulse.Tick(1400, ready), "slow lease extends beyond default");
+Check(tunedPulse.HandFrame(1400, ready, 7) == 5, "slow gif phase");
+Check(!tunedPulse.TryStart(1450, ready, fast) && tunedPulse.Active, "repeat keeps original tuning");
+Check(!tunedPulse.Tick(1560, ready), "slow expiry");
+Check(tunedPulse.TryStart(1560, ready, fast), "fast after slow");
+Check(tunedPulse.HandFrame(1600, ready with { VoiceBusy = true }, 7) == -1, "gif busy blocked");
+Check(!tunedPulse.Tick(1600, ready with { GestureActive = true }), "tuned pulse cancellation");
+Check(!tunedPulse.TryStart(1601, ready, tune), "cooldown after cancel");
+Check(tunedPulse.TryStart(1760, ready, tune), "default next");
+Check(tunedPulse.HandFrame(1800, ready, 7) == -1, "gif default off");
+var customLease = new CapriInteractionLifecycle();
+Check(!customLease.TryStart(CapriInteractionEvent.FloatingFace, 0, ready, 300, 160), "custom duration only head pat");
+Check(!customLease.TryStart(CapriInteractionEvent.HeadPat, 1, ready, 300, 561), "duration cap");
+Check(CapriHeadPatPreferences.ParseTuning(CapriHeadPatPreferences.FormatTuning(slow)) == slow, "tuning roundtrip");
+Check(CapriHeadPatPreferences.ParseTuning("280,10,300,2") == tune, "invalid gif flag fallback");
+Check(CapriHeadPatPreferences.ParseTuning("560,99,200,1") == tune, "invalid tuning fallback");
+var tuneRoot = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aie-tuning-" + Guid.NewGuid().ToString("N"));
+try
+{
+    Check(CapriHeadPatPreferences.LoadTuning(tuneRoot) == tune, "missing tuning defaults");
+    Check(CapriHeadPatPreferences.Save(tuneRoot, true), "legacy enabled preserved");
+    Check(CapriHeadPatPreferences.SaveTuning(tuneRoot, slow), "tuning persisted");
+    Check(CapriHeadPatPreferences.Load(tuneRoot) && CapriHeadPatPreferences.LoadTuning(tuneRoot) == slow, "independent settings");
+    Check(!CapriHeadPatPreferences.SaveTuning(tuneRoot, default), "invalid save rejected");
+    Check(CapriHeadPatPreferences.LoadTuning(tuneRoot) == slow, "invalid save leaves original");
+    System.IO.File.WriteAllText(CapriHeadPatPreferences.TuningPathFor(tuneRoot), "broken");
+    Check(CapriHeadPatPreferences.LoadTuning(tuneRoot) == tune && CapriHeadPatPreferences.Load(tuneRoot), "corrupt tuning fallback preserves opt-in");
+}
+finally { if (System.IO.Directory.Exists(tuneRoot)) System.IO.Directory.Delete(tuneRoot, true); }
+Console.WriteLine($"AIE-02B1 tuning + hand timing: {passed}/{passed} PASS");

@@ -474,6 +474,8 @@ public sealed partial class AvatarForm : Form
         // Default remains OFF; manual sprite QA can still use its own flag.
         behaviorPreferences = BehaviorPreferences.Load(root);
         headPatEnabled = CapriHeadPatPreferences.Load(root);
+        headPatTuning = CapriHeadPatPreferences.LoadTuning(root);
+        if (headPatTuning.HandGif) headPatHand = CapriHeadPatHandFrames.TryLoad(root);
         gesturePreferences = CapriGesturePreferences.Load(root);
         var restored = AvatarPreferences.TryLoad(root, out var preference);
         if (restored)
@@ -685,6 +687,8 @@ public sealed partial class AvatarForm : Form
             StopPreviewBridge();
         };
         FormClosed += (_, _) => {
+            headPatHand?.Dispose();
+            headPatHand = null;
             characterSwitchWatchdog.Stop();
             characterSwitchWatchdog.Dispose();
             rightHold.Stop();
@@ -7260,6 +7264,7 @@ public sealed partial class AvatarForm : Form
         if (headPatPaint != null) g.Restore(headPatPaint);
         if (playfulPaint != null) g.Restore(playfulPaint);
         if (idleSwayPaint != null) g.Restore(idleSwayPaint);
+        DrawHeadPatHand(g, now);
         // 'status' is intentionally available in the window title for debugging.
         var title = characterName + " — " + status + " | " + spriteStatus;
         if (Text != title) Text = title;

@@ -35,13 +35,18 @@ internal sealed class CapriInteractionLifecycle
     }
 
     internal bool TryStart(CapriInteractionEvent kind, long now,
-        CapriInteractionContext context, int cooldownMs)
+        CapriInteractionContext context, int cooldownMs, int? headPatDurationMs = null)
     {
         if (!AcceptTime(now)) return false;
         Tick(now, context);
         if (!CapriInteractionPolicy.CanPresent(kind, context)) return false;
         int index = (int)kind;
         int duration = CapriInteractionPolicy.MaxDurationMs(kind);
+        if (headPatDurationMs is int custom)
+        {
+            if (kind != CapriInteractionEvent.HeadPat || custom < 160 || custom > 560) return false;
+            duration = custom;
+        }
         if (duration <= 0 || now >= long.MaxValue - duration ||
             now < cooldownUntil[index]) return false;
         if (Active is { } current && !CapriInteractionPolicy.CanReplace(kind, current))

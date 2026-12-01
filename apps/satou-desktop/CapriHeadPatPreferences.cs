@@ -10,7 +10,7 @@ internal static class CapriHeadPatPreferences
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "capri-headpat-v1.txt");
 
-    private static bool SafePath(string path)
+    internal static bool SafePath(string path)
     {
         for (string? p = Path.GetFullPath(path); p != null; p = Path.GetDirectoryName(p))
         {
@@ -42,19 +42,59 @@ internal static class CapriHeadPatPreferences
         { return false; }
     }
 
-    internal static bool Save(string? root, bool enabled)
+    internal static bool Save(string? root, bool enabled) =>
+        !string.IsNullOrWhiteSpace(root) && SaveText(PathFor(root), enabled ? "true" : "false");
+
+    internal static string TuningPathFor(string root) =>
+        Path.Combine(root, "workspace", "avatar", "capri-headpat-tuning-v1.txt");
+
+    internal static CapriHeadPatTuning ParseTuning(string text)
     {
-        if (string.IsNullOrWhiteSpace(root)) return false;
+        var values = text.Split(',');
+        if (values.Length != 4 ||
+            !int.TryParse(values[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int duration) ||
+            !int.TryParse(values[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int squash) ||
+            !int.TryParse(values[2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int interval) ||
+            values[3] is not ("0" or "1")) return CapriHeadPatTuning.Default;
+        var result = new CapriHeadPatTuning(duration, squash, interval, values[3] == "1");
+        return result.Valid ? result : CapriHeadPatTuning.Default;
+    }
+
+    internal static string FormatTuning(CapriHeadPatTuning tuning) =>
+        FormattableString.Invariant($"{tuning.DurationMs},{tuning.SquashPercent},{tuning.IntervalMs},{(tuning.HandGif ? 1 : 0)}");
+
+    internal static CapriHeadPatTuning LoadTuning(string? root)
+    {
+        if (string.IsNullOrWhiteSpace(root)) return CapriHeadPatTuning.Default;
+        try
+        {
+            var path = TuningPathFor(root);
+            if (!SafePath(path)) return CapriHeadPatTuning.Default;
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length is < 1 or > 32) return CapriHeadPatTuning.Default;
+            var bytes = new byte[(int)stream.Length];
+            stream.ReadExactly(bytes);
+            return ParseTuning(Encoding.ASCII.GetString(bytes));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        { return CapriHeadPatTuning.Default; }
+    }
+
+    internal static bool SaveTuning(string? root, CapriHeadPatTuning tuning) =>
+        !string.IsNullOrWhiteSpace(root) && tuning.Valid &&
+        SaveText(TuningPathFor(root), FormatTuning(tuning));
+
+    private static bool SaveText(string path, string value)
+    {
         string? temporary = null;
         try
         {
-            var path = PathFor(root);
             if (!SafePath(path)) return false;
             var folder = Path.GetDirectoryName(path)!;
             Directory.CreateDirectory(folder);
             temporary = Path.Combine(folder, ".headpat-" + Guid.NewGuid().ToString("N") + ".tmp");
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                stream.Write(enabled ? "true"u8 : "false"u8);
+                stream.Write(Encoding.ASCII.GetBytes(value));
             File.Move(temporary, path, overwrite: true);
             return true;
         }

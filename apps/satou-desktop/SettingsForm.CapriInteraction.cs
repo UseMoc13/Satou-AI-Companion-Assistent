@@ -13,7 +13,7 @@ internal sealed partial class SettingsForm
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-02A2", 42, true));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-02B1", 42, true));
         panel.Controls.Add(TextLine("HEAD PAT", 36, true));
         panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Tubuh menyusut lalu pulih cepat; posisi jendela tetap. Tutup Settings sebelum mencoba.", 76));
         var headPatStatus = TextLine("Head Pat OFF", 44);
@@ -34,6 +34,56 @@ internal sealed partial class SettingsForm
         };
         panel.Controls.Add(headPatCheck);
         panel.Controls.Add(headPatStatus);
+        var tuning = CapriHeadPatPreferences.ParseTuning(aieProbeCommand?.Invoke("headpat-tuning") ?? "");
+        int[] durations = {160, 220, 280, 400, 560};
+        int[] intensities = {5, 10, 15};
+        int[] intervals = {200, 300, 500, 800};
+        var speed = MakeChoice(new[] {"Very Fast (160 ms)", "Fast (220 ms)", "Normal (280 ms)", "Slow (400 ms)", "Very Slow (560 ms)"}, Array.IndexOf(durations, tuning.DurationMs));
+        var intensity = MakeChoice(new[] {"Soft (5%)", "Normal (10%)", "Strong (15%)"}, Array.IndexOf(intensities, tuning.SquashPercent));
+        var interval = MakeChoice(new[] {"200 ms", "300 ms", "500 ms", "800 ms"}, Array.IndexOf(intervals, tuning.IntervalMs));
+        var hand = new CheckBox { Text = "Tampilkan GIF tangan", Checked = tuning.HandGif,
+            AutoSize = true, ForeColor = Foreground, BackColor = Surface };
+        panel.Controls.Add(SettingRow("Head Pat Speed", "Durasi satu animasi squash.", speed, 96));
+        panel.Controls.Add(SettingRow("Squash Intensity", "Penyusutan vertikal; kaki tetap pada anchor.", intensity, 96));
+        panel.Controls.Add(SettingRow("Head Pat Interval", "Interval dihitung dari awal animasi dan minimal sepanjang durasinya.", interval, 96));
+        panel.Controls.Add(hand);
+        var tuningStatus = TextLine("", 68);
+        void RefreshTuningStatus(string prefix = "")
+        {
+            tuningStatus.Text = prefix + $"Interval efektif: {tuning.EffectiveInterval} ms. " +
+                (aieProbeCommand?.Invoke("headpat-gif-status") ?? "GIF tidak tersedia.");
+        }
+        bool syncingTuning = false;
+        void SaveTuning()
+        {
+            if (syncingTuning || speed.SelectedIndex < 0 || intensity.SelectedIndex < 0 ||
+                interval.SelectedIndex < 0) return;
+            var next = new CapriHeadPatTuning(durations[speed.SelectedIndex],
+                intensities[intensity.SelectedIndex], intervals[interval.SelectedIndex], hand.Checked);
+            string result = aieProbeCommand?.Invoke("headpat-tuning:" +
+                CapriHeadPatPreferences.FormatTuning(next)) ?? "SAVE_FAILED";
+            if (result == "SAVED") { tuning = next; RefreshTuningStatus("Tersimpan. "); return; }
+            syncingTuning = true;
+            try
+            {
+                speed.SelectedIndex = Array.IndexOf(durations, tuning.DurationMs);
+                intensity.SelectedIndex = Array.IndexOf(intensities, tuning.SquashPercent);
+                interval.SelectedIndex = Array.IndexOf(intervals, tuning.IntervalMs);
+                hand.Checked = tuning.HandGif;
+            }
+            finally { syncingTuning = false; }
+            RefreshTuningStatus("Gagal menyimpan. ");
+        }
+        speed.SelectedIndexChanged += (_, _) => SaveTuning();
+        intensity.SelectedIndexChanged += (_, _) => SaveTuning();
+        interval.SelectedIndexChanged += (_, _) => SaveTuning();
+        hand.CheckedChanged += (_, _) => SaveTuning();
+        panel.Controls.Add(MakeButton("Muat ulang GIF lokal", (_, _) => {
+            aieProbeCommand?.Invoke("headpat-gif-reload");
+            RefreshTuningStatus();
+        }));
+        panel.Controls.Add(tuningStatus);
+        RefreshTuningStatus();
         panel.Controls.Add(TextLine("FACE PREVIEW · aset lokal, tidak mengganti sprite tubuh Capri.", 60));
         panel.Controls.Add(TextLine("Jalankan python scripts/aie_face_asset_import.py --install dari root proyek, lalu klik Muat preview. Jika aset belum terpasang, avatar lama tetap digunakan.", 90));
 
@@ -74,7 +124,7 @@ internal sealed partial class SettingsForm
             if (!page.Visible) { Clear(); status.Text = "Preview belum dimuat."; }
         };
         page.Disposed += (_, _) => Clear();
-        panel.Controls.Add(TextLine("GIF tangan, toleransi, teleport penolakan, Possessed Mode, Mischief, Mood, Music dan Task Reaction belum aktif pada batch ini.", 68));
+        panel.Controls.Add(TextLine("Elusan kontinu, toleransi, teleport penolakan, Possessed Mode, Mischief, Mood, Music dan Task Reaction belum aktif pada batch ini.", 68));
         panel.Controls.Add(TextLine("RUNTIME DIAGNOSTIC", 36, true));
         panel.Controls.Add(TextLine("Uji lifecycle sesi ini saja, tanpa animasi, kontrol desktop, atau model. OFF saat Settings ditutup.", 76));
         var probeStatus = TextLine("OFF · diagnostik sesi.", 52);

@@ -35,6 +35,13 @@ public sealed partial class AvatarForm
         switch (command)
         {
             case "headpat-status": return headPatEnabled ? "ON" : "OFF";
+            case "headpat-tuning": return CapriHeadPatPreferences.FormatTuning(headPatTuning);
+            case "headpat-gif-status": return !headPatTuning.HandGif ? "OFF" :
+                headPatHand == null ? "GIF tidak tersedia; animasi tubuh tetap aktif." :
+                $"GIF siap ({headPatHand.Count} frame).";
+            case "headpat-gif-reload":
+                ReloadHeadPatHand();
+                return AieProbeCommand("headpat-gif-status");
             case "headpat-on": return SetHeadPatEnabled(true);
             case "headpat-off": return SetHeadPatEnabled(false);
             case "enable": aieProbe.SetEnabled(true); break;
@@ -45,7 +52,21 @@ public sealed partial class AvatarForm
                     return "Uji ditolak · kondisi sibuk, OFF, atau cooldown 10 detik.";
                 return "Lease uji aktif (maks. 10 detik) · tanpa efek avatar.";
             case "status": break;
-            default: return "Perintah diagnostik tidak dikenal.";
+            default:
+                if (command.StartsWith("headpat-tuning:", StringComparison.Ordinal))
+                {
+                    string payload = command["headpat-tuning:".Length..];
+                    var next = CapriHeadPatPreferences.ParseTuning(payload);
+                    if (CapriHeadPatPreferences.FormatTuning(next) != payload ||
+                        !CapriHeadPatPreferences.SaveTuning(FindProjectRoot(), next))
+                        return "SAVE_FAILED";
+                    CancelHeadPat();
+                    bool changedGif = headPatTuning.HandGif != next.HandGif;
+                    headPatTuning = next;
+                    if (changedGif) ReloadHeadPatHand();
+                    return "SAVED";
+                }
+                return "Perintah diagnostik tidak dikenal.";
         }
         return AieProbeStatus();
     }
@@ -57,6 +78,42 @@ public sealed partial class AvatarForm
 
     private readonly CapriHeadPatPulse headPatPulse = new();
     private bool headPatEnabled;
+    private CapriHeadPatTuning headPatTuning = CapriHeadPatTuning.Default;
+    private CapriHeadPatHandFrames? headPatHand;
+
+    private void ReloadHeadPatHand()
+    {
+        CancelHeadPat();
+        headPatHand?.Dispose();
+        headPatHand = headPatTuning.HandGif
+            ? CapriHeadPatHandFrames.TryLoad(FindProjectRoot()) : null;
+    }
+
+    // Draw within the existing avatar canvas. No extra HWND, timer or hit region.
+    private void DrawHeadPatHand(System.Drawing.Graphics g, long now)
+    {
+        if (headPatHand == null || headPatHand.Count == 0) return;
+        var context = HeadPatContext(now);
+        int index = headPatPulse.HandFrame(now, context, headPatHand.Count);
+        if (index < 0) return;
+        var visual = HoverVisualBounds();
+        if (visual == Bounds || visual.IsEmpty) return;
+        if (CapriIdleMotionPolicy.ShouldBobAndSway(
+                CapriPhysicsActive, scenePose == "idle", dragging,
+                walk.Active, capriGravity.Falling, transit.Active || dockExit.Active,
+                sceneTeleportStartedAt >= 0, motionMode == "static"))
+            visual.Offset((int)Math.Round(CapriGravityMotion.SwayX(now)),
+                (int)Math.Round(CapriGravityMotion.BobY(now, capriGravity.Hovering(now))));
+        visual = CapriHeadPatPolicy.SquashedBounds(visual, headPatPulse.ScaleY(now, context));
+        var frame = headPatHand[index];
+        float w = Math.Min(Width, Math.Max(12f, visual.Width * .65f));
+        float h = w * frame.Height / frame.Width;
+        if (h > Height) { w *= Height / h; h = Height; }
+        float x = Math.Clamp(visual.Left - Left + (visual.Width - w) / 2f, 0f, Math.Max(0f, Width - w));
+        float y = Math.Clamp(visual.Top - Top - h * .65f, 0f, Math.Max(0f, Height - h));
+        g.DrawImage(frame, new System.Drawing.RectangleF(x, y, w, h));
+    }
+
     private long headPatPressAt = -1;
 
     private CapriInteractionContext HeadPatContext(long now) => AieLocalContext() with {
@@ -132,7 +189,7 @@ public sealed partial class AvatarForm
             !CapriHeadPatPolicy.Eligible(HeadPatContext(now))) return false;
         // A legitimate rapid repeat within cooldown is consumed, not routed
         // into the generic click lift and not allowed to cancel the prior pulse.
-        if (headPatPulse.TryStart(now, HeadPatContext(now)))
+        if (headPatPulse.TryStart(now, HeadPatContext(now), headPatTuning))
         {
             UpdateAnimationCadence();
             Invalidate();
