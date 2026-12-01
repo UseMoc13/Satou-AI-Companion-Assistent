@@ -38,6 +38,8 @@ def live_preferences(root: Path) -> dict[str, str] | None:
     from satou.tools.ciae_browser_receipt_h41 import KEYS as BROWSER_KEYS, valid_receipt
     browser_keys = {key for key, _ in BROWSER_KEYS.values()}
     allowed.update({key: None for key in browser_keys})
+    from satou.tools.ciae_registered_launch import SLOTS, valid_slot
+    allowed.update({key: None for key in SLOTS})
     allowed[GRANT_KEY] = {"off", GRANT_VERSION}
     for group, (suffix, _) in SUITE_GROUPS.items():
         allowed[SUITE_PREFIX + suffix] = {"off", group_version(group)}
@@ -57,7 +59,7 @@ def live_preferences(root: Path) -> dict[str, str] | None:
         key, value = key.strip(), value.strip()
         if not sep or key not in allowed:
             continue
-        if key in found or (not valid_receipt(value) if key in browser_keys else value not in allowed[key]):
+        if key in found or (not valid_slot(value) if key in SLOTS else not valid_receipt(value) if key in browser_keys else value not in allowed[key]):
             return None
         found[key] = value
     return found if required <= set(found) else None
@@ -183,7 +185,19 @@ def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: Fals
         def authorize():
             return (not cancelled() and request_granted(settings,intent,root=root)
                     and (not adaptive or adaptive_granted(settings,intent,root=root)))
-        from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL
+        from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL
+        if tool_id == REGISTERED_LAUNCH_TOOL:
+            from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
+            from satou.tools.ciae_registered_launch import execute_registered
+            if not validate_intent(intent):
+                raise PermissionError("invalid_registered_launch")
+            outcome=execute_registered(settings,intent.args[0],root=root,authorize=authorize)
+            reason={"delivered_unverified":"unverified","denied":"cancelled",
+                    "cancelled_after_dispatch":"cancelled","desktop_busy":"desktop_input_busy",
+                    "unsupported_platform":"unsupported_platform","approval_required":"unsupported_target",
+                    "identity_mismatch":"unsupported_target","identity_unavailable":"unsupported_target",
+                    "intent_mismatch":"invalid_request"}.get(outcome.status,"execution_failed")
+            return {"ok":reason=="unverified","reason":reason,"message":outcome.message}
         if tool_id == BROWSER_TOOL:
             from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
             if not validate_intent(intent):
