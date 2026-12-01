@@ -178,8 +178,15 @@ def try_route(engine, ident, text, feed, *, research):
             or type(ident) is not str or not _REQUEST.fullmatch(ident)
             or ident.startswith(("chat-ws-", "chat-voice-"))):
         return False
-    from satou.tools.ciae_working_context import current as current_context
-    intent, suggestion, adaptive, contextual = runtime_with_context(settings,text,current_context(engine))
+    from satou.tools.ciae_working_context import current as current_context, clarification, VERSION as CONTEXT_VERSION
+    context=current_context(engine)
+    intent, suggestion, adaptive, contextual = runtime_with_context(settings,text,context)
+    if (intent is None and getattr(settings,"character_id","")=="capri"
+            and getattr(settings,"capri_context_route","off")==CONTEXT_VERSION):
+        question=clarification(text)
+        if question is not None:
+            _reply(feed,ident,question)
+            return True
     engine._ciae_context=None
     if intent is None:
         # An explicit negation of a known request is a local no-op, not a
