@@ -52,6 +52,7 @@ internal static class SafeEnvSettings
             ["SATOU_CAPRI_SUITE_BROWSER"] = "off",
             ["SATOU_CAPRI_ADAPTIVE_ROUTE"] = "off",
             ["SATOU_CAPRI_SUITE_APP_LAUNCH"] = "off",
+            ["SATOU_CAPRI_SUITE_REGISTERED_WINDOW"] = "off",
             ["SATOU_CAPRI_CONTEXT_ROUTE"] = "off",
             ["SATOU_CAPRI_APP_SLOT_1"] = "off",
             ["SATOU_CAPRI_APP_SLOT_2"] = "off",
@@ -162,6 +163,7 @@ internal static class SafeEnvSettings
             "SATOU_CAPRI_SUITE_BROWSER" => value is "off" or "h41-browser-v1",
             "SATOU_CAPRI_ADAPTIVE_ROUTE" => value is "off" or "h40-adaptive-v1",
             "SATOU_CAPRI_SUITE_APP_LAUNCH" => value is "off" or "ciae-app-v1",
+            "SATOU_CAPRI_SUITE_REGISTERED_WINDOW" => value is "off" or "ciae-window-v1",
             "SATOU_CAPRI_CONTEXT_ROUTE" => value is "off" or "ciae-context-v1",
             _ when key.StartsWith("SATOU_CAPRI_APP_SLOT_", StringComparison.Ordinal)
                 => value == "off" || Regex.IsMatch(value, @"\Aciae-app-v1:[a-z0-9][a-z0-9 _-]{0,79}:[0-9a-f]{64}\z"),
