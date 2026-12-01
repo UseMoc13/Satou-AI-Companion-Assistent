@@ -313,7 +313,16 @@ class VoiceEngine:
                *, settings_override=None) -> None:
         from satou.voice.tts import speak
 
+        caption_sent = False
         def on_speaking():
+            nonlocal caption_sent
+            if not caption_sent and not cancel.is_set() and getattr(self.settings, "character_id", "") == "capri":
+                caption_sent = True
+                try:
+                    from satou.voice.text_cleaner import speech_text
+                    self._visual("publish_face_caption", speech_text(text))
+                except Exception:
+                    pass
             self.events.put(("speaking", None))
 
         audio_settings = self.settings if settings_override is None else settings_override
@@ -2821,6 +2830,8 @@ class VoiceEngine:
                 publish = getattr(self._visual_feed, "publish_headpat_voice_state", None)
                 if callable(publish):
                     publish(self._headpat_voice_id, "speaking")
+                from satou.voice.aie_headpat_audio import PHRASES
+                self._visual("publish_face_caption", PHRASES.get(getattr(self, "_headpat_voice_cue", ""), ""))
                 self.phase = VoicePhase.SPEAKING
             return True
         if action == "headpat_voice_done":

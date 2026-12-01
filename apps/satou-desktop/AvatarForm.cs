@@ -6037,6 +6037,7 @@ public sealed partial class AvatarForm : Form
                                 // or audio bytes are stored by the lip timer.
                                 lipSync.NotePlaybackPartial(response.Length,
                                     Environment.TickCount64);
+                                NoteLiveCaption(requestId, response);
                                 if (packId == "capri-desktop") Invalidate();
                             }
                             if (packetType is "chat.result" or "chat.error")
@@ -6059,6 +6060,17 @@ public sealed partial class AvatarForm : Form
                                     packetType == "chat.error", guidedReplay); break;
                             }
                         }));
+                    continue;
+                }
+                if (packetType == "voice.face.caption")
+                {
+                    if (!payload.TryGetProperty("text", out var captionValue) ||
+                        captionValue.ValueKind != JsonValueKind.String) continue;
+                    var captionText = captionValue.GetString() ?? "";
+                    if (captionText.Length > 24000) continue;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => { if (!closing && !IsDisposed)
+                            NoteLiveCaption("face-direct", captionText, direct: true); }));
                     continue;
                 }
                 if (packetType == "voice.confirm.prompt")
@@ -6243,6 +6255,7 @@ public sealed partial class AvatarForm : Form
                     if (voicePhase != value)
                         pendingMicRequestId = null;
                     voicePhase = value;
+                    if (value is "idle" or "recording" or "confirming") ClearLiveCaption();
                     if (value == "idle" && patVoiceEnding) patVoiceOwned = patVoiceEnding = false;
                     if (value is "recording" or "confirming") ClearPatReaction();
                     if (value is "recording" or "confirming")

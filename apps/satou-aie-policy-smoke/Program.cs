@@ -475,3 +475,42 @@ Check(!CapriFaceExpressionPolicy.CanKeepLive(ready with {Dragging=true},"speakin
 Check(!CapriFaceExpressionPolicy.CanKeepLive(ready with {FocusMode=true},"speaking",false),"focus wins");
 Check(!CapriFaceExpressionPolicy.CanKeepLive(default,"speaking",false),"inactive owner denied");
 Console.WriteLine($"AIE-03D mouth animation + voice guard: {passed}/{passed} PASS");
+
+Check(!CapriFaceExpressionPolicy.TrackNow("occasional",99,100,200),"gaze waiting");
+Check(CapriFaceExpressionPolicy.TrackNow("occasional",100,100,200),"gaze starts");
+Check(!CapriFaceExpressionPolicy.TrackNow("occasional",200,100,200),"gaze ends");
+Check(CapriFaceExpressionPolicy.TrackNow("continuous",0,100,200),"continuous tracking");
+Check(!CapriFaceExpressionPolicy.TrackNow("off",150,100,200),"tracking off");
+string presentationPayload="5,1,0,0,1,240,5,1,1,chunk,occasional,round,below,360,16,6,0";
+Check(CapriFaceExpressionPolicy.TryParsePresentation(presentationPayload,out _,out var captionGaze,out var captionOpts) &&
+    captionGaze=="occasional" && captionOpts.Width==360 && captionOpts.Style=="round","valid caption options");
+foreach(string badPresentation in new[] {presentationPayload.Replace("occasional","always"),
+    presentationPayload.Replace("round","invalid"),presentationPayload.Replace("below","side"),
+    presentationPayload.Replace("360","641"),presentationPayload.Replace(",16,",",29,"),
+    presentationPayload.Replace(",6,0",",41,0"),presentationPayload.Replace(",6,0",",6,201"),
+    presentationPayload.Replace("occasional","off")})
+    Check(!CapriFaceExpressionPolicy.TryParsePresentation(badPresentation,out _,out _,out _),"invalid presentation");
+var captionState = new CapriFaceCaptionPolicy();
+captionState.Note("a","Halo.");
+Check(captionState.Text=="Halo.","first chunk");
+captionState.Note("a","Halo. Apa kabar?");
+Check(captionState.Text=="Apa kabar?","new chunk only");
+captionState.Note("a","Halo.");
+Check(captionState.Text=="Apa kabar?","ignore old chunk");
+captionState.Note("b","Jawaban baru.");
+Check(captionState.Text=="Jawaban baru.","new request");
+captionState.Direct("Reaksi.");
+Check(captionState.Text=="Reaksi.","direct playback");
+captionState.Clear();
+Check(captionState.Text=="","clear on stop");
+Check(CapriFaceCaptionPolicy.Bounded(new string('a',400)).Length==320,"bounded subtitle");
+var captionWork = new System.Drawing.Rectangle(0,0,1920,1080);
+Check(CapriFaceCaptionPolicy.TryBounds(captionWork,new(100,200,240,216),captionOpts,82,default,default,out var captionBelow) &&
+    captionBelow.Top==422 && captionBelow.Left==40,"below face");
+Check(CapriFaceCaptionPolicy.TryBounds(captionWork,new(100,850,240,216),captionOpts,82,default,default,out var captionAbove) &&
+    captionAbove.Bottom==844,"fallback above");
+Check(CapriFaceCaptionPolicy.TryBounds(captionWork,new(100,200,240,216),captionOpts with {Position="above"},82,default,default,out var captionPreferred) &&
+    captionPreferred.Bottom==194,"above preference");
+Check(!CapriFaceCaptionPolicy.TryBounds(captionWork,new(100,200,240,216),captionOpts with {Style="off"},82,default,default,out _),"subtitle off");
+Check(!CapriFaceCaptionPolicy.TryBounds(captionWork,new(100,200,240,216),captionOpts,82,captionWork,default,out _),"avoid covered area");
+Console.WriteLine($"AIE-03D1 occasional gaze + caption policy: {passed}/{passed} PASS");

@@ -223,4 +223,29 @@ internal static class CapriFaceExpressionPolicy
         return TryParseLiveAnimation(string.Join(",", parts, 0, 9), out eye, out mouth,
             out offset, out flip, out panel, out width, out position, out gaze, out blink);
     }
+
+    internal const int GazeWaitMinMs = 4000, GazeWaitMaxMs = 9000;
+    internal const int GazeHoldMinMs = 1000, GazeHoldMaxMs = 2500;
+    internal static bool TrackNow(string mode, long now, long start, long end) =>
+        mode == "continuous" || (mode == "occasional" && now >= start && now < end);
+
+    internal static bool TryParsePresentation(string payload, out string speechPayload,
+        out string gazeMode, out CapriFaceCaptionOptions captions)
+    {
+        speechPayload = ""; gazeMode = "off"; captions = default;
+        if (payload.Length > 128) return false;
+        var parts = payload.Split(',');
+        if (parts.Length != 17 || parts[10] is not ("off" or "occasional" or "continuous") ||
+            parts[11] is not ("off" or "text" or "square" or "round") ||
+            parts[12] is not ("below" or "above") ||
+            !int.TryParse(parts[13], out int w) || w is < 220 or > 640 ||
+            !int.TryParse(parts[14], out int font) || font is < 12 or > 28 ||
+            !int.TryParse(parts[15], out int gap) || gap is < 0 or > 40 ||
+            !int.TryParse(parts[16], out int x) || x is < -200 or > 200) return false;
+        gazeMode = parts[10];
+        if (parts[7] != (gazeMode == "off" ? "0" : "1")) return false;
+        speechPayload = string.Join(",", parts, 0, 10);
+        captions = new(parts[11], parts[12], w, font, gap, x);
+        return TryParseLiveSpeech(speechPayload, out _, out _, out _, out _, out _, out _, out _, out _, out _, out _);
+    }
 }

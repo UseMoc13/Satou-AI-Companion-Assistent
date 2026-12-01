@@ -1282,6 +1282,14 @@ class VisualVoiceFeed:
         }, separators=(",", ":"))))
         return True
 
+    def publish_face_caption(self, text: str) -> None:
+        """Local display-only playback text, separate from chat/history."""
+        if type(text) is not str or not text or self._closed or self._process.poll() is not None:
+            return
+        self._enqueue(json.dumps({"version": 1, "type": "voice.face.caption",
+            "request_id": "face-caption", "payload": {"text": text[:12000]}},
+            ensure_ascii=False, separators=(",", ":")))
+
     def publish_voice_text(self, kind: str, request_id: str, text: str) -> None:
         """One-way subtitle display, never executable input or approval."""
         if kind not in {"voice.preview", "voice.question", "voice.partial"}:

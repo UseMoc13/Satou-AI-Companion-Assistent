@@ -10,6 +10,63 @@ public sealed partial class AvatarForm
     private System.Windows.Forms.Timer? liveFaceTimer;
     private long liveFaceUntil;
     private CapriLiveEyeFrames? liveEyeFrames;
+    private CapriLiveSubtitleOverlay? liveSubtitle;
+    private CapriFaceCaptionOptions liveCaptionOptions;
+    private readonly CapriFaceCaptionPolicy liveCaption = new();
+    private string shownCaption = "";
+
+    private void CloseLiveSubtitle()
+    {
+        liveSubtitle?.Dispose(); liveSubtitle = null; shownCaption = "";
+    }
+
+    private void NoteLiveCaption(string id, string text, bool direct = false)
+    {
+        if (liveFace == null || !liveCaptionOptions.Enabled ||
+            voicePhase is not ("processing" or "speaking")) return;
+        if (direct) liveCaption.Direct(text); else liveCaption.Note(id,text);
+    }
+
+    private void ClearLiveCaption()
+    {
+        liveCaption.Clear();
+        CloseLiveSubtitle();
+    }
+
+    private void TickLiveSubtitle()
+    {
+        if (liveFace == null || voicePhase != "speaking" || !liveCaptionOptions.Enabled ||
+            string.IsNullOrWhiteSpace(liveCaption.Text))
+        { CloseLiveSubtitle(); return; }
+        // Re-evaluate available space even if caption text is unchanged.
+        var work = Screen.FromControl(this).WorkingArea;
+        int height = liveCaptionOptions.Font * 4 + 18;
+        if (!CapriFaceCaptionPolicy.TryBounds(work,liveFace.Bounds,liveCaptionOptions,height,
+            Bounds,dock is { Visible: true } ? dock.Bounds : Rectangle.Empty,out var target))
+        { CloseLiveSubtitle(); return; }
+        if (liveSubtitle != null && liveSubtitle.Bounds == target &&
+            shownCaption == liveCaption.Text && liveSubtitle.TopMost == TopMost) return;
+        CapriLiveSubtitleOverlay? candidate = null;
+        try
+        {
+            if (liveSubtitle != null && liveSubtitle.Bounds == target && liveSubtitle.TopMost == TopMost)
+            {
+                if (!liveSubtitle.Present(liveCaption.Text,liveCaptionOptions)) CloseLiveSubtitle();
+                else shownCaption = liveCaption.Text;
+                return;
+            }
+            candidate = new CapriLiveSubtitleOverlay(target,TopMost);
+            if (!candidate.Present(liveCaption.Text,liveCaptionOptions)) { CloseLiveSubtitle(); return; }
+            candidate.Show(this);
+            CloseLiveSubtitle();
+            liveSubtitle = candidate; candidate = null;
+            shownCaption = liveCaption.Text;
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+            System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
+        { CloseLiveSubtitle(); }
+        finally { candidate?.Dispose(); }
+    }
 
     private bool CanShowLiveFace(bool running = false)
     {
@@ -26,6 +83,8 @@ public sealed partial class AvatarForm
 
     private void StopLiveFace()
     {
+        ClearLiveCaption();
+        liveCaptionOptions = default;
         var timer = liveFaceTimer; liveFaceTimer = null;
         if (timer != null) { timer.Stop(); timer.Dispose(); }
         var overlay = liveFace; liveFace = null;
@@ -44,7 +103,8 @@ public sealed partial class AvatarForm
 
     private string ShowLiveFace(string payload)
     {
-        if (!CapriFaceExpressionPolicy.TryParseLiveSpeech(payload, out int eye, out int mouth,
+        if (!CapriFaceExpressionPolicy.TryParsePresentation(payload,out var speechPayload,out var gazeMode,out var captionOptions) ||
+            !CapriFaceExpressionPolicy.TryParseLiveSpeech(speechPayload, out int eye, out int mouth,
             out int offset, out bool flip, out bool panel, out int width, out int corner,
             out bool gaze, out bool blink, out string mouthMode))
             return "Pengaturan wajah tidak valid.";
@@ -74,6 +134,7 @@ public sealed partial class AvatarForm
                 next = null;
                 liveEyeFrames = frames;
                 frames = null;
+                liveCaptionOptions = captionOptions;
                 long started = Environment.TickCount64;
                 liveFaceUntil = started + CapriFaceExpressionPolicy.LiveDurationMs;
                 bool tracking = gaze && CapriFaceExpressionPolicy.CanTrack(eye);
@@ -81,6 +142,10 @@ public sealed partial class AvatarForm
                 long nextBlink = started + sceneRandom.Next(CapriFaceExpressionPolicy.MinBlinkIntervalMs,
                     CapriFaceExpressionPolicy.MaxBlinkIntervalMs + 1);
                 long blinkUntil = -1, nextGuard = started;
+                long gazeStart = started + sceneRandom.Next(CapriFaceExpressionPolicy.GazeWaitMinMs,
+                    CapriFaceExpressionPolicy.GazeWaitMaxMs + 1);
+                long gazeEnd = gazeStart + sceneRandom.Next(CapriFaceExpressionPolicy.GazeHoldMinMs,
+                    CapriFaceExpressionPolicy.GazeHoldMaxMs + 1);
                 int currentEye = eye, currentMouth = mouth;
                 liveFaceTimer = new System.Windows.Forms.Timer {
                     Interval = tracking || blinking || mouthMode != "off" ? 50 : 250
@@ -99,7 +164,16 @@ public sealed partial class AvatarForm
                         { StopLiveFace(); return; }
                         if (liveFace.TopMost != TopMost) liveFace.TopMost = TopMost;
                     }
+                    TickLiveSubtitle();
                     if (!tracking && !blinking && mouthMode == "off") return;
+                    if (tracking && gazeMode == "occasional" && now >= gazeEnd)
+                    {
+                        gazeStart = now + sceneRandom.Next(CapriFaceExpressionPolicy.GazeWaitMinMs,
+                            CapriFaceExpressionPolicy.GazeWaitMaxMs + 1);
+                        gazeEnd = gazeStart + sceneRandom.Next(CapriFaceExpressionPolicy.GazeHoldMinMs,
+                            CapriFaceExpressionPolicy.GazeHoldMaxMs + 1);
+                    }
+                    bool trackingNow = tracking && CapriFaceExpressionPolicy.TrackNow(gazeMode,now,gazeStart,gazeEnd);
                     if (blinking && now >= nextBlink)
                     {
                         blinkUntil = now + CapriFaceExpressionPolicy.BlinkDurationMs;
@@ -107,8 +181,8 @@ public sealed partial class AvatarForm
                             CapriFaceExpressionPolicy.MaxBlinkIntervalMs + 1);
                     }
                     int desired = CapriFaceExpressionPolicy.ResolveEye(eye, liveFace.Bounds,
-                        tracking ? System.Windows.Forms.Cursor.Position : Point.Empty,
-                        flip, tracking, blinking && now < blinkUntil);
+                        trackingNow ? System.Windows.Forms.Cursor.Position : Point.Empty,
+                        flip, trackingNow, blinking && now < blinkUntil);
                     // Reuse the established playback-start chunk estimator.
                     // No independent audio pipeline or microphone observation.
                     int desiredMouth = CapriFaceExpressionPolicy.ResolveMouth(mouth,

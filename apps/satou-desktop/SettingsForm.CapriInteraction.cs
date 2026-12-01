@@ -13,7 +13,7 @@ internal sealed partial class SettingsForm
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-03D", 42, true));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-03D1", 42, true));
         panel.Controls.Add(TextLine("HEAD PAT", 36, true));
         panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Tubuh menyusut lalu pulih cepat; posisi jendela tetap. Tutup Settings sebelum mencoba.", 76));
         var headPatStatus = TextLine("Head Pat OFF", 44);
@@ -161,7 +161,7 @@ internal sealed partial class SettingsForm
         }));
         panel.Controls.Add(voiceStatus);
         panel.Controls.Add(TextLine("FACIAL EXPRESSION LAB", 36, true));
-        panel.Controls.Add(TextLine("AIE-03D · wajah digital terpisah, tidak mengubah sprite tubuh. Aset lokal saja; preview dibersihkan saat halaman ditutup.", 88));
+        panel.Controls.Add(TextLine("AIE-03D1 · wajah digital terpisah, tidak mengubah sprite tubuh. Aset lokal saja; preview dibersihkan saat halaman ditutup.", 88));
         panel.Controls.Add(TextLine("Jika aset belum tersedia: python scripts/aie_face_asset_import.py --install", 64));
 
         var choice = MakeChoice(CapriFaceExpressionPolicy.Presets.Select(p => p.Label).Concat(new[] {"Custom"}).ToArray(), 0);
@@ -262,20 +262,39 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(TextLine("Uji desktop manual 60 detik. Overlay transparan, tidak mengambil fokus atau klik. Tutup Settings untuk melihatnya. Tetap tampil saat voice biasa; berakhir saat avatar disembunyikan, gesture/desktop task, fullscreen atau waktu habis.", 112));
         var liveWidth = Number(120, 480, 20, 240);
         var liveCorner = MakeChoice(new[] {"Kanan atas", "Kiri atas", "Kanan bawah", "Kiri bawah", "Tengah kanan", "Tengah kiri"}, 0);
-        var liveGaze = new CheckBox { Text = "Eye Tracking · Neutral/arah mata", Checked = true,
-            AutoSize = true, ForeColor = Foreground, BackColor = Surface };
+        string[] gazeModes = {"off","occasional","continuous"};
+        var liveGaze = MakeChoice(new[] {"OFF","Occasional · sesekali","Continuous · selalu"},1);
         var liveBlink = new CheckBox { Text = "Natural Blink · acak 2,5–5,5 detik", Checked = true,
             AutoSize = true, ForeColor = Foreground, BackColor = Surface };
         panel.Controls.Add(SettingRow("Live Face Width", "120–480 px; tinggi proporsional.", liveWidth, 84));
         panel.Controls.Add(SettingRow("Live Face Position", "Enam posisi tepi layar, alternatif bila bertabrakan dengan avatar/dock.", liveCorner, 96));
-        panel.Controls.Add(liveGaze);
+        panel.Controls.Add(SettingRow("Eye Tracking", "Sesekali: jeda 4–9 detik, lihat cursor 1–2,5 detik; Neutral/arah mata.",liveGaze,96));
         panel.Controls.Add(liveBlink);
         string[] liveMouthModes = {"off", "chunk", "continuous"};
         var liveMouthMode = MakeChoice(new[] {"OFF · ekspresi tetap", "Chunk sync · rekomendasi", "Continuous · saat speaking"}, 1);
         panel.Controls.Add(SettingRow("Mouth Animation", "Sinkron status playback lokal. Chunk memperkirakan jeda; bukan fonem atau waveform.", liveMouthMode, 104));
+        panel.Controls.Add(TextLine("DIGITAL FACE SUBTITLE",36,true));
+        string[] subtitleStyles = {"off","text","square","round"};
+        string[] subtitlePositions = {"below","above"};
+        var subtitleStyle = MakeChoice(new[] {"OFF","Text only","Night City kotak","Night City rounded"},3);
+        var subtitlePosition = MakeChoice(new[] {"Di bawah wajah","Di atas wajah"},0);
+        var subtitleWidth = Number(220,640,20,360);
+        var subtitleFont = Number(12,28,1,16);
+        var subtitleGap = Number(0,40,2,6);
+        var subtitleX = Number(-200,200,5,0);
+        panel.Controls.Add(SettingRow("Subtitle Style","Teks playback lokal; tidak mengubah chat.",subtitleStyle,96));
+        panel.Controls.Add(SettingRow("Subtitle Position","Alternatif atas/bawah bila tidak cukup ruang.",subtitlePosition,96));
+        panel.Controls.Add(SettingRow("Subtitle Width","Lebar maksimum (px).",subtitleWidth,84));
+        panel.Controls.Add(SettingRow("Subtitle Font","Ukuran teks (px).",subtitleFont,84));
+        panel.Controls.Add(SettingRow("Subtitle Gap","Jarak dari wajah (px).",subtitleGap,84));
+        panel.Controls.Add(SettingRow("Subtitle Offset X","Geser kiri/kanan (px).",subtitleX,84));
+        panel.Controls.Add(MakeButton("Reset subtitle",(_,_) => {
+            subtitleStyle.SelectedIndex=3; subtitlePosition.SelectedIndex=0;
+            subtitleWidth.Value=360; subtitleFont.Value=16; subtitleGap.Value=6; subtitleX.Value=0;
+        }));
         var liveStatus = TextLine(aieProbeCommand?.Invoke("face-live-status") ?? "Tidak tersedia.", 76);
         panel.Controls.Add(MakeButton("Tampilkan / perbarui wajah desktop", (_, _) => {
-            string payload = FormattableString.Invariant($"{eyeChoice.SelectedIndex},{mouthChoice.SelectedIndex},{(int)mouthOffset.Value},{(faceFlip.Checked ? 1 : 0)},{(greenEyePanel.Checked ? 1 : 0)},{(int)liveWidth.Value},{liveCorner.SelectedIndex},{(liveGaze.Checked ? 1 : 0)},{(liveBlink.Checked ? 1 : 0)},{liveMouthModes[Math.Max(0, liveMouthMode.SelectedIndex)]}");
+            string payload = FormattableString.Invariant($"{eyeChoice.SelectedIndex},{mouthChoice.SelectedIndex},{(int)mouthOffset.Value},{(faceFlip.Checked ? 1 : 0)},{(greenEyePanel.Checked ? 1 : 0)},{(int)liveWidth.Value},{liveCorner.SelectedIndex},{(liveGaze.SelectedIndex > 0 ? 1 : 0)},{(liveBlink.Checked ? 1 : 0)},{liveMouthModes[Math.Max(0, liveMouthMode.SelectedIndex)]},{gazeModes[Math.Max(0,liveGaze.SelectedIndex)]},{subtitleStyles[Math.Max(0,subtitleStyle.SelectedIndex)]},{subtitlePositions[Math.Max(0,subtitlePosition.SelectedIndex)]},{(int)subtitleWidth.Value},{(int)subtitleFont.Value},{(int)subtitleGap.Value},{(int)subtitleX.Value}");
             liveStatus.Text = aieProbeCommand?.Invoke("face-live-show:" + payload) ?? "Tidak tersedia.";
         }));
         panel.Controls.Add(MakeButton("Baca status wajah desktop", (_, _) =>
