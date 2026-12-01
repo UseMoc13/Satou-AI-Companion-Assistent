@@ -310,6 +310,17 @@ try
     agentSettings=SafeEnvSettings.Read(suiteRoot);
     Check(revokeAgent.Keys.All(k=>agentSettings[k]=="off"),"CIAE all receipts revoked");
 
+    const string registeredWindowKey = "SATOU_CAPRI_SUITE_REGISTERED_WINDOW";
+    Check(initial[registeredWindowKey]=="off","CIAE registered window default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [registeredWindowKey]="h36-suite-v1"},out _),"CIAE registered window rejects legacy grant");
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [registeredWindowKey]="ciae-window-v1"},out _),"CIAE registered window saves version");
+    Check(SafeEnvSettings.Read(suiteRoot)[registeredWindowKey]=="ciae-window-v1","CIAE registered window persists");
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [registeredWindowKey]="off"},out _) && SafeEnvSettings.Read(suiteRoot)[registeredWindowKey]=="off",
+        "CIAE registered window revokes");
+
     foreach (var key in suiteKeys)
         Check(initial[key] == "off", "Suite default off: " + key);
     var allowed = suiteKeys.ToDictionary(k => k, _ => "h36-suite-v1");
