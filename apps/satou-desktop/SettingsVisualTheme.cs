@@ -33,7 +33,7 @@ internal static class SettingsPageRegistry
         new(StringComparer.Ordinal) {
             "Capri", "Capri Pose", "Capri Gesture",
             "Capri Gesture Mapping", "Capri PC Control",
-            "Random Events", "Behavior"
+            "Random Events", "Behavior", "Avatar Interaction"
         };
 
     internal static bool Visible(string pageName, bool capri) =>
@@ -45,7 +45,7 @@ internal static class SettingsPageRegistry
             "Teleport FX" => capri ? "CAPRI AVATAR" : "EFFECTS",
             "Capri" or "Capri Pose" or "Capri Gesture" or
             "Capri Gesture Mapping" or
-            "Random Events" or "Behavior"
+            "Random Events" or "Behavior" or "Avatar Interaction"
                 => "CAPRI AVATAR",
             "Capri PC Control" => "ASSISTANT TOOLS",
             "Voice" or "Voice Studio" => "VOICE",

@@ -600,6 +600,7 @@ internal sealed partial class SettingsForm : Form
                 AddPage(BuildCapriPcControl());
             AddPage(BuildPoseCalibration());
             AddPage(BuildBehavior());
+            AddPage(BuildCapriInteraction());
             AddPage(BuildRandomEvents());
         }
         AddPage(BuildTeleportFx());
