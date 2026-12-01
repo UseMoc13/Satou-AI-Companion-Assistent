@@ -136,13 +136,13 @@ def preview_browser(text):
             t=t[len(prefix):]
     if re.search(r"\b(jangan|batal|kalau|jika|setelah|lalu|kemudian)\b",t,re.I):
         return None
-    browser=r"(firefox|chrome|edge|browser)"
+    browser=r"(mozilla firefox|google chrome|microsoft edge|firefox|chrome|edge|msedge|browser)"
     site=r"(youtube|yotube|google)"
     # Explicit browser followed by one search request; no multi-step planner.
     m=re.fullmatch(r"buka "+browser+r",\s*cari (.+?) di "+site,t,re.I)
     if m:
         b,q,s=m[1].casefold(),m[2],m[3].casefold()
-        plan=BrowserPlan({"browser":"default","edge":"msedge"}.get(b,b),
+        plan=BrowserPlan("default" if b=="browser" else normalize_name(b),
                          "youtube" if s=="yotube" else s,q)
         try:
             url_for(plan)
@@ -152,17 +152,28 @@ def preview_browser(text):
     m=re.fullmatch(r"buka "+browser+r",\s*cari "+site,t,re.I)
     if m:
         b,s=m[1],m[2]
-        return BrowserPlan({"browser":"default","edge":"msedge"}.get(b.casefold(),b.casefold()),
+        return BrowserPlan("default" if b.casefold()=="browser" else normalize_name(b),
                            "youtube" if s.casefold()=="yotube" else s.casefold())
-    m=re.fullmatch(r"(?:buka|bukain|jalankan) (?:beranda )?"+site+r"(?:-?ku)?(?: (?:di|lewat) "+browser+r")?",t,re.I)
+    m=re.fullmatch(r"(?:buka|bukain|jalankan) (?:beranda )?"+site+r"(?:-?ku)?(?: (?:di|lewat|melalui) "+browser+r")?",t,re.I)
     if m:
         s,b=m[1].casefold(),(m[2] or "browser").casefold()
-        return BrowserPlan({"browser":"default","edge":"msedge"}.get(b,b),
+        return BrowserPlan("default" if b=="browser" else normalize_name(b),
                            "youtube" if s=="yotube" else s)
-    m=re.fullmatch(r"cari (.+?) di "+site+r"(?: (?:di|lewat) "+browser+r")?",t,re.I)
+    # Site-first wording is explicit; no need to infer an active browser.
+    m=re.fullmatch(r"di "+site+r",?\s+cari (.+?)(?: (?:di|lewat|melalui) "+browser+r")?",t,re.I)
+    if m:
+        s,q,b=m[1].casefold(),m[2],(m[3] or "browser").casefold()
+        plan=BrowserPlan("default" if b=="browser" else normalize_name(b),
+                         "youtube" if s=="yotube" else s,q)
+        try:
+            url_for(plan)
+        except ValueError:
+            return None
+        return plan
+    m=re.fullmatch(r"cari (.+?) di "+site+r"(?: (?:di|lewat|melalui) "+browser+r")?",t,re.I)
     if m:
         q,s,b=m[1],m[2].casefold(),(m[3] or "browser").casefold()
-        plan=BrowserPlan({"browser":"default","edge":"msedge"}.get(b,b),
+        plan=BrowserPlan("default" if b=="browser" else normalize_name(b),
                          "youtube" if s=="yotube" else s,q)
         try:
             url_for(plan)
