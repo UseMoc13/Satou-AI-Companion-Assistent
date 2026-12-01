@@ -56,6 +56,8 @@ class Win32:
             (self.u,"GetWindowThreadProcessId",[w.HWND,c.POINTER(w.DWORD)],w.DWORD),
             (self.u,"IsIconic",[w.HWND],w.BOOL),
             (self.u,"IsZoomed",[w.HWND],w.BOOL),
+            (self.u,"IsWindowEnabled",[w.HWND],w.BOOL),
+            (self.u,"IsHungAppWindow",[w.HWND],w.BOOL),
             (self.u,"GetForegroundWindow",[],w.HWND),
             (self.u,"SetForegroundWindow",[w.HWND],w.BOOL),
             (self.u,"ShowWindowAsync",[w.HWND,c.c_int],w.BOOL),
@@ -112,6 +114,10 @@ class Win32:
         if not self.u.EnumWindows(visit,0):
             return None
         return tuple(rows)
+
+    def ready(self,row):
+        return (self.identify(row.handle)==row and bool(self.u.IsWindowEnabled(row.handle))
+                and not bool(self.u.IsHungAppWindow(row.handle)))
 
     def state(self,row,op):
         if self.identify(row.handle)!=row:
