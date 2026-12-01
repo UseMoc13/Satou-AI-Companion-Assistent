@@ -4989,6 +4989,70 @@ internal sealed partial class SettingsForm : Form
     // H36-B1: PC mode is explicitly a local READ-ONLY session indicator.
     // Settings cannot grant clicks/typing, and neither a saved preference nor
     // the gesture Open Palm may resume Agent Desktop without fresh consent.
+    // Match Python H41 browser receipt: exact registered ASCII full path + NUL
+    // + file bytes, capped at 128 MiB. This is not publisher verification.
+    private static bool TryBrowserIdentity(string name, out string path, out string receipt)
+    {
+        path = ""; receipt = "";
+        if (name is not ("firefox" or "chrome" or "msedge")) return false;
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var hive in new[] { Microsoft.Win32.RegistryHive.CurrentUser, Microsoft.Win32.RegistryHive.LocalMachine })
+        foreach (var view in new[] { Microsoft.Win32.RegistryView.Registry64, Microsoft.Win32.RegistryView.Registry32 })
+        {
+            try
+            {
+                using var root = Microsoft.Win32.RegistryKey.OpenBaseKey(hive, view);
+                using var sub = root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\App Paths\" + name + ".exe");
+                if (sub == null || sub.GetValueKind("") != Microsoft.Win32.RegistryValueKind.String
+                    || sub.GetValue("", null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames) is not string raw)
+                    continue;
+                if (raw.Length < 4 || raw.Length > 1024 || raw.Any(ch => ch < 32 || ch > 126 || "\"<>|?*%".Contains(ch))
+                    || raw[1] != ':' || (raw[2] != '\\' && raw[2] != '/') || raw.Substring(2).Contains(':')
+                    || raw.Split('\\', '/').Any(part => part == "..")) continue;
+                var full = Path.GetFullPath(raw);
+                if (!string.Equals(Path.GetFileName(full), name + ".exe", StringComparison.OrdinalIgnoreCase)
+                    || !File.Exists(full)) continue;
+                paths.Add(full);
+            }
+            catch (Exception exc) when (exc is IOException or UnauthorizedAccessException or ArgumentException
+                                       or System.Security.SecurityException or NotSupportedException) { }
+        }
+        if (paths.Count != 1) return false;
+        try
+        {
+            var full = paths.Single();
+            var before = new FileInfo(full);
+            long size = before.Length;
+            var stamp = before.LastWriteTimeUtc;
+            const long limit = 128L * 1024 * 1024;
+            if (size <= 0 || size > limit || (before.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+            using var digest = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+            digest.AppendData(System.Text.Encoding.ASCII.GetBytes(full.ToLowerInvariant() + "\0"));
+            using (var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                var buffer = new byte[1024 * 1024];
+                long total = 0;
+                int count;
+                while ((count = stream.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    total += count;
+                    if (total > limit) return false;
+                    digest.AppendData(buffer, 0, count);
+                }
+                if (total != size) return false;
+            }
+            var after = new FileInfo(full);
+            if (after.Length != size || after.LastWriteTimeUtc != stamp
+                || (after.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+            path = full;
+            receipt = "h41-explicit-v1:" + Convert.ToHexString(digest.GetHashAndReset()).ToLowerInvariant();
+            return true;
+        }
+        catch (Exception exc) when (exc is IOException or UnauthorizedAccessException or ArgumentException
+                                   or System.Security.SecurityException or NotSupportedException
+                                   or System.Security.Cryptography.CryptographicException) { return false; }
+    }
+
     private void BuildCapriLocalToolPermissions(FlowLayoutPanel panel)
     {
         const string mode = "SATOU_CAPRI_LOCAL_TOOL_MODE";
@@ -5073,7 +5137,52 @@ internal sealed partial class SettingsForm : Form
             AutoSize = true, BackColor = Surface, ForeColor = Foreground,
         };
         panel.Controls.Add(SettingRow("Navigasi browser · H41",
-            "Kirim alamat HTTPS YouTube/Google atau kata pencarian yang kamu minta ke browser default Windows. Situs tujuan menerima kata pencarian. Tidak membaca profil, akun, atau isi halaman; tidak ada submit lain. Browser pilihan khusus belum diaktifkan.", browserChoice, 128));
+            "Kirim alamat HTTPS YouTube/Google atau kata pencarian yang kamu minta ke browser default Windows. Situs tujuan menerima kata pencarian. Tidak membaca profil, akun, atau isi halaman; tidak ada submit lain. Browser pilihan khusus juga memerlukan persetujuan identitas terpisah di bawah.", browserChoice, 128));
+        string[] approvedBrowsers = { "firefox", "chrome", "msedge" };
+        string BrowserReceiptKey(string name) => "SATOU_CAPRI_BROWSER_" + name.ToUpperInvariant() + "_RECEIPT";
+        string BrowserStatus() => "Persetujuan browser tersimpan: " + string.Join(", ",
+            approvedBrowsers.Select(n => n + " = " + (initialValues[BrowserReceiptKey(n)] == "off" ? "OFF" : "tersimpan")));
+        panel.Controls.Add(TextLine("BROWSER PILIHAN // IDENTITAS LOKAL", 42, true));
+        panel.Controls.Add(TextLine("Simpan izin Navigasi browser di atas terlebih dahulu. Setujui satu executable terdaftar per browser; perubahan file atau lokasi membatalkan identitas. Restart Capri untuk izin baru. Tidak ada akses halaman atau profil.", 110));
+        var browserApprovalStatus = TextLine(BrowserStatus(), 76);
+        panel.Controls.Add(browserApprovalStatus);
+        foreach (var browserName in approvedBrowsers)
+        {
+            string key = BrowserReceiptKey(browserName);
+            panel.Controls.Add(MakeButton("SETUJUI IDENTITAS " + browserName.ToUpperInvariant(), (_, _) =>
+            {
+                if (initialValues[browserKey] != browserVersion || initialValues[terms] != version)
+                {
+                    browserApprovalStatus.Text = "Simpan izin Navigasi browser dan syarat lokal terlebih dahulu.";
+                    return;
+                }
+                if (!TryBrowserIdentity(browserName, out string executable, out string receipt))
+                {
+                    browserApprovalStatus.Text = "Executable terdaftar tidak ditemukan secara unik atau identitas tidak dapat dibaca.";
+                    return;
+                }
+                if (MessageBox.Show(this,
+                    "Setujui navigasi YouTube/Google menggunakan executable ini?\n\n" + executable +
+                    "\n\nAlamat/pencarian dikirim ke browser dan situs tujuan. Tidak membaca profil atau halaman. Persetujuan ini hanya untuk identitas file saat ini.",
+                    "Capri · Persetujuan browser khusus", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                if (SafeEnvSettings.TrySave(projectRoot, new Dictionary<string,string> { [key] = receipt }, out _))
+                {
+                    initialValues[key] = receipt;
+                    browserApprovalStatus.Text = BrowserStatus() + ". Restart Capri untuk izin baru.";
+                }
+                else browserApprovalStatus.Text = "Gagal menyimpan persetujuan browser.";
+            }));
+            panel.Controls.Add(MakeButton("CABUT IDENTITAS " + browserName.ToUpperInvariant(), (_, _) =>
+            {
+                if (SafeEnvSettings.TrySave(projectRoot, new Dictionary<string,string> { [key] = "off" }, out _))
+                {
+                    initialValues[key] = "off";
+                    browserApprovalStatus.Text = BrowserStatus();
+                }
+                else browserApprovalStatus.Text = "Gagal mencabut persetujuan browser.";
+            }));
+        }
         const string adaptiveKey = "SATOU_CAPRI_ADAPTIVE_ROUTE";
         const string adaptiveVersion = "h40-adaptive-v1";
         var adaptiveChoice = new CheckBox {
@@ -5129,6 +5238,7 @@ internal sealed partial class SettingsForm : Form
             foreach (string key in keys) values[key] = "false";
             values[inventoryKey] = "off";
             values[browserKey] = "off";
+            foreach (string name in approvedBrowsers) values[BrowserReceiptKey(name)] = "off";
             values[adaptiveKey] = "off";
             foreach (string key in suiteKeys) values[key] = "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
@@ -5136,6 +5246,7 @@ internal sealed partial class SettingsForm : Form
                 foreach (var choice in choices) choice.Checked = false;
                 inventoryChoice.Checked = false;
                 browserChoice.Checked = false;
+                browserApprovalStatus.Text = BrowserStatus();
                 adaptiveChoice.Checked = false;
                 foreach (var choice in suiteChoices) choice.Checked = false;
                 accepted.Checked = false;
