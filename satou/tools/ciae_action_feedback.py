@@ -22,9 +22,9 @@ def format_action(tool,data,intent,*,choose=choice):
             browser=BROWSER_LABEL[plan.browser]
             action="pencarian" if plan.query is not None else "halaman "+site
             return choose((
-                f"Oke, aku sudah kirim {action} ke {browser}. Hasilnya belum kucek.",
-                f"Permintaan ke {site} sudah kukirim lewat {browser}. Belum kupastikan tampilannya.",
-                f"Aku sudah meminta {browser} membuka {action}. Belum bisa kupastikan hasilnya."
+                f"Sudah kukirim ke {browser}. Belum kucek hasilnya.",
+                f"Oke, permintaan {site} lewat {browser} sudah terkirim. Belum kucek.",
+                f"Aku sudah meminta {browser} membuka {action}. Belum kucek."
             ))
         if plan is not None and reason=="unsupported_target" and plan.browser!="default":
             # Unsupported may mean identity changed or missing consent; don't
@@ -33,8 +33,8 @@ def format_action(tool,data,intent,*,choose=choice):
     if tool==REGISTERED_LAUNCH_TOOL and data["ok"] and reason=="unverified":
         name=launch_target(intent.args[0])
         label=APP_LABEL.get(name,"aplikasi pilihanmu")
-        return choose((f"Aku sudah meminta Windows membuka {label}. Jendelanya belum kucek.",
-                       f"Oke, perintah buka {label} sudah kukirim. Belum kupastikan jendelanya."))
+        return choose((f"Sudah kuminta Windows membuka {label}. Belum kucek.",
+                       f"Oke, perintah buka {label} terkirim. Belum kucek."))
     if tool=="agent_desktop_launch" and getattr(intent,"args",()):
         label=APP_LABEL.get(intent.args[0])
         if label and data["ok"] and reason=="verified" and data["message"] in {"Aplikasi sudah terbuka.","Aplikasi sudah terbuka dan jendelanya terdeteksi."}:
