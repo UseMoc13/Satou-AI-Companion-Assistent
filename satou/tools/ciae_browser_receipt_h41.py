@@ -27,14 +27,14 @@ def valid_receipt(value):
         re.fullmatch(VERSION + r":[0-9a-f]{64}", value) is not None)
 
 
-def fingerprint(path):
+def fingerprint(path, *, max_bytes=MAX_BYTES):
     """Same fixed ASCII path + NUL + file bytes algorithm as Settings UI."""
     if type(path) is not str or not path.isascii():
         raise ValueError("unsupported_path")
     p = Path(path)
     before = _identity(path)
     size = p.stat().st_size
-    if not 0 < size <= MAX_BYTES:
+    if not 0 < size <= max_bytes:
         raise ValueError("unsupported_size")
     digest = hashlib.sha256(os.path.abspath(path).lower().encode("ascii") + b"\0")
     read = 0
@@ -44,7 +44,7 @@ def fingerprint(path):
             if not chunk:
                 break
             read += len(chunk)
-            if read > MAX_BYTES:
+            if read > max_bytes:
                 raise ValueError("unsupported_size")
             digest.update(chunk)
     if read != size or _identity(path) != before:
