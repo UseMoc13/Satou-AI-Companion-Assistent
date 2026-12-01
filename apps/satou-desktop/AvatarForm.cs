@@ -573,6 +573,7 @@ public sealed partial class AvatarForm : Form
             var now = Environment.TickCount64;
             TickScene(now);
             TickCapriGravity(now);
+            TickAieProbe(now);
             if (walk.Active)
             {
                 if (voicePhase != "idle" || motionMode == "static" ||
@@ -613,6 +614,7 @@ public sealed partial class AvatarForm : Form
             if (!Visible) {
                 // A Hide is not necessarily a crash: track it separately.
                 Program.LogDesktopLifecycle("avatar_hidden");
+                aieProbe.Cancel();
                 CancelHoldRest();
                 StopWalk();
             }
@@ -668,6 +670,7 @@ public sealed partial class AvatarForm : Form
         FormClosing += (_, args) => {
             Program.LogDesktopLifecycle("avatar_form_closing_" +
                 args.CloseReason.ToString());
+            aieProbe.SetEnabled(false);
             gestureProcess.RequestShutdown();
             StopPcSession();
             dock?.AllowClose();
@@ -4496,7 +4499,8 @@ public sealed partial class AvatarForm : Form
                 onPcResume: ResumePcSession,
                 onPcStop: StopPcSession,
                 onPcFocus: RequestPcFocusNotepad,
-                onPcActionStatus: ReadPcActionStatus
+                onPcActionStatus: ReadPcActionStatus,
+                onAieProbe: AieProbeCommand
             );
             // A topmost Settings HWND (owned by the dock) must not obscure
             // Capri's sprite after activation. Avoid Activate/BringToFront on

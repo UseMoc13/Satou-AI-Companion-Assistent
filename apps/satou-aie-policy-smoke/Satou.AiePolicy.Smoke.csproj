@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../satou-desktop/CapriInteractionPolicy.cs" Link="CapriInteractionPolicy.cs" />
     <Compile Include="../satou-desktop/CapriInteractionLifecycle.cs" Link="CapriInteractionLifecycle.cs" />
+    <Compile Include="../satou-desktop/CapriInteractionRuntimeProbe.cs" Link="CapriInteractionRuntimeProbe.cs" />
   </ItemGroup>
 </Project>

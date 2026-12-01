@@ -7,11 +7,13 @@ namespace Satou.Desktop;
 
 internal sealed partial class SettingsForm
 {
+    private readonly Func<string, string>? aieProbeCommand;
+
     private Panel BuildCapriInteraction()
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-01B1", 42, true));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-01B2A", 42, true));
         panel.Controls.Add(TextLine("Preview aset wajah lokal. Belum mengaktifkan interaksi otomatis atau mengganti sprite tubuh Capri.", 76));
         panel.Controls.Add(TextLine("Jalankan python scripts/aie_face_asset_import.py --install dari root proyek, lalu klik Muat preview. Jika aset belum terpasang, avatar lama tetap digunakan.", 90));
 
@@ -53,6 +55,24 @@ internal sealed partial class SettingsForm
         };
         page.Disposed += (_, _) => Clear();
         panel.Controls.Add(TextLine("Head Pat, Possessed Mode, Mischief, Mood, Music dan Task Reaction belum aktif pada batch ini.", 68));
+        panel.Controls.Add(TextLine("RUNTIME DIAGNOSTIC", 36, true));
+        panel.Controls.Add(TextLine("Uji lifecycle sesi ini saja, tanpa animasi, kontrol desktop, atau model. OFF saat Settings ditutup.", 76));
+        var probeStatus = TextLine("OFF · diagnostik sesi.", 52);
+        var probeEnabled = new CheckBox { Text = "Aktifkan diagnostik sesi", AutoSize = true, ForeColor = Foreground, BackColor = Surface };
+        void Command(string action)
+        {
+            probeStatus.Text = aieProbeCommand?.Invoke(action) ?? "Diagnostik tidak tersedia.";
+        }
+        probeEnabled.CheckedChanged += (_, _) => Command(probeEnabled.Checked ? "enable" : "disable");
+        panel.Controls.Add(probeEnabled);
+        panel.Controls.Add(MakeButton("Uji lease visual (10 detik)", (_, _) => Command("start")));
+        panel.Controls.Add(MakeButton("Baca status", (_, _) => Command("status")));
+        panel.Controls.Add(MakeButton("Batalkan uji", (_, _) => Command("cancel")));
+        panel.Controls.Add(probeStatus);
+        page.VisibleChanged += (_, _) => {
+            if (!page.Visible && !probeEnabled.IsDisposed) { probeEnabled.Checked = false; Command("disable"); }
+        };
+        page.Disposed += (_, _) => aieProbeCommand?.Invoke("disable");
         return page;
     }
 }

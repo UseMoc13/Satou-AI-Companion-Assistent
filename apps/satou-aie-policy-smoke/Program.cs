@@ -57,3 +57,18 @@ Check(life.TryStart(CapriInteractionEvent.AmbientDialogue, 18000, ready, 0), "mi
 life.Cancel();
 Check(!life.TryStart(CapriInteractionEvent.HeadPat, long.MaxValue - 1, ready, 1), "overflow boundary");
 Console.WriteLine($"AIE-01 policy + lifecycle: {passed}/{passed} PASS");
+
+var probe = new CapriInteractionRuntimeProbe();
+Check(!probe.Enabled && !probe.Active, "probe starts off");
+Check(!probe.Start(0, ready), "probe denied off");
+probe.SetEnabled(true);
+Check(!probe.Start(1, ready with { VoiceBusy = true }), "probe busy denied");
+Check(probe.Start(2, ready), "probe explicit start");
+Check(probe.Active, "probe active");
+Check(!probe.Tick(3, ready with { GestureActive = true }), "probe gesture cancels");
+Check(!probe.Start(4, ready), "probe cooldown");
+Check(probe.Start(10002, ready), "probe cooldown elapsed");
+probe.SetEnabled(false);
+Check(!probe.Active && !probe.Enabled, "probe disabled cancels");
+Check(!probe.Start(20002, ready), "probe remains off");
+Console.WriteLine($"AIE-01 policy + lifecycle + probe: {passed}/{passed} PASS");

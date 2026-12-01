@@ -389,9 +389,11 @@ internal sealed partial class SettingsForm : Form
         Func<bool, string>? onPcResume = null,
         Func<string>? onPcStop = null,
         Func<string>? onPcFocus = null,
-        Func<string>? onPcActionStatus = null)
+        Func<string>? onPcActionStatus = null,
+        Func<string, string>? onAieProbe = null)
     {
         projectRoot = root;
+        aieProbeCommand = onAieProbe;
         requestCloudRoute = onCloudRoute;
         readCloudActive = onCloudActive;
         changeMode = onMode;
