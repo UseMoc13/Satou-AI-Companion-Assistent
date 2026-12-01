@@ -44,6 +44,14 @@ def remember(engine,intent,data,*,now=None):
     checked=safe_result(intent.tool_id,data)
     if checked is None or not checked["ok"] or checked["reason"] not in ("verified","unverified"):
         return
+    # A completed task may remember only its final delivered browser action.
+    from satou.tools.agent_desktop_suite_catalog_h36 import TASK_PLAN_TOOL
+    if intent.tool_id==TASK_PLAN_TOOL:
+        from satou.tools.ciae_task_plan import compile_plan
+        task=compile_plan(intent.args[0])
+        if task is None or task.steps[-1].tool_id!=BROWSER_TOOL:
+            return
+        intent=task.steps[-1]
     plan=preview_browser(intent.args[0]) if intent.tool_id==BROWSER_TOOL else None
     if plan is not None:
         browser,site=plan.browser,plan.site
