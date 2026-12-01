@@ -358,3 +358,15 @@ Check(!CapriFaceExpressionPolicy.TryLayout(new(1024,339),new(1024,339),0,out _,o
 Check(!CapriFaceExpressionPolicy.TryLayout(new(1024,341),new(1024,341),0,out _,out _), "wrong mouth dimensions");
 Check(!CapriFaceExpressionPolicy.TryLayout(new(1024,341),new(1024,339),121,out _,out _), "offset bounds");
 Console.WriteLine($"AIE-03A face catalog + composition geometry: {passed}/{passed} PASS");
+
+var facePanelRect = CapriFaceExpressionPolicy.EyePanelBounds;
+var facePanelColor = CapriFaceExpressionPolicy.EyePanelColor;
+Check(facePanelColor.A == 255 && facePanelColor.R == 2 && facePanelColor.G == 250 &&
+    facePanelColor.B == 149, "owner exact eye panel color");
+Check(facePanelRect == new System.Drawing.Rectangle(0,80,1024,342), "fixed rectangular panel");
+Check(new System.Drawing.Rectangle(0,0,1024,920).Contains(facePanelRect), "panel inside face canvas");
+foreach (int h in new[] {341,342})
+    Check(CapriFaceExpressionPolicy.TryLayout(new(1024,h),new(1024,339),0,
+        out var panelEye,out var panelMouth) && facePanelRect.Contains(panelEye) &&
+        panelMouth.Top >= facePanelRect.Bottom, "eye covered and default mouth below panel");
+Console.WriteLine($"AIE-03A1 green eye panel geometry: {passed}/{passed} PASS");

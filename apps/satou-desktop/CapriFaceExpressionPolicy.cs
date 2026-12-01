@@ -32,6 +32,11 @@ internal static class CapriFaceExpressionPolicy
     internal const int MinMouthOffset = -120;
     internal const int MaxMouthOffset = 120;
 
+    // Owner-selected exact green. Keep the rectangle independent of the
+    // individual eye sprite height so switching expressions never flickers.
+    internal static Color EyePanelColor => Color.FromArgb(255, 2, 250, 149);
+    internal static Rectangle EyePanelBounds => new(0, 80, CanvasWidth, 342);
+
     internal static bool TryPair(int eyeIndex, int mouthIndex, out string eyes, out string mouth)
     {
         eyes = mouth = "";

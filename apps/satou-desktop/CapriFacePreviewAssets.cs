@@ -105,7 +105,8 @@ internal static class CapriFacePreviewAssets
         }
     }
 
-    internal static Bitmap? Compose(Bitmap eyes, Bitmap mouth, int mouthOffset, bool flip)
+    internal static Bitmap? Compose(Bitmap eyes, Bitmap mouth, int mouthOffset, bool flip,
+        bool greenEyePanel = true)
     {
         if (!CapriFaceExpressionPolicy.TryLayout(eyes.Size, mouth.Size, mouthOffset,
             out var eyeRect, out var mouthRect)) return null;
@@ -117,6 +118,11 @@ internal static class CapriFacePreviewAssets
             using (var g = Graphics.FromImage(result))
             {
                 g.Clear(Color.Transparent);
+                if (greenEyePanel)
+                {
+                    using var panelBrush = new SolidBrush(CapriFaceExpressionPolicy.EyePanelColor);
+                    g.FillRectangle(panelBrush, CapriFaceExpressionPolicy.EyePanelBounds);
+                }
                 g.DrawImageUnscaled(eyes, eyeRect.Location);
                 g.DrawImageUnscaled(mouth, mouthRect.Location);
             }

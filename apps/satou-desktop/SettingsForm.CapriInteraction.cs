@@ -13,7 +13,7 @@ internal sealed partial class SettingsForm
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-03A", 42, true));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-03A1", 42, true));
         panel.Controls.Add(TextLine("HEAD PAT", 36, true));
         panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Tubuh menyusut lalu pulih cepat; posisi jendela tetap. Tutup Settings sebelum mencoba.", 76));
         var headPatStatus = TextLine("Head Pat OFF", 44);
@@ -161,7 +161,7 @@ internal sealed partial class SettingsForm
         }));
         panel.Controls.Add(voiceStatus);
         panel.Controls.Add(TextLine("FACIAL EXPRESSION LAB", 36, true));
-        panel.Controls.Add(TextLine("AIE-03A · wajah digital terpisah, tidak mengubah sprite tubuh. Aset lokal saja; preview dibersihkan saat halaman ditutup.", 88));
+        panel.Controls.Add(TextLine("AIE-03A1 · wajah digital terpisah, tidak mengubah sprite tubuh. Aset lokal saja; preview dibersihkan saat halaman ditutup.", 88));
         panel.Controls.Add(TextLine("Jika aset belum tersedia: python scripts/aie_face_asset_import.py --install", 64));
 
         var choice = MakeChoice(CapriFaceExpressionPolicy.Presets.Select(p => p.Label).Concat(new[] {"Custom"}).ToArray(), 0);
@@ -176,6 +176,9 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(SettingRow("Mouth", "13 pilihan mulut independen.", mouthChoice, 84));
         panel.Controls.Add(SettingRow("Mouth Offset Y", "Positif = turun; satuan piksel aset asli, -120 hingga 120.", mouthOffset, 96));
         panel.Controls.Add(faceFlip);
+        var greenEyePanel = new CheckBox { Text = "Panel hijau mata (#02FA95)", Checked = true,
+            AutoSize = true, ForeColor = Foreground, BackColor = Surface };
+        panel.Controls.Add(greenEyePanel);
         var status = TextLine("Preview belum dimuat.", 60);
         var eyes = new PictureBox { Height = 112, Width = 550, BackColor = Surface, SizeMode = PictureBoxSizeMode.Zoom };
         var mouth = new PictureBox { Height = 112, Width = 550, BackColor = Surface, SizeMode = PictureBoxSizeMode.Zoom };
@@ -200,7 +203,7 @@ internal sealed partial class SettingsForm
             ClearCombined();
             if (loadedEyes == null || loadedMouth == null) return;
             loadedCombined = CapriFacePreviewAssets.Compose(loadedEyes, loadedMouth,
-                (int)mouthOffset.Value, faceFlip.Checked);
+                (int)mouthOffset.Value, faceFlip.Checked, greenEyePanel.Checked);
             combined.Image = loadedCombined;
             status.Text = loadedCombined != null
                 ? "Preview OK · 1024 × 920 · mata dan mulut terverifikasi."
@@ -236,6 +239,7 @@ internal sealed partial class SettingsForm
         mouthChoice.SelectedIndexChanged += (_, _) => CustomChanged();
         mouthOffset.ValueChanged += (_, _) => ComposePreview();
         faceFlip.CheckedChanged += (_, _) => ComposePreview();
+        greenEyePanel.CheckedChanged += (_, _) => ComposePreview();
         panel.Controls.Add(MakeButton("Muat preview", (_, _) => LoadPreview()));
         panel.Controls.Add(MakeButton("Reset ekspresi & alignment", (_, _) => {
             syncingFace = true;
@@ -244,7 +248,7 @@ internal sealed partial class SettingsForm
                 mouthChoice.SelectedIndex = defaultMouth;
             }
             finally { syncingFace = false; }
-            mouthOffset.Value = 0; faceFlip.Checked = false;
+            mouthOffset.Value = 0; faceFlip.Checked = false; greenEyePanel.Checked = true;
             if (loadedEyes != null) LoadPreview();
         }));
         panel.Controls.Add(status);
