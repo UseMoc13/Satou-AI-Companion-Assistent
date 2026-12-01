@@ -454,8 +454,13 @@ class VoiceEngine:
                         self._visual("publish_chat_backend", visual_id, "local")
                         visual_answer(answer)
                         if self._await_confirmation_audio_idle():
-                            self._speak_gui_answer(visual_id, spoken, cancel, self._visual_feed,
-                                                   force_full=True)
+                            from satou.voice.ciae_action_audio import speak_action
+                            kind,item=recognized
+                            tool=getattr(item,"tool_id",None) if kind in ("run","adaptive_run","context_run") else None
+                            if not speak_action(tool,spoken,self.settings,cancel,
+                                                on_speaking=lambda:self.events.put(("speaking",None))):
+                                self._speak_gui_answer(visual_id, spoken, cancel, self._visual_feed,
+                                                       force_full=True)
                     return
             web_chat = getattr(self, "_capri_web_chat", None)
             if (web_chat is not None and web_chat.pending is not None
