@@ -121,7 +121,14 @@ def request_granted(settings, intent, *, root: Path = ROOT):
     tool = getattr(intent, "tool_id", None)
     if not granted(settings, tool, root=root):
         return False
-    from satou.tools.agent_desktop_suite_catalog_h36 import REGISTERED_WINDOW_TOOL
+    from satou.tools.agent_desktop_suite_catalog_h36 import REGISTERED_WINDOW_TOOL, TASK_PLAN_TOOL
+    if tool == TASK_PLAN_TOOL:
+        from satou.tools.ciae_task_plan import compile_plan,preflight
+        from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
+        if not validate_intent(intent) or not group_granted(settings,"orchestration",root=root):
+            return False
+        return preflight(settings,compile_plan(intent.args[0]),root=root,
+                         permission=lambda step:request_granted(settings,step,root=root))
     if tool == REGISTERED_WINDOW_TOOL:
         return all(group_granted(settings,g,root=root) for g in ("windows","discovery","app_launch"))
     if tool == "agent_desktop_sequence":
@@ -195,7 +202,14 @@ def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: Fals
             return (not cancelled() and request_granted(settings,intent,root=root)
                     and (not adaptive or adaptive_granted(settings,intent,root=root))
                     and (not contextual or context_enabled(settings,root=root)))
-        from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, REGISTERED_WINDOW_TOOL
+        from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, REGISTERED_WINDOW_TOOL, TASK_PLAN_TOOL
+        if tool_id == TASK_PLAN_TOOL:
+            from satou.tools.ciae_task_plan import run
+            return run(settings,intent.args[0],root=root,authorize=authorize,cancelled=cancelled,
+                       permission=lambda step:request_granted(settings,step,root=root),
+                       dispatch=lambda step,stop:execute(settings,step.tool_id,root=root,
+                                                         cancelled=stop,intent=step),
+                       check=safe_result)
         if tool_id == REGISTERED_WINDOW_TOOL:
             from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
             from satou.tools.ciae_registered_window import execute as window_execute
