@@ -448,7 +448,7 @@ def finish(engine, payload):
         from satou.tools.ciae_working_context import remember
         remember(engine,suite_intent,data)
         from satou.voice.ciae_task_status import remember as remember_task
-        remember_task(engine,tool,data)
+        remember_task(engine,tool,data,intent=suite_intent)
         _reply(feed, ident, message, error=not data["ok"])
         print("[H36-SUITE] local tool result=" + tool + "; reason=" + data["reason"])
     else:
