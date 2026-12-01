@@ -476,6 +476,7 @@ public sealed partial class AvatarForm : Form
         headPatEnabled = CapriHeadPatPreferences.Load(root);
         headPatTuning = CapriHeadPatPreferences.LoadTuning(root);
         headPatToleranceSettings = CapriHeadPatPreferences.LoadTolerance(root);
+        headPatVoiceMode = CapriHeadPatPreferences.LoadVoiceMode(root);
         if (headPatTuning.HandGif) headPatHand = CapriHeadPatHandFrames.TryLoad(root);
         gesturePreferences = CapriGesturePreferences.Load(root);
         var restored = AvatarPreferences.TryLoad(root, out var preference);

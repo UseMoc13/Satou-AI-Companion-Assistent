@@ -128,6 +128,29 @@ internal static class CapriHeadPatPreferences
     internal static bool SaveTolerance(string? root, CapriHeadPatToleranceSettings settings) =>
         !string.IsNullOrWhiteSpace(root) && settings.Valid && SaveText(TolerancePathFor(root), FormatTolerance(settings));
 
+    internal static bool ValidVoiceMode(string mode) => mode is "off" or "reject" or "all";
+    internal static string VoicePathFor(string root) =>
+        Path.Combine(root, "workspace", "avatar", "capri-headpat-voice-v1.txt");
+    internal static string LoadVoiceMode(string? root)
+    {
+        if (string.IsNullOrWhiteSpace(root)) return "off";
+        try
+        {
+            var path = VoicePathFor(root);
+            if (!SafePath(path)) return "off";
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length is < 3 or > 6) return "off";
+            var bytes = new byte[(int)stream.Length];
+            stream.ReadExactly(bytes);
+            string value = Encoding.ASCII.GetString(bytes);
+            return ValidVoiceMode(value) ? value : "off";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        { return "off"; }
+    }
+    internal static bool SaveVoiceMode(string? root, string mode) =>
+        !string.IsNullOrWhiteSpace(root) && ValidVoiceMode(mode) && SaveText(VoicePathFor(root), mode);
+
     private static bool SaveText(string path, string value)
     {
         string? temporary = null;

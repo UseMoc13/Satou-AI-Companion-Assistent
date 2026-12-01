@@ -226,3 +226,12 @@ internal sealed class CapriHeadPatTolerance
         return true;
     }
 }
+
+
+internal static class CapriHeadPatVoicePolicy
+{
+    internal static bool Allowed(string mode, string kind, int index) =>
+        (mode is "reject" or "all") &&
+        ((kind == "reject" && index is >= 0 and < 4) ||
+         (mode == "all" && kind == "warning" && index is >= 0 and < 3));
+}

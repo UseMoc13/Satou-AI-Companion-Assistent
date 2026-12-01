@@ -311,6 +311,8 @@ class VisualVoiceFeed:
         self._on_chat = None
         self._on_planner = None
         self._on_avatar_scene = None
+        self._on_headpat_voice = None
+        self._last_headpat_wire = -1e9
         self._on_voice_control = None
         self._on_groq_control = None
         self._on_gesture_session = None
@@ -407,6 +409,9 @@ class VisualVoiceFeed:
             return None
         print("[Satou] Avatar aktif (status + chat lokal; tanpa izin tool).")
         return cls(process, pc_session_nonce=pc_session_nonce)
+
+    def bind_headpat_voice_callback(self, callback) -> None:
+        self._on_headpat_voice = callback
 
     def bind_avatar_scene_callback(self, callback) -> None:
         """UI-only fixed pose/surface, never a model/tool authorization."""
@@ -702,6 +707,20 @@ class VisualVoiceFeed:
                     incoming = validate_gui_chat(line)
                 except UnicodeError:
                     continue
+                headpat_callback = getattr(self, "_on_headpat_voice", None)
+                if headpat_callback is not None:
+                    from satou.voice.aie_headpat_audio import validate_packet
+                    import time
+                    cue = validate_packet(line)
+                    if cue is not None:
+                        now = time.monotonic()
+                        if now - getattr(self, "_last_headpat_wire", -1e9) >= 2.0:
+                            self._last_headpat_wire = now
+                            try:
+                                headpat_callback(*cue, now)
+                            except Exception:
+                                pass
+                        continue
                 scene_callback = getattr(self, "_on_avatar_scene", None)
                 if scene_callback is not None:
                     from satou.core.capri_avatar_presence_h39ne1f2 import (

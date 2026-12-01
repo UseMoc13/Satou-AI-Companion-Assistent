@@ -1,0 +1,86 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from threading import Event
+from unittest.mock import patch
+
+from satou.voice.aie_headpat_audio import (
+    PHRASES, validate_packet, mode_allows, read_mode, cache_path, speak_reaction,
+)
+
+class HeadPatAudioTests(unittest.TestCase):
+    def packet(self, cue="reject-0"):
+        return {"version": 1, "type": "avatar.headpat.voice",
+                "request_id": "pat-" + "a"*32, "payload": {"cue": cue}}
+
+    def test_fixed_packets(self):
+        for cue in PHRASES:
+            self.assertEqual(validate_packet(json.dumps(self.packet(cue))),
+                             ("pat-" + "a"*32, cue))
+
+    def test_no_arbitrary_text(self):
+        for cue in ["delete", "warning-3", "reject-4", {}, None, ["reject-0"]]:
+            self.assertIsNone(validate_packet(json.dumps(self.packet(cue))))
+
+    def test_strict_shape(self):
+        data = self.packet()
+        for bad in [{**data, "version": True}, {**data, "extra": "x"},
+                    {**data, "request_id": "chat-x"},
+                    {**data, "payload": {"cue": "reject-0", "text": "x"}}]:
+            self.assertIsNone(validate_packet(json.dumps(bad)))
+        self.assertIsNone(validate_packet(json.dumps(data).replace('"version": 1', '"version": 1, "version": 1')))
+        self.assertIsNone(validate_packet("x"*513))
+
+    def test_mode(self):
+        self.assertFalse(mode_allows("off", "reject-0"))
+        self.assertTrue(mode_allows("reject", "reject-0"))
+        self.assertFalse(mode_allows("reject", "warning-0"))
+        self.assertTrue(mode_allows("all", "warning-0"))
+        self.assertFalse(mode_allows("all", "arbitrary"))
+
+    def test_local_preferences(self):
+        with tempfile.TemporaryDirectory() as root:
+            p = Path(root)/"workspace"/"avatar"/"capri-headpat-voice-v1.txt"
+            self.assertEqual(read_mode(root), "off")
+            p.parent.mkdir(parents=True)
+            for data, expected in [(b"all", "all"), (b"reject", "reject"),
+                                   (b"off", "off"), (b"all\n", "off"), (b"allxxxxxx", "off")]:
+                p.write_bytes(data)
+                self.assertEqual(read_mode(root), expected)
+
+    def test_cache_finite_and_capri_only(self):
+        settings = SimpleNamespace(character_id="capri", tts_backend="supertonic")
+        with patch("satou.voice.runtime_style.preset_for", return_value=None):
+            self.assertIsNone(cache_path("arbitrary", settings, root=Path("cache")))
+            p = cache_path("reject-0", settings, root=Path("cache"))
+            self.assertEqual(p, cache_path("reject-0", settings, root=Path("cache")))
+            self.assertNotEqual(p, cache_path("reject-1", settings, root=Path("cache")))
+            settings.supertonic_steps = 7
+            self.assertNotEqual(p, cache_path("reject-0", settings, root=Path("cache")))
+            settings.character_id = "satou"
+            self.assertIsNone(cache_path("reject-0", settings, root=Path("cache")))
+
+    def test_cancel_and_live_off(self):
+        cancel = Event()
+        cancel.set()
+        with patch("satou.voice.aie_headpat_audio.read_mode", return_value="all") as read:
+            self.assertFalse(speak_reaction("reject-0", None, cancel))
+            read.assert_not_called()
+        cancel.clear()
+        with patch("satou.voice.aie_headpat_audio.read_mode", return_value="off"):
+            self.assertFalse(speak_reaction("reject-0", None, cancel))
+
+    def test_speech_uses_fixed_text(self):
+        with patch("satou.voice.aie_headpat_audio.read_mode", return_value="all"), \
+             patch("satou.voice.aie_headpat_audio.cache_path", return_value=Path("fixed.wav")), \
+             patch("satou.voice.audio_cache_store.valid_wav", return_value=True), \
+             patch("satou.voice.tts.speak") as speak:
+            cancel = Event()
+            self.assertTrue(speak_reaction("reject-1", None, cancel))
+            speak.assert_called_once_with(PHRASES["reject-1"], None, cancel,
+                                          on_speaking=None, cache_path=Path("fixed.wav"))
+
+if __name__ == "__main__":
+    unittest.main()

@@ -13,7 +13,7 @@ internal sealed partial class SettingsForm
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-02C", 42, true));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-02D", 42, true));
         panel.Controls.Add(TextLine("HEAD PAT", 36, true));
         panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Tubuh menyusut lalu pulih cepat; posisi jendela tetap. Tutup Settings sebelum mencoba.", 76));
         var headPatStatus = TextLine("Head Pat OFF", 44);
@@ -128,7 +128,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(SettingRow("Tolerance Limit", "Jumlah Head Pat yang berhasil; peringatan satu sebelum batas.", limit, 96));
         panel.Controls.Add(SettingRow("Recovery", "Detik tanpa Head Pat untuk reset, atau jeda setelah penolakan.", recovery, 96));
         panel.Controls.Add(escape);
-        var toleranceStatus = TextLine("Reaksi lokal, tanpa model dan tanpa audio. Tutup Settings sebelum mencoba.", 76);
+        var toleranceStatus = TextLine("Reaksi lokal, tanpa model. Tutup Settings sebelum mencoba.", 76);
         panel.Controls.Add(MakeButton("Simpan toleransi", (_, _) => {
             var next = new CapriHeadPatToleranceSettings(toleranceEnabled.Checked,
                 (int)limit.Value, (int)recovery.Value, escape.Checked);
@@ -147,6 +147,19 @@ internal sealed partial class SettingsForm
                 ? "Toleransi sesi direset." : "Reset tidak tersedia.";
         }));
         panel.Controls.Add(toleranceStatus);
+        panel.Controls.Add(TextLine("HEAD PAT VOICE REACTION", 36, true));
+        string[] voiceModes = {"off", "reject", "all"};
+        int voiceIndex = Array.IndexOf(voiceModes, aieProbeCommand?.Invoke("headpat-voice") ?? "off");
+        var voiceChoice = MakeChoice(new[] {"OFF · teks saja", "Penolakan saja", "Peringatan + penolakan"}, Math.Max(0, voiceIndex));
+        panel.Controls.Add(SettingRow("Voice Reaction", "Supertonic lokal · hanya saat voice idle; tanpa model. Peringatan bersuara bisa menunda pat berikutnya.", voiceChoice, 112));
+        var voiceStatus = TextLine("OFF secara default. Audio pertama dapat lebih lambat (cache MISS).", 64);
+        panel.Controls.Add(MakeButton("Simpan voice reaction", (_, _) => {
+            if (voiceChoice.SelectedIndex < 0) return;
+            string result = aieProbeCommand?.Invoke("headpat-voice:" + voiceModes[voiceChoice.SelectedIndex]) ?? "SAVE_FAILED";
+            voiceStatus.Text = result == "SAVED" ? "Tersimpan." : "Gagal menyimpan.";
+            voiceChoice.SelectedIndex = Math.Max(0, Array.IndexOf(voiceModes, aieProbeCommand?.Invoke("headpat-voice") ?? "off"));
+        }));
+        panel.Controls.Add(voiceStatus);
         panel.Controls.Add(TextLine("FACE PREVIEW · aset lokal, tidak mengganti sprite tubuh Capri.", 60));
         panel.Controls.Add(TextLine("Jalankan python scripts/aie_face_asset_import.py --install dari root proyek, lalu klik Muat preview. Jika aset belum terpasang, avatar lama tetap digunakan.", 90));
 
@@ -187,7 +200,7 @@ internal sealed partial class SettingsForm
             if (!page.Visible) { Clear(); status.Text = "Preview belum dimuat."; }
         };
         page.Disposed += (_, _) => Clear();
-        panel.Controls.Add(TextLine("Suara penolakan, Possessed Mode, Mischief, Mood, Music dan Task Reaction belum aktif pada batch ini.", 68));
+        panel.Controls.Add(TextLine("Possessed Mode, Mischief, Mood, Music dan Task Reaction belum aktif pada batch ini.", 68));
         panel.Controls.Add(TextLine("RUNTIME DIAGNOSTIC", 36, true));
         panel.Controls.Add(TextLine("Uji lifecycle sesi ini saja, tanpa animasi, kontrol desktop, atau model. OFF saat Settings ditutup.", 76));
         var probeStatus = TextLine("OFF · diagnostik sesi.", 52);

@@ -2764,7 +2764,69 @@ class VoiceEngine:
             ("selected", tool_id) if tool_id in available
             else ("blocked", ""))
 
+    def _start_headpat_voice(self, payload) -> None:
+        from satou.voice.aie_headpat_audio import mode_allows, read_mode, speak_reaction
+        if type(payload) is not tuple or len(payload) != 4:
+            return
+        ident, cue, timestamp, feed = payload
+        now = time.monotonic()
+        if (feed is None or feed is not self._visual_feed or getattr(feed, "_closed", True)
+                or type(ident) is not str or type(timestamp) not in (int, float)
+                or not 0 <= now - timestamp <= 1.0
+                or now - getattr(self, "_headpat_voice_at", -1e9) < 2.0
+                or ident == getattr(self, "_headpat_voice_id", None)
+                or not self._voice_ready or not self._workspace_idle()
+                or getattr(self.settings, "character_id", "") != "capri"
+                or getattr(self.settings, "tts_backend", "") != "supertonic"
+                or getattr(self.settings, "companion_enabled", False) is not True
+                or self._managed_gesture_session.session_id is not None
+                or self._gesture_mic_adapter.owner is not None
+                or self._pc_session.state != "off"
+                or any(getattr(self, key, None) is not None for key in (
+                    "_avatar_tool", "_pc_action_preparing", "_pc_action_pending",
+                    "_pc_action_running", "_planner_gui_review", "_planner_gui_running",
+                    "_planner_auto_running", "_capri_local_tool_running",
+                    "_capri_guided_speech_pending", "_capri_voice_tool_mode"))
+                or not mode_allows(read_mode(), cue)):
+            return
+        self._headpat_voice_at = now
+        self._headpat_voice_id = ident
+        self._cancel = cancel = threading.Event()
+        self._headpat_voice_cancel = cancel
+        settings = self.settings
+        def run():
+            try:
+                speak_reaction(cue, settings, cancel)
+            except Exception as exc:
+                print("[AIE-AUDIO] reaction unavailable: " + type(exc).__name__)
+            finally:
+                self.events.put(("headpat_voice_done", cancel))
+        self.phase = VoicePhase.SPEAKING
+        self._worker = threading.Thread(target=run, daemon=True, name="satou-headpat-voice")
+        self._worker.start()
+
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "gui_headpat_voice":
+            self._start_headpat_voice(payload)
+            return True
+        if action == "headpat_voice_done":
+            if payload is getattr(self, "_headpat_voice_cancel", None) and payload is self._cancel:
+                self._headpat_voice_cancel = None
+                self._worker = None
+                self.phase = VoicePhase.IDLE
+            return True
+        reaction_cancel = getattr(self, "_headpat_voice_cancel", None)
+        if reaction_cancel is not None and action in {
+            "esc", "quit", "f9", "gui_chat", "gui_research", "gui_voice_control",
+            "gui_gesture_session", "gui_gesture_disconnect", "gui_pc_session",
+            "gui_pc_action", "gui_pc_disconnect", "gui_tool_prepare",
+            "gui_tool_decision", "gui_planner", "gui_groq_control", "character_switch",
+            "studio_request", "workspace_change", "productivity_request",
+        }:
+            reaction_cancel.set()
+            # Existing busy-state guards stay authoritative; no deferred mic or
+            # chat retry is created automatically while audio winds down.
+
         from satou.voice.capri_planner_gui_h36c6c import (
             handle_gui_planner, finish_gui_planner, revoke_gui_planner,
         )

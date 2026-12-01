@@ -260,3 +260,28 @@ Check(CapriHeadPatTolerance.TryDestination(new(-1000,0,1000,700), new(200,300), 
 Check(!CapriHeadPatTolerance.TryDestination(new(0,0,250,400), new(240,300), new(0,0), out _), "no room to escape");
 Check(!CapriHeadPatTolerance.TryDestination(new(0,0,100,100), new(200,300), new(0,0), out _), "oversize denied");
 Console.WriteLine($"AIE-02C tolerance + rejection: {passed}/{passed} PASS");
+
+Check(!CapriHeadPatVoicePolicy.Allowed("off", "reject", 0), "voice off");
+Check(CapriHeadPatVoicePolicy.Allowed("reject", "reject", 3), "reject voice");
+Check(!CapriHeadPatVoicePolicy.Allowed("reject", "warning", 0), "reject only");
+Check(CapriHeadPatVoicePolicy.Allowed("all", "warning", 2), "warning voice");
+Check(CapriHeadPatVoicePolicy.Allowed("all", "reject", 0), "all reject");
+Check(!CapriHeadPatVoicePolicy.Allowed("all", "warning", 3), "invalid warning index");
+Check(!CapriHeadPatVoicePolicy.Allowed("all", "reject", -1), "invalid negative");
+Check(!CapriHeadPatVoicePolicy.Allowed("all", "reject", 4), "invalid reject index");
+Check(!CapriHeadPatVoicePolicy.Allowed("all", "chat", 0), "no arbitrary cue");
+Check(!CapriHeadPatVoicePolicy.Allowed("yes", "reject", 0), "invalid mode");
+var voiceRoot = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aie-voice-" + Guid.NewGuid().ToString("N"));
+try
+{
+    Check(CapriHeadPatPreferences.LoadVoiceMode(voiceRoot) == "off", "voice default");
+    Check(CapriHeadPatPreferences.SaveVoiceMode(voiceRoot, "reject"), "voice save");
+    Check(CapriHeadPatPreferences.LoadVoiceMode(voiceRoot) == "reject", "voice load");
+    Check(!CapriHeadPatPreferences.SaveVoiceMode(voiceRoot, "anything"), "invalid voice save");
+    Check(CapriHeadPatPreferences.LoadVoiceMode(voiceRoot) == "reject", "invalid save preserves voice mode");
+    Check(CapriHeadPatPreferences.SaveVoiceMode(voiceRoot, "off"), "voice disable");
+    Check(CapriHeadPatPreferences.LoadVoiceMode(voiceRoot) == "off", "voice off persisted");
+    Check(CapriHeadPatPreferences.LoadTolerance(voiceRoot) == CapriHeadPatToleranceSettings.Default, "independent tolerance");
+}
+finally { if (System.IO.Directory.Exists(voiceRoot)) System.IO.Directory.Delete(voiceRoot, true); }
+Console.WriteLine($"AIE-02D voice policy: {passed}/{passed} PASS");

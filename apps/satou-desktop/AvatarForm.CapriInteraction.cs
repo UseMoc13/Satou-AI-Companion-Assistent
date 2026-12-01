@@ -37,6 +37,7 @@ public sealed partial class AvatarForm
             case "headpat-status": return headPatEnabled ? "ON" : "OFF";
             case "headpat-tuning": return CapriHeadPatPreferences.FormatTuning(headPatTuning);
             case "headpat-tolerance": return CapriHeadPatPreferences.FormatTolerance(headPatToleranceSettings);
+            case "headpat-voice": return headPatVoiceMode;
             case "headpat-tolerance-reset": ResetHeadPatTolerance(); return "RESET";
             case "headpat-gif-status": return !headPatTuning.HandGif ? "OFF" :
                 headPatHand == null ? "GIF tidak tersedia; animasi tubuh tetap aktif." :
@@ -55,6 +56,13 @@ public sealed partial class AvatarForm
                 return "Lease uji aktif (maks. 10 detik) · tanpa efek avatar.";
             case "status": break;
             default:
+                if (command.StartsWith("headpat-voice:", StringComparison.Ordinal))
+                {
+                    string next = command["headpat-voice:".Length..];
+                    if (!CapriHeadPatPreferences.SaveVoiceMode(FindProjectRoot(), next)) return "SAVE_FAILED";
+                    headPatVoiceMode = next;
+                    return "SAVED";
+                }
                 if (command.StartsWith("headpat-tolerance:", StringComparison.Ordinal))
                 {
                     string payload = command["headpat-tolerance:".Length..];
@@ -100,7 +108,20 @@ public sealed partial class AvatarForm
     private long pendingPatAt = -1;
     private long patHintUntil = -1;
     private bool patEscape;
+    private string headPatVoiceMode = "off";
     private int lastPatLine = -1;
+    private string lastPatKind = "";
+    private void SendPatReactionVoice(string kind, int index)
+    {
+        if (managedPack != "capri-desktop" || !voiceReady || !CanPresentPatReaction() ||
+            !CapriHeadPatVoicePolicy.Allowed(headPatVoiceMode, kind, index)) return;
+        // Fixed enum only; no chat text, prompt, tool or arbitrary speech.
+        WriteGuiPacket(System.Text.Json.JsonSerializer.Serialize(new {
+            version = 1, type = "avatar.headpat.voice",
+            request_id = "pat-" + Guid.NewGuid().ToString("N"),
+            payload = new { cue = kind + "-" + index }
+        }));
+    }
     private readonly System.Windows.Forms.ToolTip patHint = new() { ShowAlways = true };
 
     private void ClearPatHint()
@@ -189,14 +210,16 @@ public sealed partial class AvatarForm
             ? new[] { "Hei, pelan-pelan.", "Sudah hampir cukup.", "Kau belum bosan?" }
             : new[] { "Tidak, nanti lagi!", "Sudah cukup!", "Hei, berhenti dulu!", "Aku istirahat dulu." };
         int index = sceneRandom.Next(lines.Length);
-        if (index == lastPatLine) index = (index + 1) % lines.Length;
+        if (kind == lastPatKind && index == lastPatLine) index = (index + 1) % lines.Length;
         lastPatLine = index;
+        lastPatKind = kind;
         ClearPatHint();
         // Separate local tooltip: never overwrite voice review, chat or history.
         var visual = HoverVisualBounds();
         var pos = PointToClient(new System.Drawing.Point(visual.Right + 5, visual.Top));
         patHint.Show(lines[index], this, pos.X, pos.Y, 2400);
         patHintUntil = now + 2400;
+        SendPatReactionVoice(kind, index);
     }
 
     private bool RubModifier => System.Windows.Forms.Control.ModifierKeys == System.Windows.Forms.Keys.Shift &&
