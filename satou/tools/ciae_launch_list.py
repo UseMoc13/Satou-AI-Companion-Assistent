@@ -25,10 +25,12 @@ class Entry:
     kind: str
     target: str
     digest: str
+    windowTarget: str = ""
+    windowDigest: str = ""
 
 
 def validated(row):
-    if type(row) is not dict or set(row)!={"name","kind","target","digest"} or any(type(v) is not str for v in row.values()):
+    if type(row) is not dict or set(row) not in ({"name","kind","target","digest"},{"name","kind","target","digest","windowTarget","windowDigest"}) or any(type(v) is not str for v in row.values()):
         raise ValueError("entry_shape")
     name,kind,target,digest=(row[k] for k in ("name","kind","target","digest"))
     if (not re.fullmatch(r"[a-z0-9][a-z0-9 _-]{0,79}",name)
@@ -56,7 +58,16 @@ def validated(row):
         _=u.port
     else:
         raise ValueError("kind")
-    return Entry(name,kind,target,digest)
+    window_target=row.get("windowTarget","")
+    window_digest=row.get("windowDigest","")
+    if window_target or window_digest:
+        if kind!="app" or not window_target or not window_digest:
+            raise ValueError("window_target")
+        # Reuse all existing executable validation, including protected names.
+        validated({"name":name,"kind":"app","target":window_target,"digest":window_digest})
+        if PureWindowsPath(window_target).name.casefold()!=PureWindowsPath(target).name.casefold():
+            raise ValueError("window_basename")
+    return Entry(name,kind,target,digest,window_target,window_digest)
 
 
 def read_list(root):
