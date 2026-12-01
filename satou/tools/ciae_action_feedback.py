@@ -55,6 +55,7 @@ WINDOW_PHRASES={
     "minimize":("Sudah kukecilkan.","Oke, jendelanya sudah diminimize.","Siap, jendelanya sudah diperkecil."),
     "maximize":("Sudah kubesarkan.","Oke, jendelanya sudah maksimal.","Siap, jendelanya sudah dimaximize."),
     "restore":("Sudah kukembalikan ke ukuran normal.","Oke, jendelanya sudah normal.","Siap, jendelanya sudah dipulihkan."),
+    "unminimize":("Jendelanya sudah dipulihkan.","Oke, jendelanya sudah tampil lagi.","Sudah kukembalikan jendelanya."),
     "sent":("Perintah jendela sudah kukirim.","Oke, perintahnya sudah terkirim.","Sudah kukirim perintahnya.")
 }
 # Only these literal labels enter persistent cache; custom aliases use a generic
@@ -71,6 +72,8 @@ def format_action(tool,data,intent,*,choose=varied):
     if tool==REGISTERED_WINDOW_TOOL and getattr(intent,"args",()):
         from satou.tools.ciae_registered_window import parse, MESSAGES
         parsed=parse(intent.args[0])
+        if parsed and parsed[0]=="restore" and reason=="verified" and data["message"]==MESSAGES["unminimize"]:
+            return choose(WINDOW_PHRASES["unminimize"])
         if parsed and reason=="verified" and data["message"]==MESSAGES[parsed[0]]:
             return choose(WINDOW_PHRASES[parsed[0]])
         if parsed and reason=="unverified":
