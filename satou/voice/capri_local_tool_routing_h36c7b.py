@@ -321,8 +321,8 @@ def spoken_result(tool, message, *, ok=True, reason=None):
     if tool == "agent_desktop_clipboard_set" and reason == "verified":
         return "Teks sudah tersalin dan terverifikasi."
     if reason == "unverified":
-        from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL
-        if tool in (BROWSER_TOOL,REGISTERED_LAUNCH_TOOL) and len(message)<=180:
+        from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, REGISTERED_WINDOW_TOOL
+        if tool in (BROWSER_TOOL,REGISTERED_LAUNCH_TOOL,REGISTERED_WINDOW_TOOL) and len(message)<=180:
             return message
         return "Perintah sudah dikirim, tetapi hasilnya belum bisa kupastikan."
     if group in {"discovery", "observe", "clipboard", "notifications", "capture", "orchestration"} or len(message) > 350:
