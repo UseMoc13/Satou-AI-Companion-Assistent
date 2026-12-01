@@ -117,10 +117,10 @@ def active(settings,root):
     return getattr(settings,"capri_launch_list",None) is not None or read_list(root) is not None
 
 
-def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None,launch=None,open_url=None,observe_authorize=None,observe=None,window_identity=None):
+def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None,launch=None,open_url=None,observe_authorize=None,observe=None,window_identity=None,planned=False):
     if (sys.platform if platform is None else platform)!="win32":
         return Delivery("unsupported_platform","Fitur ini hanya tersedia di Windows.")
-    if type(entry) is not Entry or not _allowed(authorize):
+    if type(planned) is not bool or type(entry) is not Entry or not _allowed(authorize):
         return Delivery("denied","Izin shortcut belum aktif.")
     try:
         if validated(vars(entry))!=entry:
@@ -164,6 +164,19 @@ def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None
                 return runtime_first is not None and runtime_identity(observation_path)==runtime_first
             except (OSError,ValueError,TypeError,IndexError):
                 return False
+        if planned and (not observing or not may_observe()):
+            return Delivery("readiness_unavailable","Izin atau identitas untuk pemeriksaan kesiapan aplikasi belum tersedia.")
+        def ready_result():
+            from satou.tools.ciae_launch_readiness import wait_ready
+            status=wait_ready(observation_path,authorize=may_observe)
+            print("[CIAE-READY] result="+status)
+            if status=="ready" and runtime_unchanged() and may_observe():
+                try:
+                    if identity(entry.target)==first and may_observe():
+                        return True
+                except (OSError,ValueError,TypeError,IndexError):
+                    pass
+            return False
         if observing:
             from satou.tools.ciae_window_observation import observed,wait_for_window,window_exists
             probe=window_exists if observe is None else observe
@@ -171,6 +184,8 @@ def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None
                 if not _allowed(authorize):
                     return Delivery("denied","Izin shortcut dicabut.")
                 if may_observe() and runtime_unchanged() and may_observe():
+                    if planned and not ready_result():
+                        return Delivery("readiness_unavailable","Jendela sudah ada, tetapi belum siap atau tidak unik. Tidak dibuka ulang.")
                     return Delivery("already_open_verified","Jendela aplikasi sudah terdeteksi; tidak dibuka ulang.")
         if not _allowed(authorize):
             return Delivery("denied","Izin shortcut dicabut.")
@@ -201,7 +216,7 @@ def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None
         if not _allowed(authorize):
             return Delivery("cancelled_after_dispatch","Izin dicabut setelah perintah dikirim.")
         if observing and may_observe():
-            verified=wait_for_window(observation_path,authorize=may_observe,observe=probe)
+            verified=ready_result() if planned else wait_for_window(observation_path,authorize=may_observe,observe=probe)
             if not _allowed(authorize):
                 return Delivery("cancelled_after_dispatch","Izin dicabut setelah perintah dikirim.")
             if verified is True and may_observe() and runtime_unchanged() and may_observe():
