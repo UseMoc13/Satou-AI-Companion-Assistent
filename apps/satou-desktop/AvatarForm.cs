@@ -3624,6 +3624,8 @@ public sealed partial class AvatarForm : Form
 
     private void TickScene(long now)
     {
+        // Rejection owns only the avatar transition. Recheck before moving it.
+        if (patEscape && !CanPresentPatReaction()) ClearPatReaction();
         if (TickDropRest(now)) return;
         if (sceneTeleportStartedAt >= 0)
         {
