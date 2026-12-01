@@ -255,6 +255,17 @@ try
         [browserKey] = "off" }, out _), "H41 revoke receipt");
     Check(SafeEnvSettings.Read(suiteRoot)[browserKey] == "off", "H41 revoked receipt");
 
+    const string adaptiveKey = "SATOU_CAPRI_ADAPTIVE_ROUTE";
+    Check(initial[adaptiveKey] == "off", "H40 adaptive default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [adaptiveKey] = "h36-suite-v1" }, out _), "H40 rejects legacy consent");
+    Check(SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [adaptiveKey] = "h40-adaptive-v1" }, out _), "H40 independent adaptive receipt");
+    Check(SafeEnvSettings.Read(suiteRoot)[adaptiveKey] == "h40-adaptive-v1", "H40 receipt persisted");
+    Check(SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [adaptiveKey] = "off" }, out _), "H40 revoke adaptive receipt");
+    Check(SafeEnvSettings.Read(suiteRoot)[adaptiveKey] == "off", "H40 revoked receipt");
+
     foreach (var key in suiteKeys)
         Check(initial[key] == "off", "Suite default off: " + key);
     var allowed = suiteKeys.ToDictionary(k => k, _ => "h36-suite-v1");
