@@ -13,6 +13,7 @@ VERSION="ciae-review-v1"
 TOOL="ciae_intent_review"
 PREFIX=re.compile(r"^(?:capri,? )?(?:tolong |coba )?(?:munculin|munculkan|bukain|buka|jalankan|alihkan|pindahin|pindahkan|fokuskan|fokus|bikin|buat|besarkan|perbesar|kecilkan|perkecil|sembunyikan|pulihkan|kembalikan|minimize|maximize|restore)\b",re.I)
 BLOCK=re.compile(r"\b(?:kata sandi|password|token|api key|credential|hapus|kirim|install|instal|unduh|download|login|submit)\b|[:\\/@]",re.I)
+DESKTOP_HINT=re.compile(r"\b(?:aplikasi|jendela|browser|taskbar|firefox|chrome|edge|msedge|discord|steam|notepad|kalkulator|calculator|paint|youtube|google)\b",re.I)
 GUARD=re.compile(r"\b(?:jangan|jgn|tidak|tak|batal|kalau|jika|bila|mungkin|seandainya|atau|nanti|misalnya|contoh|bagaimana|yang tadi|yang itu)\b",re.I)
 BUSY="Aku sedang meninjau perintah lain. Belum ada tindakan."
 CANCELLED="Peninjauan dibatalkan. Belum ada tindakan."
@@ -26,7 +27,7 @@ def candidate(settings,text):
             and not any(ord(c)<32 or ord(c)==127 for c in text)
             and not any(c in text for c in ('?','"',"'",';','(',')'))
             and not GUARD.search(text) and not BLOCK.search(text)
-            and PREFIX.match(text.strip()) is not None)
+            and PREFIX.match(text.strip()) is not None and DESKTOP_HINT.search(text) is not None)
 
 
 def enabled(settings,*,root=None):
@@ -56,6 +57,8 @@ def review_text(settings,text,*,allowed,propose_fn=None,root=None):
         verdict=review(text,raw)
         if verdict.command is None:
             return FAIL
+        if not allowed() or not enabled(settings,root=root):
+            return CANCELLED
         # Only fixed canonical parser output is shown. Never execute it,
         # never reuse a prior confirmation as consent for this new command.
         return ("Maksudmu: "+verdict.command+"? Belum aku jalankan. "
