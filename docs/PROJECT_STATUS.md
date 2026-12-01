@@ -1,3 +1,9 @@
+## CIAE H40–H41 — owner adaptive and approval offline QA PASS (2026-12-01)
+
+Owner Windows CIAE 77/77 PASS in 1.023s at 253ef5af; cumulative 867/867 checks (not fresh full regression). Checkpoint `checkpoint/ciae-h40-h41-867-checks-adaptive-approval-20261201`. Adaptive contrast 36/36, 10 fast candidates, zero unexpected candidates, zero execution/network, median 0.05675ms. Injected approval/delivery tests PASS; native actions, live routing and Settings not integrated or accepted. Frozen legacy baseline unchanged (89/200, four unsafe proposals, 32 deferred). Groq 403 and semantic/Pydantic comparison remain open. [Evidence and next gates](CIAE_PACKAGE_02_H40_H41_20261130.md).
+
+---
+
 ## CIAE H40–H41 — adaptive route and scoped executable approval candidate (2026-12-01)
 
 Added offline adaptive router, 36 developer-authored contrast cases, trusted-local in-process identity approval and isolated app/browser delivery adapters, 11 new regression definitions and consolidated offline report. No live routing or new grants. App Paths only, no page/window verification, UI receipt issuer or persistence. Git clone unavailable (DNS); tests pending. Preserve owner 856-check checkpoint. Groq 403, semantic/Pydantic comparison and integrated native acceptance remain open. [Scope and QA](CIAE_PACKAGE_02_H40_H41_20261130.md).
