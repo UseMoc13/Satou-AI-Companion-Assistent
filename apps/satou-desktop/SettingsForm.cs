@@ -4991,10 +4991,44 @@ internal sealed partial class SettingsForm : Form
     // the gesture Open Palm may resume Agent Desktop without fresh consent.
     // Match Python H41 browser receipt: exact registered ASCII full path + NUL
     // + file bytes, capped at 128 MiB. This is not publisher verification.
+    private static bool RegisteredNameAllowed(string name) =>
+        System.Text.RegularExpressions.Regex.IsMatch(name, @"\A[a-z0-9][a-z0-9 _-]{0,79}\z") &&
+        !new HashSet<string>(StringComparer.Ordinal) {
+            "cmd","powershell","pwsh","wscript","cscript","mshta","rundll32","regsvr32",
+            "msiexec","schtasks","taskmgr","regedit","python","pythonw","node","bash","wsl",
+            "conhost","wt","terminal","satou","capri","agent-desktop","explorer","control",
+            "calc","kalkulator","calculatorapp","mozilla firefox","google chrome","microsoft edge",
+            "edge","file explorer","windows explorer","youtube","google","yotube","browser"
+        }.Contains(name);
+
+    private static string[] DiscoverRegisteredNames()
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var hive in new[] { Microsoft.Win32.RegistryHive.CurrentUser, Microsoft.Win32.RegistryHive.LocalMachine })
+        foreach (var view in new[] { Microsoft.Win32.RegistryView.Registry64, Microsoft.Win32.RegistryView.Registry32 })
+        {
+            try
+            {
+                using var root = Microsoft.Win32.RegistryKey.OpenBaseKey(hive, view);
+                using var sub = root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\App Paths");
+                if (sub == null) continue;
+                foreach (var key in sub.GetSubKeyNames().Take(512))
+                {
+                    if (!key.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
+                    string name = key[..^4].ToLowerInvariant();
+                    if (RegisteredNameAllowed(name)) names.Add(name);
+                }
+            }
+            catch (Exception exc) when (exc is IOException or UnauthorizedAccessException or ArgumentException
+                                       or System.Security.SecurityException or NotSupportedException) { }
+        }
+        return names.OrderBy(n => n, StringComparer.Ordinal).ToArray();
+    }
+
     private static bool TryBrowserIdentity(string name, out string path, out string receipt)
     {
         path = ""; receipt = "";
-        if (name is not ("firefox" or "chrome" or "msedge")) return false;
+        if (!RegisteredNameAllowed(name)) return false;
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var hive in new[] { Microsoft.Win32.RegistryHive.CurrentUser, Microsoft.Win32.RegistryHive.LocalMachine })
         foreach (var view in new[] { Microsoft.Win32.RegistryView.Registry64, Microsoft.Win32.RegistryView.Registry32 })
@@ -5183,6 +5217,70 @@ internal sealed partial class SettingsForm : Form
                 else browserApprovalStatus.Text = "Gagal mencabut persetujuan browser.";
             }));
         }
+        const string appLaunchKey = "SATOU_CAPRI_SUITE_APP_LAUNCH";
+        const string appLaunchVersion = "ciae-app-v1";
+        const string contextKey = "SATOU_CAPRI_CONTEXT_ROUTE";
+        const string contextVersion = "ciae-context-v1";
+        var appLaunchChoice = new CheckBox {
+            Text = "Izinkan buka aplikasi terdaftar",
+            Checked = saved && initialValues[appLaunchKey] == appLaunchVersion,
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground,
+        };
+        var contextChoice = new CheckBox {
+            Text = "Aktifkan konteks browser selama sesi",
+            Checked = saved && initialValues[contextKey] == contextVersion,
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground,
+        };
+        panel.Controls.Add(SettingRow("Application Launcher · CIAE",
+            "Buka satu executable App Paths yang kamu setujui, tanpa argumen atau shell. Tidak memberi izin navigasi, membaca halaman, atau interaksi UI. Default OFF; simpan dulu lalu setujui identitas di bawah.", appLaunchChoice, 132));
+        panel.Controls.Add(SettingRow("Working Context · CIAE",
+            "Ingat browser dan situs yang terakhir diminta selama maksimal 90 detik. Instruksi lanjutan dapat memakai tujuan itu; bukan bukti tab aktif. Izin browser tetap berlaku. Default OFF.", contextChoice, 116));
+        string[] appSlotKeys = Enumerable.Range(1,8).Select(i => "SATOU_CAPRI_APP_SLOT_" + i).ToArray();
+        string AppSlotStatus() => string.Join(" · ", appSlotKeys.Select((k,i) => {
+            string value = initialValues[k];
+            return (i+1) + ": " + (value == "off" ? "OFF" : value.Split(':')[1]);
+        }));
+        var appSlotStatus = TextLine(AppSlotStatus(), 100);
+        panel.Controls.Add(appSlotStatus);
+        var appSlot = MakeChoice(Enumerable.Range(1,8).Select(i=>"Slot "+i).ToArray(), 0);
+        panel.Controls.Add(SettingRow("Slot persetujuan", "Pilih slot untuk menyimpan atau mencabut satu aplikasi.", appSlot, 80));
+        var installedNames = DiscoverRegisteredNames();
+        var appSelect = MakeChoice(installedNames.Length == 0 ? new[] { "(tidak ditemukan)" } : installedNames, 0);
+        panel.Controls.Add(SettingRow("Aplikasi App Paths", "Daftar terbatas pada nama executable terdaftar Windows; tidak mencakup semua aplikasi.", appSelect, 90));
+        panel.Controls.Add(MakeButton("SETUJUI IDENTITAS APLIKASI", (_, _) => {
+            if (initialValues[appLaunchKey] != appLaunchVersion || initialValues[terms] != version) {
+                appSlotStatus.Text = "Simpan izin Application Launcher dan syarat lokal dahulu.";
+                return;
+            }
+            if (appSlot.SelectedIndex < 0 || appSelect.SelectedItem is not string name ||
+                !RegisteredNameAllowed(name) || !TryBrowserIdentity(name,out string executable,out string fingerprint)) {
+                appSlotStatus.Text = "Identitas aplikasi belum ditemukan secara unik.";
+                return;
+            }
+            string key = appSlotKeys[appSlot.SelectedIndex];
+            if (appSlotKeys.Any(k => k != key && initialValues[k].StartsWith(appLaunchVersion + ":" + name + ":", StringComparison.Ordinal))) {
+                appSlotStatus.Text = "Aplikasi sudah disetujui di slot lain.";
+                return;
+            }
+            if (MessageBox.Show(this,
+                "Izinkan Capri membuka aplikasi ini ketika kamu memintanya?\n\n" + executable +
+                "\n\nAplikasi berjalan dengan hak pengguna Windows, tanpa argumen. Ini tidak memberi izin membaca data atau mengontrol isi aplikasi.",
+                "Capri · Persetujuan aplikasi", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            string receipt = appLaunchVersion + ":" + name + ":" + fingerprint.Split(':')[1];
+            if (SafeEnvSettings.TrySave(projectRoot,new Dictionary<string,string> { [key]=receipt },out _)) {
+                initialValues[key]=receipt;
+                appSlotStatus.Text=AppSlotStatus() + ". Restart Capri untuk izin baru.";
+            } else appSlotStatus.Text="Gagal menyimpan persetujuan aplikasi.";
+        }));
+        panel.Controls.Add(MakeButton("CABUT SLOT APLIKASI", (_, _) => {
+            if (appSlot.SelectedIndex < 0) return;
+            string key=appSlotKeys[appSlot.SelectedIndex];
+            if (SafeEnvSettings.TrySave(projectRoot,new Dictionary<string,string> { [key]="off" },out _)) {
+                initialValues[key]="off";
+                appSlotStatus.Text=AppSlotStatus();
+            } else appSlotStatus.Text="Gagal mencabut persetujuan aplikasi.";
+        }));
         const string adaptiveKey = "SATOU_CAPRI_ADAPTIVE_ROUTE";
         const string adaptiveVersion = "h40-adaptive-v1";
         var adaptiveChoice = new CheckBox {
@@ -5209,7 +5307,7 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(MakeButton("SIMPAN MODE & IZIN TOOL LOKAL · restart Capri", (_, _) => {
             string selectedMode = modeChoice.SelectedIndex == 2 ? "auto" :
                                   modeChoice.SelectedIndex == 1 ? "suggest" : "off";
-            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked || suiteChoices.Any(c => c.Checked) || browserChoice.Checked || adaptiveChoice.Checked;
+            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked || suiteChoices.Any(c => c.Checked) || browserChoice.Checked || adaptiveChoice.Checked || appLaunchChoice.Checked || contextChoice.Checked;
             if (hasGrant && !accepted.Checked) {
                 status.Text = "Centang persetujuan syarat atau hapus pilihan tool.";
                 return;
@@ -5225,6 +5323,8 @@ internal sealed partial class SettingsForm : Form
             values[inventoryKey] = inventoryChoice.Checked ? inventoryVersion : "off";
             values[browserKey] = browserChoice.Checked ? browserVersion : "off";
             values[adaptiveKey] = adaptiveChoice.Checked ? adaptiveVersion : "off";
+            values[appLaunchKey] = appLaunchChoice.Checked ? appLaunchVersion : "off";
+            values[contextKey] = contextChoice.Checked ? contextVersion : "off";
             for (int i = 0; i < suiteKeys.Length; i++) values[suiteKeys[i]] = suiteChoices[i].Checked ? suiteVersion : "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
@@ -5240,6 +5340,9 @@ internal sealed partial class SettingsForm : Form
             values[browserKey] = "off";
             foreach (string name in approvedBrowsers) values[BrowserReceiptKey(name)] = "off";
             values[adaptiveKey] = "off";
+            values[appLaunchKey] = "off";
+            values[contextKey] = "off";
+            foreach (string key in appSlotKeys) values[key] = "off";
             foreach (string key in suiteKeys) values[key] = "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
@@ -5248,6 +5351,9 @@ internal sealed partial class SettingsForm : Form
                 browserChoice.Checked = false;
                 browserApprovalStatus.Text = BrowserStatus();
                 adaptiveChoice.Checked = false;
+                appLaunchChoice.Checked = false;
+                contextChoice.Checked = false;
+                appSlotStatus.Text = AppSlotStatus();
                 foreach (var choice in suiteChoices) choice.Checked = false;
                 accepted.Checked = false;
                 modeChoice.SelectedIndex = 0;
