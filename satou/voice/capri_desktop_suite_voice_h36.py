@@ -26,6 +26,11 @@ def recognize(settings, text, *, context=None):
         if intent.tool_id not in SPECS and getattr(settings, "capri_suite_voice", "off") != "h36-suite-v1":
             return None
         return ("suggest" if suggestion else "context_run" if contextual else "adaptive_run" if adaptive else "run",intent)
+    from satou.tools.ciae_working_context import clarification, VERSION as CONTEXT_VERSION
+    if getattr(settings,"capri_context_route","off")==CONTEXT_VERSION:
+        question=clarification(text)
+        if question is not None:
+            return ("explain",question)
     if type(text) is str and text.casefold().startswith("jangan ") and runtime_intent(settings,text[7:])[0] is not None:
         return ("explain","Baik, aku tidak akan menjalankan tool itu.")
     return None
