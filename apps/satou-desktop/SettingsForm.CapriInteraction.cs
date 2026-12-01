@@ -13,8 +13,28 @@ internal sealed partial class SettingsForm
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-01B2A", 42, true));
-        panel.Controls.Add(TextLine("Preview aset wajah lokal. Belum mengaktifkan interaksi otomatis atau mengganti sprite tubuh Capri.", 76));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-02A", 42, true));
+        panel.Controls.Add(TextLine("HEAD PAT", 36, true));
+        panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Gerakan kecil, tanpa mengubah posisi jendela. Tutup Settings sebelum mencoba.", 76));
+        var headPatStatus = TextLine("Head Pat OFF", 44);
+        var headPatCheck = new CheckBox { Text = "Aktifkan Head Pat", AutoSize = true,
+            ForeColor = Foreground, BackColor = Surface, Enabled = aieProbeCommand != null,
+            Checked = aieProbeCommand?.Invoke("headpat-status") == "ON" };
+        bool syncingHeadPat = false;
+        headPatStatus.Text = headPatCheck.Checked ? "Head Pat ON" : "Head Pat OFF";
+        headPatCheck.CheckedChanged += (_, _) => {
+            if (syncingHeadPat) return;
+            string result = aieProbeCommand?.Invoke(headPatCheck.Checked ? "headpat-on" : "headpat-off") ?? "SAVE_FAILED";
+            syncingHeadPat = true;
+            try { headPatCheck.Checked = aieProbeCommand?.Invoke("headpat-status") == "ON"; }
+            finally { syncingHeadPat = false; }
+            headPatStatus.Text = result == "SAVE_FAILED"
+                ? "Gagal menyimpan preferensi. Periksa izin folder lokal."
+                : "Head Pat " + result;
+        };
+        panel.Controls.Add(headPatCheck);
+        panel.Controls.Add(headPatStatus);
+        panel.Controls.Add(TextLine("FACE PREVIEW · aset lokal, tidak mengganti sprite tubuh Capri.", 60));
         panel.Controls.Add(TextLine("Jalankan python scripts/aie_face_asset_import.py --install dari root proyek, lalu klik Muat preview. Jika aset belum terpasang, avatar lama tetap digunakan.", 90));
 
         var choice = MakeChoice(CapriFacePreviewAssets.Presets.Select(p => p.Label).ToArray(), 0);
@@ -54,7 +74,7 @@ internal sealed partial class SettingsForm
             if (!page.Visible) { Clear(); status.Text = "Preview belum dimuat."; }
         };
         page.Disposed += (_, _) => Clear();
-        panel.Controls.Add(TextLine("Head Pat, Possessed Mode, Mischief, Mood, Music dan Task Reaction belum aktif pada batch ini.", 68));
+        panel.Controls.Add(TextLine("GIF tangan, toleransi, teleport penolakan, Possessed Mode, Mischief, Mood, Music dan Task Reaction belum aktif pada batch ini.", 68));
         panel.Controls.Add(TextLine("RUNTIME DIAGNOSTIC", 36, true));
         panel.Controls.Add(TextLine("Uji lifecycle sesi ini saja, tanpa animasi, kontrol desktop, atau model. OFF saat Settings ditutup.", 76));
         var probeStatus = TextLine("OFF · diagnostik sesi.", 52);

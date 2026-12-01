@@ -9,5 +9,7 @@
     <Compile Include="../satou-desktop/CapriInteractionPolicy.cs" Link="CapriInteractionPolicy.cs" />
     <Compile Include="../satou-desktop/CapriInteractionLifecycle.cs" Link="CapriInteractionLifecycle.cs" />
     <Compile Include="../satou-desktop/CapriInteractionRuntimeProbe.cs" Link="CapriInteractionRuntimeProbe.cs" />
+    <Compile Include="../satou-desktop/CapriHeadPatPolicy.cs" Link="CapriHeadPatPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriHeadPatPreferences.cs" Link="CapriHeadPatPreferences.cs" />
   </ItemGroup>
 </Project>

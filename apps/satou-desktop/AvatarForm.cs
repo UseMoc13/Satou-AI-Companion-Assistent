@@ -473,6 +473,7 @@ public sealed partial class AvatarForm : Form
         // Explicitly saved random-event preferences now control ambience.
         // Default remains OFF; manual sprite QA can still use its own flag.
         behaviorPreferences = BehaviorPreferences.Load(root);
+        headPatEnabled = CapriHeadPatPreferences.Load(root);
         gesturePreferences = CapriGesturePreferences.Load(root);
         var restored = AvatarPreferences.TryLoad(root, out var preference);
         if (restored)
@@ -574,6 +575,7 @@ public sealed partial class AvatarForm : Form
             TickScene(now);
             TickCapriGravity(now);
             TickAieProbe(now);
+            TickHeadPat(now);
             if (walk.Active)
             {
                 if (voicePhase != "idle" || motionMode == "static" ||
@@ -615,6 +617,8 @@ public sealed partial class AvatarForm : Form
                 // A Hide is not necessarily a crash: track it separately.
                 Program.LogDesktopLifecycle("avatar_hidden");
                 aieProbe.Cancel();
+                headPatPressAt = -1;
+                headPatPulse.Cancel();
                 CancelHoldRest();
                 StopWalk();
             }
@@ -671,6 +675,8 @@ public sealed partial class AvatarForm : Form
             Program.LogDesktopLifecycle("avatar_form_closing_" +
                 args.CloseReason.ToString());
             aieProbe.SetEnabled(false);
+            headPatPressAt = -1;
+            headPatPulse.Cancel();
             gestureProcess.RequestShutdown();
             StopPcSession();
             dock?.AllowClose();
@@ -5355,6 +5361,11 @@ public sealed partial class AvatarForm : Form
             fps = Math.Max(fps, 24);
             cadencePhase = "speaking";
         }
+        if (headPatPulse.Active)
+        {
+            fps = Math.Max(fps, 24);
+            cadencePhase = "speaking";
+        }
         int interval = AnimationPolicy.Interval(motionMode, cadencePhase, fps,
             Visible && WindowState != FormWindowState.Minimized && !closing);
         if (interval == 0)
@@ -6424,6 +6435,7 @@ public sealed partial class AvatarForm : Form
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left) CancelHeadPat();
         if (e.Button == MouseButtons.Right)
         {
             radialMenu?.Cancel();
@@ -6437,6 +6449,7 @@ public sealed partial class AvatarForm : Form
             return;
         }
         if (e.Button != MouseButtons.Left) return;
+        BeginHeadPatPress(PointToScreen(e.Location), Environment.TickCount64);
         SetRestVisualSuppressed(false, Environment.TickCount64);
         CancelHoldRest();
         CancelDockHide();
@@ -6576,7 +6589,8 @@ public sealed partial class AvatarForm : Form
             if (clicked)
             {
                 if (scenePose == "sleep") SetScenePose("wake");
-                else TriggerVisual("avatar.clicked");
+                else if (!FinishHeadPatPress(PointToScreen(e.Location), Environment.TickCount64))
+                    TriggerVisual("avatar.clicked");
             }
             else if (exceeded)
             {
@@ -6602,6 +6616,7 @@ public sealed partial class AvatarForm : Form
                 else capriGravity.RestoreAfterStationaryPress(
                     dragWasFloating, dragWasFalling, Environment.TickCount64);
             }
+            headPatPressAt = -1;
             dragWasFloating = dragWasFalling = false;
             if (dragMoved && !exceeded && sceneWindow != IntPtr.Zero)
             {
@@ -6632,6 +6647,7 @@ public sealed partial class AvatarForm : Form
     {
         base.OnMouseCaptureChanged(e);
         if (!dragging || Capture) return;
+        headPatPressAt = -1;
         // Capture can be lost without mouse-up (Alt-Tab or another window).
         bool detached = dragMoved && dragDangle;
         CancelHoldRest();
@@ -6688,6 +6704,7 @@ public sealed partial class AvatarForm : Form
             g.TranslateTransform(CapriGravityMotion.SwayX(now),
                 CapriGravityMotion.BobY(now, capriGravity.Hovering(now)));
         }
+        GraphicsState? headPatPaint = null;
         GraphicsState? playfulPaint = null;
         if (visual.Source == CompanionBehavior.CapriPlayfulEvent && reactionStartedAt >= 0)
         {
@@ -6920,6 +6937,15 @@ public sealed partial class AvatarForm : Form
                         AvatarWalkController.FlipStanding(lastFacingDirection),
                         true, shadowStyles,
                         behaviorPreferences.CapriShadowLayers);
+                if (headPatPulse.Active)
+                {
+                    float offset = headPatPulse.Offset(now, avatarHeight, HeadPatContext());
+                    if (offset != 0)
+                    {
+                        headPatPaint = g.Save();
+                        g.TranslateTransform(0, offset);
+                    }
+                }
                 if (!painted && sceneTeleportStartedAt < 0 &&
                     !dragging && !capriGravity.Falling &&
                     microGlitchStartedAt >= 0 &&
@@ -7222,6 +7248,7 @@ public sealed partial class AvatarForm : Form
             g.Restore(saved);
         }
         }
+        if (headPatPaint != null) g.Restore(headPatPaint);
         if (playfulPaint != null) g.Restore(playfulPaint);
         if (idleSwayPaint != null) g.Restore(idleSwayPaint);
         // 'status' is intentionally available in the window title for debugging.

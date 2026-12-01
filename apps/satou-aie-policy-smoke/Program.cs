@@ -72,3 +72,36 @@ probe.SetEnabled(false);
 Check(!probe.Active && !probe.Enabled, "probe disabled cancels");
 Check(!probe.Start(20002, ready), "probe remains off");
 Console.WriteLine($"AIE-01 policy + lifecycle + probe: {passed}/{passed} PASS");
+
+var head = new System.Drawing.Rectangle(100, 200, 80, 100);
+Check(CapriHeadPatPolicy.InHead(head, new(140, 220)), "head inside");
+Check(CapriHeadPatPolicy.InHead(head, new(100, 244)), "head bottom inside");
+Check(!CapriHeadPatPolicy.InHead(head, new(140, 245)), "body excluded");
+Check(!CapriHeadPatPolicy.InHead(head, new(99, 220)), "outside excluded");
+Check(!CapriHeadPatPolicy.InHead(default, new(0, 0)), "empty excluded");
+Check(CapriHeadPatPolicy.ShortPress(100, 450, false), "short boundary");
+Check(!CapriHeadPatPolicy.ShortPress(100, 451, false), "long hold");
+Check(!CapriHeadPatPolicy.ShortPress(100, 200, true), "drag");
+Check(!CapriHeadPatPolicy.ShortPress(-1, 200, false), "no press");
+Check(!CapriHeadPatPolicy.ShortPress(200, 199, false), "clock");
+Check(CapriHeadPatPolicy.Offset(0, 200) == 0, "start baseline");
+Check(CapriHeadPatPolicy.Offset(325, 200) < -4, "visible peak");
+Check(CapriHeadPatPolicy.Offset(650, 200) == 0, "end baseline");
+var pat = new CapriHeadPatPulse();
+Check(!pat.TryStart(0, default), "pat default off");
+Check(!pat.TryStart(1, ready with { FocusMode = true }), "pat static denied");
+Check(pat.TryStart(2, ready), "pat explicit");
+Check(pat.Offset(327, 200, ready) < 0, "pat renders");
+Check(!pat.Tick(328, ready with { VoiceBusy = true }), "pat voice cancellation");
+Check(!pat.TryStart(329, ready), "pat cooldown");
+Check(pat.TryStart(2502, ready), "pat cooldown boundary");
+Check(!pat.Tick(3152, ready), "pat expires");
+var prefRoot = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aie-headpat-" + Guid.NewGuid().ToString("N"));
+try
+{
+    Check(!CapriHeadPatPreferences.Load(prefRoot), "preference default off");
+    Check(CapriHeadPatPreferences.Save(prefRoot, true) && CapriHeadPatPreferences.Load(prefRoot), "preference on roundtrip");
+    Check(CapriHeadPatPreferences.Save(prefRoot, false) && !CapriHeadPatPreferences.Load(prefRoot), "preference off roundtrip");
+}
+finally { if (System.IO.Directory.Exists(prefRoot)) System.IO.Directory.Delete(prefRoot, true); }
+Console.WriteLine($"AIE-02A policy + lifecycle + head pat: {passed}/{passed} PASS");
