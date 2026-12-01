@@ -35,6 +35,8 @@ def live_preferences(root: Path) -> dict[str, str] | None:
     allowed.update({key: {"true", "false"} for key, _ in GRANTS.values()})
     required = set(allowed)
     allowed[ADAPTIVE_KEY] = {"off", ADAPTIVE_VERSION}
+    from satou.tools.ciae_working_context import KEY as CONTEXT_KEY, VERSION as CONTEXT_VERSION
+    allowed[CONTEXT_KEY] = {"off", CONTEXT_VERSION}
     from satou.tools.ciae_browser_receipt_h41 import KEYS as BROWSER_KEYS, valid_receipt
     browser_keys = {key for key, _ in BROWSER_KEYS.values()}
     allowed.update({key: None for key in browser_keys})
@@ -176,7 +178,11 @@ def safe_result(tool_id: str, data: dict) -> dict | None:
     return dict(data)
 
 
-def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None, adaptive=False) -> dict:
+def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None, adaptive=False, contextual=False) -> dict:
+    from satou.tools.ciae_working_context import context_enabled
+    from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL
+    if type(contextual) is not bool or (contextual and (tool_id != BROWSER_TOOL or not context_enabled(settings,root=root))):
+        raise PermissionError("context_route_not_granted")
     if type(adaptive) is not bool or (adaptive and not adaptive_granted(settings, intent, root=root)):
         raise PermissionError("adaptive_route_not_granted")
     if tool_id in SUITE_SPECS:
@@ -184,7 +190,8 @@ def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: Fals
             raise PermissionError("local_tool_not_granted")
         def authorize():
             return (not cancelled() and request_granted(settings,intent,root=root)
-                    and (not adaptive or adaptive_granted(settings,intent,root=root)))
+                    and (not adaptive or adaptive_granted(settings,intent,root=root))
+                    and (not contextual or context_enabled(settings,root=root)))
         from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL
         if tool_id == REGISTERED_LAUNCH_TOOL:
             from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
