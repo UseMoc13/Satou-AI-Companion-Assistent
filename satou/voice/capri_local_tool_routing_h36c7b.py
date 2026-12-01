@@ -396,6 +396,8 @@ def finish(engine, payload):
 def revoke(engine, *, preserve_context=False):
     # A new trusted chat/mic turn cancels workers, not a completed task context.
     if not preserve_context or getattr(engine,"_capri_local_tool_pending",None) is not None:
+        if getattr(engine,"_ciae_context",None) is not None:
+            print("[CIAE-CONTEXT] cleared reason=control_event")
         engine._ciae_context=None
     engine._capri_local_contextual=False
     pending = getattr(engine, "_capri_local_tool_pending", None)
