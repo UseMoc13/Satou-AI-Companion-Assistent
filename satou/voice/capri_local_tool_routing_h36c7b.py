@@ -342,7 +342,11 @@ def _start_result_audio(engine, ident, tool, message, cancel, feed, settings, *,
                     and engine._await_confirmation_audio_idle()
                     and not audio_cancel.is_set()
                     and granted(settings, tool)):
-                speak(ident, spoken, audio_cancel, feed, force_full=True)
+                from satou.voice.ciae_action_audio import speak_action
+                if not (ok and reason in ("verified","unverified") and speak_action(
+                        tool,spoken,settings,audio_cancel,
+                        on_speaking=lambda:engine.events.put(("speaking",None)))):
+                    speak(ident, spoken, audio_cancel, feed, force_full=True)
         except Exception:
             if not audio_cancel.is_set():
                 engine.events.put(("warning", "TTS hasil tool lokal gagal. Hasil teks tetap tersedia."))
