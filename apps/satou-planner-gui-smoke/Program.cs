@@ -244,6 +244,105 @@ try
         "CLIPBOARD", "NOTIFICATIONS", "CAPTURE", "PHYSICAL", "ORCHESTRATION", "VOICE" }
         .Select(k => "SATOU_CAPRI_SUITE_" + k).ToArray();
     var initial = SafeEnvSettings.Read(suiteRoot);
+    const string browserKey = "SATOU_CAPRI_SUITE_BROWSER";
+    Check(initial[browserKey] == "off", "H41 browser default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [browserKey] = "h36-suite-v1" }, out _), "H41 rejects legacy consent");
+    Check(SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [browserKey] = "h41-browser-v1" }, out _), "H41 independent consent save");
+    Check(SafeEnvSettings.Read(suiteRoot)[browserKey] == "h41-browser-v1", "H41 persisted receipt");
+    Check(SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [browserKey] = "off" }, out _), "H41 revoke receipt");
+    Check(SafeEnvSettings.Read(suiteRoot)[browserKey] == "off", "H41 revoked receipt");
+
+    const string adaptiveKey = "SATOU_CAPRI_ADAPTIVE_ROUTE";
+    Check(initial[adaptiveKey] == "off", "H40 adaptive default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [adaptiveKey] = "h36-suite-v1" }, out _), "H40 rejects legacy consent");
+    Check(SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [adaptiveKey] = "h40-adaptive-v1" }, out _), "H40 independent adaptive receipt");
+    Check(SafeEnvSettings.Read(suiteRoot)[adaptiveKey] == "h40-adaptive-v1", "H40 receipt persisted");
+    Check(SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [adaptiveKey] = "off" }, out _), "H40 revoke adaptive receipt");
+    Check(SafeEnvSettings.Read(suiteRoot)[adaptiveKey] == "off", "H40 revoked receipt");
+
+    const string firefoxReceiptKey = "SATOU_CAPRI_BROWSER_FIREFOX_RECEIPT";
+    const string chromeReceiptKey = "SATOU_CAPRI_BROWSER_CHROME_RECEIPT";
+    const string edgeReceiptKey = "SATOU_CAPRI_BROWSER_MSEDGE_RECEIPT";
+    Check(initial[firefoxReceiptKey] == "off" && initial[chromeReceiptKey] == "off" &&
+          initial[edgeReceiptKey] == "off", "H41 explicit browser receipts default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [firefoxReceiptKey] = "h41-browser-v1" }, out _), "H41 explicit receipt rejects default grant");
+    Check(!SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [firefoxReceiptKey] = "h41-explicit-v1:invalid" }, out _), "H41 malformed digest rejected");
+    string syntheticReceipt = "h41-explicit-v1:" + new string('a',64);
+    Check(SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [firefoxReceiptKey] = syntheticReceipt }, out _), "H41 explicit receipt format saved");
+    var browserReceipts = SafeEnvSettings.Read(suiteRoot);
+    Check(browserReceipts[firefoxReceiptKey] == syntheticReceipt &&
+          browserReceipts[chromeReceiptKey] == "off" && browserReceipts[edgeReceiptKey] == "off",
+          "H41 explicit consent is browser scoped");
+    Check(SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [firefoxReceiptKey] = "off" }, out _), "H41 explicit receipt revoke");
+    Check(SafeEnvSettings.Read(suiteRoot)[firefoxReceiptKey] == "off", "H41 explicit receipt revoked");
+
+    const string appLaunchKey = "SATOU_CAPRI_SUITE_APP_LAUNCH";
+    const string contextRouteKey = "SATOU_CAPRI_CONTEXT_ROUTE";
+    var appSlots = Enumerable.Range(1,8).Select(i => "SATOU_CAPRI_APP_SLOT_" + i).ToArray();
+    Check(initial[appLaunchKey] == "off" && initial[contextRouteKey] == "off" &&
+          appSlots.All(k => initial[k] == "off"), "CIAE new scopes and slots default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [appLaunchKey]="h36-suite-v1" },out _), "CIAE rejects old Windows grant");
+    Check(!SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [appSlots[0]]="ciae-app-v1:firefox:invalid" },out _), "CIAE invalid slot rejected");
+    string appReceipt = "ciae-app-v1:firefox:" + new string('a',64);
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [appLaunchKey]="ciae-app-v1",[contextRouteKey]="ciae-context-v1",[appSlots[0]]=appReceipt
+    },out _), "CIAE new scopes and slot save");
+    var agentSettings = SafeEnvSettings.Read(suiteRoot);
+    Check(agentSettings[appLaunchKey]=="ciae-app-v1" && agentSettings[contextRouteKey]=="ciae-context-v1" &&
+          agentSettings[appSlots[0]]==appReceipt && appSlots.Skip(1).All(k=>agentSettings[k]=="off"),
+          "CIAE scoped slot persisted");
+    var revokeAgent = appSlots.ToDictionary(k=>k,_=>"off");
+    revokeAgent[appLaunchKey]="off";
+    revokeAgent[contextRouteKey]="off";
+    Check(SafeEnvSettings.TrySave(suiteRoot,revokeAgent,out _),"CIAE revoke slots and scopes");
+    agentSettings=SafeEnvSettings.Read(suiteRoot);
+    Check(revokeAgent.Keys.All(k=>agentSettings[k]=="off"),"CIAE all receipts revoked");
+
+    const string registeredWindowKey = "SATOU_CAPRI_SUITE_REGISTERED_WINDOW";
+    Check(initial[registeredWindowKey]=="off","CIAE registered window default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [registeredWindowKey]="h36-suite-v1"},out _),"CIAE registered window rejects legacy grant");
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [registeredWindowKey]="ciae-window-v1"},out _),"CIAE registered window saves version");
+    Check(SafeEnvSettings.Read(suiteRoot)[registeredWindowKey]=="ciae-window-v1","CIAE registered window persists");
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [registeredWindowKey]="off"},out _) && SafeEnvSettings.Read(suiteRoot)[registeredWindowKey]=="off",
+        "CIAE registered window revokes");
+
+    const string taskPlanKey = "SATOU_CAPRI_SUITE_TASK_PLAN";
+    Check(initial[taskPlanKey]=="off","CIAE task plan default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [taskPlanKey]="h36-suite-v1"},out _),"CIAE task plan rejects legacy grant");
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [taskPlanKey]="ciae-plan-v1"},out _),"CIAE task plan saves");
+    Check(SafeEnvSettings.Read(suiteRoot)[taskPlanKey]=="ciae-plan-v1","CIAE task plan persists");
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [taskPlanKey]="off"},out _) && SafeEnvSettings.Read(suiteRoot)[taskPlanKey]=="off",
+        "CIAE task plan revokes");
+
+    const string intentReviewKey = "SATOU_CAPRI_INTENT_REVIEW";
+    Check(initial[intentReviewKey]=="off","CIAE intent review default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [intentReviewKey]="auto"},out _),"CIAE review rejects auto");
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [intentReviewKey]="ciae-review-v1"},out _),"CIAE review saves");
+    Check(SafeEnvSettings.Read(suiteRoot)[intentReviewKey]=="ciae-review-v1","CIAE review persists");
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [intentReviewKey]="off"},out _) && SafeEnvSettings.Read(suiteRoot)[intentReviewKey]=="off",
+        "CIAE review revokes");
+
     foreach (var key in suiteKeys)
         Check(initial[key] == "off", "Suite default off: " + key);
     var allowed = suiteKeys.ToDictionary(k => k, _ => "h36-suite-v1");

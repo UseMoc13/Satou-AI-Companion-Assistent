@@ -11,7 +11,7 @@ import tempfile
 import time
 import uuid
 
-from satou.tools.agent_desktop_suite_catalog_h36 import APP_ALIASES, TEST_APPS, SAFE_KEYS, SPECS, Intent, app_name
+from satou.tools.agent_desktop_suite_catalog_h36 import APP_ALIASES, TEST_APPS, SAFE_KEYS, SPECS, Intent, app_name, BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, REGISTERED_WINDOW_TOOL, TASK_PLAN_TOOL
 
 MAX_OUTPUT = 2_000_000
 _REF = re.compile(r"@[A-Za-z0-9_-]{1,80}:e[0-9]{1,8}")
@@ -546,6 +546,8 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
     baseline = physical_state() if physical else None
     if physical and (baseline is None or baseline[1] or app not in TEST_APPS):
         raise Failure("user_input" if app in TEST_APPS else "unsupported_target")
+    if op in {"focus_window","minimize","maximize","restore"} and app not in {v[0] for v in APP_ALIASES.values()}:
+        raise Failure("unsupported_target")  # registered windows use separate identity-bound gateway
     identity = adapter.target(app)
     ident = identity[0]
     if op == "close_app":
@@ -819,11 +821,23 @@ def validate_intent(intent):
             or intent.description != SPECS[intent.tool_id].description):
         return False
     op,args = intent.tool_id.removeprefix("agent_desktop_"),intent.args
+    if intent.tool_id == TASK_PLAN_TOOL:
+        from satou.tools.ciae_task_plan import compile_plan
+        return len(args)==1 and compile_plan(args[0]) is not None
+    if intent.tool_id == REGISTERED_WINDOW_TOOL:
+        from satou.tools.ciae_registered_window import parse
+        return len(args)==1 and parse(args[0]) is not None
+    if intent.tool_id == REGISTERED_LAUNCH_TOOL:
+        from satou.tools.ciae_registered_launch import launch_target
+        return len(args)==1 and launch_target(args[0]) is not None
+    if intent.tool_id == BROWSER_TOOL:
+        from satou.tools.ciae_application_preview_h41 import preview_browser
+        return len(args) == 1 and preview_browser(args[0]) is not None
     if op in {"list_apps","list_windows","active_window","list_displays","read_notepad",
               "clipboard_get","clipboard_clear","list_notifications","version","permissions"}:
         return not args
     if op == "sequence":
-        return 2 <= len(args) <= 4 and all(type(step) is Intent and step.tool_id != intent.tool_id and validate_intent(step) for step in args)
+        return 2 <= len(args) <= 4 and all(type(step) is Intent and step.tool_id not in {intent.tool_id, BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, REGISTERED_WINDOW_TOOL, TASK_PLAN_TOOL} and validate_intent(step) for step in args)
     if op == "wait":
         return len(args) == 1 and type(args[0]) is int and 1 <= args[0] <= 5
     if op == "open_system_surface":
@@ -857,13 +871,36 @@ def validate_intent(intent):
     return op in {"find","get","click","check","uncheck","expand","collapse","scroll_to","double_click","triple_click","right_click","hover","focus_element"} and len(args) == 2 and _text(args[1],250)
 
 
-def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subprocess.run, platform=sys.platform):
+def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subprocess.run, platform=sys.platform, browser_receipt=None):
     if not validate_intent(intent):
         return failure("invalid_request")
     if platform != "win32":
         return failure("unsupported_platform")
     if not authorize():
         return failure("cancelled")
+    if intent.tool_id in (REGISTERED_LAUNCH_TOOL,REGISTERED_WINDOW_TOOL,TASK_PLAN_TOOL):
+        return failure("unsupported_target")  # only the consent gateway may execute registered apps
+    if intent.tool_id == BROWSER_TOOL:
+        from satou.tools.ciae_browser_delivery_h41 import deliver
+        from satou.tools.ciae_application_preview_h41 import preview_browser
+        text = intent.args[0]
+        plan = preview_browser(text)
+        if plan.browser != "default":
+            if browser_receipt is None:
+                return result(False, "unsupported_target",
+                              "Browser pilihan belum disetujui di PC Control atau izinnya dicabut. Aku tidak akan menggantinya dengan browser default.")
+            from satou.tools.ciae_app_approval_h41 import deliver_approved_browser
+            from satou.tools.ciae_browser_receipt_h41 import fingerprint
+            outcome = deliver_approved_browser(text,receipt=browser_receipt,authorize=authorize,
+                                               identity=fingerprint,platform=platform)
+        else:
+            outcome = deliver(text, plan, authorize=authorize, platform=platform)
+        if outcome.status == "delivered_unverified":
+            return result(True, "unverified", outcome.message)
+        reasons = {"denied":"cancelled", "cancelled_after_dispatch":"cancelled",
+                   "desktop_busy":"desktop_input_busy", "unsupported_platform":"unsupported_platform",
+                   "intent_mismatch":"invalid_request", "invalid_destination":"invalid_request"}
+        return result(False, reasons.get(outcome.status, "execution_failed"), outcome.message)
     binary = locate("agent-desktop")
     if type(binary) is not str or not binary:
         return failure("not_installed")

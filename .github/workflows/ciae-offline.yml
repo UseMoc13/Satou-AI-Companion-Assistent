@@ -1,0 +1,60 @@
+name: CIAE H40 H41 Offline Proposal QA
+on:
+  push:
+    branches:
+      - "feature/ciae-*"
+  pull_request:
+    paths:
+      - "satou/tools/ciae_*.py"
+      - "satou/providers/ciae_*.py"
+      - "tests/test_ciae_*.py"
+      - ".github/workflows/ciae-offline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install core dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Compile Python and test with diagnostic file
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ciae-qa
+          python -m compileall -q satou 2>&1 | tee ciae-qa/compile.txt
+          python -m unittest discover -s tests -p "test_ciae_*.py" -v 2>&1 | tee ciae-qa/tests.txt
+      - name: Development baseline and retrieval metrics
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ciae-qa
+          python -m satou.tools.ciae_retrieval_benchmark_h40 2>&1 | tee ciae-qa/development.txt
+      - name: Frozen 200-case evaluation
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ciae-qa
+          python -m satou.tools.ciae_eval_runner_h40 2>&1 | tee ciae-qa/evaluation.txt
+      - name: Retain synthetic diagnostic output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ciae-qa-${{ matrix.os }}
+          path: ciae-qa/
+          retention-days: 7
+          if-no-files-found: warn

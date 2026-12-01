@@ -8,6 +8,17 @@ from dataclasses import dataclass
 import re
 
 VERSION = "h36-suite-v1"
+BROWSER_VERSION = "h41-browser-v1"
+BROWSER_TOOL = "agent_desktop_browser_navigate"
+REGISTERED_LAUNCH_TOOL = "agent_desktop_registered_launch"
+REGISTERED_WINDOW_TOOL = "agent_desktop_registered_window"
+REGISTERED_WINDOW_VERSION = "ciae-window-v1"
+APP_LAUNCH_VERSION = "ciae-app-v1"
+TASK_PLAN_TOOL = "agent_desktop_task_plan"
+TASK_PLAN_VERSION = "ciae-plan-v1"
+
+def group_version(group):
+    return BROWSER_VERSION if group == "browser" else APP_LAUNCH_VERSION if group == "app_launch" else REGISTERED_WINDOW_VERSION if group == "registered_window" else TASK_PLAN_VERSION if group == "task_plan" else VERSION
 GROUPS = {
     "discovery": ("DISCOVERY", "Nama aplikasi, judul jendela, jendela aktif, display."),
     "observe": ("OBSERVE", "Struktur UI dan pencarian/pembacaan elemen lokal pada jendela yang dipilih."),
@@ -18,6 +29,10 @@ GROUPS = {
     "capture": ("CAPTURE", "Screenshot jendela lokal dan OCR Tesseract; tidak dikirim ke model."),
     "physical": ("PHYSICAL", "Input fisik satu kali pada elemen/aplikasi uji yang unik; tidak menahan tombol atau memakai koordinat mentah."),
     "orchestration": ("ORCHESTRATION", "Urutan 2–4 instruksi eksplisit dengan izin setiap langkah, stop pada hasil tidak pasti."),
+    "browser": ("BROWSER", "Navigasi HTTPS YouTube dan Google via browser default; pencarian dikirim ke situs tujuan. Browser eksplisit memerlukan persetujuan executable terpisah."),
+    "app_launch": ("APP_LAUNCH", "Buka executable App Paths yang disetujui secara terpisah; tanpa argumen."),
+    "registered_window": ("REGISTERED_WINDOW", "Fokus, minimize, maximize dan restore jendela unik aplikasi dalam daftar Generic Launch."),
+    "task_plan": ("TASK_PLAN", "Urutan 2–4 tindakan aplikasi terdaftar; verifikasi tiap langkah, berhenti jika tidak pasti."),
     "voice": ("VOICE", "Eksekusi dan rekomendasi lewat suara hanya setelah konfirmasi transkrip F8."),
 }
 PREFIX = "SATOU_CAPRI_SUITE_"
@@ -78,6 +93,10 @@ _ROWS = (
     ("agent_desktop_press", "physical", "Tekan shortcut atau tombol terbatas pada jendela aplikasi uji", "Tekan ctrl+f di Notepad"),
     ("agent_desktop_drag", "physical", "Drag antara dua elemen unik pada snapshot yang sama di aplikasi uji", 'Drag "Item A" ke "Item B" di Paint'),
     ("agent_desktop_wait", "orchestration", "Tunggu satu sampai lima detik secara lokal", "Tunggu 2 detik"),
+    (TASK_PLAN_TOOL, "task_plan", "Jalankan urutan aplikasi terdaftar dengan izin tiap langkah", "Buka Firefox lalu besarkan jendelanya lalu buka YouTube"),
+    (REGISTERED_WINDOW_TOOL, "registered_window", "Kontrol satu jendela aplikasi terdaftar yang disetujui", "Minimize Firefox"),
+    (REGISTERED_LAUNCH_TOOL, "app_launch", "Buka satu aplikasi terdaftar yang disetujui secara lokal", "Buka Firefox"),
+    (BROWSER_TOOL, "browser", "Kirim navigasi atau pencarian YouTube dan Google ke browser default; halaman belum terverifikasi. Browser eksplisit memerlukan persetujuan executable", "Buka YouTube di browser"),
     ("agent_desktop_sequence", "orchestration", "Jalankan dua sampai empat instruksi yang dikenali, dengan izin setiap langkah", "Buka kalkulator lalu tunggu 2 detik lalu lihat UI kalkulator"),
 )
 SPECS = {row[0]: Spec(*row) for row in _ROWS}
@@ -263,6 +282,25 @@ def classify(text, *, allow_sequence=True):
     except ValueError:
         return None
     return None
+
+
+def classify_browser(text):
+    # Separate from the legacy classifier and its frozen benchmark.
+    from satou.tools.ciae_application_preview_h41 import preview_browser
+    if preview_browser(text) is None:
+        return None
+    return request(BROWSER_TOOL, text)
+
+
+def classify_registered(text):
+    # Separate local-only capability. Never add this to frozen H36 model proposals.
+    from satou.tools.ciae_registered_launch import launch_target
+    return request(REGISTERED_LAUNCH_TOOL,text) if launch_target(text) is not None else None
+
+
+def classify_registered_window(text):
+    from satou.tools.ciae_registered_window import parse
+    return request(REGISTERED_WINDOW_TOOL,text) if parse(text) is not None else None
 
 
 def explanation(tool):

@@ -13,12 +13,14 @@ from satou.tools.capri_cloud_tool_consent_h36c6d import _safe_result
 from satou.tools.contracts import PermissionTier
 from satou.tools.registry import SafeToolRegistry
 from satou.tools.agent_desktop_inventory_h36d2 import TOOL_ID, GRANT_KEY, GRANT_VERSION, validated_result
-from satou.tools.agent_desktop_suite_catalog_h36 import SPECS as SUITE_SPECS, GROUPS as SUITE_GROUPS, VERSION as SUITE_VERSION, PREFIX as SUITE_PREFIX
+from satou.tools.agent_desktop_suite_catalog_h36 import SPECS as SUITE_SPECS, GROUPS as SUITE_GROUPS, VERSION as SUITE_VERSION, PREFIX as SUITE_PREFIX, group_version
 from satou.tools.agent_desktop_suite_adapter_h36 import validated_result as suite_result, execute as execute_suite
 
 VERSION = "h36-c7b-v1"
 MODE = "SATOU_CAPRI_LOCAL_TOOL_MODE"
 TERMS = "SATOU_CAPRI_LOCAL_TOOL_TERMS"
+ADAPTIVE_KEY = "SATOU_CAPRI_ADAPTIVE_ROUTE"
+ADAPTIVE_VERSION = "h40-adaptive-v1"
 GRANTS = {
     "system_status": ("SATOU_CAPRI_LOCAL_TOOL_SYSTEM", "capri_local_tool_system"),
     "agent_desktop_status": ("SATOU_CAPRI_LOCAL_TOOL_AGENT", "capri_local_tool_agent"),
@@ -32,9 +34,18 @@ def live_preferences(root: Path) -> dict[str, str] | None:
     allowed = {MODE: {"off", "suggest", "auto"}, TERMS: {"off", VERSION}}
     allowed.update({key: {"true", "false"} for key, _ in GRANTS.values()})
     required = set(allowed)
+    allowed[ADAPTIVE_KEY] = {"off", ADAPTIVE_VERSION}
+    allowed["SATOU_CAPRI_INTENT_REVIEW"] = {"off", "ciae-review-v1"}
+    from satou.tools.ciae_working_context import KEY as CONTEXT_KEY, VERSION as CONTEXT_VERSION
+    allowed[CONTEXT_KEY] = {"off", CONTEXT_VERSION}
+    from satou.tools.ciae_browser_receipt_h41 import KEYS as BROWSER_KEYS, valid_receipt
+    browser_keys = {key for key, _ in BROWSER_KEYS.values()}
+    allowed.update({key: None for key in browser_keys})
+    from satou.tools.ciae_registered_launch import SLOTS, valid_slot
+    allowed.update({key: None for key in SLOTS})
     allowed[GRANT_KEY] = {"off", GRANT_VERSION}
-    for _, (suffix, _) in SUITE_GROUPS.items():
-        allowed[SUITE_PREFIX + suffix] = {"off", SUITE_VERSION}
+    for group, (suffix, _) in SUITE_GROUPS.items():
+        allowed[SUITE_PREFIX + suffix] = {"off", group_version(group)}
     try:
         if path.is_symlink() or not path.is_file() or path.stat().st_size > 256 * 1024:
             return None
@@ -51,7 +62,7 @@ def live_preferences(root: Path) -> dict[str, str] | None:
         key, value = key.strip(), value.strip()
         if not sep or key not in allowed:
             continue
-        if key in found or value not in allowed[key]:
+        if key in found or (not valid_slot(value) if key in SLOTS else not valid_receipt(value) if key in browser_keys else value not in allowed[key]):
             return None
         found[key] = value
     return found if required <= set(found) else None
@@ -82,9 +93,9 @@ def granted(settings, tool_id: str, *, root: Path = ROOT) -> bool:
         group = SUITE_SPECS[tool_id].group
         key = SUITE_PREFIX + SUITE_GROUPS[group][0]
         return bool(live and live[MODE] == "auto" and live[TERMS] == VERSION
-                    and live.get(key) == SUITE_VERSION
+                    and live.get(key) == group_version(group)
                     and getattr(settings, "capri_local_tool_terms", "") == VERSION
-                    and getattr(settings, "capri_suite_" + group, "off") == SUITE_VERSION)
+                    and getattr(settings, "capri_suite_" + group, "off") == group_version(group))
     if tool_id == TOOL_ID:
         return bool(live and live[MODE] == "auto" and live[TERMS] == VERSION
                     and live.get(GRANT_KEY) == GRANT_VERSION
@@ -102,19 +113,40 @@ def group_granted(settings, group: str, *, root: Path = ROOT) -> bool:
         return False
     live = live_preferences(root)
     return bool(live and live[MODE] == "auto" and live[TERMS] == VERSION
-                and live.get(SUITE_PREFIX + SUITE_GROUPS[group][0]) == SUITE_VERSION
+                and live.get(SUITE_PREFIX + SUITE_GROUPS[group][0]) == group_version(group)
                 and getattr(settings, "capri_local_tool_terms", "") == VERSION
-                and getattr(settings, "capri_suite_" + group, "off") == SUITE_VERSION)
+                and getattr(settings, "capri_suite_" + group, "off") == group_version(group))
 
 
 def request_granted(settings, intent, *, root: Path = ROOT):
     tool = getattr(intent, "tool_id", None)
     if not granted(settings, tool, root=root):
         return False
+    from satou.tools.agent_desktop_suite_catalog_h36 import REGISTERED_WINDOW_TOOL, TASK_PLAN_TOOL
+    if tool == TASK_PLAN_TOOL:
+        from satou.tools.ciae_task_plan import compile_plan,preflight
+        from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
+        if not validate_intent(intent) or not group_granted(settings,"orchestration",root=root):
+            return False
+        return preflight(settings,compile_plan(intent.args[0]),root=root,
+                         permission=lambda step:request_granted(settings,step,root=root))
+    if tool == REGISTERED_WINDOW_TOOL:
+        return all(group_granted(settings,g,root=root) for g in ("windows","discovery","app_launch"))
     if tool == "agent_desktop_sequence":
         from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
         return validate_intent(intent) and all(granted(settings, step.tool_id, root=root) for step in intent.args)
     return True
+
+
+def adaptive_granted(settings, intent, *, root: Path = ROOT):
+    """Additional versioned opt-in for expanded recognition; not a new tool grant."""
+    if getattr(settings, "capri_adaptive_route", "off") != ADAPTIVE_VERSION:
+        return False
+    live = live_preferences(root)
+    if not live or live.get(ADAPTIVE_KEY) != ADAPTIVE_VERSION:
+        return False
+    from satou.tools.ciae_adaptive_router_h40 import fast_scope
+    return fast_scope(intent) and request_granted(settings, intent, root=root)
 
 
 def registry_for(settings, tool_id: str, *, root: Path = ROOT):
@@ -157,12 +189,81 @@ def safe_result(tool_id: str, data: dict) -> dict | None:
     return dict(data)
 
 
-def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None) -> dict:
+def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None, adaptive=False, contextual=False, planned=False, progress=None) -> dict:
+    from satou.tools.ciae_working_context import context_enabled
+    from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, TASK_PLAN_TOOL
+    if type(planned) is not bool or (planned and (tool_id!=REGISTERED_LAUNCH_TOOL or
+            not granted(settings,TASK_PLAN_TOOL,root=root) or not group_granted(settings,"orchestration",root=root))):
+        raise PermissionError("plan_launch_not_granted")
+    if type(contextual) is not bool or (contextual and (tool_id != BROWSER_TOOL or not context_enabled(settings,root=root))):
+        raise PermissionError("context_route_not_granted")
+    if type(adaptive) is not bool or (adaptive and not adaptive_granted(settings, intent, root=root)):
+        raise PermissionError("adaptive_route_not_granted")
     if tool_id in SUITE_SPECS:
         if intent is None or getattr(intent, "tool_id", None) != tool_id or not request_granted(settings, intent, root=root) or cancelled():
             raise PermissionError("local_tool_not_granted")
-        return execute_suite(intent, settings.workspace,
-                             lambda: not cancelled() and request_granted(settings, intent, root=root))
+        def authorize():
+            return (not cancelled() and request_granted(settings,intent,root=root)
+                    and (not adaptive or adaptive_granted(settings,intent,root=root))
+                    and (not contextual or context_enabled(settings,root=root))
+                    and (not planned or (granted(settings,TASK_PLAN_TOOL,root=root)
+                         and group_granted(settings,"orchestration",root=root)
+                         and group_granted(settings,"discovery",root=root))))
+        from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, REGISTERED_WINDOW_TOOL, TASK_PLAN_TOOL
+        if tool_id == TASK_PLAN_TOOL:
+            from satou.tools.ciae_task_plan import run,compile_plan
+            final_step=compile_plan(intent.args[0]).steps[-1]
+            return run(settings,intent.args[0],root=root,authorize=authorize,cancelled=cancelled,
+                       permission=lambda step:request_granted(settings,step,root=root),
+                       dispatch=lambda step,stop:execute(settings,step.tool_id,root=root,
+                                                         cancelled=stop,intent=step,
+                                                         planned=step.tool_id==REGISTERED_LAUNCH_TOOL and
+                                                         step!=final_step),
+                       check=safe_result,progress=progress)
+        if tool_id == REGISTERED_WINDOW_TOOL:
+            from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
+            from satou.tools.ciae_registered_window import execute as window_execute
+            if not validate_intent(intent):
+                raise PermissionError("invalid_registered_window")
+            outcome=window_execute(settings,intent.args[0],root=root,authorize=authorize)
+            reason=outcome.status if outcome.status in {"verified","unverified","cancelled","unsupported_target",
+                     "missing","ambiguous","incomplete","invalid_request","unsupported_platform","desktop_input_busy"} else "execution_failed"
+            return {"ok":reason in ("verified","unverified"),"reason":reason,"message":outcome.message}
+        if tool_id == REGISTERED_LAUNCH_TOOL:
+            from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
+            from satou.tools.ciae_registered_launch import execute_registered
+            if not validate_intent(intent):
+                raise PermissionError("invalid_registered_launch")
+            def observe_authorize():
+                return authorize() and group_granted(settings,"discovery",root=root)
+            outcome=execute_registered(settings,intent.args[0],root=root,authorize=authorize,
+                                       observe_authorize=observe_authorize,**({"planned":True} if planned else {}))
+            reason={"delivered_unverified":"unverified","window_verified":"verified",
+                    "already_open_verified":"verified","denied":"cancelled",
+                    "cancelled_after_dispatch":"cancelled","desktop_busy":"desktop_input_busy",
+                    "unsupported_platform":"unsupported_platform","approval_required":"unsupported_target",
+                    "identity_mismatch":"unsupported_target","identity_unavailable":"unsupported_target",
+                    "intent_mismatch":"invalid_request"}.get(outcome.status,"execution_failed")
+            return {"ok":reason in ("verified","unverified"),"reason":reason,"message":outcome.message}
+        if tool_id == BROWSER_TOOL:
+            from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
+            if not validate_intent(intent):
+                raise PermissionError("invalid_browser_request")
+            from satou.tools.ciae_application_preview_h41 import preview_browser
+            from satou.tools.ciae_browser_receipt_h41 import persisted_receipt, resolve_approval
+            plan = preview_browser(intent.args[0]) if type(intent.args) is tuple and len(intent.args)==1 else None
+            if plan is not None and plan.browser != "default":
+                if intent.args[0].rstrip().endswith("?"):
+                    return {"ok":False,"reason":"invalid_request","message":"Perintah browser khusus belum jelas. Belum ada navigasi."}
+                saved = persisted_receipt(settings,plan.browser,root=root)
+                if saved is not None:
+                    def browser_authorize():
+                        return authorize() and persisted_receipt(settings,plan.browser,root=root)==saved
+                    receipt = resolve_approval(settings,plan.browser,root=root,authorize=browser_authorize)
+                    if receipt is not None:
+                        return execute_suite(intent,settings.workspace,browser_authorize,browser_receipt=receipt)
+                    return {"ok":False,"reason":"unsupported_target","message":"Identitas browser berubah atau tidak unik. Setujui ulang browser di PC Control; belum ada navigasi."}
+        return execute_suite(intent, settings.workspace, authorize)
     registry = registry_for(settings, tool_id, root=root)
     if registry is None or cancelled() or not granted(settings, tool_id, root=root):
         raise PermissionError("local_tool_not_granted")

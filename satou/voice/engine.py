@@ -432,7 +432,12 @@ class VoiceEngine:
             # supplies confirmed_text only after human transcript review.
             if getattr(self.settings, "character_id", "") == "capri" and self._visual_feed is not None:
                 from satou.voice.capri_desktop_suite_voice_h36 import recognize, respond
-                recognized = recognize(self.settings, transcript)
+                from satou.tools.ciae_working_context import current as current_context
+                task_context = current_context(self)
+                recognized = (recognize(self.settings, transcript, context=task_context)
+                              if task_context is not None else recognize(self.settings, transcript))
+                if confirmed_text is not None or not getattr(self.settings,"voice_confirmation",True):
+                    self._ciae_context=None
                 if recognized is not None:
                     if confirmed_text is None:
                         if getattr(self.settings, "voice_confirmation", True):
@@ -440,17 +445,38 @@ class VoiceEngine:
                         else:
                             print("[H36-SUITE] Aktifkan review transkrip F8 untuk tool suara.")
                         return
-                    voice_reply = respond(self, recognized, cancel, confirmed=True,
-                                          feed=self._visual_feed)
+                    kind, item = recognized
+                    task_display = (kind == "intent_review" or
+                                    getattr(item,"tool_id",None) == "agent_desktop_task_plan")
+                    visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
+                    if task_display:
+                        from satou.voice.ciae_task_status import progress_message
+                        self._visual("publish_voice_text","voice.question",visual_id,transcript)
+                        self._visual("publish_chat_backend",visual_id,"local")
+                        def task_progress(index,total,step):
+                            msg=progress_message(index,total,step)
+                            if msg and not cancel.is_set() and self._cancel is cancel:
+                                self._visual("publish_voice_text","voice.partial",visual_id,msg)
+                        if kind=="intent_review":
+                            self._visual("publish_voice_text","voice.partial",visual_id,"Capri sedang memahami perintah...")
+                        voice_reply=respond(self,recognized,cancel,confirmed=True,
+                                            feed=self._visual_feed,progress=task_progress)
+                    else:
+                        voice_reply=respond(self,recognized,cancel,confirmed=True,feed=self._visual_feed)
                     if voice_reply is not None and not cancel.is_set():
                         answer, spoken = voice_reply
-                        visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
-                        self._visual("publish_voice_text", "voice.question", visual_id, transcript)
+                        if not task_display:
+                            self._visual("publish_voice_text", "voice.question", visual_id, transcript)
                         self._visual("publish_chat_backend", visual_id, "local")
                         visual_answer(answer)
                         if self._await_confirmation_audio_idle():
-                            self._speak_gui_answer(visual_id, spoken, cancel, self._visual_feed,
-                                                   force_full=True)
+                            from satou.voice.ciae_action_audio import speak_action
+                            kind,item=recognized
+                            tool=getattr(item,"tool_id",None) if kind in ("run","adaptive_run","context_run") else None
+                            if not speak_action(tool,spoken,self.settings,cancel,
+                                                on_speaking=lambda:self.events.put(("speaking",None))):
+                                self._speak_gui_answer(visual_id, spoken, cancel, self._visual_feed,
+                                                       force_full=True)
                     return
             web_chat = getattr(self, "_capri_web_chat", None)
             if (web_chat is not None and web_chat.pending is not None
@@ -2770,7 +2796,10 @@ class VoiceEngine:
         }:
             revoke_gui_planner(self)
             revoke_auto_read(self)
-            revoke_local_tool(self)
+            if action in ("gui_chat","f9"):
+                revoke_local_tool(self,preserve_context=True)
+            else:
+                revoke_local_tool(self)
         if action == "gui_pc_session" and type(payload) is tuple and len(payload) == 2:
             event = payload[0]
             if getattr(event, "action", "") in ("start", "resume", "pause", "stop"):
@@ -3337,6 +3366,17 @@ class VoiceEngine:
                              or extra[0] != getattr(self.settings, "search_provider", "")):
                 feed.publish_result(request_id, "Riset web tidak tersedia pada sesi ini.", error=True)
                 return True
+            from satou.voice.ciae_task_status import is_stop
+            if (not research and feed is self._visual_feed and
+                    getattr(self.settings,"character_id","")=="capri" and is_stop(text)):
+                if self.phase in (VoicePhase.PROCESSING,VoicePhase.SPEAKING):
+                    self._cancel.set()
+                    message="Penghentian diminta. Aksi yang sudah terkirim mungkin telah terjadi."
+                else:
+                    message="Tidak ada tugas aktif yang perlu dihentikan."
+                feed.publish_chat_backend(request_id,"local")
+                feed.publish_result(request_id,message)
+                return True
             if self.phase != VoicePhase.IDLE or (
                     self._worker is not None and self._worker.is_alive()):
                 feed.publish_result(request_id,
@@ -3353,6 +3393,7 @@ class VoiceEngine:
                 research=research,
             )
             if capability is not None:
+                self._ciae_context=None
                 self._capri_recent_model_answer = None
                 self._capri_guided_speech_pending = None
                 self._desktop_groq_turn = None

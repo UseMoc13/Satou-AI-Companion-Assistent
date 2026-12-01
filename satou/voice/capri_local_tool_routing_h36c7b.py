@@ -7,8 +7,8 @@ import time
 
 from satou.tools.capri_natural_intent_h36c7a import classify_natural_intent, IntentPreview
 from satou.tools.agent_desktop_inventory_h36d2 import TOOL_ID
-from satou.tools.agent_desktop_suite_catalog_h36 import SPECS as SUITE_SPECS, classify as classify_suite
-from satou.tools.capri_local_tool_consent_h36c7b import GRANTS, mode, granted, execute, safe_result, group_granted
+from satou.tools.agent_desktop_suite_catalog_h36 import SPECS as SUITE_SPECS, classify as classify_suite, classify_browser
+from satou.tools.capri_local_tool_consent_h36c7b import GRANTS, mode, granted, execute, safe_result, group_granted, adaptive_granted, ADAPTIVE_VERSION
 from satou.tools.agent_desktop_readonly_h36 import capri_agent_desktop_enabled
 
 _REQUEST = re.compile(r"chat-[A-Za-z0-9_-]{1,40}")
@@ -24,12 +24,13 @@ _REASONS = {
 }
 
 
-def natural_result(tool, data):
+def natural_result(tool, data, *, intent=None):
     data = safe_result(tool, data)
     if data is None:
         raise ValueError("invalid_result")
     if tool in SUITE_SPECS:
-        return data["message"]
+        from satou.tools.ciae_action_feedback import format_action
+        return format_action(tool,data,intent) if intent is not None else data["message"]
     if tool == TOOL_ID and data["ok"]:
         return (f"Agent Desktop menemukan {data['app_count']} aplikasi GUI dan "
                 f"{data['window_count']} jendela. Aku hanya menghitungnya, tanpa menampilkan nama atau judul.")
@@ -85,14 +86,73 @@ def route_intent(text):
                 if tail.casefold().startswith(inflected):
                     tail = plain + tail[len(inflected):]
                     break
-            return classify_suite(tail) or _classify_inventory(tail), True
-    return classify_suite(text) or _classify_inventory(text), False
+            return classify_browser(tail) or classify_suite(tail) or _classify_inventory(tail), True
+    return classify_browser(text) or classify_suite(text) or _classify_inventory(text), False
 
 
-def can_run(settings, intent):
+def runtime_intent(settings, text):
+    """Legacy routes retain precedence; only new bounded variants use adaptive opt-in.
+
+    Startup receipt controls recognition. Revoked live receipt still recognizes
+    the expanded command, so it is denied locally rather than sent to a model.
+    """
+    if getattr(settings,"character_id","")=="capri":
+        from satou.tools.ciae_task_plan import classify_plan, VERSION as PLAN_VERSION
+        if getattr(settings,"capri_suite_task_plan","off")==PLAN_VERSION:
+            item=classify_plan(text)
+            if item is not None:
+                return item,False,False
+        from satou.tools.agent_desktop_suite_catalog_h36 import classify_registered_window
+        item=classify_registered_window(text)
+        if item is not None:
+            return item,False,False
+    intent,suggestion = route_intent(text)
+    if intent is not None or suggestion:
+        return intent,suggestion,False
+    if getattr(settings,"character_id","") != "capri":
+        return None,False,False
+    if getattr(settings,"capri_adaptive_route","off") == ADAPTIVE_VERSION:
+        from satou.tools.ciae_adaptive_router_h40 import route, fast_scope
+        candidate = route(text)
+        if candidate.lane == "fast_candidate" and fast_scope(candidate.intent):
+            return candidate.intent,False,True
+    from satou.tools.agent_desktop_suite_catalog_h36 import APP_LAUNCH_VERSION, classify_registered
+    if getattr(settings,"capri_suite_app_launch","off")==APP_LAUNCH_VERSION:
+        return classify_registered(text),False,False
+    return None,False,False
+
+
+def runtime_with_context(settings,text,context=None):
+    from satou.tools.ciae_working_context import followup
+    from satou.tools.ciae_task_plan import compile_plan, VERSION as PLAN_VERSION
+    # Preserve site-first search ("di YouTube, cari ...") and legacy context.
+    if (getattr(settings,"capri_suite_task_plan","off")==PLAN_VERSION
+            and compile_plan(text) is not None):
+        intent,suggestion,adaptive=runtime_intent(settings,text)
+        return intent,suggestion,adaptive,False
+    if getattr(settings,"character_id","")=="capri" and context is not None:
+        item=followup(text,context)
+        if item is not None:
+            return item,False,False,True
+    intent,suggestion,adaptive=runtime_intent(settings,text)
+    return intent,suggestion,adaptive,False
+
+
+def can_run(settings, intent, *, adaptive=False, contextual=False):
+    if contextual:
+        from satou.tools.ciae_working_context import context_enabled
+        from satou.settings import ROOT
+        if not context_enabled(settings,root=ROOT):
+            return False
+    if adaptive and not adaptive_granted(settings,intent):
+        return False
     tool = intent.tool_id
     if not granted(settings, tool):
         return False
+    from satou.tools.agent_desktop_suite_catalog_h36 import REGISTERED_WINDOW_TOOL, TASK_PLAN_TOOL
+    if tool in (REGISTERED_WINDOW_TOOL,TASK_PLAN_TOOL):
+        from satou.tools.capri_local_tool_consent_h36c7b import request_granted
+        return request_granted(settings,intent)
     if tool == "agent_desktop_sequence":
         return all(granted(settings, step.tool_id) for step in intent.args)
     return True
@@ -103,7 +163,14 @@ def reserve_budget(engine, intent):
     suite = tool in SUITE_SPECS
     counter = "_capri_suite_runs" if suite else "_capri_local_tool_runs"
     last = "_capri_suite_last" if suite else "_capri_local_tool_last"
-    cost = len(intent.args) if tool == "agent_desktop_sequence" else 1
+    if tool == "agent_desktop_task_plan":
+        from satou.tools.ciae_task_plan import compile_plan
+        plan=compile_plan(intent.args[0]) if len(intent.args)==1 else None
+        if plan is None:
+            return False
+        cost=len(plan.steps)
+    else:
+        cost = len(intent.args) if tool == "agent_desktop_sequence" else 1
     limit, delay = (120, 0.5) if suite else (20, 2)
     now = time.monotonic()
     if getattr(engine, counter, 0) + cost > limit or now - getattr(engine, last, -1e9) < delay:
@@ -138,15 +205,37 @@ def try_route(engine, ident, text, feed, *, research):
             or type(ident) is not str or not _REQUEST.fullmatch(ident)
             or ident.startswith(("chat-ws-", "chat-voice-"))):
         return False
-    intent, suggestion = route_intent(text)
+    from satou.voice.ciae_task_status import is_query,last_answer
+    if getattr(settings,"character_id","")=="capri" and is_query(text):
+        _reply(feed,ident,last_answer(engine))
+        return True
+    from satou.tools.ciae_working_context import current as current_context, clarification, VERSION as CONTEXT_VERSION
+    context=current_context(engine)
+    intent, suggestion, adaptive, contextual = runtime_with_context(settings,text,context)
+    if (intent is None and getattr(settings,"character_id","")=="capri"
+            and getattr(settings,"capri_context_route","off")==CONTEXT_VERSION):
+        question=clarification(text)
+        if question is not None:
+            _reply(feed,ident,question)
+            return True
+    engine._ciae_context=None
     if intent is None:
         # An explicit negation of a known request is a local no-op, not a
         # new instruction for the model or desktop executor.
         if (getattr(settings, "character_id", "") == "capri"
                 and type(text) is str and text.casefold().startswith("jangan ")
-                and route_intent(text[7:])[0] is not None):
+                and runtime_intent(settings,text[7:])[0] is not None):
             _reply(feed, ident, "Baik, aku tidak akan menjalankan tool itu.")
             return True
+        from satou.voice.ciae_intent_review_runtime import begin
+        if begin(engine,ident,text,feed):
+            return True
+        from satou.tools.ciae_task_plan import clarify_unparsed, VERSION as PLAN_VERSION
+        if getattr(settings,"character_id","")=="capri" and getattr(settings,"capri_suite_task_plan","off")==PLAN_VERSION:
+            question=clarify_unparsed(text)
+            if question is not None:
+                _reply(feed,ident,question)
+                return True
         return False
     current = mode(settings)
     if current == "off":
@@ -173,6 +262,12 @@ def try_route(engine, ident, text, feed, *, research):
     if tool != "system_status" and not capri_agent_desktop_enabled(settings):
         _reply(feed, ident, "Aku bisa memakai tool " + chr(96) + tool + chr(96) +
                " untuk " + label + ", tetapi Agent Desktop read-only masih nonaktif.")
+        return True
+    if contextual and not can_run(settings,intent,contextual=True):
+        _reply(feed,ident,"Konteks browser atau izin navigasinya sudah tidak aktif. Belum aku jalankan.")
+        return True
+    if adaptive and not adaptive_granted(settings,intent):
+        _reply(feed, ident, "Aku mengenali perintah ini, tetapi izin Adaptive Routing atau kategori tool belum aktif. Belum aku jalankan.")
         return True
     if suggestion or current != "auto" or not can_run(settings, intent):
         if tool in SUITE_SPECS:
@@ -212,25 +307,40 @@ def try_route(engine, ident, text, feed, *, research):
     engine._cancel = cancel
     engine._capri_local_tool_pending = (ident, tool, cancel, feed, settings)
     engine._capri_local_suite_intent = intent if tool in SUITE_SPECS else None
+    engine._capri_local_adaptive = adaptive
+    engine._capri_local_contextual = contextual
     engine.phase = VoicePhase.PROCESSING
-    engine._worker = threading.Thread(target=_worker, args=(engine, ident, tool, cancel, feed, settings, intent),
+    engine._worker = threading.Thread(target=_worker, args=(engine, ident, tool, cancel, feed, settings, intent, adaptive, contextual),
                                       daemon=True, name="capri-local-tool")
     try:
         engine._worker.start()
     except RuntimeError:
         engine._capri_local_tool_pending = None
         engine._capri_local_suite_intent = None
+        engine._capri_local_adaptive = False
+        engine._capri_local_contextual = False
         engine._worker = None
         engine.phase = VoicePhase.IDLE
         _reply(feed, ident, "Tool lokal gagal dimulai.", error=True)
     return True
 
 
-def _worker(engine, ident, tool, cancel, feed, settings, intent=None):
+def _worker(engine, ident, tool, cancel, feed, settings, intent=None, adaptive=False, contextual=False):
     data = None
     try:
         if not cancel.is_set():
-            data = execute(settings, tool, cancelled=cancel.is_set, intent=intent)
+            kwargs = {"adaptive":True} if adaptive else {}
+            if contextual:
+                kwargs["contextual"]=True
+            if tool=="agent_desktop_task_plan":
+                from satou.voice.ciae_task_status import progress_message
+                from satou.voice.ciae_intent_review_runtime import progress
+                def update(index,total,step):
+                    message=progress_message(index,total,step)
+                    if message and not cancel.is_set() and engine._cancel is cancel and engine.settings is settings and _available(engine,feed,idle=False):
+                        progress(feed,ident,message)
+                kwargs["progress"]=update
+            data = execute(settings, tool, cancelled=cancel.is_set, intent=intent, **kwargs)
     except (ValueError, TypeError, PermissionError, RuntimeError, OSError):
         pass
     finally:
@@ -242,6 +352,10 @@ def spoken_result(tool, message, *, ok=True, reason=None):
     # Keep local document text, titles, OCR, clipboard, and notifications
     # visible in Chat only; acknowledge them without reading private content.
     group = SUITE_SPECS[tool].group if tool in SUITE_SPECS else ""
+    if group == "task_plan":
+        return ("Urutan belum selesai. Detailnya ada di chat." if not ok else
+                "Semua langkah sudah terverifikasi." if reason=="verified" else
+                "Langkah terakhir sudah kukirim. Rinciannya ada di chat.")
     if not ok:
         return ("Urutan belum selesai. Detailnya ada di chat." if group == "orchestration"
                 else "Tool belum berhasil. Detail kendalanya ada di chat.")
@@ -250,6 +364,9 @@ def spoken_result(tool, message, *, ok=True, reason=None):
     if tool == "agent_desktop_clipboard_set" and reason == "verified":
         return "Teks sudah tersalin dan terverifikasi."
     if reason == "unverified":
+        from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, REGISTERED_WINDOW_TOOL
+        if tool in (BROWSER_TOOL,REGISTERED_LAUNCH_TOOL,REGISTERED_WINDOW_TOOL) and len(message)<=180:
+            return message
         return "Perintah sudah dikirim, tetapi hasilnya belum bisa kupastikan."
     if group in {"discovery", "observe", "clipboard", "notifications", "capture", "orchestration"} or len(message) > 350:
         return "Hasil tool sudah aku tampilkan di chat."
@@ -277,7 +394,11 @@ def _start_result_audio(engine, ident, tool, message, cancel, feed, settings, *,
                     and engine._await_confirmation_audio_idle()
                     and not audio_cancel.is_set()
                     and granted(settings, tool)):
-                speak(ident, spoken, audio_cancel, feed, force_full=True)
+                from satou.voice.ciae_action_audio import speak_action
+                if not ((not ok or reason in ("verified","unverified")) and speak_action(
+                        tool,spoken,settings,audio_cancel,
+                        on_speaking=lambda:engine.events.put(("speaking",None)))):
+                    speak(ident, spoken, audio_cancel, feed, force_full=True)
         except Exception:
             if not audio_cancel.is_set():
                 engine.events.put(("warning", "TTS hasil tool lokal gagal. Hasil teks tetap tersedia."))
@@ -300,19 +421,34 @@ def finish(engine, payload):
         return
     engine._capri_local_tool_pending = None
     suite_intent = getattr(engine, "_capri_local_suite_intent", None)
+    adaptive = getattr(engine, "_capri_local_adaptive", False)
+    contextual = getattr(engine, "_capri_local_contextual", False)
+    engine._capri_local_contextual = False
     engine._capri_local_suite_intent = None
+    engine._capri_local_adaptive = False
+    from satou.voice.ciae_intent_review_runtime import TOOL as REVIEW_TOOL,enabled as review_enabled,CANCELLED,FAIL
+    if tool==REVIEW_TOOL:
+        if cancel.is_set() or engine._cancel is not cancel or engine.settings is not settings or not _available(engine,feed,idle=False) or not review_enabled(settings):
+            _reply(feed,ident,CANCELLED,error=True)
+        else:
+            _reply(feed,ident,data if type(data) is str else FAIL)
+        return
     if (cancel.is_set() or engine._cancel is not cancel or engine.settings is not settings
             or not _available(engine, feed, idle=False) or not granted(settings, tool)
-            or (tool in SUITE_SPECS and (suite_intent is None or not can_run(settings, suite_intent)))):
+            or (tool in SUITE_SPECS and (suite_intent is None or not can_run(settings, suite_intent, adaptive=adaptive, contextual=contextual)))):
         _reply(feed, ident, "Pemeriksaan dibatalkan atau izin dicabut. Aksi yang sudah terkirim mungkin telah terjadi." if tool in SUITE_SPECS else "Pemeriksaan dibatalkan atau izin dicabut.", error=True)
         return
     try:
-        message = natural_result(tool, data)
+        message = natural_result(tool, data, intent=suite_intent)
         engine.assistant.memory.audit_tool(tool, "failed" if tool in SUITE_SPECS and not data["ok"] else "completed")
     except (ValueError, TypeError, AttributeError, OSError, sqlite3.Error):
         _reply(feed, ident, "Pemeriksaan lokal belum berhasil.", error=True)
         return
     if tool in SUITE_SPECS:
+        from satou.tools.ciae_working_context import remember
+        remember(engine,suite_intent,data)
+        from satou.voice.ciae_task_status import remember as remember_task
+        remember_task(engine,tool,data,intent=suite_intent)
         _reply(feed, ident, message, error=not data["ok"])
         print("[H36-SUITE] local tool result=" + tool + "; reason=" + data["reason"])
     else:
@@ -322,12 +458,24 @@ def finish(engine, payload):
                         ok=data.get("ok", data.get("ready", True)), reason=data.get("reason"))
 
 
-def revoke(engine):
+def revoke(engine, *, preserve_context=False):
+    # A new trusted chat/mic turn cancels workers, not a completed task context.
+    if not preserve_context:
+        engine._ciae_last_task=None
+    if not preserve_context or getattr(engine,"_capri_local_tool_pending",None) is not None:
+        if getattr(engine,"_ciae_context",None) is not None:
+            print("[CIAE-CONTEXT] cleared reason=control_event")
+        engine._ciae_context=None
+    engine._capri_local_contextual=False
     pending = getattr(engine, "_capri_local_tool_pending", None)
     engine._capri_local_tool_pending = None
     engine._capri_local_suite_intent = None
+    engine._capri_local_adaptive = False
     if pending is not None:
         ident, tool, cancel, feed, _ = pending
         cancel.set()
         if feed is getattr(engine, "_visual_feed", None) and not getattr(feed, "_closed", True):
+            if tool=="ciae_intent_review":
+                _reply(feed,ident,"Peninjauan dibatalkan. Belum ada tindakan.",error=True)
+                return
             _reply(feed, ident, "Pemeriksaan dibatalkan. Aksi yang sudah terkirim mungkin telah terjadi." if tool in SUITE_SPECS else "Pemeriksaan dibatalkan.", error=True)

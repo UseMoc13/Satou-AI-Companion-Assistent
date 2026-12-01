@@ -1,5 +1,6 @@
 """Settings loaded once, paths relative to project root, not current shell directory."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 import os
 
@@ -16,6 +17,11 @@ def _flag(key: str, default: bool = False) -> bool:
 def _path(key: str, default: str) -> Path:
     p = Path(os.environ.get(key, default)).expanduser()
     return (p if p.is_absolute() else ROOT / p).resolve()
+
+@lru_cache(maxsize=1)
+def _launch_list_snapshot():
+    from satou.tools.ciae_launch_list import snapshot
+    return snapshot(ROOT)
 
 @dataclass(frozen=True)
 class Settings:
@@ -70,6 +76,25 @@ class Settings:
     capri_suite_physical: str = os.getenv("SATOU_CAPRI_SUITE_PHYSICAL", "off")
     capri_suite_orchestration: str = os.getenv("SATOU_CAPRI_SUITE_ORCHESTRATION", "off")
     capri_suite_voice: str = os.getenv("SATOU_CAPRI_SUITE_VOICE", "off")
+    capri_suite_browser: str = os.getenv("SATOU_CAPRI_SUITE_BROWSER", "off")
+    capri_adaptive_route: str = os.getenv("SATOU_CAPRI_ADAPTIVE_ROUTE", "off")
+    capri_suite_app_launch: str = os.getenv("SATOU_CAPRI_SUITE_APP_LAUNCH", "off")
+    capri_suite_registered_window: str = os.getenv("SATOU_CAPRI_SUITE_REGISTERED_WINDOW", "off")
+    capri_suite_task_plan: str = os.getenv("SATOU_CAPRI_SUITE_TASK_PLAN", "off")
+    capri_intent_review: str = os.getenv("SATOU_CAPRI_INTENT_REVIEW", "off")
+    capri_launch_list: tuple | None = field(default_factory=_launch_list_snapshot, repr=False)
+    capri_context_route: str = os.getenv("SATOU_CAPRI_CONTEXT_ROUTE", "off")
+    capri_app_slot_1: str = os.getenv("SATOU_CAPRI_APP_SLOT_1", "off")
+    capri_app_slot_2: str = os.getenv("SATOU_CAPRI_APP_SLOT_2", "off")
+    capri_app_slot_3: str = os.getenv("SATOU_CAPRI_APP_SLOT_3", "off")
+    capri_app_slot_4: str = os.getenv("SATOU_CAPRI_APP_SLOT_4", "off")
+    capri_app_slot_5: str = os.getenv("SATOU_CAPRI_APP_SLOT_5", "off")
+    capri_app_slot_6: str = os.getenv("SATOU_CAPRI_APP_SLOT_6", "off")
+    capri_app_slot_7: str = os.getenv("SATOU_CAPRI_APP_SLOT_7", "off")
+    capri_app_slot_8: str = os.getenv("SATOU_CAPRI_APP_SLOT_8", "off")
+    capri_browser_firefox_receipt: str = os.getenv("SATOU_CAPRI_BROWSER_FIREFOX_RECEIPT", "off")
+    capri_browser_chrome_receipt: str = os.getenv("SATOU_CAPRI_BROWSER_CHROME_RECEIPT", "off")
+    capri_browser_msedge_receipt: str = os.getenv("SATOU_CAPRI_BROWSER_MSEDGE_RECEIPT", "off")
     stt_vocabulary_enabled: bool = _flag("SATOU_STT_VOCAB_ENABLED", True)
     stt_contextual_correction: bool = _flag("SATOU_STT_CONTEXTUAL_CORRECTION", True)
     stt_vocabulary_learning: bool = _flag("SATOU_STT_VOCAB_LEARNING", False)
