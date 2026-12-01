@@ -16,7 +16,7 @@ from satou.tools.ciae_browser_delivery_h41 import Delivery, _allowed
 FILENAME="capri-launch-list.json"
 LIMIT=128
 MAX_BYTES=256*1024
-RESERVED=_EXCLUDED | {"youtube","yotube","google","browser","notepad","calculator","paint","file explorer","action center","start menu"}
+RESERVED=_EXCLUDED | {"youtube","yotube","google","browser","notepad","calculator","paint","mspaint","file explorer","action center","start menu"}
 
 
 @dataclass(frozen=True)
@@ -62,7 +62,7 @@ def read_list(root):
     """None only if absent (legacy migration); invalid existing file denies all."""
     path=Path(root)/"data"/FILENAME
     try:
-        if path.is_symlink() or path.parent.is_symlink():
+        if path.is_symlink() or path.parent.is_symlink() or getattr(path.parent,"is_junction",lambda:False)():
             return ()
         if not path.exists():
             return None
