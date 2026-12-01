@@ -136,6 +136,11 @@ def preview_browser(text):
     for prefix in ("capri, ","tolong ","coba "):
         if t.casefold().startswith(prefix):
             t=t[len(prefix):]
+    # A single URL dispatch satisfies explicit browser + homepage together.
+    combined=re.fullmatch(r"buka (mozilla firefox|google chrome|microsoft edge|firefox|chrome|edge|msedge|browser),?\s+(?:lalu|kemudian)\s+buka (youtube|yotube|google)",t,re.I)
+    if combined:
+        b,s=combined[1].casefold(),combined[2].casefold()
+        return BrowserPlan("default" if b=="browser" else normalize_name(b),"youtube" if s=="yotube" else s)
     if re.search(r"\b(jangan|batal|kalau|jika|setelah|lalu|kemudian)\b",t,re.I):
         return None
     browser=r"(mozilla firefox|google chrome|microsoft edge|firefox|chrome|edge|msedge|browser)"
