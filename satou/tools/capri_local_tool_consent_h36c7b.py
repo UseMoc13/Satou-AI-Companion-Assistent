@@ -35,6 +35,9 @@ def live_preferences(root: Path) -> dict[str, str] | None:
     allowed.update({key: {"true", "false"} for key, _ in GRANTS.values()})
     required = set(allowed)
     allowed[ADAPTIVE_KEY] = {"off", ADAPTIVE_VERSION}
+    from satou.tools.ciae_browser_receipt_h41 import KEYS as BROWSER_KEYS, valid_receipt
+    browser_keys = {key for key, _ in BROWSER_KEYS.values()}
+    allowed.update({key: None for key in browser_keys})
     allowed[GRANT_KEY] = {"off", GRANT_VERSION}
     for group, (suffix, _) in SUITE_GROUPS.items():
         allowed[SUITE_PREFIX + suffix] = {"off", group_version(group)}
@@ -54,7 +57,7 @@ def live_preferences(root: Path) -> dict[str, str] | None:
         key, value = key.strip(), value.strip()
         if not sep or key not in allowed:
             continue
-        if key in found or value not in allowed[key]:
+        if key in found or (not valid_receipt(value) if key in browser_keys else value not in allowed[key]):
             return None
         found[key] = value
     return found if required <= set(found) else None
@@ -177,9 +180,24 @@ def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: Fals
     if tool_id in SUITE_SPECS:
         if intent is None or getattr(intent, "tool_id", None) != tool_id or not request_granted(settings, intent, root=root) or cancelled():
             raise PermissionError("local_tool_not_granted")
-        return execute_suite(intent, settings.workspace,
-                             lambda: not cancelled() and request_granted(settings, intent, root=root)
-                             and (not adaptive or adaptive_granted(settings, intent, root=root)))
+        def authorize():
+            return (not cancelled() and request_granted(settings,intent,root=root)
+                    and (not adaptive or adaptive_granted(settings,intent,root=root)))
+        from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL
+        if tool_id == BROWSER_TOOL:
+            from satou.tools.ciae_application_preview_h41 import preview_browser
+            from satou.tools.ciae_browser_receipt_h41 import persisted_receipt, resolve_approval
+            plan = preview_browser(intent.args[0]) if type(intent.args) is tuple and len(intent.args)==1 else None
+            if plan is not None and plan.browser != "default":
+                saved = persisted_receipt(settings,plan.browser,root=root)
+                if saved is not None:
+                    def browser_authorize():
+                        return authorize() and persisted_receipt(settings,plan.browser,root=root)==saved
+                    receipt = resolve_approval(settings,plan.browser,root=root,authorize=browser_authorize)
+                    if receipt is not None:
+                        return execute_suite(intent,settings.workspace,browser_authorize,browser_receipt=receipt)
+                    return {"ok":False,"reason":"unsupported_target","message":"Identitas browser berubah atau tidak unik. Setujui ulang browser di PC Control; belum ada navigasi."}
+        return execute_suite(intent, settings.workspace, authorize)
     registry = registry_for(settings, tool_id, root=root)
     if registry is None or cancelled() or not granted(settings, tool_id, root=root):
         raise PermissionError("local_tool_not_granted")
