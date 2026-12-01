@@ -185,10 +185,15 @@ def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: Fals
                     and (not adaptive or adaptive_granted(settings,intent,root=root)))
         from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL
         if tool_id == BROWSER_TOOL:
+            from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
+            if not validate_intent(intent):
+                raise PermissionError("invalid_browser_request")
             from satou.tools.ciae_application_preview_h41 import preview_browser
             from satou.tools.ciae_browser_receipt_h41 import persisted_receipt, resolve_approval
             plan = preview_browser(intent.args[0]) if type(intent.args) is tuple and len(intent.args)==1 else None
             if plan is not None and plan.browser != "default":
+                if intent.args[0].rstrip().endswith("?"):
+                    return {"ok":False,"reason":"invalid_request","message":"Perintah browser khusus belum jelas. Belum ada navigasi."}
                 saved = persisted_receipt(settings,plan.browser,root=root)
                 if saved is not None:
                     def browser_authorize():
