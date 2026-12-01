@@ -35,6 +35,7 @@ def live_preferences(root: Path) -> dict[str, str] | None:
     allowed.update({key: {"true", "false"} for key, _ in GRANTS.values()})
     required = set(allowed)
     allowed[ADAPTIVE_KEY] = {"off", ADAPTIVE_VERSION}
+    allowed["SATOU_CAPRI_INTENT_REVIEW"] = {"off", "ciae-review-v1"}
     from satou.tools.ciae_working_context import KEY as CONTEXT_KEY, VERSION as CONTEXT_VERSION
     allowed[CONTEXT_KEY] = {"off", CONTEXT_VERSION}
     from satou.tools.ciae_browser_receipt_h41 import KEYS as BROWSER_KEYS, valid_receipt
@@ -188,7 +189,7 @@ def safe_result(tool_id: str, data: dict) -> dict | None:
     return dict(data)
 
 
-def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None, adaptive=False, contextual=False, planned=False) -> dict:
+def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None, adaptive=False, contextual=False, planned=False, progress=None) -> dict:
     from satou.tools.ciae_working_context import context_enabled
     from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, TASK_PLAN_TOOL
     if type(planned) is not bool or (planned and (tool_id!=REGISTERED_LAUNCH_TOOL or
@@ -218,7 +219,7 @@ def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: Fals
                                                          cancelled=stop,intent=step,
                                                          planned=step.tool_id==REGISTERED_LAUNCH_TOOL and
                                                          step!=final_step),
-                       check=safe_result)
+                       check=safe_result,progress=progress)
         if tool_id == REGISTERED_WINDOW_TOOL:
             from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
             from satou.tools.ciae_registered_window import execute as window_execute
