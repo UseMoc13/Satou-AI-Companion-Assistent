@@ -204,16 +204,20 @@ def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: Fals
         def authorize():
             return (not cancelled() and request_granted(settings,intent,root=root)
                     and (not adaptive or adaptive_granted(settings,intent,root=root))
-                    and (not contextual or context_enabled(settings,root=root)))
+                    and (not contextual or context_enabled(settings,root=root))
+                    and (not planned or (granted(settings,TASK_PLAN_TOOL,root=root)
+                         and group_granted(settings,"orchestration",root=root)
+                         and group_granted(settings,"discovery",root=root))))
         from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, REGISTERED_WINDOW_TOOL, TASK_PLAN_TOOL
         if tool_id == TASK_PLAN_TOOL:
             from satou.tools.ciae_task_plan import run,compile_plan
+            final_step=compile_plan(intent.args[0]).steps[-1]
             return run(settings,intent.args[0],root=root,authorize=authorize,cancelled=cancelled,
                        permission=lambda step:request_granted(settings,step,root=root),
                        dispatch=lambda step,stop:execute(settings,step.tool_id,root=root,
                                                          cancelled=stop,intent=step,
                                                          planned=step.tool_id==REGISTERED_LAUNCH_TOOL and
-                                                         step!=compile_plan(intent.args[0]).steps[-1]),
+                                                         step!=final_step),
                        check=safe_result)
         if tool_id == REGISTERED_WINDOW_TOOL:
             from satou.tools.agent_desktop_suite_adapter_h36 import validate_intent
