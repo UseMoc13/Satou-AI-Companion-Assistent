@@ -11,16 +11,8 @@ namespace Satou.Desktop;
 // Does not read the original avatar pack, start timers or mutate runtime state.
 internal static class CapriFacePreviewAssets
 {
-    internal static readonly (string Label, string Eyes, string Mouth)[] Presets = {
-        ("Neutral", "eyes_default.png", "mouth_closed.png"),
-        ("Happy", "eyes_happy.png", "mouth_smile.png"),
-        ("Mischievous", "eyes_smug.png", "mouth_grin.png"),
-        ("Annoyed", "eyes_angry.png", "mouth_frown.png"),
-        ("Thinking", "eyes_loading.png", "mouth_half.png"),
-        ("Surprised", "eyes_surprised.png", "mouth_round.png"),
-        ("Sleepy", "eyes_sleepy.png", "mouth_closed.png"),
-        ("Warning", "eyes_warning.png", "mouth_frown.png")
-    };
+    internal static readonly (string Label, string Eyes, string Mouth)[] Presets =
+        CapriFaceExpressionPolicy.Presets;
 
     private static void CheckPath(string path)
     {
@@ -67,9 +59,18 @@ internal static class CapriFacePreviewAssets
     internal static bool TryLoad(string? root, int preset, out Bitmap? eyes,
         out Bitmap? mouth)
     {
-        eyes = null;
-        mouth = null;
-        if (string.IsNullOrWhiteSpace(root) || preset < 0 || preset >= Presets.Length)
+        eyes = mouth = null;
+        if (!CapriFaceExpressionPolicy.TryPreset(preset, out int eyeIndex, out int mouthIndex))
+            return false;
+        return TryLoadPair(root, eyeIndex, mouthIndex, out eyes, out mouth);
+    }
+
+    internal static bool TryLoadPair(string? root, int eyeIndex, int mouthIndex,
+        out Bitmap? eyes, out Bitmap? mouth)
+    {
+        eyes = mouth = null;
+        if (string.IsNullOrWhiteSpace(root) ||
+            !CapriFaceExpressionPolicy.TryPair(eyeIndex, mouthIndex, out var eyeName, out var mouthName))
             return false;
         try
         {
@@ -88,8 +89,8 @@ internal static class CapriFacePreviewAssets
             foreach (var entry in entries.EnumerateObject())
                 if (!names.Add(entry.Name)) return false;
             if (names.Count != 52) return false;
-            eyes = Read(folder, entries, Presets[preset].Eyes);
-            mouth = Read(folder, entries, Presets[preset].Mouth);
+            eyes = Read(folder, entries, eyeName);
+            mouth = Read(folder, entries, mouthName);
             return true;
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or
@@ -101,6 +102,32 @@ internal static class CapriFacePreviewAssets
             mouth?.Dispose();
             eyes = mouth = null;
             return false;
+        }
+    }
+
+    internal static Bitmap? Compose(Bitmap eyes, Bitmap mouth, int mouthOffset, bool flip)
+    {
+        if (!CapriFaceExpressionPolicy.TryLayout(eyes.Size, mouth.Size, mouthOffset,
+            out var eyeRect, out var mouthRect)) return null;
+        Bitmap? result = null;
+        try
+        {
+            result = new Bitmap(CapriFaceExpressionPolicy.CanvasWidth,
+                CapriFaceExpressionPolicy.CanvasHeight, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using (var g = Graphics.FromImage(result))
+            {
+                g.Clear(Color.Transparent);
+                g.DrawImageUnscaled(eyes, eyeRect.Location);
+                g.DrawImageUnscaled(mouth, mouthRect.Location);
+            }
+            if (flip) result.RotateFlip(RotateFlipType.RotateNoneFlipX);
+            return result;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or
+            System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
+        {
+            result?.Dispose();
+            return null;
         }
     }
 }

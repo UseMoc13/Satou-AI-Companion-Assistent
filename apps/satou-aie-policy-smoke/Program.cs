@@ -333,3 +333,28 @@ Check(!CapriHeadPatEscapePolicy.WindowFillsDisplay(new(-1920,150,1920,800),patMo
 Check(!CapriHeadPatEscapePolicy.EscapePerchHeadroom(new(-1900,10,900,600),patMonitor,48), "escape needs headroom");
 Check(CapriHeadPatEscapePolicy.EscapePerchHeadroom(new(-1900,100,900,600),patMonitor,48), "visible titlebar escape");
 Console.WriteLine($"AIE-02D3 window perch guard: {passed}/{passed} PASS");
+
+Check(CapriFaceExpressionPolicy.Eyes.Length == 39, "39 eyes");
+Check(CapriFaceExpressionPolicy.Mouths.Length == 13, "13 mouths");
+Check(CapriFaceExpressionPolicy.Presets.Length == 16, "16 presets");
+Check(CapriFaceExpressionPolicy.Eyes.Distinct().Count() == 39, "unique eyes");
+Check(CapriFaceExpressionPolicy.Mouths.Distinct().Count() == 13, "unique mouths");
+for (int e = 0; e < 39; e++)
+for (int m = 0; m < 13; m++)
+    Check(CapriFaceExpressionPolicy.TryPair(e,m,out var eyeName,out var mouthName) &&
+        eyeName.StartsWith("eyes_") && mouthName.StartsWith("mouth_"), "valid fixed pair");
+for (int i = 0; i < 16; i++)
+    Check(CapriFaceExpressionPolicy.TryPreset(i,out int ei,out int mi) &&
+        CapriFaceExpressionPolicy.TryPair(ei,mi,out var en,out var mn) &&
+        en == CapriFaceExpressionPolicy.Presets[i].Eyes && mn == CapriFaceExpressionPolicy.Presets[i].Mouth, "preset maps");
+Check(!CapriFaceExpressionPolicy.TryPair(-1,0,out _,out _), "invalid eye");
+Check(!CapriFaceExpressionPolicy.TryPair(0,13,out _,out _), "invalid mouth");
+Check(!CapriFaceExpressionPolicy.TryPreset(16,out _,out _), "custom is not preset");
+foreach (int h in new[] {341,342})
+foreach (int offset in new[] {-120,0,120})
+    Check(CapriFaceExpressionPolicy.TryLayout(new(1024,h),new(1024,339),offset,out var er,out var mr) &&
+        er.Top == 80 && mr.Top == 422 + offset && mr.Bottom <= CapriFaceExpressionPolicy.CanvasHeight, "fixed bounded face layout");
+Check(!CapriFaceExpressionPolicy.TryLayout(new(1024,339),new(1024,339),0,out _,out _), "wrong eye dimensions");
+Check(!CapriFaceExpressionPolicy.TryLayout(new(1024,341),new(1024,341),0,out _,out _), "wrong mouth dimensions");
+Check(!CapriFaceExpressionPolicy.TryLayout(new(1024,341),new(1024,339),121,out _,out _), "offset bounds");
+Console.WriteLine($"AIE-03A face catalog + composition geometry: {passed}/{passed} PASS");

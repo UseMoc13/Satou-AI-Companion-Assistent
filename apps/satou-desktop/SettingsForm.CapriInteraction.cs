@@ -13,7 +13,7 @@ internal sealed partial class SettingsForm
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-02D1", 42, true));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-03A", 42, true));
         panel.Controls.Add(TextLine("HEAD PAT", 36, true));
         panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Tubuh menyusut lalu pulih cepat; posisi jendela tetap. Tutup Settings sebelum mencoba.", 76));
         var headPatStatus = TextLine("Head Pat OFF", 44);
@@ -160,44 +160,102 @@ internal sealed partial class SettingsForm
             voiceChoice.SelectedIndex = Math.Max(0, Array.IndexOf(voiceModes, aieProbeCommand?.Invoke("headpat-voice") ?? "off"));
         }));
         panel.Controls.Add(voiceStatus);
-        panel.Controls.Add(TextLine("FACE PREVIEW · aset lokal, tidak mengganti sprite tubuh Capri.", 60));
-        panel.Controls.Add(TextLine("Jalankan python scripts/aie_face_asset_import.py --install dari root proyek, lalu klik Muat preview. Jika aset belum terpasang, avatar lama tetap digunakan.", 90));
+        panel.Controls.Add(TextLine("FACIAL EXPRESSION LAB", 36, true));
+        panel.Controls.Add(TextLine("AIE-03A · wajah digital terpisah, tidak mengubah sprite tubuh. Aset lokal saja; preview dibersihkan saat halaman ditutup.", 88));
+        panel.Controls.Add(TextLine("Jika aset belum tersedia: python scripts/aie_face_asset_import.py --install", 64));
 
-        var choice = MakeChoice(CapriFacePreviewAssets.Presets.Select(p => p.Label).ToArray(), 0);
-        panel.Controls.Add(SettingRow("Expression preset", "Mata dan mulut masih berupa layer terpisah; belum kalibrasi anchor.", choice, 96));
-        var status = TextLine("Preview belum dimuat.", 44);
+        var choice = MakeChoice(CapriFaceExpressionPolicy.Presets.Select(p => p.Label).Concat(new[] {"Custom"}).ToArray(), 0);
+        CapriFaceExpressionPolicy.TryPreset(0, out int defaultEye, out int defaultMouth);
+        var eyeChoice = MakeChoice(CapriFaceExpressionPolicy.Eyes.Select(p => p.Replace("eyes_", "").Replace(".png", "")).ToArray(), defaultEye);
+        var mouthChoice = MakeChoice(CapriFaceExpressionPolicy.Mouths.Select(p => p.Replace("mouth_", "").Replace(".png", "")).ToArray(), defaultMouth);
+        var mouthOffset = Number(-120, 120, 5, 0);
+        var faceFlip = new CheckBox { Text = "Flip wajah horizontal", AutoSize = true,
+            ForeColor = Foreground, BackColor = Surface };
+        panel.Controls.Add(SettingRow("Expression preset", "16 kombinasi ekspresi siap pakai.", choice, 96));
+        panel.Controls.Add(SettingRow("Eyes", "39 pilihan mata independen.", eyeChoice, 84));
+        panel.Controls.Add(SettingRow("Mouth", "13 pilihan mulut independen.", mouthChoice, 84));
+        panel.Controls.Add(SettingRow("Mouth Offset Y", "Positif = turun; satuan piksel aset asli, -120 hingga 120.", mouthOffset, 96));
+        panel.Controls.Add(faceFlip);
+        var status = TextLine("Preview belum dimuat.", 60);
         var eyes = new PictureBox { Height = 112, Width = 550, BackColor = Surface, SizeMode = PictureBoxSizeMode.Zoom };
         var mouth = new PictureBox { Height = 112, Width = 550, BackColor = Surface, SizeMode = PictureBoxSizeMode.Zoom };
+        var combined = new PictureBox { Height = 280, Width = 550, BackColor = Color.FromArgb(17, 19, 24), SizeMode = PictureBoxSizeMode.Zoom };
+        Bitmap? loadedEyes = null, loadedMouth = null, loadedCombined = null;
+        bool syncingFace = false;
+        void ClearCombined()
+        {
+            if (!combined.IsDisposed) combined.Image = null;
+            loadedCombined?.Dispose(); loadedCombined = null;
+        }
         void Clear()
         {
-            var oldEyes = eyes.Image;
-            var oldMouth = mouth.Image;
-            eyes.Image = mouth.Image = null;
-            oldEyes?.Dispose();
-            oldMouth?.Dispose();
+            ClearCombined();
+            if (!eyes.IsDisposed) eyes.Image = null;
+            if (!mouth.IsDisposed) mouth.Image = null;
+            loadedEyes?.Dispose(); loadedMouth?.Dispose();
+            loadedEyes = loadedMouth = null;
+        }
+        void ComposePreview()
+        {
+            ClearCombined();
+            if (loadedEyes == null || loadedMouth == null) return;
+            loadedCombined = CapriFacePreviewAssets.Compose(loadedEyes, loadedMouth,
+                (int)mouthOffset.Value, faceFlip.Checked);
+            combined.Image = loadedCombined;
+            status.Text = loadedCombined != null
+                ? "Preview OK · 1024 × 920 · mata dan mulut terverifikasi."
+                : "Komposisi gagal; sprite tubuh lama tidak berubah.";
         }
         void LoadPreview()
         {
             Clear();
-            if (CapriFacePreviewAssets.TryLoad(projectRoot, choice.SelectedIndex, out var e, out var m))
+            if (CapriFacePreviewAssets.TryLoadPair(projectRoot, eyeChoice.SelectedIndex,
+                mouthChoice.SelectedIndex, out loadedEyes, out loadedMouth))
             {
-                eyes.Image = e;
-                mouth.Image = m;
-                status.Text = "Preview OK · dua sprite lokal diverifikasi dan dibaca.";
+                eyes.Image = loadedEyes; mouth.Image = loadedMouth;
+                ComposePreview();
             }
-            else status.Text = "Preview tidak tersedia. Periksa hasil importer dan file lokal.";
+            else status.Text = "Preview tidak tersedia. Periksa importer dan file lokal.";
         }
+        void CustomChanged()
+        {
+            if (syncingFace) return;
+            syncingFace = true;
+            try { choice.SelectedIndex = CapriFaceExpressionPolicy.Presets.Length; }
+            finally { syncingFace = false; }
+            if (loadedEyes != null) LoadPreview();
+        }
+        choice.SelectedIndexChanged += (_, _) => {
+            if (syncingFace || !CapriFaceExpressionPolicy.TryPreset(choice.SelectedIndex, out int e, out int m)) return;
+            syncingFace = true;
+            try { eyeChoice.SelectedIndex = e; mouthChoice.SelectedIndex = m; }
+            finally { syncingFace = false; }
+            if (loadedEyes != null) LoadPreview();
+        };
+        eyeChoice.SelectedIndexChanged += (_, _) => CustomChanged();
+        mouthChoice.SelectedIndexChanged += (_, _) => CustomChanged();
+        mouthOffset.ValueChanged += (_, _) => ComposePreview();
+        faceFlip.CheckedChanged += (_, _) => ComposePreview();
         panel.Controls.Add(MakeButton("Muat preview", (_, _) => LoadPreview()));
+        panel.Controls.Add(MakeButton("Reset ekspresi & alignment", (_, _) => {
+            syncingFace = true;
+            try {
+                choice.SelectedIndex = 0; eyeChoice.SelectedIndex = defaultEye;
+                mouthChoice.SelectedIndex = defaultMouth;
+            }
+            finally { syncingFace = false; }
+            mouthOffset.Value = 0; faceFlip.Checked = false;
+            if (loadedEyes != null) LoadPreview();
+        }));
         panel.Controls.Add(status);
+        panel.Controls.Add(TextLine("DIGITAL FACE", 30, true));
+        panel.Controls.Add(combined);
         panel.Controls.Add(TextLine("EYES", 30, true));
         panel.Controls.Add(eyes);
         panel.Controls.Add(TextLine("MOUTH", 30, true));
         panel.Controls.Add(mouth);
-        choice.SelectedIndexChanged += (_, _) => {
-            if (eyes.Image != null) LoadPreview();
-        };
         page.VisibleChanged += (_, _) => {
-            if (!page.Visible) { Clear(); status.Text = "Preview belum dimuat."; }
+            if (!page.Visible) { Clear(); if (!status.IsDisposed) status.Text = "Preview belum dimuat."; }
         };
         page.Disposed += (_, _) => Clear();
         panel.Controls.Add(TextLine("Possessed Mode, Mischief, Mood, Music dan Task Reaction belum aktif pada batch ini.", 68));

@@ -11,5 +11,6 @@
     <Compile Include="../satou-desktop/CapriInteractionRuntimeProbe.cs" Link="CapriInteractionRuntimeProbe.cs" />
     <Compile Include="../satou-desktop/CapriHeadPatPolicy.cs" Link="CapriHeadPatPolicy.cs" />
     <Compile Include="../satou-desktop/CapriHeadPatPreferences.cs" Link="CapriHeadPatPreferences.cs" />
+    <Compile Include="../satou-desktop/CapriFaceExpressionPolicy.cs" Link="CapriFaceExpressionPolicy.cs" />
   </ItemGroup>
 </Project>
