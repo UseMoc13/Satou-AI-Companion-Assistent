@@ -1,3 +1,9 @@
+## CIAE H40 — owner five-profile pilot (2026-12-01)
+
+CIAE 66/66 PASS at d5e571ee, cumulative 856/856 (not fresh whole regression); checkpoint `checkpoint/ciae-h40-856-checks-five-profile-pilot-20261201`. Groq model-list HTTP403, inference skipped. Ollama default-512 11/12, 0 incomplete, 0 unexpected proposals, median 11.74s; all three no-think profiles 7/12, 0 incomplete, 4 unexpected proposals each, median ~3.56–3.58s. All profiles 3 bound candidates, 0 unexpected bindings, 0 execution. Baseline incomplete cases hit 256 token cap. Default-512 provisional accuracy reference only; fast rules remain preferred for clear intents, no live model config or permission change. Hybrid/Pydantic and H41 native gates pending. [Evidence](CIAE_PACKAGE_02_H40_H41_20261130.md).
+
+---
+
 ## CIAE H40 — native pilot evidence and reliability candidate (2026-11-30)
 
 Owner pilot 4/4 PASS at ffb8e42e, cumulative 845/845 (not fresh full regression); checkpoint `checkpoint/ciae-h40-845-checks-native-pilot-20261130`. Groq HTTP403 first of 12; Ollama 8/12 exact, four incomplete, median 14.25s, 2 bound candidates, zero execution. New candidate: fixed Groq access probe, Ollama profile A/B and telemetry, finite shadow intent variants, hybrid retrieval comparison, explicit browser search preview, 11 new test definitions and combined developer QA script. New automated results not verified (container DNS prevents GitHub clone); no provider winner, permission expansion or full Package 02 acceptance. [Details and commands](CIAE_PACKAGE_02_H40_H41_20261130.md).
