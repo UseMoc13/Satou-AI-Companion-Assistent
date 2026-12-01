@@ -76,7 +76,7 @@ class HeadPatAudioTests(unittest.TestCase):
         settings = SimpleNamespace(character_id="capri", tts_backend="supertonic",
                                    supertonic_speed=1.0, capri_emotional_voice_mode="expressive")
         self.assertLess(reaction_settings("warning-0", settings).supertonic_speed, 1.0)
-        self.assertGreater(reaction_settings("warning-2", settings).supertonic_speed, 1.0)
+        self.assertLess(reaction_settings("warning-2", settings).supertonic_speed, 1.0)
         self.assertEqual(settings.supertonic_speed, 1.0)
         settings.supertonic_speed = 1.5
         self.assertEqual(reaction_settings("reject-2", settings).supertonic_speed, 1.5)
@@ -94,6 +94,21 @@ class HeadPatAudioTests(unittest.TestCase):
         self.assertEqual(reaction_settings("reject-0", settings).supertonic_steps, 6)
         settings.capri_supertonic_step_experiment = "6"
         self.assertEqual(reaction_settings("reject-1", settings).supertonic_steps, 6)
+
+    def test_warning_quality_and_selective_cache_revision(self):
+        cfg = SimpleNamespace(character_id="capri", tts_backend="supertonic",
+                              supertonic_steps=6, supertonic_speed=1.0)
+        tuned = reaction_settings("warning-2", cfg)
+        self.assertEqual(tuned.supertonic_steps, 8)
+        self.assertEqual(tuned.supertonic_speed, .94)
+        self.assertEqual(cfg.supertonic_steps, 6)
+        self.assertEqual(reaction_settings("reject-1", cfg).supertonic_steps, 7)
+        self.assertEqual(reaction_settings("warning-0", cfg).supertonic_steps, 6)
+        self.assertEqual(cache_path("warning-2", cfg).parent.name, "v4")
+        self.assertEqual(cache_path("reject-1", cfg).parent.name, "v3")
+        cfg.supertonic_steps = 8
+        cfg.capri_supertonic_step_experiment = "6"
+        self.assertEqual(reaction_settings("warning-2", cfg).capri_supertonic_step_experiment, "6")
 
     def test_padded_cached_audio_is_not_padded_twice_or_global(self):
         import wave

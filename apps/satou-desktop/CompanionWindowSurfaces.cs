@@ -189,6 +189,25 @@ internal static class CompanionWindowSurfaces
             screen.WorkingArea, screen.Bounds, maximized: false);
     }
 
+    // Only geometry and native maximized state, never window content.
+    internal static bool AttachedWindowFillsDisplay(IntPtr handle)
+    {
+        if (handle == IntPtr.Zero || !IsWindow(handle) || IsIconic(handle)) return false;
+        if (IsZoomed(handle)) return true;
+        if (!TryOccluderBounds(handle, out var bounds)) return false;
+        var screen = Screen.FromRectangle(bounds);
+        return CapriHeadPatEscapePolicy.WindowFillsDisplay(bounds,
+            screen.Bounds, screen.WorkingArea, false);
+    }
+
+    internal static bool EscapePerchAllowed(IntPtr handle, Screen screen, int minimum)
+    {
+        if (handle == IntPtr.Zero) return true; // taskbar, not an HWND seat
+        return TryBounds(handle, out var bounds) &&
+            !AttachedWindowFillsDisplay(handle) &&
+            CapriHeadPatEscapePolicy.EscapePerchHeadroom(bounds, screen.Bounds, minimum);
+    }
+
     internal static bool AttachedWindowExists(IntPtr handle) =>
         handle != IntPtr.Zero && IsWindow(handle);
 

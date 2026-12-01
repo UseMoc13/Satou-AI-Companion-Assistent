@@ -280,6 +280,27 @@ internal static class CapriHeadPatEscapePolicy
         return true;
     }
 
+    // Work-area comparison catches borderless maximized windows that leave
+    // the taskbar visible. Monitor comparison catches true fullscreen.
+    internal static bool WindowFillsDisplay(Rectangle window, Rectangle screen,
+        Rectangle work, bool maximized)
+    {
+        if (maximized) return true;
+        static bool Covers(Rectangle target, Rectangle candidate)
+        {
+            if (target.Width <= 0 || target.Height <= 0) return false;
+            var overlap = Rectangle.Intersect(target, candidate);
+            return overlap.Width >= target.Width * .96 &&
+                overlap.Height >= target.Height * .90 &&
+                candidate.Top <= target.Top + 16;
+        }
+        return Covers(screen, window) || Covers(work, window);
+    }
+
+    internal static bool EscapePerchHeadroom(Rectangle window, Rectangle screen, int minimum) =>
+        minimum > 0 && screen.Height > 0 && window.Top >= screen.Top + minimum &&
+        window.Top < screen.Bottom;
+
     internal static bool BriefReactionPress(long start, long now, bool dragging, bool moved) =>
         dragging && !moved && CapriHeadPatPolicy.PendingTap(start, now, moved);
 }

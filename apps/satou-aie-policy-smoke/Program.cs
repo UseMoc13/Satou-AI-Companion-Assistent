@@ -322,3 +322,14 @@ Check(!CapriHeadPatEscapePolicy.BriefReactionPress(100,120,true,true), "real dra
 Check(!CapriHeadPatEscapePolicy.BriefReactionPress(100,5000,true,false), "long hold yields bubble");
 Check(!CapriHeadPatEscapePolicy.BriefReactionPress(-1,120,true,false), "no stale press");
 Console.WriteLine($"AIE-02D2 random escape + bubble press: {passed}/{passed} PASS");
+
+var patMonitor = new System.Drawing.Rectangle(-1920, 0, 1920, 1080);
+var patWork = new System.Drawing.Rectangle(-1920, 0, 1920, 1040);
+Check(CapriHeadPatEscapePolicy.WindowFillsDisplay(new(-1800,100,900,600),patMonitor,patWork,true), "maximized flag blocks seat");
+Check(CapriHeadPatEscapePolicy.WindowFillsDisplay(patMonitor,patMonitor,patWork,false), "fullscreen seat blocked");
+Check(CapriHeadPatEscapePolicy.WindowFillsDisplay(patWork,patMonitor,patWork,false), "borderless work-area seat blocked");
+Check(!CapriHeadPatEscapePolicy.WindowFillsDisplay(new(-1800,100,900,600),patMonitor,patWork,false), "ordinary window remains eligible");
+Check(!CapriHeadPatEscapePolicy.WindowFillsDisplay(new(-1920,150,1920,800),patMonitor,patWork,false), "wide window below top remains eligible");
+Check(!CapriHeadPatEscapePolicy.EscapePerchHeadroom(new(-1900,10,900,600),patMonitor,48), "escape needs headroom");
+Check(CapriHeadPatEscapePolicy.EscapePerchHeadroom(new(-1900,100,900,600),patMonitor,48), "visible titlebar escape");
+Console.WriteLine($"AIE-02D3 window perch guard: {passed}/{passed} PASS");

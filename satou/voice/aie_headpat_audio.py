@@ -70,7 +70,7 @@ def read_mode(root=None):
 
 # The local Supertonic backend supports speed, not independent emotional
 # conditioning. Relative timing varies per cue; never mutate main settings.
-_SPEED = {"warning-0": .94, "warning-1": .97, "warning-2": 1.055,
+_SPEED = {"warning-0": .94, "warning-1": .97, "warning-2": .94,
           "reject-0": 1.04, "reject-1": .94, "reject-2": 1.05, "reject-3": .94}
 
 def reaction_settings(cue, settings):
@@ -86,9 +86,11 @@ def reaction_settings(cue, settings):
     if (getattr(settings, "capri_emotional_voice_mode", "subtle") in ("subtle", "expressive")
             and type(speed) in (int, float) and math.isfinite(speed) and .7 <= speed <= 1.5):
         overrides["supertonic_speed"] = round(max(.7, min(1.5, speed * _SPEED[cue])), 4)
-    if (cue == "reject-1" and getattr(settings, "supertonic_steps", 8) == 6
+    if (cue in ("reject-1", "warning-2") and getattr(settings, "supertonic_steps", 8) == 6
             and getattr(settings, "capri_supertonic_step_experiment", "off") == "off"):
-        overrides["supertonic_steps"] = 7
+        # The warning-2 owner log shows a full-length cached playback with
+        # cancelled=False. Use a higher quality synthesis for this cue only.
+        overrides["supertonic_steps"] = 8 if cue == "warning-2" else 7
     from satou.voice.runtime_style import voice_settings
     return voice_settings(settings, None, **overrides)
 
@@ -100,7 +102,9 @@ def cache_path(cue, settings, *, root=None):
     from satou.voice.supertonic_step_experiment_c53 import select_supertonic_steps
     if root is None:
         from satou.settings import ROOT
-        root = ROOT / "workspace" / "audio_cache" / "headpat" / "capri" / "v3"
+        # Invalidate only the reported bad warning; retain accepted V3 WAVs.
+        root = ROOT / "workspace" / "audio_cache" / "headpat" / "capri" / (
+            "v4" if cue == "warning-2" else "v3")
     effective = reaction_settings(cue, settings)
     try:
         # Hash the real worker step count, including a valid C5.3 experiment.
@@ -125,11 +129,14 @@ def speak_reaction(cue, settings, cancel, on_speaking=None):
     started = time.monotonic()
     speak(PHRASES[cue], reaction_settings(cue, settings), cancel, on_speaking=on_speaking, cache_path=path)
     duration = "unknown"
+    tail = "unknown"
     if valid_wav(path):
         try:
             from satou.voice.supertonic_silence import wav_edge_metrics
-            duration = str(wav_edge_metrics(path)["duration_ms"])
+            metrics = wav_edge_metrics(path)
+            duration = str(metrics["duration_ms"])
+            tail = str(metrics["tail_ms"])
         except (OSError, ValueError, EOFError, wave.Error):
             pass
-    print(f"[AIE-AUDIO] cue={cue} cancelled={cancel.is_set()} elapsed_ms={round((time.monotonic()-started)*1000)} wav_ms={duration}")
+    print(f"[AIE-AUDIO] cue={cue} cancelled={cancel.is_set()} elapsed_ms={round((time.monotonic()-started)*1000)} wav_ms={duration} tail_ms={tail}")
     return not cancel.is_set()

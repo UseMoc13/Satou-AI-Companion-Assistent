@@ -278,6 +278,8 @@ public sealed partial class AvatarForm
             for (int i = 0; i < 3; i++)
             {
                 if (TryRandomRestTarget(screen, "perch", out window, out target) &&
+                    CompanionWindowSurfaces.EscapePerchAllowed(window, screen,
+                        Math.Max(48, PoseHeight("perch") / 3)) &&
                     CapriHeadPatEscapePolicy.FarEnough(Location, target, Size))
                 { seated = true; break; }
             }

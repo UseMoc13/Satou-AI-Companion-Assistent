@@ -3737,7 +3737,9 @@ public sealed partial class AvatarForm : Form
                 if (patEscape && next == "perch" && sceneAfterWindow != IntPtr.Zero &&
                     (!CompanionWindowSurfaces.AttachedWindowExists(sceneAfterWindow) ||
                      CompanionWindowSurfaces.AttachedWindowMinimized(sceneAfterWindow) ||
-                     !CompanionWindowSurfaces.TryBounds(sceneAfterWindow, out _)))
+                     !CompanionWindowSurfaces.EscapePerchAllowed(sceneAfterWindow,
+                         Screen.FromPoint(new Point(Left + Width / 2, Top + Height / 2)),
+                         Math.Max(48, PoseHeight("perch") / 3))))
                 {
                     next = "idle";
                     floatAfter = true;
@@ -3776,6 +3778,19 @@ public sealed partial class AvatarForm : Form
                 CapriPhysicsActive && !dragging)
             {
                 ReleaseMinimizedWindowSeat(now);
+            }
+            else if (!dragging && CompanionWindowSurfaces.AttachedWindowFillsDisplay(sceneWindow))
+            {
+                // Unlike a temporarily off-screen moving window, a confirmed
+                // maximized/fullscreen support must not retain a perched avatar.
+                if (CapriPhysicsActive)
+                {
+                    FloatAfterObstruction(now);
+                    var work = Screen.FromControl(this).WorkingArea;
+                    Location = new Point(Math.Clamp(Left, work.Left, Math.Max(work.Left, work.Right - Width)),
+                        Math.Clamp(Top, work.Top, Math.Max(work.Top, work.Bottom - Height)));
+                }
+                else StopScene(true);
             }
             else if (!CompanionWindowSurfaces.AttachedWindowExists(sceneWindow))
             {
