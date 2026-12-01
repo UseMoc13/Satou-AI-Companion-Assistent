@@ -117,7 +117,7 @@ def active(settings,root):
     return getattr(settings,"capri_launch_list",None) is not None or read_list(root) is not None
 
 
-def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None,launch=None,open_url=None,observe_authorize=None,observe=None):
+def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None,launch=None,open_url=None,observe_authorize=None,observe=None,window_identity=None):
     if (sys.platform if platform is None else platform)!="win32":
         return Delivery("unsupported_platform","Fitur ini hanya tersedia di Windows.")
     if type(entry) is not Entry or not _allowed(authorize):
@@ -144,13 +144,33 @@ def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None
         observing=entry.kind=="app" and observe_authorize is not None
         def may_observe():
             return _allowed(authorize) and _allowed(observe_authorize)
+        observation_path=entry.windowTarget or entry.target
+        runtime_first=None
+        runtime_identity=window_identity
+        if observing and may_observe() and entry.windowTarget:
+            if runtime_identity is None:
+                from satou.tools.ciae_registered_window import window_fingerprint
+                runtime_identity=window_fingerprint
+            try:
+                runtime_first=runtime_identity(observation_path)
+                if not runtime_first or runtime_first[0]!=entry.windowDigest:
+                    raise ValueError("window_identity")
+            except (OSError,ValueError,TypeError,IndexError):
+                observing=False  # explicit launch still allowed; no runtime observation
+        def runtime_unchanged():
+            if not entry.windowTarget:
+                return True
+            try:
+                return runtime_first is not None and runtime_identity(observation_path)==runtime_first
+            except (OSError,ValueError,TypeError,IndexError):
+                return False
         if observing:
             from satou.tools.ciae_window_observation import observed,wait_for_window,window_exists
             probe=window_exists if observe is None else observe
-            if observed(entry.target,authorize=may_observe,observe=probe) is True:
+            if observed(observation_path,authorize=may_observe,observe=probe) is True:
                 if not _allowed(authorize):
                     return Delivery("denied","Izin shortcut dicabut.")
-                if may_observe():
+                if may_observe() and runtime_unchanged() and may_observe():
                     return Delivery("already_open_verified","Jendela aplikasi sudah terdeteksi; tidak dibuka ulang.")
         if not _allowed(authorize):
             return Delivery("denied","Izin shortcut dicabut.")
@@ -181,10 +201,10 @@ def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None
         if not _allowed(authorize):
             return Delivery("cancelled_after_dispatch","Izin dicabut setelah perintah dikirim.")
         if observing and may_observe():
-            verified=wait_for_window(entry.target,authorize=may_observe,observe=probe)
+            verified=wait_for_window(observation_path,authorize=may_observe,observe=probe)
             if not _allowed(authorize):
                 return Delivery("cancelled_after_dispatch","Izin dicabut setelah perintah dikirim.")
-            if verified is True and may_observe():
+            if verified is True and may_observe() and runtime_unchanged() and may_observe():
                 return Delivery("window_verified","Jendela aplikasi terdeteksi setelah permintaan buka.")
         return Delivery("delivered_unverified", "Link sudah dikirim ke browser. Halaman belum kucek." if entry.kind=="url" else "Perintah sudah dikirim. Hasilnya belum kucek.")
     from satou.control.desktop_input_lock_g7 import InputLockDenied,run_with_input_lock
