@@ -98,13 +98,16 @@ def runtime_intent(settings, text):
     intent,suggestion = route_intent(text)
     if intent is not None or suggestion:
         return intent,suggestion,False
-    if (getattr(settings,"character_id","") != "capri"
-            or getattr(settings,"capri_adaptive_route","off") != ADAPTIVE_VERSION):
+    if getattr(settings,"character_id","") != "capri":
         return None,False,False
-    from satou.tools.ciae_adaptive_router_h40 import route, fast_scope
-    candidate = route(text)
-    if candidate.lane == "fast_candidate" and fast_scope(candidate.intent):
-        return candidate.intent,False,True
+    if getattr(settings,"capri_adaptive_route","off") == ADAPTIVE_VERSION:
+        from satou.tools.ciae_adaptive_router_h40 import route, fast_scope
+        candidate = route(text)
+        if candidate.lane == "fast_candidate" and fast_scope(candidate.intent):
+            return candidate.intent,False,True
+    from satou.tools.agent_desktop_suite_catalog_h36 import APP_LAUNCH_VERSION, classify_registered
+    if getattr(settings,"capri_suite_app_launch","off")==APP_LAUNCH_VERSION:
+        return classify_registered(text),False,False
     return None,False,False
 
 
