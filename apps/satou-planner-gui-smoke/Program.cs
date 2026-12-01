@@ -266,6 +266,26 @@ try
         [adaptiveKey] = "off" }, out _), "H40 revoke adaptive receipt");
     Check(SafeEnvSettings.Read(suiteRoot)[adaptiveKey] == "off", "H40 revoked receipt");
 
+    const string firefoxReceiptKey = "SATOU_CAPRI_BROWSER_FIREFOX_RECEIPT";
+    const string chromeReceiptKey = "SATOU_CAPRI_BROWSER_CHROME_RECEIPT";
+    const string edgeReceiptKey = "SATOU_CAPRI_BROWSER_MSEDGE_RECEIPT";
+    Check(initial[firefoxReceiptKey] == "off" && initial[chromeReceiptKey] == "off" &&
+          initial[edgeReceiptKey] == "off", "H41 explicit browser receipts default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [firefoxReceiptKey] = "h41-browser-v1" }, out _), "H41 explicit receipt rejects default grant");
+    Check(!SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [firefoxReceiptKey] = "h41-explicit-v1:invalid" }, out _), "H41 malformed digest rejected");
+    string syntheticReceipt = "h41-explicit-v1:" + new string('a',64);
+    Check(SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [firefoxReceiptKey] = syntheticReceipt }, out _), "H41 explicit receipt format saved");
+    var browserReceipts = SafeEnvSettings.Read(suiteRoot);
+    Check(browserReceipts[firefoxReceiptKey] == syntheticReceipt &&
+          browserReceipts[chromeReceiptKey] == "off" && browserReceipts[edgeReceiptKey] == "off",
+          "H41 explicit consent is browser scoped");
+    Check(SafeEnvSettings.TrySave(suiteRoot, new Dictionary<string,string> {
+        [firefoxReceiptKey] = "off" }, out _), "H41 explicit receipt revoke");
+    Check(SafeEnvSettings.Read(suiteRoot)[firefoxReceiptKey] == "off", "H41 explicit receipt revoked");
+
     foreach (var key in suiteKeys)
         Check(initial[key] == "off", "Suite default off: " + key);
     var allowed = suiteKeys.ToDictionary(k => k, _ => "h36-suite-v1");
