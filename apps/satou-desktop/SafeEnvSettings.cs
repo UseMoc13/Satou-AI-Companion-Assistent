@@ -51,6 +51,9 @@ internal static class SafeEnvSettings
             ["SATOU_CAPRI_SUITE_VOICE"] = "off",
             ["SATOU_CAPRI_SUITE_BROWSER"] = "off",
             ["SATOU_CAPRI_ADAPTIVE_ROUTE"] = "off",
+            ["SATOU_CAPRI_BROWSER_FIREFOX_RECEIPT"] = "off",
+            ["SATOU_CAPRI_BROWSER_CHROME_RECEIPT"] = "off",
+            ["SATOU_CAPRI_BROWSER_MSEDGE_RECEIPT"] = "off",
             // C6D explicit, scoped, revocable and versioned cloud-tool terms.
             // No blanket approval or sensitive/OS-control permissions.
             ["SATOU_CAPRI_CLOUD_TOOL_TERMS"] = "off",
@@ -148,6 +151,9 @@ internal static class SafeEnvSettings
             "SATOU_CAPRI_LOCAL_TOOL_INVENTORY" => value is "off" or "h36-d2-v1",
             "SATOU_CAPRI_SUITE_BROWSER" => value is "off" or "h41-browser-v1",
             "SATOU_CAPRI_ADAPTIVE_ROUTE" => value is "off" or "h40-adaptive-v1",
+            "SATOU_CAPRI_BROWSER_FIREFOX_RECEIPT" or "SATOU_CAPRI_BROWSER_CHROME_RECEIPT"
+              or "SATOU_CAPRI_BROWSER_MSEDGE_RECEIPT"
+                => value == "off" || Regex.IsMatch(value, @"\Ah41-explicit-v1:[0-9a-f]{64}\z"),
             "SATOU_CAPRI_SUITE_DISCOVERY"
               or "SATOU_CAPRI_SUITE_OBSERVE"
               or "SATOU_CAPRI_SUITE_WINDOWS"
