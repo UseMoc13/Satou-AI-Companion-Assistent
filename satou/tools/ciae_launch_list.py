@@ -1,0 +1,151 @@
+"""Owner-managed launch list. Local data only, never a model tool schema."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+from pathlib import Path, PureWindowsPath
+import re
+import sys
+from urllib.parse import urlsplit
+
+from satou.tools.ciae_application_preview_h41 import normalize_name
+from satou.tools.ciae_app_approval_h41 import _EXCLUDED
+from satou.tools.ciae_browser_receipt_h41 import fingerprint
+from satou.tools.ciae_browser_delivery_h41 import Delivery, _allowed
+
+FILENAME="capri-launch-list.json"
+LIMIT=128
+MAX_BYTES=256*1024
+RESERVED=_EXCLUDED | {"youtube","yotube","google","browser","notepad","calculator","paint","file explorer","action center","start menu"}
+
+
+@dataclass(frozen=True)
+class Entry:
+    name: str
+    kind: str
+    target: str
+    digest: str
+
+
+def validated(row):
+    if type(row) is not dict or set(row)!={"name","kind","target","digest"} or any(type(v) is not str for v in row.values()):
+        raise ValueError("entry_shape")
+    name,kind,target,digest=(row[k] for k in ("name","kind","target","digest"))
+    if (not re.fullmatch(r"[a-z0-9][a-z0-9 _-]{0,79}",name)
+            or normalize_name(name)!=name or name in RESERVED):
+        raise ValueError("name")
+    if not 1<=len(target)<=2048 or not target.isascii() or any(ord(c)<32 or ord(c)==127 for c in target):
+        raise ValueError("target")
+    if kind=="app":
+        p=PureWindowsPath(target)
+        if (len(target)>1024 or not p.is_absolute() or not re.fullmatch(r"[A-Za-z]:",p.drive)
+                or ".." in p.parts or p.suffix.casefold()!=".exe" or ":" in target[2:]
+                or any(c in target for c in '"<>|?*%') or normalize_name(p.stem) in _EXCLUDED
+                or not re.fullmatch(r"h41-explicit-v1:[0-9a-f]{64}",digest)):
+            raise ValueError("app_path")
+    elif kind=="url":
+        u=urlsplit(target)
+        if (u.scheme!="https" or not u.hostname or u.username is not None or u.password is not None
+                or "\\" in target or any(c.isspace() for c in target) or digest!=""):
+            raise ValueError("url")
+        _=u.port
+    else:
+        raise ValueError("kind")
+    return Entry(name,kind,target,digest)
+
+
+def read_list(root):
+    """None only if absent (legacy migration); invalid existing file denies all."""
+    path=Path(root)/"data"/FILENAME
+    try:
+        if path.is_symlink() or path.parent.is_symlink():
+            return ()
+        if not path.exists():
+            return None
+        if not path.is_file() or path.stat().st_size>MAX_BYTES:
+            return ()
+        with path.open("rb") as stream:
+            raw=stream.read(MAX_BYTES+1)
+        if len(raw)>MAX_BYTES:
+            return ()
+        def unique(pairs):
+            out={}
+            for key,value in pairs:
+                if key in out:
+                    raise ValueError("duplicate")
+                out[key]=value
+            return out
+        rows=json.loads(raw.decode("utf-8"),object_pairs_hook=unique)
+        if type(rows) is not list or len(rows)>LIMIT:
+            return ()
+        entries=tuple(validated(row) for row in rows)
+        return entries if len({e.name for e in entries})==len(entries) else ()
+    except (OSError,ValueError,TypeError,UnicodeError):
+        return ()
+
+
+def snapshot(root):
+    return read_list(root)
+
+
+def select(settings,name,*,root):
+    live=read_list(root)
+    start=getattr(settings,"capri_launch_list",None)
+    if live is None or type(start) is not tuple:
+        return None
+    return next((e for e in live if e.name==name and e in start),None)
+
+
+def active(settings,root):
+    """A new list takes precedence, even if empty or malformed."""
+    return getattr(settings,"capri_launch_list",None) is not None or read_list(root) is not None
+
+
+def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None,launch=None,open_url=None):
+    if (sys.platform if platform is None else platform)!="win32":
+        return Delivery("unsupported_platform","Fitur ini hanya tersedia di Windows.")
+    if type(entry) is not Entry or not _allowed(authorize):
+        return Delivery("denied","Izin shortcut belum aktif.")
+    try:
+        if validated(vars(entry))!=entry:
+            raise ValueError("entry")
+    except (ValueError,TypeError):
+        return Delivery("invalid_destination","Shortcut tidak valid.")
+    def locked():
+        if not _allowed(authorize):
+            return Delivery("denied","Izin shortcut dicabut.")
+        if entry.kind=="app":
+            try:
+                first=identity(entry.target)
+                if not first or first[0]!=entry.digest or identity(entry.target)!=first:
+                    raise ValueError("identity")
+            except (OSError,ValueError,TypeError,IndexError):
+                return Delivery("identity_mismatch","File aplikasi berubah. Setujui ulang di PC Control.")
+        if not _allowed(authorize):
+            return Delivery("denied","Izin shortcut dicabut.")
+        try:
+            if entry.kind=="app":
+                if launch is None:
+                    from satou.tools.ciae_app_approval_h41 import _launch
+                    _launch(entry.target)
+                else:
+                    launch(entry.target)
+            else:
+                if open_url is None:
+                    from satou.tools.ciae_browser_delivery_h41 import _default_open
+                    _default_open(entry.target)
+                else:
+                    open_url(entry.target)
+        except (OSError,ValueError):
+            return Delivery("delivery_uncertain","Perintah mungkin terkirim. Periksa sebelum mengulang.")
+        if not _allowed(authorize):
+            return Delivery("cancelled_after_dispatch","Izin dicabut setelah perintah dikirim.")
+        return Delivery("delivered_unverified","Perintah sudah dikirim. Hasilnya belum kucek.")
+    from satou.control.desktop_input_lock_g7 import InputLockDenied,run_with_input_lock
+    try:
+        outcome=(run_with_input_lock if lock is None else lock)(locked)
+    except InputLockDenied:
+        return Delivery("desktop_busy","Desktop sedang digunakan.")
+    except Exception:
+        return Delivery("delivery_uncertain","Status perintah belum pasti. Jangan ulang otomatis.")
+    return outcome if type(outcome) is Delivery else Delivery("desktop_busy","Desktop sedang digunakan.")
