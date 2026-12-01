@@ -12,8 +12,8 @@ from satou.tools.ciae_registered_launch import launch_target
 from satou.tools.ciae_launch_list import select, RESERVED
 
 VERSION="ciae-window-v1"
-OPS={"fokus ke":"focus","fokus":"focus","alihkan fokus ke":"focus",
-     "minimize":"minimize","kecilkan":"minimize","maximize":"maximize","besarkan":"maximize",
+OPS={"fokus ke":"focus","fokus":"focus","fokuskan ke":"focus","fokuskan":"focus","alihkan fokus ke":"focus",
+     "minimize":"minimize","kecilkan":"minimize","perkecil":"minimize","maximize":"maximize","besarkan":"maximize","perbesar":"maximize",
      "restore":"restore","pulihkan":"restore","kembalikan":"restore"}
 
 
@@ -125,6 +125,8 @@ class Win32:
             return bool(u.IsZoomed(row.handle)) and not bool(u.IsIconic(row.handle))
         if op=="restore":
             return not u.IsIconic(row.handle) and not u.IsZoomed(row.handle)
+        if op=="unminimize":
+            return not u.IsIconic(row.handle)
         return None
 
     def send(self,row,op):
@@ -141,10 +143,15 @@ class Win32:
 MESSAGES={"focus":"Jendela aplikasi sudah menjadi fokus.",
           "minimize":"Jendela aplikasi sudah diminimize.",
           "maximize":"Jendela aplikasi sudah dimaximize.",
-          "restore":"Jendela aplikasi sudah kembali ke ukuran normal."}
+          "restore":"Jendela aplikasi sudah kembali ke ukuran normal.",
+          "unminimize":"Jendela aplikasi sudah dipulihkan dari minimize."}
 
 
-def execute(settings,text,*,root,authorize,identity=fingerprint,native=Win32,
+def window_fingerprint(path):
+    return fingerprint(path,max_bytes=512*1024*1024)
+
+
+def execute(settings,text,*,root,authorize,identity=window_fingerprint,native=Win32,
             platform=None,lock=None,sleep=time.sleep):
     parsed=parse(text)
     if parsed is None:
@@ -157,46 +164,51 @@ def execute(settings,text,*,root,authorize,identity=fingerprint,native=Win32,
     entry=select(settings,name,root=root)
     if entry is None or entry.kind!="app":
         return Delivery("unsupported_target","Aplikasi belum disetujui dalam daftar Generic Launch.")
+    target=entry.windowTarget or entry.target
+    digest=entry.windowDigest or entry.digest
     def allowed():
         return _allowed(authorize) and select(settings,name,root=root)==entry
     def run():
         if not allowed():
             return Delivery("cancelled","Izin kontrol jendela dicabut.")
         try:
-            first=identity(entry.target)
-            if not first or first[0]!=entry.digest:
+            first=identity(target)
+            if not first or first[0]!=digest:
                 return Delivery("unsupported_target","Identitas aplikasi berubah. Setujui ulang di PC Control.")
             if not allowed():
                 return Delivery("cancelled","Izin kontrol jendela dicabut.")
-            api=native(entry.target)
+            api=native(target)
             rows=api.windows()
             if rows is None:
                 return Delivery("incomplete","Daftar jendela belum dapat diperiksa.")
             if len(rows)!=1:
-                return Delivery("ambiguous" if rows else "missing","Jendelanya tidak unik. Sisakan satu jendela." if rows else "Jendela aplikasi belum ditemukan.")
+                return Delivery("ambiguous" if rows else "missing","Jendelanya tidak unik. Sisakan satu jendela." if rows else "Jendela aplikasi belum ditemukan. Periksa path proses jendela di Generic Launch.")
             row=rows[0]
-            if not allowed() or identity(entry.target)!=first or api.windows()!=(row,):
+            if not allowed() or identity(target)!=first or api.windows()!=(row,):
                 return Delivery("cancelled","Izin atau identitas jendela berubah. Tidak ada tindakan.")
-            state=api.state(row,op)
+            # Restoring a minimized maximized window may correctly restore
+            # its previous maximized state rather than normal size.
+            check_op="unminimize" if op=="restore" and api.state(row,"minimize") is True else op
+            state=api.state(row,check_op)
             if state is None:
                 return Delivery("missing","Jendela aplikasi berubah sebelum tindakan.")
             if not allowed():
                 return Delivery("cancelled","Izin kontrol jendela dicabut.")
             if state is True:
-                return Delivery("verified",MESSAGES[op])
+                return Delivery("verified",MESSAGES[check_op])
             sent=api.send(row,op)
             if not allowed():
                 return Delivery("cancelled","Izin dicabut setelah tindakan mungkin terkirim.")
             if sent is not True:
-                return Delivery("execution_failed","Windows belum menerima tindakan. Pulihkan dahulu jika jendela diminimize." if op=="focus" else "Windows belum menerima tindakan. Periksa jendelanya.")
+                return Delivery("execution_failed","Windows menolak perpindahan fokus atau jendelanya masih diminimize. Klik jendela atau pulihkan dahulu." if op=="focus" else "Windows belum menerima tindakan. Periksa jendelanya.")
             for attempt in range(9):
                 if not allowed():
                     return Delivery("cancelled","Izin dicabut setelah tindakan terkirim.")
-                state=api.state(row,op)
+                state=api.state(row,check_op)
                 if not allowed():
                     return Delivery("cancelled","Izin dicabut setelah tindakan terkirim.")
                 if state is True:
-                    return Delivery("verified",MESSAGES[op])
+                    return Delivery("verified",MESSAGES[check_op])
                 if state is None or attempt==8:
                     break
                 sleep(0.125)
