@@ -2765,13 +2765,13 @@ class VoiceEngine:
             else ("blocked", ""))
 
     def _start_headpat_voice(self, payload) -> None:
-        from satou.voice.aie_headpat_audio import mode_allows, read_mode, speak_reaction
+        from satou.voice.aie_headpat_audio import mode_allows, read_mode, speak_reaction, valid_id
         if type(payload) is not tuple or len(payload) != 4:
             return
         ident, cue, timestamp, feed = payload
         now = time.monotonic()
         if (feed is None or feed is not self._visual_feed or getattr(feed, "_closed", True)
-                or type(ident) is not str or type(timestamp) not in (int, float)
+                or not valid_id(ident) or type(timestamp) not in (int, float)
                 or not 0 <= now - timestamp <= 1.0
                 or now - getattr(self, "_headpat_voice_at", -1e9) < 2.0
                 or ident == getattr(self, "_headpat_voice_id", None)
@@ -2785,7 +2785,7 @@ class VoiceEngine:
                 or any(getattr(self, key, None) is not None for key in (
                     "_avatar_tool", "_pc_action_preparing", "_pc_action_pending",
                     "_pc_action_running", "_planner_gui_review", "_planner_gui_running",
-                    "_planner_auto_running", "_capri_local_tool_running",
+                    "_planner_auto_running", "_capri_local_tool_pending",
                     "_capri_guided_speech_pending", "_capri_voice_tool_mode"))
                 or not mode_allows(read_mode(), cue)):
             return
@@ -2796,12 +2796,13 @@ class VoiceEngine:
         settings = self.settings
         def run():
             try:
-                speak_reaction(cue, settings, cancel)
+                speak_reaction(cue, settings, cancel,
+                               on_speaking=lambda: self.events.put(("headpat_voice_speaking", cancel)))
             except Exception as exc:
                 print("[AIE-AUDIO] reaction unavailable: " + type(exc).__name__)
             finally:
                 self.events.put(("headpat_voice_done", cancel))
-        self.phase = VoicePhase.SPEAKING
+        self.phase = VoicePhase.PROCESSING
         self._worker = threading.Thread(target=run, daemon=True, name="satou-headpat-voice")
         self._worker.start()
 
@@ -2809,11 +2810,19 @@ class VoiceEngine:
         if action == "gui_headpat_voice":
             self._start_headpat_voice(payload)
             return True
+        if action == "headpat_voice_speaking":
+            if (payload is not None and payload is getattr(self, "_headpat_voice_cancel", None)
+                    and payload is self._cancel and not payload.is_set()
+                    and self.phase == VoicePhase.PROCESSING):
+                self.phase = VoicePhase.SPEAKING
+            return True
         if action == "headpat_voice_done":
-            if payload is getattr(self, "_headpat_voice_cancel", None) and payload is self._cancel:
+            if (payload is not None and payload is getattr(self, "_headpat_voice_cancel", None)
+                    and payload is self._cancel):
                 self._headpat_voice_cancel = None
-                self._worker = None
-                self.phase = VoicePhase.IDLE
+                if self.phase in (VoicePhase.PROCESSING, VoicePhase.SPEAKING):
+                    self._worker = None
+                    self.phase = VoicePhase.IDLE
             return True
         reaction_cancel = getattr(self, "_headpat_voice_cancel", None)
         if reaction_cancel is not None and action in {

@@ -82,5 +82,65 @@ class HeadPatAudioTests(unittest.TestCase):
             speak.assert_called_once_with(PHRASES["reject-1"], None, cancel,
                                           on_speaking=None, cache_path=Path("fixed.wav"))
 
+class HeadPatOwnerGateTests(unittest.TestCase):
+    def fake(self):
+        from satou.voice.engine import VoicePhase
+        import queue
+        feed = SimpleNamespace(_closed=False)
+        return SimpleNamespace(
+            _visual_feed=feed, _voice_ready=True, _workspace_idle=lambda: True,
+            settings=SimpleNamespace(character_id="capri", tts_backend="supertonic", companion_enabled=True),
+            _managed_gesture_session=SimpleNamespace(session_id=None),
+            _gesture_mic_adapter=SimpleNamespace(owner=None),
+            _pc_session=SimpleNamespace(state="off"),
+            phase=VoicePhase.IDLE, events=queue.Queue(),
+        )
+    def start(self, engine, cue="reject-0", age=0.1, ident="pat-"+"a"*32, feed=None):
+        import time
+        from satou.voice.engine import VoiceEngine
+        return VoiceEngine._start_headpat_voice(engine, (
+            ident, cue, time.monotonic()-age, engine._visual_feed if feed is None else feed))
+
+    def test_owner_starts_one_worker(self):
+        from satou.voice.engine import VoicePhase
+        engine = self.fake()
+        with patch("satou.voice.aie_headpat_audio.read_mode", return_value="reject"), \
+             patch("satou.voice.engine.threading.Thread") as thread:
+            self.start(engine)
+            self.assertEqual(engine.phase, VoicePhase.PROCESSING)
+            self.assertIs(engine._cancel, engine._headpat_voice_cancel)
+            thread.return_value.start.assert_called_once()
+            self.start(engine)
+            thread.assert_called_once()
+
+    def test_owner_drops_busy_stale_untrusted_and_disabled(self):
+        with patch("satou.voice.aie_headpat_audio.read_mode", return_value="reject"), \
+             patch("satou.voice.engine.threading.Thread") as thread:
+            engine = self.fake()
+            self.start(engine, age=2)
+            self.start(engine, ident="bad")
+            self.start(engine, cue="warning-0")
+            self.start(engine, feed=SimpleNamespace(_closed=False))
+            engine._workspace_idle = lambda: False
+            self.start(engine)
+            engine._workspace_idle = lambda: True
+            engine._pc_session.state = "read_only"
+            self.start(engine)
+            engine._pc_session.state = "off"
+            engine._managed_gesture_session.session_id = "active"
+            self.start(engine)
+            engine._managed_gesture_session.session_id = None
+            engine._capri_local_tool_pending = object()
+            self.start(engine)
+            thread.assert_not_called()
+
+    def test_owner_rejects_satou(self):
+        engine = self.fake()
+        engine.settings.character_id = "satou"
+        with patch("satou.voice.aie_headpat_audio.read_mode", return_value="all"), \
+             patch("satou.voice.engine.threading.Thread") as thread:
+            self.start(engine)
+            thread.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()

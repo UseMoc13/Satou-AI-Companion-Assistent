@@ -16,6 +16,9 @@ PHRASES = {
 }
 _ID = re.compile(r"pat-[a-f0-9]{32}")
 
+def valid_id(value):
+    return type(value) is str and _ID.fullmatch(value) is not None
+
 def _unique(pairs):
     result = {}
     for key, value in pairs:
@@ -34,7 +37,7 @@ def validate_packet(line):
     if (type(data) is not dict or set(data) != {"version", "type", "request_id", "payload"}
             or type(data["version"]) is not int or data["version"] != 1
             or data["type"] != "avatar.headpat.voice"
-            or type(data["request_id"]) is not str or not _ID.fullmatch(data["request_id"])
+            or not valid_id(data["request_id"])
             or type(data["payload"]) is not dict or set(data["payload"]) != {"cue"}):
         return None
     cue = data["payload"]["cue"]
