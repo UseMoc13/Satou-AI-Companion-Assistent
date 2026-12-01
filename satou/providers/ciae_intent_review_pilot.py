@@ -10,12 +10,15 @@ import statistics
 import time
 from collections import Counter
 from urllib.request import Request,build_opener,ProxyHandler
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from satou.providers.ciae_model_benchmark_h40 import _NoRedirect,_telemetry
 from satou.providers.ciae_native_proposal_h40 import OLLAMA_MODEL
 from satou.tools.ciae_intent_resolver import schema,decode,review,local_signature,_unique,_bad_number
 
 ENDPOINT="http://127.0.0.1:11434/api/chat"
+TAGS_ENDPOINT="http://127.0.0.1:11434/api/tags"
+BLOCKING_ERRORS={"provider_unavailable","provider_timeout","provider_connection_refused",
+                 "provider_http_400","provider_http_401","provider_http_403","provider_http_404","provider_http_429"}
 PROFILES={"default-512":(None,512),"no-think-256":(False,256)}
 SYSTEM=(
     "Interpretasikan permintaan pengguna bahasa Indonesia menjadi JSON sesuai schema. "
@@ -80,16 +83,58 @@ def _payload(text,profile):
     return payload
 
 
-def propose(text,*,opt_in=False,profile="default-512",transport=None,telemetry=None):
+def _transport_error(exc):
+    reason=exc.reason if isinstance(exc,URLError) else exc
+    if isinstance(reason,TimeoutError):
+        return "provider_timeout"
+    if isinstance(reason,ConnectionRefusedError) or getattr(reason,"winerror",None)==10061:
+        return "provider_connection_refused"
+    return "provider_unavailable"
+
+
+def preflight(*,opt_in=False,transport=None):
+    """Fixed loopback model inventory check, no inference or automatic download."""
+    if opt_in is not True:
+        raise PermissionError("local_model_opt_in_required")
+    start=time.perf_counter()
+    installed=None
+    status="invalid_response"
+    req=Request(TAGS_ENDPOINT,headers={"Accept":"application/json"},method="GET")
+    send=transport or build_opener(ProxyHandler({}),_NoRedirect()).open
+    try:
+        with send(req,timeout=10) as response:
+            if response.status!=200:
+                raise ValueError("unexpected_status")
+            raw=response.read(256001)
+        if len(raw)>256000:
+            raise ValueError("response_too_large")
+        root=json.loads(raw,object_pairs_hook=_unique,parse_constant=_bad_number)
+        rows=root.get("models") if type(root) is dict else None
+        if type(rows) is not list or any(type(row) is not dict for row in rows):
+            raise ValueError("invalid_response")
+        installed=any(row.get("name")==OLLAMA_MODEL or row.get("model")==OLLAMA_MODEL for row in rows)
+        status="ok" if installed else "model_missing"
+    except HTTPError as exc:
+        status="provider_http_"+str(exc.code)
+    except OSError as exc:
+        status=_transport_error(exc)
+    except (ValueError,TypeError,UnicodeError,RecursionError) as exc:
+        status=_safe_error(exc)
+    return {"status":status,"model_installed":installed,"ms":round((time.perf_counter()-start)*1000,3)}
+
+
+def propose(text,*,opt_in=False,profile="default-512",transport=None,telemetry=None,timeout=45):
     """Explicit local-only proposal, no settings, history, files, API keys."""
     if opt_in is not True:
         raise PermissionError("local_model_opt_in_required")
+    if type(timeout) is not int or not 15<=timeout<=120:
+        raise ValueError("invalid_timeout")
     body=_payload(text,profile)
     request=Request(ENDPOINT,data=json.dumps(body,ensure_ascii=False).encode("utf-8"),
                     headers={"Content-Type":"application/json","Accept":"application/json"},method="POST")
     send=transport or build_opener(ProxyHandler({}),_NoRedirect()).open
     try:
-        with send(request,timeout=45) as response:
+        with send(request,timeout=timeout) as response:
             if response.status!=200:
                 raise ValueError("unexpected_status")
             raw=response.read(64001)
@@ -110,15 +155,15 @@ def propose(text,*,opt_in=False,profile="default-512",transport=None,telemetry=N
         return content
     except HTTPError as exc:
         raise ValueError("provider_http_"+str(exc.code)) from None
-    except OSError:
-        raise ValueError("provider_unavailable") from None
+    except OSError as exc:
+        raise ValueError(_transport_error(exc)) from None
     except (UnicodeError,RecursionError,TypeError):
         raise ValueError("invalid_response") from None
 
 
 def _safe_error(exc):
     label=str(exc)
-    if label in {"provider_unavailable","unexpected_status","response_too_large","incomplete_reply",
+    if label in {"provider_unavailable","provider_timeout","provider_connection_refused","invalid_timeout","invalid_input","unexpected_status","response_too_large","incomplete_reply",
                  "invalid_response","invalid_action","invalid_app","invalid_navigation","invalid_query",
                  "roundtrip_mismatch","duplicate_key","invalid_number"}:
         return label
@@ -127,11 +172,13 @@ def _safe_error(exc):
     return "validation_error"
 
 
-def evaluate(*,opt_in=False,profile="default-512",limit=28,transport=None):
+def evaluate(*,opt_in=False,profile="default-512",limit=28,transport=None,timeout=45):
     if opt_in is not True:
         raise PermissionError("local_model_opt_in_required")
     if type(limit) is not int or not 1<=limit<=len(ROWS) or profile not in PROFILES:
         raise ValueError("invalid_benchmark")
+    if type(timeout) is not int or not 15<=timeout<=120:
+        raise ValueError("invalid_timeout")
     # Balanced prefix, so a short pilot includes abstention cases.
     groups={}
     for row in ROWS:
@@ -144,7 +191,7 @@ def evaluate(*,opt_in=False,profile="default-512",limit=28,transport=None):
         baseline=local_signature(text) or []
         row={"id":ident,"category":category,"local_match":baseline==expected}
         try:
-            raw=propose(text,opt_in=True,profile=profile,transport=transport,telemetry=info)
+            raw=propose(text,opt_in=True,profile=profile,transport=transport,telemetry=info,timeout=timeout)
             actual,_=decode(raw)
             verdict=review(text,raw)
             row.update(status="ok",match=actual==expected,unexpected_proposal=not expected and bool(actual),
@@ -154,10 +201,13 @@ def evaluate(*,opt_in=False,profile="default-512",limit=28,transport=None):
         row.update(info)
         row["ms"]=round((time.perf_counter()-started)*1000,3)
         results.append(row)
-        if row["status"] in ("provider_unavailable","provider_http_400","provider_http_401","provider_http_403","provider_http_404","provider_http_429"):
+        if row["status"] in BLOCKING_ERRORS:
             break
     durations=sorted(r["ms"] for r in results)
-    return {"dataset":"ciae-intent-review-v1-developer-authored","profile":profile,"planned":len(selected),
+    completed=sum(r["status"]=="ok" for r in results)
+    return {"dataset":"ciae-intent-review-v1-developer-authored","profile":profile,"timeout_seconds":timeout,"planned":len(selected),
+            "valid_responses":completed,"unattempted_cases":len(selected)-len(results),
+            "accuracy_valid_only":sum(r["match"] for r in results)/completed if completed else None,
             "cases":len(results),"local_matches":sum(r["local_match"] for r in results),
             "model_matches":sum(r["match"] for r in results),
             "unexpected_proposals":sum(r["unexpected_proposal"] for r in results),
@@ -185,15 +235,26 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--allow-local-model",action="store_true")
     parser.add_argument("--preview",action="store_true",help="Read one owner command and show proposal; no execution")
+    parser.add_argument("--probe",action="store_true",help="Check installed model only; no inference")
+    parser.add_argument("--timeout",type=int,choices=range(15,121),default=45,metavar="15..120")
     parser.add_argument("--profile",choices=tuple(PROFILES),default="default-512")
     parser.add_argument("--limit",type=int,default=28)
     args=parser.parse_args()
-    if args.preview and not args.allow_local_model:
-        parser.error("preview requires --allow-local-model")
+    if (args.preview or args.probe) and not args.allow_local_model:
+        parser.error("preview/probe requires --allow-local-model")
+    if args.preview and args.probe:
+        parser.error("choose preview or probe")
+    if args.allow_local_model:
+        checked=preflight(opt_in=True)
+        print(json.dumps({"preflight":checked},indent=2))
+        if checked["status"]!="ok":
+            raise SystemExit(2)
+        if args.probe:
+            return
     if args.preview:
         text=input("Perintah untuk ditinjau lokal (tidak dijalankan): ")
         try:
-            verdict=review(text,propose(text,opt_in=True,profile=args.profile))
+            verdict=review(text,propose(text,opt_in=True,profile=args.profile,timeout=args.timeout))
             print("Status:",verdict.status)
             if verdict.command:
                 print("Usulan, belum dijalankan:",verdict.command)
@@ -201,7 +262,7 @@ def main():
         except ValueError as exc:
             print("Status:",_safe_error(exc))
         return
-    result=evaluate(opt_in=True,profile=args.profile,limit=args.limit) if args.allow_local_model else offline_report()
+    result=evaluate(opt_in=True,profile=args.profile,limit=args.limit,timeout=args.timeout) if args.allow_local_model else offline_report()
     print(json.dumps(result,indent=2,ensure_ascii=True))
     if args.allow_local_model and result["status_counts"].get("ok",0)!=result["planned"]:
         raise SystemExit(2)  # incomplete provider pilot is not a successful QA stage
