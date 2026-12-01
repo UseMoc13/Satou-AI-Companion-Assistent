@@ -81,6 +81,7 @@ class Settings:
     capri_suite_app_launch: str = os.getenv("SATOU_CAPRI_SUITE_APP_LAUNCH", "off")
     capri_suite_registered_window: str = os.getenv("SATOU_CAPRI_SUITE_REGISTERED_WINDOW", "off")
     capri_suite_task_plan: str = os.getenv("SATOU_CAPRI_SUITE_TASK_PLAN", "off")
+    capri_intent_review: str = os.getenv("SATOU_CAPRI_INTENT_REVIEW", "off")
     capri_launch_list: tuple | None = field(default_factory=_launch_list_snapshot, repr=False)
     capri_context_route: str = os.getenv("SATOU_CAPRI_CONTEXT_ROUTE", "off")
     capri_app_slot_1: str = os.getenv("SATOU_CAPRI_APP_SLOT_1", "off")
