@@ -10,7 +10,7 @@ from satou.tools.agent_desktop_suite_catalog_h36 import SPECS
 from satou.tools.capri_tool_capability_h36c7a1 import capability_answer
 from satou.tools.capri_local_tool_consent_h36c7b import mode, group_granted, execute
 from satou.voice.capri_local_tool_routing_h36c7b import (
-    route_intent, can_run, reserve_budget, _available, natural_result, spoken_result,
+    runtime_intent, can_run, reserve_budget, _available, natural_result, spoken_result,
 )
 
 
@@ -21,12 +21,12 @@ def recognize(settings, text):
                                    trusted_gui=True,research=False)
     if capability is not None:
         return ("explain",capability)
-    intent,suggestion = route_intent(text)
+    intent,suggestion,adaptive = runtime_intent(settings,text)
     if intent is not None:
         if intent.tool_id not in SPECS and getattr(settings, "capri_suite_voice", "off") != "h36-suite-v1":
             return None
-        return ("suggest" if suggestion else "run",intent)
-    if type(text) is str and text.casefold().startswith("jangan ") and route_intent(text[7:])[0] is not None:
+        return ("suggest" if suggestion else "adaptive_run" if adaptive else "run",intent)
+    if type(text) is str and text.casefold().startswith("jangan ") and runtime_intent(settings,text[7:])[0] is not None:
         return ("explain","Baik, aku tidak akan menjalankan tool itu.")
     return None
 
@@ -48,20 +48,26 @@ def respond(engine, recognized, cancel, *, confirmed, feed):
     if kind == "suggest":
         message = "Tool yang cocok adalah " + tool + ". " + item.description + ". Belum aku jalankan."
         return message,message
-    if not group_granted(settings,"voice") or mode(settings) != "auto" or not can_run(settings,item):
+    if kind not in ("run","adaptive_run"):
+        return None
+    adaptive = kind == "adaptive_run"
+    def permitted():
+        return can_run(settings,item,adaptive=True) if adaptive else can_run(settings,item)
+    if not group_granted(settings,"voice") or mode(settings) != "auto" or not permitted():
         message = "Aku mengenali tool " + tool + ", tetapi izin suara atau kategori tool belum aktif. Atur di PC Control."
         return message,message
     def revoked():
         return (cancel.is_set() or engine._cancel is not cancel or engine.settings is not settings
                 or not _available(engine,feed,idle=False)
-                or not group_granted(settings,"voice") or not can_run(settings,item))
+                or not group_granted(settings,"voice") or not permitted())
     if revoked() or not reserve_budget(engine,item):
         message = "Tool belum dapat dijalankan karena kontrol lain aktif, izin berubah atau batas penggunaan."
         return message,message
     try:
         engine.assistant.memory.audit_tool(tool,"proposed")
         engine.assistant.memory.audit_tool(tool,"approved")
-        data = execute(settings,tool,cancelled=revoked,intent=item)
+        kwargs = {"adaptive":True} if adaptive else {}
+        data = execute(settings,tool,cancelled=revoked,intent=item,**kwargs)
         if revoked():
             return None
         message = natural_result(tool,data)
