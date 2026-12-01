@@ -5350,22 +5350,70 @@ internal sealed partial class SettingsForm : Form
             }
         }
         panel.Controls.Add(TextLine("GENERIC LAUNCH // DAFTAR APLIKASI & WEBSITE",42,true));
+        // Large list is a direct Stack child, never a two-column SettingRow
+        // editor: SettingRow centers controls at PreferredSize.Height and can
+        // collapse a ListBox when the host is resized.
         var appList=new ListBox {
-            Dock=DockStyle.Fill,BackColor=Surface,ForeColor=Foreground,BorderStyle=BorderStyle.FixedSingle,
-            HorizontalScrollbar=true,IntegralHeight=false
+            Width=560,Height=264,BackColor=Surface,ForeColor=Foreground,
+            BorderStyle=BorderStyle.FixedSingle,HorizontalScrollbar=false,
+            IntegralHeight=false,DrawMode=DrawMode.OwnerDrawFixed,
+            Font=new Font("Segoe UI",10f),ItemHeight=46,
+            Margin=new Padding(0,0,0,6),AccessibleName="Daftar shortcut aplikasi dan website"
         };
+        DarkNative(appList);
+        appList.DrawItem += (_, e) => {
+            if (e.Index<0 || e.Index>=launchRows.Count) return;
+            var item=launchRows[e.Index];
+            bool selected=(e.State & DrawItemState.Selected)!=0;
+            Color bg=selected ? Color.FromArgb(76,38,69) : Surface;
+            using var brush=new SolidBrush(bg);
+            e.Graphics.FillRectangle(brush,e.Bounds);
+            int width=Math.Max(0,e.Bounds.Width-24);
+            if (width>0) {
+                var nameBounds=new Rectangle(e.Bounds.X+12,e.Bounds.Y+4,width,19);
+                var pathBounds=new Rectangle(e.Bounds.X+12,e.Bounds.Y+24,width,18);
+                var flags=TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+                TextRenderer.DrawText(e.Graphics,item.name+"  ["+(item.kind=="app"?"APP":"WEB")+"]",
+                    appList.Font,nameBounds,selected?Color.White:Foreground,flags);
+                TextRenderer.DrawText(e.Graphics,item.target,appList.Font,pathBounds,
+                    selected?Color.FromArgb(238,206,229):Muted,flags);
+            }
+            using var pen=new Pen(Border);
+            e.Graphics.DrawLine(pen,e.Bounds.Left,e.Bounds.Bottom-1,e.Bounds.Right,e.Bounds.Bottom-1);
+            e.DrawFocusRectangle();
+        };
+        var appDetail=new TextBox {
+            Width=560,Height=72,Multiline=true,ReadOnly=true,WordWrap=true,
+            ScrollBars=ScrollBars.Vertical,BackColor=Surface,ForeColor=Foreground,
+            BorderStyle=BorderStyle.FixedSingle,Font=new Font("Segoe UI",9.5f),
+            Margin=new Padding(0,0,0,6),AccessibleName="Path atau link shortcut terpilih"
+        };
+        appList.SelectedIndexChanged += (_,_) => {
+            int index=appList.SelectedIndex;
+            appDetail.Text=index>=0 && index<launchRows.Count ? launchRows[index].target : "";
+        };
+        appList.SizeChanged += (_,_)=>appList.Invalidate();
         var appStatus=TextLine(!listOk ? "Daftar tidak valid; cabut semua izin untuk reset." :
             skippedLegacy>0 ? "Beberapa identitas lama perlu disetujui ulang: "+skippedLegacy :
             "Pilih item untuk menghapus. Izin baru perlu restart.",76);
         void RefreshLaunchList()
         {
-            appList.Items.Clear();
-            foreach (var item in launchRows)
-                appList.Items.Add(item.name+"  ["+(item.kind=="app"?"APP":"WEB")+"]  "+item.target);
-            if (appList.Items.Count>0) appList.SelectedIndex=0;
+            appList.BeginUpdate();
+            try {
+                appList.Items.Clear();
+                foreach (var item in launchRows)
+                    appList.Items.Add(item.name+"  ["+(item.kind=="app"?"APP":"WEB")+"]");
+                if (appList.Items.Count>0) appList.SelectedIndex=0;
+                else appDetail.Text="";
+            }
+            finally { appList.EndUpdate(); }
+            appList.Invalidate();
         }
         RefreshLaunchList();
-        panel.Controls.Add(SettingRow("Daftar shortcut","Nama perintah, jenis, dan lokasi yang telah disetujui. Maksimal 128 item, tanpa slot.",appList,205));
+        panel.Controls.Add(TextLine("Daftar shortcut · maksimal 128 item. Pilih item untuk melihat lokasi lengkap.",44,true));
+        panel.Controls.Add(appList);
+        panel.Controls.Add(TextLine("Path / link item terpilih",28));
+        panel.Controls.Add(appDetail);
         panel.Controls.Add(appStatus);
         bool SaveLaunchRows(List<LaunchListEntry> next)
         {
