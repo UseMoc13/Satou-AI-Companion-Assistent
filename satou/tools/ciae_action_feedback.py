@@ -30,6 +30,13 @@ def format_action(tool,data,intent,*,choose=choice):
             # Unsupported may mean identity changed or missing consent; don't
             # erase the original more specific diagnostic.
             return data["message"]
+    if tool==REGISTERED_LAUNCH_TOOL and data["ok"] and reason=="verified":
+        name=launch_target(intent.args[0])
+        label=APP_LABEL.get(name,name or "Aplikasinya")
+        if data["message"]=="Jendela aplikasi sudah terdeteksi; tidak dibuka ulang.":
+            return choose((f"{label} sudah terbuka, kok.",f"Jendela {label} sudah ada."))
+        if data["message"]=="Jendela aplikasi terdeteksi setelah permintaan buka.":
+            return choose((f"Jendela {label} sudah terbuka.",f"Oke, jendela {label} terdeteksi."))
     if tool==REGISTERED_LAUNCH_TOOL and data["ok"] and reason=="unverified":
         name=launch_target(intent.args[0])
         if data["message"]=="Link sudah dikirim ke browser. Halaman belum kucek.":
