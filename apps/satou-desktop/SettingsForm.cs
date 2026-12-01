@@ -5327,7 +5327,7 @@ internal sealed partial class SettingsForm : Form
             AutoSize = true, BackColor = Surface, ForeColor = Foreground,
         };
         panel.Controls.Add(SettingRow("Application Launcher · CIAE",
-            "Buka executable atau link HTTPS yang kamu setujui dalam daftar, tanpa shell atau argumen. Website juga perlu izin Navigasi browser. Default OFF; simpan izin dahulu.", appLaunchChoice, 132));
+            "Buka executable atau link HTTPS yang kamu setujui. Tanpa shell atau argumen. Izin Discovery memungkinkan cek jendela aplikasi (tanpa membaca isi). Website perlu izin Navigasi browser. Default OFF.", appLaunchChoice, 132));
         panel.Controls.Add(SettingRow("Working Context · CIAE",
             "Ingat browser dan situs yang terakhir diminta selama maksimal 90 detik. Instruksi lanjutan dapat memakai tujuan itu; bukan bukti tab aktif. Izin browser tetap berlaku. Default OFF.", contextChoice, 116));
         string[] appSlotKeys = Enumerable.Range(1,8).Select(i => "SATOU_CAPRI_APP_SLOT_" + i).ToArray();
