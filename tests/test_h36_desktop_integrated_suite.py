@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from satou.tools.agent_desktop_suite_catalog_h36 import SPECS, GROUPS, VERSION as SUITE_VERSION, PREFIX, classify, classify_browser, classify_registered, BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, group_version, request, explanation
+from satou.tools.agent_desktop_suite_catalog_h36 import SPECS, GROUPS, VERSION as SUITE_VERSION, PREFIX, classify, classify_browser, classify_registered, classify_registered_window, BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, REGISTERED_WINDOW_TOOL, group_version, request, explanation
 from satou.tools.agent_desktop_suite_adapter_h36 import Adapter, dispatch, validate_intent, execute, Failure, validated_result
 from satou.tools.capri_local_tool_consent_h36c7b import MODE, TERMS, VERSION, GRANTS, granted, request_granted
 from satou.voice.capri_local_tool_routing_h36c7b import route_intent, spoken_result
@@ -21,11 +21,12 @@ from satou.memory.store import MemoryStore
 
 class CatalogTests(unittest.TestCase):
     def test_all_catalog_examples_parse_and_validate(self):
-        self.assertEqual(len(SPECS), 48)
+        self.assertEqual(len(SPECS), 49)
         for tool, spec in SPECS.items():
             with self.subTest(tool=tool):
                 intent = (classify_browser(spec.example) if tool == BROWSER_TOOL else
-                          classify_registered(spec.example) if tool == REGISTERED_LAUNCH_TOOL else classify(spec.example))
+                          classify_registered(spec.example) if tool == REGISTERED_LAUNCH_TOOL else
+                          classify_registered_window(spec.example) if tool == REGISTERED_WINDOW_TOOL else classify(spec.example))
                 self.assertIsNotNone(intent)
                 self.assertEqual(intent.tool_id, tool)
                 self.assertTrue(validate_intent(intent))
@@ -80,7 +81,7 @@ class ConsentTests(unittest.TestCase):
             for tool in (*SPECS,"agent_desktop_inventory"):
                 store.audit_tool(tool,"approved")
             with store.connect() as db:
-                self.assertEqual(db.execute("SELECT count(*) FROM tool_audit").fetchone()[0],49)
+                self.assertEqual(db.execute("SELECT count(*) FROM tool_audit").fetchone()[0],50)
 
 
 class FakeCLI:
