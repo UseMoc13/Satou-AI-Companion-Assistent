@@ -1,7 +1,9 @@
 # Consolidated CIAE + H36 regression; offline unless explicit IntentModelPilot. No desktop mutations.
 param(
     [switch]$IntentModelPilot,
-    [ValidateRange(1,28)][int]$IntentCases = 14
+    [ValidateRange(1,28)][int]$IntentCases = 14,
+    [ValidateSet("default-512","no-think-256")][string]$IntentProfile = "default-512",
+    [ValidateRange(15,120)][int]$IntentTimeout = 45
 )
 $ErrorActionPreference = "Stop"
 Push-Location $PSScriptRoot
@@ -39,7 +41,7 @@ try {
     }
     if ($IntentModelPilot) {
         Invoke-QACheck "CIAE local Qwen intent pilot" {
-            Invoke-PythonCheck @("-m","satou.providers.ciae_intent_review_pilot","--allow-local-model","--profile","default-512","--limit","$IntentCases")
+            Invoke-PythonCheck @("-m","satou.providers.ciae_intent_review_pilot","--allow-local-model","--profile","$IntentProfile","--limit","$IntentCases","--timeout","$IntentTimeout")
         }
     }
     Invoke-QACheck "H36 desktop and .NET regression" {
