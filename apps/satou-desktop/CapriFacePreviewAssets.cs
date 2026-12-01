@@ -92,7 +92,7 @@ internal static class CapriFacePreviewAssets
             mouth = Read(folder, entries, Presets[preset].Mouth);
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or
             JsonException or InvalidOperationException or ArgumentException or
             KeyNotFoundException or FormatException or OverflowException or
             System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
