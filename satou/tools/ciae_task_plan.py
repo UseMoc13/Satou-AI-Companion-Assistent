@@ -132,7 +132,7 @@ def preflight(settings,plan,*,root,permission):
     return True
 
 
-def run(settings,text,*,root,authorize,cancelled,permission,dispatch,check,clock=time.monotonic):
+def run(settings,text,*,root,authorize,cancelled,permission,dispatch,check,clock=time.monotonic,progress=None):
     """Dispatch through the existing gateway, never via direct native calls.
 
     Stop on any nonverified intermediate result. One final response, no retry.
@@ -152,6 +152,13 @@ def run(settings,text,*,root,authorize,cancelled,permission,dispatch,check,clock
     total=len(plan.steps)
     verified=0
     for index,step in enumerate(plan.steps,1):
+        if denied():
+            return result(False,"cancelled",f"Urutan dihentikan sebelum langkah {index}/{total}. Terverifikasi: {verified}.")
+        if callable(progress):
+            try:
+                progress(index,total,step.tool_id)
+            except Exception:
+                pass  # display cannot grant or block a desktop action
         if denied():
             return result(False,"cancelled",f"Urutan dihentikan sebelum langkah {index}/{total}. Terverifikasi: {verified}.")
         try:
