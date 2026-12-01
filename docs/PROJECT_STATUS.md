@@ -1,3 +1,9 @@
+## CIAE — general-purpose agent direction and first continuity candidate (2026-12-01)
+
+Owner Windows at a2cbb3e0: 893/893 fresh automated checks (525 Python, 368 managed), desktop build PASS existing CS0649, M01–M10 PASS scoped native; observed missing bare browser launch, follow-up search, natural feedback, page verification and general desktop interaction. Checkpoint `checkpoint/ciae-893-checks-10-native-pass-20261201`. Owner approved revised goal-oriented CIAE-01–12 roadmap. Added separately approved App Paths launcher (8 identity slots, default OFF), site-first and browser-name routes, short-lived 90s browser intent context (default OFF, not verified active tab), local response variants and test definitions (16 Python + 7 managed). Current code/build/native acceptance unverified: container git ls-remote DNS failed. Expected 916 automated checks if all pass. Do not label CIAE complete. Goal planner, broader discovery, desktop/browser observation/interaction, model comparisons and remaining H36 limitations open. [Active roadmap and QA](CIAE_GENERAL_PURPOSE_AGENT_ROADMAP_20261201.md).
+
+---
+
 ## CIAE H40–H41 — live adaptive and explicit browser integration candidate (2026-12-01)
 
 Settings opt-in h40-adaptive-v1 default OFF; additive fast variants use trusted Chat/F8 paths and existing scoped gateway, live revocation. Firefox/Chrome/Edge exact App Paths identity approval via local Settings, fixed path+file SHA-256 receipts, independent revoke, restart for new approvals, base navigation consent required, no default fallback or page verification. 13 Python and 13 managed test definitions; consolidated full offline QA updated. Container unavailable; current build/tests and native execution unverified. Preserve 867 owner checkpoint. Generic launch adapter still isolated, broader discovery and model/retrieval comparisons pending. [Scope, constraints and QA](CIAE_PACKAGE_02_H40_H41_20261130.md).
