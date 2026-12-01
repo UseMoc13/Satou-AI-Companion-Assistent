@@ -4,14 +4,14 @@ from collections import OrderedDict
 from random import choice
 from threading import Lock
 
-from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, REGISTERED_WINDOW_TOOL
+from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, REGISTERED_WINDOW_TOOL, TASK_PLAN_TOOL
 from satou.tools.ciae_application_preview_h41 import preview_browser
 from satou.tools.ciae_registered_launch import launch_target
 
 BROWSER_LABEL={"firefox":"Firefox","chrome":"Chrome","msedge":"Edge","default":"browser default"}
 APP_LABEL={"calculator":"Kalkulator","notepad":"Notepad","paint":"Paint","file explorer":"File Explorer",
            "firefox":"Firefox","chrome":"Chrome","msedge":"Edge","discord":"Discord","steam":"Steam"}
-ACTION_TOOLS=frozenset((BROWSER_TOOL,REGISTERED_LAUNCH_TOOL,REGISTERED_WINDOW_TOOL,"agent_desktop_launch"))
+ACTION_TOOLS=frozenset((BROWSER_TOOL,REGISTERED_LAUNCH_TOOL,REGISTERED_WINDOW_TOOL,TASK_PLAN_TOOL,"agent_desktop_launch"))
 _last=OrderedDict()
 _lock=Lock()
 
@@ -61,6 +61,10 @@ WINDOW_PHRASES={
 # Only these literal labels enter persistent cache; custom aliases use a generic
 # acknowledgement, never store a user's shortcut name, path, URL or query.
 CACHEABLE=frozenset(LINK_PHRASES).union(*WINDOW_PHRASES.values(),
+    ("Tool belum berhasil. Detail kendalanya ada di chat.",
+     "Urutan belum selesai. Detailnya ada di chat.",
+     "Semua langkah sudah terverifikasi.",
+     "Langkah terakhir sudah kukirim. Rinciannya ada di chat."),
     *(browser_phrases(b,s,q) for b in BROWSER_LABEL.values() for s in ("YouTube","Google") for q in (False,True)),
     *(app_phrases(a,state) for a in (*APP_LABEL.values(),"aplikasinya") for state in ("existing","verified","sent")))
 
