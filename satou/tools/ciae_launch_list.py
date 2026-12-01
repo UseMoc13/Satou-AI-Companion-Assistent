@@ -38,12 +38,16 @@ def validated(row):
         raise ValueError("target")
     if kind=="app":
         p=PureWindowsPath(target)
+        if (name in {"firefox","chrome","msedge"} and normalize_name(p.stem)!=name):
+            raise ValueError("browser_identity")
         if (len(target)>1024 or not p.is_absolute() or not re.fullmatch(r"[A-Za-z]:",p.drive)
                 or ".." in p.parts or p.suffix.casefold()!=".exe" or ":" in target[2:]
                 or any(c in target for c in '"<>|?*%') or normalize_name(p.stem) in _EXCLUDED
                 or not re.fullmatch(r"h41-explicit-v1:[0-9a-f]{64}",digest)):
             raise ValueError("app_path")
     elif kind=="url":
+        if name in {"firefox","chrome","msedge"}:
+            raise ValueError("browser_alias")
         u=urlsplit(target)
         if (u.scheme!="https" or not u.hostname or u.username is not None or u.password is not None
                 or "\\" in target or any(c.isspace() for c in target) or digest!=""):
