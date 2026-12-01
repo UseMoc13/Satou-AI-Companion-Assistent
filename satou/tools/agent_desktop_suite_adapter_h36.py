@@ -11,7 +11,7 @@ import tempfile
 import time
 import uuid
 
-from satou.tools.agent_desktop_suite_catalog_h36 import APP_ALIASES, TEST_APPS, SAFE_KEYS, SPECS, Intent, app_name, BROWSER_TOOL
+from satou.tools.agent_desktop_suite_catalog_h36 import APP_ALIASES, TEST_APPS, SAFE_KEYS, SPECS, Intent, app_name, BROWSER_TOOL, REGISTERED_LAUNCH_TOOL
 
 MAX_OUTPUT = 2_000_000
 _REF = re.compile(r"@[A-Za-z0-9_-]{1,80}:e[0-9]{1,8}")
@@ -819,6 +819,9 @@ def validate_intent(intent):
             or intent.description != SPECS[intent.tool_id].description):
         return False
     op,args = intent.tool_id.removeprefix("agent_desktop_"),intent.args
+    if intent.tool_id == REGISTERED_LAUNCH_TOOL:
+        from satou.tools.ciae_registered_launch import launch_target
+        return len(args)==1 and launch_target(args[0]) is not None
     if intent.tool_id == BROWSER_TOOL:
         from satou.tools.ciae_application_preview_h41 import preview_browser
         return len(args) == 1 and preview_browser(args[0]) is not None
@@ -826,7 +829,7 @@ def validate_intent(intent):
               "clipboard_get","clipboard_clear","list_notifications","version","permissions"}:
         return not args
     if op == "sequence":
-        return 2 <= len(args) <= 4 and all(type(step) is Intent and step.tool_id not in {intent.tool_id, BROWSER_TOOL} and validate_intent(step) for step in args)
+        return 2 <= len(args) <= 4 and all(type(step) is Intent and step.tool_id not in {intent.tool_id, BROWSER_TOOL, REGISTERED_LAUNCH_TOOL} and validate_intent(step) for step in args)
     if op == "wait":
         return len(args) == 1 and type(args[0]) is int and 1 <= args[0] <= 5
     if op == "open_system_surface":
@@ -867,6 +870,8 @@ def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subproc
         return failure("unsupported_platform")
     if not authorize():
         return failure("cancelled")
+    if intent.tool_id == REGISTERED_LAUNCH_TOOL:
+        return failure("unsupported_target")  # only the consent gateway may execute registered apps
     if intent.tool_id == BROWSER_TOOL:
         from satou.tools.ciae_browser_delivery_h41 import deliver
         from satou.tools.ciae_application_preview_h41 import preview_browser
