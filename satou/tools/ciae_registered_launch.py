@@ -69,6 +69,20 @@ def execute_registered(settings,text,*,root,authorize,
         return Delivery("intent_mismatch","Aku belum memahami nama satu aplikasi yang ingin dibuka.")
     if authorize() is not True:
         return Delivery("denied","Izin membuka aplikasi terdaftar belum aktif.")
+    from satou.tools.ciae_launch_list import active,select,execute_entry
+    if active(settings,root):
+        entry=select(settings,name,root=root)
+        if entry is None:
+            return Delivery("approval_required","Aplikasi atau website itu belum disetujui dalam daftar PC Control. Jika baru ditambahkan, restart Capri.")
+        def list_authorize():
+            if authorize() is not True or select(settings,name,root=root)!=entry:
+                return False
+            if entry.kind=="url":
+                from satou.tools.capri_local_tool_consent_h36c7b import granted
+                from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL
+                return granted(settings,BROWSER_TOOL,root=root)
+            return True
+        return execute_entry(entry,authorize=list_authorize,identity=identity,platform=platform,lock=lock,launch=launch)
     slot=selected_slot(settings,name,root=root)
     if slot is None:
         return Delivery("approval_required","Aplikasi itu belum memiliki persetujuan di PC Control.")
