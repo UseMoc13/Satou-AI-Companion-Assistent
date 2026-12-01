@@ -26,7 +26,7 @@ def ollama(name, args):
 class CatalogTests(unittest.TestCase):
     def test_all_single_step_specs_projected(self):
         ids={entry.tool_id for entry in catalog()}
-        self.assertEqual(ids,set(SPECS)-{P+"sequence",P+"browser_navigate",P+"registered_launch",P+"registered_window"})
+        self.assertEqual(ids,set(SPECS)-{P+"sequence",P+"browser_navigate",P+"registered_launch",P+"registered_window",P+"task_plan"})
         for name in ids:
             definition=schema(name)["function"]["parameters"]
             self.assertFalse(definition["additionalProperties"])
