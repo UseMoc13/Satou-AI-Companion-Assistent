@@ -143,6 +143,7 @@ class ListTests(unittest.TestCase):
         feed._closed=False
         engine._visual_feed=feed
         engine._phase=VoicePhase.IDLE
+        engine._phase_listener=None
         engine._worker=None
         engine._revoke_pc_action=Mock()
         engine._publish_guided_options=Mock()
