@@ -111,7 +111,22 @@ def runtime_intent(settings, text):
     return None,False,False
 
 
-def can_run(settings, intent, *, adaptive=False):
+def runtime_with_context(settings,text,context=None):
+    from satou.tools.ciae_working_context import followup
+    if getattr(settings,"character_id","")=="capri" and context is not None:
+        item=followup(text,context)
+        if item is not None:
+            return item,False,False,True
+    intent,suggestion,adaptive=runtime_intent(settings,text)
+    return intent,suggestion,adaptive,False
+
+
+def can_run(settings, intent, *, adaptive=False, contextual=False):
+    if contextual:
+        from satou.tools.ciae_working_context import context_enabled
+        from satou.settings import ROOT
+        if not context_enabled(settings,root=ROOT):
+            return False
     if adaptive and not adaptive_granted(settings,intent):
         return False
     tool = intent.tool_id
@@ -162,7 +177,9 @@ def try_route(engine, ident, text, feed, *, research):
             or type(ident) is not str or not _REQUEST.fullmatch(ident)
             or ident.startswith(("chat-ws-", "chat-voice-"))):
         return False
-    intent, suggestion, adaptive = runtime_intent(settings,text)
+    from satou.tools.ciae_working_context import current as current_context
+    intent, suggestion, adaptive, contextual = runtime_with_context(settings,text,current_context(engine))
+    engine._ciae_context=None
     if intent is None:
         # An explicit negation of a known request is a local no-op, not a
         # new instruction for the model or desktop executor.
@@ -197,6 +214,9 @@ def try_route(engine, ident, text, feed, *, research):
     if tool != "system_status" and not capri_agent_desktop_enabled(settings):
         _reply(feed, ident, "Aku bisa memakai tool " + chr(96) + tool + chr(96) +
                " untuk " + label + ", tetapi Agent Desktop read-only masih nonaktif.")
+        return True
+    if contextual and not can_run(settings,intent,contextual=True):
+        _reply(feed,ident,"Konteks browser atau izin navigasinya sudah tidak aktif. Belum aku jalankan.")
         return True
     if adaptive and not adaptive_granted(settings,intent):
         _reply(feed, ident, "Aku mengenali perintah ini, tetapi izin Adaptive Routing atau kategori tool belum aktif. Belum aku jalankan.")
@@ -240,8 +260,9 @@ def try_route(engine, ident, text, feed, *, research):
     engine._capri_local_tool_pending = (ident, tool, cancel, feed, settings)
     engine._capri_local_suite_intent = intent if tool in SUITE_SPECS else None
     engine._capri_local_adaptive = adaptive
+    engine._capri_local_contextual = contextual
     engine.phase = VoicePhase.PROCESSING
-    engine._worker = threading.Thread(target=_worker, args=(engine, ident, tool, cancel, feed, settings, intent, adaptive),
+    engine._worker = threading.Thread(target=_worker, args=(engine, ident, tool, cancel, feed, settings, intent, adaptive, contextual),
                                       daemon=True, name="capri-local-tool")
     try:
         engine._worker.start()
@@ -249,17 +270,20 @@ def try_route(engine, ident, text, feed, *, research):
         engine._capri_local_tool_pending = None
         engine._capri_local_suite_intent = None
         engine._capri_local_adaptive = False
+        engine._capri_local_contextual = False
         engine._worker = None
         engine.phase = VoicePhase.IDLE
         _reply(feed, ident, "Tool lokal gagal dimulai.", error=True)
     return True
 
 
-def _worker(engine, ident, tool, cancel, feed, settings, intent=None, adaptive=False):
+def _worker(engine, ident, tool, cancel, feed, settings, intent=None, adaptive=False, contextual=False):
     data = None
     try:
         if not cancel.is_set():
             kwargs = {"adaptive":True} if adaptive else {}
+            if contextual:
+                kwargs["contextual"]=True
             data = execute(settings, tool, cancelled=cancel.is_set, intent=intent, **kwargs)
     except (ValueError, TypeError, PermissionError, RuntimeError, OSError):
         pass
@@ -331,20 +355,24 @@ def finish(engine, payload):
     engine._capri_local_tool_pending = None
     suite_intent = getattr(engine, "_capri_local_suite_intent", None)
     adaptive = getattr(engine, "_capri_local_adaptive", False)
+    contextual = getattr(engine, "_capri_local_contextual", False)
+    engine._capri_local_contextual = False
     engine._capri_local_suite_intent = None
     engine._capri_local_adaptive = False
     if (cancel.is_set() or engine._cancel is not cancel or engine.settings is not settings
             or not _available(engine, feed, idle=False) or not granted(settings, tool)
-            or (tool in SUITE_SPECS and (suite_intent is None or not can_run(settings, suite_intent, adaptive=adaptive)))):
+            or (tool in SUITE_SPECS and (suite_intent is None or not can_run(settings, suite_intent, adaptive=adaptive, contextual=contextual)))):
         _reply(feed, ident, "Pemeriksaan dibatalkan atau izin dicabut. Aksi yang sudah terkirim mungkin telah terjadi." if tool in SUITE_SPECS else "Pemeriksaan dibatalkan atau izin dicabut.", error=True)
         return
     try:
-        message = natural_result(tool, data)
+        message = natural_result(tool, data, intent=suite_intent)
         engine.assistant.memory.audit_tool(tool, "failed" if tool in SUITE_SPECS and not data["ok"] else "completed")
     except (ValueError, TypeError, AttributeError, OSError, sqlite3.Error):
         _reply(feed, ident, "Pemeriksaan lokal belum berhasil.", error=True)
         return
     if tool in SUITE_SPECS:
+        from satou.tools.ciae_working_context import remember
+        remember(engine,suite_intent,data)
         _reply(feed, ident, message, error=not data["ok"])
         print("[H36-SUITE] local tool result=" + tool + "; reason=" + data["reason"])
     else:
@@ -355,6 +383,8 @@ def finish(engine, payload):
 
 
 def revoke(engine):
+    engine._ciae_context=None
+    engine._capri_local_contextual=False
     pending = getattr(engine, "_capri_local_tool_pending", None)
     engine._capri_local_tool_pending = None
     engine._capri_local_suite_intent = None
