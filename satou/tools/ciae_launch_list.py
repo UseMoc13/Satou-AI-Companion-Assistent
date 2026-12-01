@@ -106,7 +106,7 @@ def active(settings,root):
     return getattr(settings,"capri_launch_list",None) is not None or read_list(root) is not None
 
 
-def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None,launch=None,open_url=None):
+def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None,launch=None,open_url=None,observe_authorize=None,observe=None):
     if (sys.platform if platform is None else platform)!="win32":
         return Delivery("unsupported_platform","Fitur ini hanya tersedia di Windows.")
     if type(entry) is not Entry or not _allowed(authorize):
@@ -128,6 +128,21 @@ def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None
                 return Delivery("identity_mismatch","File aplikasi berubah. Setujui ulang di PC Control.")
         if not _allowed(authorize):
             return Delivery("denied","Izin shortcut dicabut.")
+        # Existing discovery consent is required for optional observation.
+        # Launch authorization remains independent and is checked on each poll.
+        observing=entry.kind=="app" and observe_authorize is not None
+        def may_observe():
+            return _allowed(authorize) and _allowed(observe_authorize)
+        if observing:
+            from satou.tools.ciae_window_observation import observed,wait_for_window,window_exists
+            probe=window_exists if observe is None else observe
+            if observed(entry.target,authorize=may_observe,observe=probe) is True:
+                if not _allowed(authorize):
+                    return Delivery("denied","Izin shortcut dicabut.")
+                if may_observe():
+                    return Delivery("already_open_verified","Jendela aplikasi sudah terdeteksi; tidak dibuka ulang.")
+        if not _allowed(authorize):
+            return Delivery("denied","Izin shortcut dicabut.")
         try:
             if entry.kind=="app":
                 if launch is None:
@@ -145,6 +160,12 @@ def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None
             return Delivery("delivery_uncertain","Perintah mungkin terkirim. Periksa sebelum mengulang.")
         if not _allowed(authorize):
             return Delivery("cancelled_after_dispatch","Izin dicabut setelah perintah dikirim.")
+        if observing and may_observe():
+            verified=wait_for_window(entry.target,authorize=may_observe,observe=probe)
+            if not _allowed(authorize):
+                return Delivery("cancelled_after_dispatch","Izin dicabut setelah perintah dikirim.")
+            if verified is True and may_observe():
+                return Delivery("window_verified","Jendela aplikasi terdeteksi setelah permintaan buka.")
         return Delivery("delivered_unverified", "Link sudah dikirim ke browser. Halaman belum kucek." if entry.kind=="url" else "Perintah sudah dikirim. Hasilnya belum kucek.")
     from satou.control.desktop_input_lock_g7 import InputLockDenied,run_with_input_lock
     try:
