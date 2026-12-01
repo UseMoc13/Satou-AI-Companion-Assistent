@@ -23,3 +23,7 @@ Only capri_sprites_eyemouth.zip for new independent face layers; keep existing b
 - AIE-09 Finalization: owner QA, baseline regression, performance, accessibility/reduced effects, cancellation and checkpoint. Windows native tests required before acceptance.
 
 Visual Effect, Sound Effect, Emotional Voice, Personality & Memory remain subsequent roadmaps; use simple reusable presentation hooks first. No feature beyond the pure AIE-01A contract and archive audit is implemented by this candidate.
+
+## Owner update — 2026-12-02 (AIE-03B accepted)
+
+Owner requested middle-left/right placement and a single Capri representation: body disappears when digital face appears, both have entry/exit animations. Side placement is in AIE-03C. Schedule exclusive body/face transition in AIE-04A before possession: explicit activation, safe hide/recall restoration, animation cancellation and dock availability; no change to diagnostic body visibility now. AIE-03D voice mouth animation and AIE-03E expression state remain before AIE-04A.

@@ -377,7 +377,7 @@ Check(CapriFaceExpressionPolicy.TryParseLive("5,1,0,0,1,240,0",out int liveEye,o
     liveWidth == 240 && liveCorner == 0, "live payload");
 foreach (string badLive in new[] {"5,1,0,0,1,119,0","5,1,0,0,1,481,0","39,1,0,0,1,240,0",
     "5,13,0,0,1,240,0","5,1,121,0,1,240,0","5,1,0,2,1,240,0",
-    "5,1,0,0,2,240,0","5,1,0,0,1,240,4","5,1,0,0,1,240","5,1,0,0,1,240,0,0"})
+    "5,1,0,0,2,240,0","5,1,0,0,1,240,6","5,1,0,0,1,240","5,1,0,0,1,240,0,0"})
     Check(!CapriFaceExpressionPolicy.TryParseLive(badLive,out _,out _,out _,out _,out _,out _,out _), "bad live payload");
 Check(CapriFaceExpressionPolicy.CanShowLive(ready), "explicit live idle");
 Check(!CapriFaceExpressionPolicy.CanShowLive(default), "live inactive");
@@ -401,3 +401,42 @@ Check(!CapriFaceExpressionPolicy.TryLiveBounds(liveWork,240,0,liveWork,default,o
 Check(!CapriFaceExpressionPolicy.TryLiveBounds(new(0,0,130,130),120,0,default,default,out _), "small work area");
 Check(CapriFaceExpressionPolicy.LiveDurationMs == 60000, "bounded manual live session");
 Console.WriteLine($"AIE-03B live face placement + guard: {passed}/{passed} PASS");
+
+foreach (int pos in new[] {4,5})
+    Check(CapriFaceExpressionPolicy.TryLiveBounds(liveWork,240,pos,default,default,out var midFace) &&
+        midFace.Y == 412 && midFace.X == (pos == 4 ? -252 : -1908), "middle side");
+Check(CapriFaceExpressionPolicy.TryParseLiveAnimation("5,1,0,1,1,240,5,1,0",
+    out _,out _,out _,out bool eyeMirror,out _,out _,out int eyePosition,out bool eyeTracking,out bool eyeBlink) &&
+    eyeMirror && eyePosition == 5 && eyeTracking && !eyeBlink, "animated payload");
+foreach (string malformedFace in new[] {"5,1,0,0,1,240,5,2,1","5,1,0,0,1,240,5,1,2",
+    "5,1,0,0,1,240,6,1,1","5,1,0,0,1,240,5,1","5,1,0,0,1,240,5,1,1,0"})
+    Check(!CapriFaceExpressionPolicy.TryParseLiveAnimation(malformedFace,out _,out _,out _,out _,out _,out _,out _,out _,out _),
+        "invalid animated payload");
+var eyeBounds = new System.Drawing.Rectangle(0,0,240,216);
+int neutralEye = CapriFaceExpressionPolicy.NeutralEye;
+var eyeCenter = new System.Drawing.Point(120,59);
+var gazeCases = new (int X,int Y,string Name)[] {
+    (300,59,"right"),(300,239,"down_right"),(120,239,"down"),(-60,239,"down_left"),
+    (-60,59,"left"),(-60,-121,"up_left"),(120,-121,"up"),(300,-121,"up_right")
+};
+foreach (var gc in gazeCases)
+    Check(CapriFaceExpressionPolicy.Eyes[CapriFaceExpressionPolicy.ResolveEye(neutralEye,eyeBounds,
+        new(gc.X,gc.Y),false,true,false)] == "eyes_look_" + gc.Name + ".png", "eight gaze directions");
+Check(CapriFaceExpressionPolicy.ResolveEye(neutralEye,eyeBounds,eyeCenter,false,true,false) == neutralEye,"neutral deadzone");
+Check(CapriFaceExpressionPolicy.Eyes[CapriFaceExpressionPolicy.ResolveEye(neutralEye,eyeBounds,new(300,59),true,true,false)] ==
+    "eyes_look_left.png","mirrored gaze");
+Check(CapriFaceExpressionPolicy.ResolveEye(neutralEye,eyeBounds,new(300,59),false,false,false) == neutralEye,"gaze off");
+Check(CapriFaceExpressionPolicy.ResolveEye(neutralEye,eyeBounds,new(300,59),false,true,true) ==
+    CapriFaceExpressionPolicy.BlinkEye,"blink overrides gaze");
+int angryEye = Array.IndexOf(CapriFaceExpressionPolicy.Eyes,"eyes_angry.png");
+int offlineEye = Array.IndexOf(CapriFaceExpressionPolicy.Eyes,"eyes_offline.png");
+Check(CapriFaceExpressionPolicy.ResolveEye(angryEye,eyeBounds,new(300,59),false,true,false) == angryEye,"expression preserved");
+Check(CapriFaceExpressionPolicy.ResolveEye(offlineEye,eyeBounds,new(300,59),false,true,true) == offlineEye,"offline unchanged");
+Check(CapriFaceExpressionPolicy.NeededEyes(neutralEye,true,true).Length == 10,"bounded animated cache");
+Check(CapriFaceExpressionPolicy.NeededEyes(neutralEye,false,false).Length == 1,"static cache");
+Check(CapriFaceExpressionPolicy.NeededEyes(angryEye,true,true).Length == 2,"expression blink cache");
+Check(CapriFaceExpressionPolicy.NeededEyes(offlineEye,true,true).Length == 1,"special eye cache");
+Check(CapriFaceExpressionPolicy.BlinkDurationMs == 150 &&
+    CapriFaceExpressionPolicy.MinBlinkIntervalMs == 2500 &&
+    CapriFaceExpressionPolicy.MaxBlinkIntervalMs == 5500,"blink timing");
+Console.WriteLine($"AIE-03C side placement + gaze + blink: {passed}/{passed} PASS");

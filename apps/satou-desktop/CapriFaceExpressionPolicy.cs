@@ -92,30 +92,92 @@ internal static class CapriFaceExpressionPolicy
         flip = parts[3] == "1"; panel = parts[4] == "1";
         return TryPair(eye, mouth, out _, out _) &&
             offset >= MinMouthOffset && offset <= MaxMouthOffset &&
-            width >= MinLiveWidth && width <= MaxLiveWidth && corner is >= 0 and <= 3;
+            width >= MinLiveWidth && width <= MaxLiveWidth && corner is >= 0 and <= 5;
     }
 
-    // Corners: top right, top left, bottom right, bottom left.
+    // Positions: top right/left, bottom right/left, middle right/left.
     // Keep the canvas clear of the owner's avatar and dock, and fail closed
     // when no corner fits. No movement of another window or cursor.
     internal static bool TryLiveBounds(Rectangle work, int width, int corner,
         Rectangle avatar, Rectangle dock, out Rectangle bounds)
     {
         bounds = Rectangle.Empty;
-        if (width < MinLiveWidth || width > MaxLiveWidth || corner is < 0 or > 3) return false;
+        if (width < MinLiveWidth || width > MaxLiveWidth || corner is < 0 or > 5) return false;
         int height = (int)Math.Round(width * (double)CanvasHeight / CanvasWidth);
         const int margin = 12;
         if (work.Width < width + margin * 2 || work.Height < height + margin * 2) return false;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 6; i++)
         {
-            int c = (corner + i) % 4;
+            int c = (corner + i) % 6;
+            int y = c < 2 ? work.Top + margin : c < 4 ? work.Bottom - height - margin :
+                work.Top + (work.Height - height) / 2;
             var candidate = new Rectangle(c % 2 == 0 ? work.Right - width - margin : work.Left + margin,
-                c < 2 ? work.Top + margin : work.Bottom - height - margin, width, height);
+                y, width, height);
             if ((!avatar.IsEmpty && candidate.IntersectsWith(avatar)) ||
                 (!dock.IsEmpty && candidate.IntersectsWith(dock))) continue;
             bounds = candidate;
             return true;
         }
         return false;
+    }
+
+    internal const int BlinkDurationMs = 150;
+    internal const int MinBlinkIntervalMs = 2500;
+    internal const int MaxBlinkIntervalMs = 5500;
+    internal static int NeutralEye => Array.IndexOf(Eyes, "eyes_default.png");
+    internal static int BlinkEye => Array.IndexOf(Eyes, "eyes_blink.png");
+    // Direction indices clockwise from screen-right. Flip is handled before
+    // selection, so the final mirrored image still looks at the cursor.
+    private static readonly int[] GazeDirections = Array.ConvertAll(new[] {
+        "eyes_look_right.png", "eyes_look_down_right.png", "eyes_look_down.png",
+        "eyes_look_down_left.png", "eyes_look_left.png", "eyes_look_up_left.png",
+        "eyes_look_up.png", "eyes_look_up_right.png"
+    }, name => Array.IndexOf(Eyes, name));
+
+    internal static bool CanTrack(int eye) => eye == NeutralEye || Array.IndexOf(GazeDirections, eye) >= 0;
+    internal static bool CanBlink(int eye) => eye >= 0 && eye < Eyes.Length &&
+        Eyes[eye] is not ("eyes_blink.png" or "eyes_offline.png" or "eyes_static.png" or
+        "eyes_loading.png" or "eyes_x_1.png" or "eyes_x_2.png" or "eyes_sleepy.png");
+
+    internal static int[] NeededEyes(int eye, bool gaze, bool blink)
+    {
+        var result = new System.Collections.Generic.HashSet<int> { eye };
+        if (gaze && CanTrack(eye))
+        {
+            result.Add(NeutralEye);
+            foreach (int direction in GazeDirections) result.Add(direction);
+        }
+        if (blink && CanBlink(eye)) result.Add(BlinkEye);
+        var indices = new int[result.Count];
+        result.CopyTo(indices);
+        return indices;
+    }
+
+    internal static int ResolveEye(int eye, Rectangle bounds, Point pointer,
+        bool flip, bool gaze, bool blinking)
+    {
+        if (blinking && CanBlink(eye)) return BlinkEye;
+        if (!gaze || !CanTrack(eye) || bounds.Width <= 0 || bounds.Height <= 0) return eye;
+        double x = (double)pointer.X - (bounds.Left + bounds.Width / 2.0);
+        double y = (double)pointer.Y - (bounds.Top + bounds.Height * 251.0 / CanvasHeight);
+        double deadzone = Math.Max(24, bounds.Width / 6.0);
+        if (x*x + y*y <= deadzone*deadzone) return NeutralEye;
+        if (flip) x = -x;
+        int sector = ((int)Math.Floor(Math.Atan2(y,x) / (Math.PI / 4) + .5) + 8) % 8;
+        return GazeDirections[sector];
+    }
+
+    internal static bool TryParseLiveAnimation(string payload, out int eye, out int mouth,
+        out int offset, out bool flip, out bool panel, out int width, out int position,
+        out bool gaze, out bool blink)
+    {
+        eye = mouth = offset = width = position = 0;
+        flip = panel = gaze = blink = false;
+        if (payload.Length > 64) return false;
+        var parts = payload.Split(',');
+        if (parts.Length != 9 || parts[7] is not ("0" or "1") || parts[8] is not ("0" or "1")) return false;
+        gaze = parts[7] == "1"; blink = parts[8] == "1";
+        return TryParseLive(string.Join(",", parts, 0, 7), out eye, out mouth,
+            out offset, out flip, out panel, out width, out position);
     }
 }

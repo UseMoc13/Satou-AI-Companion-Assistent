@@ -9,6 +9,7 @@ public sealed partial class AvatarForm
     private CapriLiveFaceOverlay? liveFace;
     private System.Windows.Forms.Timer? liveFaceTimer;
     private long liveFaceUntil;
+    private CapriLiveEyeFrames? liveEyeFrames;
 
     private bool CanShowLiveFace()
     {
@@ -26,6 +27,8 @@ public sealed partial class AvatarForm
         var overlay = liveFace; liveFace = null;
         liveFaceUntil = 0;
         if (overlay != null) overlay.Dispose();
+        liveEyeFrames?.Dispose();
+        liveEyeFrames = null;
     }
 
     private string LiveFaceStatus()
@@ -37,22 +40,21 @@ public sealed partial class AvatarForm
 
     private string ShowLiveFace(string payload)
     {
-        if (!CapriFaceExpressionPolicy.TryParseLive(payload, out int eye, out int mouth,
-            out int offset, out bool flip, out bool panel, out int width, out int corner))
+        if (!CapriFaceExpressionPolicy.TryParseLiveAnimation(payload, out int eye, out int mouth,
+            out int offset, out bool flip, out bool panel, out int width, out int corner,
+            out bool gaze, out bool blink))
             return "Pengaturan wajah tidak valid.";
         if (!CanShowLiveFace()) return "Capri sibuk atau mode fullscreen/fokus. Coba saat idle.";
         var work = Screen.FromControl(this).WorkingArea;
         var dockBounds = dock is { Visible: true } ? dock.Bounds : Rectangle.Empty;
         if (!CapriFaceExpressionPolicy.TryLiveBounds(work, width, corner,
             Bounds, dockBounds, out var bounds)) return "Tidak ada ruang aman; kecilkan ukuran.";
-        if (!CapriFacePreviewAssets.TryLoadPair(FindProjectRoot(), eye, mouth,
-            out var eyes, out var lips)) return "Aset wajah tidak tersedia atau tidak valid.";
-        using (eyes)
-        using (lips)
+        CapriLiveEyeFrames? frames = CapriLiveEyeFrames.TryCreate(FindProjectRoot(),
+            eye, mouth, offset, flip, panel, gaze, blink, bounds.Size);
+        if (frames == null) return "Aset wajah/animasi tidak tersedia atau tidak valid.";
         {
-            if (eyes == null || lips == null) return "Aset wajah tidak tersedia.";
-            using var frame = CapriFacePreviewAssets.Compose(eyes, lips, offset, flip, panel);
-            if (frame == null) return "Komposisi wajah gagal.";
+            var frame = frames.Get(eye);
+            if (frame == null) { frames.Dispose(); return "Frame awal tidak tersedia."; }
             CapriLiveFaceOverlay? next = null;
             try
             {
@@ -64,16 +66,45 @@ public sealed partial class AvatarForm
                 StopLiveFace();
                 liveFace = next;
                 next = null;
-                liveFaceUntil = Environment.TickCount64 + CapriFaceExpressionPolicy.LiveDurationMs;
-                liveFaceTimer = new System.Windows.Forms.Timer { Interval = 250 };
+                liveEyeFrames = frames;
+                frames = null;
+                long started = Environment.TickCount64;
+                liveFaceUntil = started + CapriFaceExpressionPolicy.LiveDurationMs;
+                bool tracking = gaze && CapriFaceExpressionPolicy.CanTrack(eye);
+                bool blinking = blink && CapriFaceExpressionPolicy.CanBlink(eye);
+                long nextBlink = started + sceneRandom.Next(CapriFaceExpressionPolicy.MinBlinkIntervalMs,
+                    CapriFaceExpressionPolicy.MaxBlinkIntervalMs + 1);
+                long blinkUntil = -1, nextGuard = started;
+                int currentEye = eye;
+                liveFaceTimer = new System.Windows.Forms.Timer { Interval = tracking || blinking ? 50 : 250 };
                 liveFaceTimer.Tick += (_, _) => {
-                    if (liveFace == null || liveFace.IsDisposed || !CanShowLiveFace() ||
-                        Environment.TickCount64 >= liveFaceUntil ||
-                        !Screen.FromControl(this).WorkingArea.Contains(liveFace.Bounds) ||
-                        liveFace.Bounds.IntersectsWith(Bounds) ||
-                        (dock is { Visible: true } && liveFace.Bounds.IntersectsWith(dock.Bounds)))
+                    long now = Environment.TickCount64;
+                    if (liveFace == null || liveFace.IsDisposed || now >= liveFaceUntil)
                     { StopLiveFace(); return; }
-                    if (liveFace.TopMost != TopMost) liveFace.TopMost = TopMost;
+                    if (now >= nextGuard)
+                    {
+                        nextGuard = now + 250;
+                        if (!CanShowLiveFace() ||
+                            !Screen.FromControl(this).WorkingArea.Contains(liveFace.Bounds) ||
+                            liveFace.Bounds.IntersectsWith(Bounds) ||
+                            (dock is { Visible: true } && liveFace.Bounds.IntersectsWith(dock.Bounds)))
+                        { StopLiveFace(); return; }
+                        if (liveFace.TopMost != TopMost) liveFace.TopMost = TopMost;
+                    }
+                    if (!tracking && !blinking) return;
+                    if (blinking && now >= nextBlink)
+                    {
+                        blinkUntil = now + CapriFaceExpressionPolicy.BlinkDurationMs;
+                        nextBlink = blinkUntil + sceneRandom.Next(CapriFaceExpressionPolicy.MinBlinkIntervalMs,
+                            CapriFaceExpressionPolicy.MaxBlinkIntervalMs + 1);
+                    }
+                    int desired = CapriFaceExpressionPolicy.ResolveEye(eye, liveFace.Bounds,
+                        tracking ? System.Windows.Forms.Cursor.Position : Point.Empty,
+                        flip, tracking, blinking && now < blinkUntil);
+                    if (desired == currentEye) return;
+                    var image = liveEyeFrames?.Get(desired);
+                    if (image == null || !liveFace.Present(image)) { StopLiveFace(); return; }
+                    currentEye = desired;
                 };
                 liveFaceTimer.Start();
                 return LiveFaceStatus();
@@ -85,7 +116,7 @@ public sealed partial class AvatarForm
                 StopLiveFace();
                 return "Wajah digital tidak dapat ditampilkan.";
             }
-            finally { next?.Dispose(); }
+            finally { next?.Dispose(); frames?.Dispose(); }
         }
     }
 }
