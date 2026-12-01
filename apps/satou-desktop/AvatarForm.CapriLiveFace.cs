@@ -14,6 +14,8 @@ public sealed partial class AvatarForm
     private CapriFaceCaptionOptions liveCaptionOptions;
     private readonly CapriFaceCaptionPolicy liveCaption = new();
     private string shownCaption = "";
+    private string measuredCaption = "";
+    private int measuredCaptionWidth, measuredCaptionHeight;
 
     private void CloseLiveSubtitle()
     {
@@ -30,6 +32,7 @@ public sealed partial class AvatarForm
     private void ClearLiveCaption()
     {
         liveCaption.Clear();
+        measuredCaption = ""; measuredCaptionWidth = measuredCaptionHeight = 0;
         CloseLiveSubtitle();
     }
 
@@ -40,7 +43,20 @@ public sealed partial class AvatarForm
         { CloseLiveSubtitle(); return; }
         // Re-evaluate available space even if caption text is unchanged.
         var work = Screen.FromControl(this).WorkingArea;
-        int height = liveCaptionOptions.Font * 4 + 18;
+        int availableWidth = Math.Min(liveCaptionOptions.Width,work.Width-16);
+        if (availableWidth < 80) { CloseLiveSubtitle(); return; }
+        if (measuredCaption != liveCaption.Text || measuredCaptionWidth != availableWidth)
+        {
+            try
+            {
+                measuredCaptionHeight = CapriLiveSubtitleOverlay.MeasureHeight(liveCaption.Text,liveCaptionOptions,availableWidth);
+                measuredCaption = liveCaption.Text; measuredCaptionWidth = availableWidth;
+            }
+            catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+                System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
+            { CloseLiveSubtitle(); return; }
+        }
+        int height = measuredCaptionHeight;
         if (!CapriFaceCaptionPolicy.TryBounds(work,liveFace.Bounds,liveCaptionOptions,height,
             Bounds,dock is { Visible: true } ? dock.Bounds : Rectangle.Empty,out var target))
         { CloseLiveSubtitle(); return; }

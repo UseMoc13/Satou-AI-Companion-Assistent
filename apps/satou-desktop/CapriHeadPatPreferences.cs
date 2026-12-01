@@ -151,7 +151,7 @@ internal static class CapriHeadPatPreferences
     internal static bool SaveVoiceMode(string? root, string mode) =>
         !string.IsNullOrWhiteSpace(root) && ValidVoiceMode(mode) && SaveText(VoicePathFor(root), mode);
 
-    private static bool SaveText(string path, string value)
+    internal static bool SaveText(string path, string value)
     {
         string? temporary = null;
         try

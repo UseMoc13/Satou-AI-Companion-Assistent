@@ -25,10 +25,48 @@ internal sealed class CapriLiveSubtitleOverlay : Form
     protected override void OnPaintBackground(PaintEventArgs e) { }
     protected override void OnPaint(PaintEventArgs e) { }
 
+    private static StringFormat VideoFormat() => new(StringFormat.GenericTypographic) {
+        FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip,
+        Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Near
+    };
+
+    private static string[] LayoutVideo(Graphics g, Font font, StringFormat format, string text, int width) =>
+        CapriFaceCaptionPolicy.VideoLines(text, width - 20,
+            line => g.MeasureString(line,font,PointF.Empty,format).Width);
+
+    internal static int MeasureHeight(string text, CapriFaceCaptionOptions options, int width)
+    {
+        if (options.Style != "video") return options.Font * 4 + 18;
+        using var bmp = new Bitmap(1,1);
+        using var g = Graphics.FromImage(bmp);
+        using var font = new Font("Segoe UI",options.Font,FontStyle.Regular,GraphicsUnit.Pixel);
+        using var format = VideoFormat();
+        int rows = LayoutVideo(g,font,format,text,width).Length;
+        return Math.Max(1,rows) * ((int)Math.Ceiling(font.GetHeight(g)) + 4) + 4;
+    }
+
+    private void DrawVideo(Graphics g, Font font, string text)
+    {
+        using var format = VideoFormat();
+        using var background = new SolidBrush(Color.FromArgb(205,0,0,0));
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        int lineHeight = (int)Math.Ceiling(font.GetHeight(g)) + 4;
+        float y = 2;
+        foreach (var line in LayoutVideo(g,font,format,text,Width))
+        {
+            float w = Math.Min(Width-2, (float)Math.Ceiling(g.MeasureString(line,font,PointF.Empty,format).Width)+12);
+            float x = (Width-w)/2;
+            g.FillRectangle(background,x,y,w,lineHeight);
+            g.DrawString(line,font,Brushes.White,new PointF(x+6,y+2),format);
+            y += lineHeight;
+        }
+    }
+
     internal bool Present(string text, CapriFaceCaptionOptions options)
     {
         return surface.Render(this, g => {
             using var font = new Font("Segoe UI", options.Font, FontStyle.Regular, GraphicsUnit.Pixel);
+            if (options.Style == "video") { DrawVideo(g,font,text); return; }
             using var format = new StringFormat { Alignment=StringAlignment.Center,
                 LineAlignment=StringAlignment.Center, Trimming=StringTrimming.EllipsisWord,
                 FormatFlags=StringFormatFlags.LineLimit };

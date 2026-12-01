@@ -236,7 +236,7 @@ internal static class CapriFaceExpressionPolicy
         if (payload.Length > 128) return false;
         var parts = payload.Split(',');
         if (parts.Length != 17 || parts[10] is not ("off" or "occasional" or "continuous") ||
-            parts[11] is not ("off" or "text" or "square" or "round") ||
+            parts[11] is not ("off" or "text" or "square" or "round" or "video") ||
             parts[12] is not ("below" or "above") ||
             !int.TryParse(parts[13], out int w) || w is < 220 or > 640 ||
             !int.TryParse(parts[14], out int font) || font is < 12 or > 28 ||

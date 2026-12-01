@@ -514,3 +514,41 @@ Check(CapriFaceCaptionPolicy.TryBounds(captionWork,new(100,200,240,216),captionO
 Check(!CapriFaceCaptionPolicy.TryBounds(captionWork,new(100,200,240,216),captionOpts with {Style="off"},82,default,default,out _),"subtitle off");
 Check(!CapriFaceCaptionPolicy.TryBounds(captionWork,new(100,200,240,216),captionOpts,82,captionWork,default,out _),"avoid covered area");
 Console.WriteLine($"AIE-03D1 occasional gaze + caption policy: {passed}/{passed} PASS");
+
+Check(CapriFacePreferences.TryParse(CapriFacePreferences.Default.Format(),out var faceDefault) &&
+    faceDefault==CapriFacePreferences.Default,"face defaults valid");
+Check(CapriFaceExpressionPolicy.TryParsePresentation(faceDefault.Payload,out _,out _,out var videoCaption) &&
+    videoCaption.Style=="video" && videoCaption.Enabled,"video default enabled");
+var faceCustom = new CapriFacePreferences(CapriFaceExpressionPolicy.Presets.Length,
+    "0,9,-35,1,0,320,5,0,0,off,off,video,above,520,22,14,-65");
+Check(CapriFacePreferences.TryParse(faceCustom.Format(),out var restoredFace) &&
+    restoredFace==faceCustom,"all custom preferences roundtrip");
+foreach (string badFacePref in new[] {"","-1|"+faceCustom.Payload,"99|"+faceCustom.Payload,
+    "0|"+faceCustom.Payload,faceCustom.Format()+"|extra",new string('x',161),
+    faceCustom.Format().Replace(",520,",",900,")})
+    Check(!CapriFacePreferences.TryParse(badFacePref,out _),"invalid face preference rejected");
+string facePrefRoot = System.IO.Path.Combine(System.IO.Path.GetTempPath(),"capri-face-smoke-"+Guid.NewGuid().ToString("N"));
+try
+{
+    Check(CapriFacePreferences.Load(facePrefRoot)==CapriFacePreferences.Default,"missing defaults");
+    Check(CapriFacePreferences.Save(facePrefRoot,faceCustom),"save face prefs");
+    Check(CapriFacePreferences.Load(facePrefRoot)==faceCustom,"reopen face prefs");
+    Check(!CapriFacePreferences.Save(facePrefRoot,new(0,faceCustom.Payload)) &&
+        CapriFacePreferences.Load(facePrefRoot)==faceCustom,"invalid save preserves prior");
+    Check(CapriFacePreferences.Save(facePrefRoot,CapriFacePreferences.Default) &&
+        CapriFacePreferences.Load(facePrefRoot)==CapriFacePreferences.Default,"overwrite valid preference");
+    System.IO.File.WriteAllText(CapriFacePreferences.PathFor(facePrefRoot),"broken");
+    Check(CapriFacePreferences.Load(facePrefRoot)==CapriFacePreferences.Default,"corrupt defaults");
+    System.IO.File.WriteAllText(CapriFacePreferences.PathFor(facePrefRoot),new string('x',200));
+    Check(CapriFacePreferences.Load(facePrefRoot)==CapriFacePreferences.Default,"oversized defaults");
+}
+finally { if(System.IO.Directory.Exists(facePrefRoot)) System.IO.Directory.Delete(facePrefRoot,true); }
+Check(CapriFacePreferences.Load(null)==CapriFacePreferences.Default &&
+    !CapriFacePreferences.Save(null,faceCustom),"missing root safe");
+Check(CapriFaceCaptionPolicy.VideoLines("Halo",10,s=>s.Length).SequenceEqual(new[]{"Halo"}),"short video line");
+Check(CapriFaceCaptionPolicy.VideoLines("Halo  apa kabar",8,s=>s.Length).SequenceEqual(new[]{"Halo apa","kabar"}),"word wrapping");
+Check(CapriFaceCaptionPolicy.VideoLines("abcdefghij",4,s=>s.Length).SequenceEqual(new[]{"abcd","efgh","ij"}),"long word wrap");
+Check(CapriFaceCaptionPolicy.VideoLines("a b c d e f g h i j",3,s=>s.Length).Length==4 &&
+    CapriFaceCaptionPolicy.VideoLines("a b c d e f g h i j",3,s=>s.Length)[^1].EndsWith("…"),"four line cap");
+Check(CapriFaceCaptionPolicy.VideoLines("  ",10,s=>s.Length).Length==0,"empty video line");
+Console.WriteLine($"AIE-03D2 video caption + face preferences: {passed}/{passed} PASS");
