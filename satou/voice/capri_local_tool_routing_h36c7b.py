@@ -24,12 +24,13 @@ _REASONS = {
 }
 
 
-def natural_result(tool, data):
+def natural_result(tool, data, *, intent=None):
     data = safe_result(tool, data)
     if data is None:
         raise ValueError("invalid_result")
     if tool in SUITE_SPECS:
-        return data["message"]
+        from satou.tools.ciae_action_feedback import format_action
+        return format_action(tool,data,intent) if intent is not None else data["message"]
     if tool == TOOL_ID and data["ok"]:
         return (f"Agent Desktop menemukan {data['app_count']} aplikasi GUI dan "
                 f"{data['window_count']} jendela. Aku hanya menghitungnya, tanpa menampilkan nama atau judul.")
@@ -304,6 +305,9 @@ def spoken_result(tool, message, *, ok=True, reason=None):
     if tool == "agent_desktop_clipboard_set" and reason == "verified":
         return "Teks sudah tersalin dan terverifikasi."
     if reason == "unverified":
+        from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL
+        if tool in (BROWSER_TOOL,REGISTERED_LAUNCH_TOOL) and len(message)<=180:
+            return message
         return "Perintah sudah dikirim, tetapi hasilnya belum bisa kupastikan."
     if group in {"discovery", "observe", "clipboard", "notifications", "capture", "orchestration"} or len(message) > 350:
         return "Hasil tool sudah aku tampilkan di chat."
