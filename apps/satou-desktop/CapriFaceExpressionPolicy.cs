@@ -235,17 +235,56 @@ internal static class CapriFaceExpressionPolicy
         speechPayload = ""; gazeMode = "off"; captions = default;
         if (payload.Length > 128) return false;
         var parts = payload.Split(',');
-        if (parts.Length != 17 || parts[10] is not ("off" or "occasional" or "continuous") ||
+        if (parts.Length is not (17 or 20) || parts[10] is not ("off" or "occasional" or "continuous") ||
             parts[11] is not ("off" or "text" or "square" or "round" or "video") ||
-            parts[12] is not ("below" or "above") ||
+            parts[12] is not ("below" or "above" or "left" or "right" or "bottom-center" or "top-center" or "free") ||
             !int.TryParse(parts[13], out int w) || w is < 220 or > 640 ||
             !int.TryParse(parts[14], out int font) || font is < 12 or > 28 ||
             !int.TryParse(parts[15], out int gap) || gap is < 0 or > 40 ||
-            !int.TryParse(parts[16], out int x) || x is < -200 or > 200) return false;
+            !int.TryParse(parts[16], out int x)) return false;
+        int y = 0; string align = "center"; bool auto = false;
+        if (parts.Length == 17)
+        {
+            if (x is < -200 or > 200 || parts[12] is not ("below" or "above")) return false;
+        }
+        else
+        {
+            if (x is < -4000 or > 4000 || !int.TryParse(parts[17],out y) ||
+                y is < -4000 or > 4000 || parts[18] is not ("left" or "center" or "right") ||
+                parts[19] is not ("0" or "1")) return false;
+            align = parts[18]; auto = parts[19]=="1";
+        }
         gazeMode = parts[10];
         if (parts[7] != (gazeMode == "off" ? "0" : "1")) return false;
         speechPayload = string.Join(",", parts, 0, 10);
-        captions = new(parts[11], parts[12], w, font, gap, x);
+        captions = new(parts[11], parts[12], w, font, gap, x,y,align,auto);
         return TryParseLiveSpeech(speechPayload, out _, out _, out _, out _, out _, out _, out _, out _, out _, out _);
+    }
+
+    // Activity cues only: never infer an emotion from private text.
+    internal static (int Eye,int Mouth) ActivityFace(int eye,int mouth,string phase,bool enabled)
+    {
+        if (!enabled) return (eye,mouth);
+        return phase switch {
+            "recording" => (Array.IndexOf(Eyes,"eyes_target.png"),Array.IndexOf(Mouths,"mouth_closed.png")),
+            "confirming" => (Array.IndexOf(Eyes,"eyes_suspicious.png"),Array.IndexOf(Mouths,"mouth_half.png")),
+            "processing" => (Array.IndexOf(Eyes,"eyes_loading.png"),Array.IndexOf(Mouths,"mouth_half.png")),
+            _ => (eye,mouth)
+        };
+    }
+
+    internal static int[] ActivityEyes(int eye,int mouth,bool gaze,bool blink,bool auto)
+    {
+        var set = new System.Collections.Generic.HashSet<int>(NeededEyes(eye,gaze,blink));
+        if(auto) foreach(string phase in new[]{"recording","confirming","processing"})
+            set.Add(ActivityFace(eye,mouth,phase,true).Eye);
+        var result=new int[set.Count]; set.CopyTo(result); return result;
+    }
+    internal static int[] ActivityMouths(int eye,int mouth,string mode,bool auto)
+    {
+        var set = new System.Collections.Generic.HashSet<int>(NeededMouths(mouth,mode));
+        if(auto) foreach(string phase in new[]{"recording","confirming","processing"})
+            set.Add(ActivityFace(eye,mouth,phase,true).Mouth);
+        var result=new int[set.Count]; set.CopyTo(result); return result;
     }
 }

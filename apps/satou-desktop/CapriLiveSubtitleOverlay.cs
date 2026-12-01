@@ -45,17 +45,17 @@ internal sealed class CapriLiveSubtitleOverlay : Form
         return Math.Max(1,rows) * ((int)Math.Ceiling(font.GetHeight(g)) + 4) + 4;
     }
 
-    private void DrawVideo(Graphics g, Font font, string text)
+    private static void DrawVideo(Graphics g, Font font, string text, int width, string align)
     {
         using var format = VideoFormat();
         using var background = new SolidBrush(Color.FromArgb(205,0,0,0));
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         int lineHeight = (int)Math.Ceiling(font.GetHeight(g)) + 4;
         float y = 2;
-        foreach (var line in LayoutVideo(g,font,format,text,Width))
+        foreach (var line in LayoutVideo(g,font,format,text,width))
         {
-            float w = Math.Min(Width-2, (float)Math.Ceiling(g.MeasureString(line,font,PointF.Empty,format).Width)+12);
-            float x = (Width-w)/2;
+            float w = Math.Min(width-2, (float)Math.Ceiling(g.MeasureString(line,font,PointF.Empty,format).Width)+12);
+            float x = CapriFaceCaptionPolicy.LineX(width,w,align);
             g.FillRectangle(background,x,y,w,lineHeight);
             g.DrawString(line,font,Brushes.White,new PointF(x+6,y+2),format);
             y += lineHeight;
@@ -64,13 +64,18 @@ internal sealed class CapriLiveSubtitleOverlay : Form
 
     internal bool Present(string text, CapriFaceCaptionOptions options)
     {
-        return surface.Render(this, g => {
+        return surface.Render(this, g => DrawCaption(g,text,options,Width,Height));
+    }
+
+    internal static void DrawCaption(Graphics g,string text,CapriFaceCaptionOptions options,int width,int height)
+    {
+            if (!options.Enabled) return;
             using var font = new Font("Segoe UI", options.Font, FontStyle.Regular, GraphicsUnit.Pixel);
-            if (options.Style == "video") { DrawVideo(g,font,text); return; }
-            using var format = new StringFormat { Alignment=StringAlignment.Center,
+            if (options.Style == "video") { DrawVideo(g,font,text,width,options.Align); return; }
+            using var format = new StringFormat { Alignment=options.Align=="left" ? StringAlignment.Near : options.Align=="right" ? StringAlignment.Far : StringAlignment.Center,
                 LineAlignment=StringAlignment.Center, Trimming=StringTrimming.EllipsisWord,
                 FormatFlags=StringFormatFlags.LineLimit };
-            var rect = new RectangleF(1,1,Width-2,Height-2);
+            var rect = new RectangleF(1,1,width-2,height-2);
             if (options.Style != "text")
             {
                 using var fill = new SolidBrush(Color.FromArgb(225,25,15,32));
@@ -88,7 +93,7 @@ internal sealed class CapriLiveSubtitleOverlay : Form
                 }
                 else { g.FillRectangle(fill,rect); g.DrawRectangle(border,rect.X,rect.Y,rect.Width,rect.Height); }
             }
-            var textRect = new RectangleF(10,6,Width-20,Height-12);
+            var textRect = new RectangleF(10,6,width-20,height-12);
             if (options.Style == "text")
             {
                 using var shadow = new SolidBrush(Color.FromArgb(235,0,0,0));
@@ -97,7 +102,6 @@ internal sealed class CapriLiveSubtitleOverlay : Form
                         new RectangleF(textRect.X+dx,textRect.Y+dy,textRect.Width,textRect.Height),format);
             }
             g.DrawString(text,font,Brushes.White,textRect,format);
-        });
     }
     protected override void Dispose(bool disposing)
     {

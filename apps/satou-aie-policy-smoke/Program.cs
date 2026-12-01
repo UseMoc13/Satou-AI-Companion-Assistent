@@ -552,3 +552,41 @@ Check(CapriFaceCaptionPolicy.VideoLines("a b c d e f g h i j",3,s=>s.Length).Len
     CapriFaceCaptionPolicy.VideoLines("a b c d e f g h i j",3,s=>s.Length)[^1].EndsWith("…"),"four line cap");
 Check(CapriFaceCaptionPolicy.VideoLines("  ",10,s=>s.Length).Length==0,"empty video line");
 Console.WriteLine($"AIE-03D2 video caption + face preferences: {passed}/{passed} PASS");
+
+var extendedCaptionPayload=CapriFacePreferences.Default.Payload+",0,center,1";
+Check(CapriFaceExpressionPolicy.TryParsePresentation(extendedCaptionPayload,out _,out _,out var extendedCaption) &&
+    extendedCaption.AutoExpression && extendedCaption.Align=="center","extended settings valid");
+Check(CapriFacePreferences.TryParse("0|"+extendedCaptionPayload,out _),"extended persistence");
+foreach(string badExtended in new[]{extendedCaptionPayload.Replace(",0,center,1",",4001,center,1"),
+    extendedCaptionPayload.Replace(",0,center,1",",0,justify,1"),extendedCaptionPayload.Replace(",0,center,1",",0,center,2")})
+    Check(!CapriFaceExpressionPolicy.TryParsePresentation(badExtended,out _,out _,out _),"bad extended setting");
+var editorWork = new System.Drawing.Rectangle(-1920,0,1920,1040);
+var editorFace = new System.Drawing.Rectangle(-600,300,240,216);
+foreach(string anchorName in new[]{"below","above","left","right","bottom-center","top-center","free"})
+    Check(CapriFaceCaptionPolicy.TryBounds(editorWork,editorFace,extendedCaption with {Position=anchorName},60,
+        default,default,out var editorBounds) && editorWork.Contains(editorBounds) &&
+        !editorBounds.IntersectsWith(editorFace),"seven anchors");
+Check(CapriFaceCaptionPolicy.TryBounds(editorWork,editorFace,extendedCaption with {Position="bottom-center"},60,
+    default,default,out var bottomCaption) && bottomCaption.X==-1140 && bottomCaption.Bottom==1026,"bottom center");
+var draggedCaption=new System.Drawing.Rectangle(-1750,750,360,60);
+var dragOffset=CapriFaceCaptionPolicy.FreeOffset(editorWork,draggedCaption);
+Check(CapriFaceCaptionPolicy.TryBounds(editorWork,editorFace,extendedCaption with {Position="free",
+    OffsetX=dragOffset.X,OffsetY=dragOffset.Y},60,default,default,out var freeCaption) &&
+    freeCaption==draggedCaption,"drag offset roundtrip");
+Check(CapriFaceCaptionPolicy.LineX(360,100,"left")==1,"left alignment");
+Check(CapriFaceCaptionPolicy.LineX(360,100,"center")==130,"center alignment");
+Check(CapriFaceCaptionPolicy.LineX(360,100,"right")==259,"right alignment");
+foreach(var activityCase in new[]{("recording","eyes_target.png","mouth_closed.png"),
+    ("confirming","eyes_suspicious.png","mouth_half.png"),("processing","eyes_loading.png","mouth_half.png")})
+{
+    var activityPair=CapriFaceExpressionPolicy.ActivityFace(5,9,activityCase.Item1,true);
+    Check(CapriFaceExpressionPolicy.Eyes[activityPair.Eye]==activityCase.Item2 &&
+        CapriFaceExpressionPolicy.Mouths[activityPair.Mouth]==activityCase.Item3,"activity expression");
+    Check(CapriFaceExpressionPolicy.ActivityEyes(5,9,true,true,true).Contains(activityPair.Eye) &&
+        CapriFaceExpressionPolicy.ActivityMouths(5,9,"off",true).Contains(activityPair.Mouth),"activity layers cached");
+}
+Check(CapriFaceExpressionPolicy.ActivityFace(5,9,"processing",false)==(5,9),"manual expression");
+Check(CapriFaceExpressionPolicy.ActivityFace(5,9,"idle",true)==(5,9),"idle recovery");
+Check(CapriFaceExpressionPolicy.ActivityFace(5,9,"speaking",true)==(5,9),"speaking preserves baseline");
+Check(CapriFaceExpressionPolicy.ActivityEyes(5,9,true,true,true).Length==13,"bounded activity eyes");
+Console.WriteLine($"AIE-03E1 subtitle editor + activity expressions: {passed}/{passed} PASS");

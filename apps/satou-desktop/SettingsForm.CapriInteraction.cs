@@ -13,7 +13,7 @@ internal sealed partial class SettingsForm
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-03D2", 42, true));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-03E1", 42, true));
         panel.Controls.Add(TextLine("HEAD PAT", 36, true));
         panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Tubuh menyusut lalu pulih cepat; posisi jendela tetap. Tutup Settings sebelum mencoba.", 76));
         var headPatStatus = TextLine("Head Pat OFF", 44);
@@ -161,11 +161,12 @@ internal sealed partial class SettingsForm
         }));
         panel.Controls.Add(voiceStatus);
         panel.Controls.Add(TextLine("FACIAL EXPRESSION LAB", 36, true));
-        panel.Controls.Add(TextLine("AIE-03D2 · wajah digital terpisah, tidak mengubah sprite tubuh. Aset lokal saja; preview dibersihkan saat halaman ditutup.", 88));
+        panel.Controls.Add(TextLine("AIE-03E1 · wajah digital terpisah, tidak mengubah sprite tubuh. Aset lokal saja; preview dibersihkan saat halaman ditutup.", 88));
         panel.Controls.Add(TextLine("Jika aset belum tersedia: python scripts/aie_face_asset_import.py --install", 64));
 
         var savedFace = CapriFacePreferences.Load(projectRoot);
         var faceParts = savedFace.Payload.Split(',');
+        if (faceParts.Length==17) faceParts=faceParts.Concat(new[]{"0","center","0"}).ToArray();
         int FaceNumber(int i) => int.Parse(faceParts[i],System.Globalization.CultureInfo.InvariantCulture);
         Action? persistFace = null;
         var choice = MakeChoice(CapriFaceExpressionPolicy.Presets.Select(p => p.Label).Concat(new[] {"Custom"}).ToArray(), savedFace.Preset);
@@ -280,41 +281,90 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(SettingRow("Mouth Animation", "Sinkron status playback lokal. Chunk memperkirakan jeda; bukan fonem atau waveform.", liveMouthMode, 104));
         panel.Controls.Add(TextLine("DIGITAL FACE SUBTITLE",36,true));
         string[] subtitleStyles = {"off","text","square","round","video"};
-        string[] subtitlePositions = {"below","above"};
+        string[] subtitlePositions = {"below","above","left","right","bottom-center","top-center","free"};
+        string[] subtitleAligns = {"left","center","right"};
         var subtitleStyle = MakeChoice(new[] {"OFF","Text only","Night City kotak","Night City rounded","Video · latar per baris"},Array.IndexOf(subtitleStyles,faceParts[11]));
-        var subtitlePosition = MakeChoice(new[] {"Di bawah wajah","Di atas wajah"},Array.IndexOf(subtitlePositions,faceParts[12]));
+        var subtitlePosition = MakeChoice(new[] {"Di bawah wajah","Di atas wajah","Di kiri wajah","Di kanan wajah","Tengah bawah layar","Tengah atas layar","Posisi bebas"},Array.IndexOf(subtitlePositions,faceParts[12]));
         var subtitleWidth = Number(220,640,20,FaceNumber(13));
         var subtitleFont = Number(12,28,1,FaceNumber(14));
         var subtitleGap = Number(0,40,2,FaceNumber(15));
-        var subtitleX = Number(-200,200,5,FaceNumber(16));
+        var subtitleX = Number(-4000,4000,5,FaceNumber(16));
+        var subtitleY = Number(-4000,4000,5,FaceNumber(17));
+        var subtitleAlign = MakeChoice(new[]{"Kiri","Tengah","Kanan"},Array.IndexOf(subtitleAligns,faceParts[18]));
+        var autoExpression = new CheckBox { Text="Automatic Activity Expressions · listening / confirming / thinking",
+            Checked=faceParts[19]=="1",AutoSize=true,ForeColor=Foreground,BackColor=Surface };
         panel.Controls.Add(SettingRow("Subtitle Style","Teks playback lokal; tidak mengubah chat.",subtitleStyle,96));
-        panel.Controls.Add(SettingRow("Subtitle Position","Alternatif atas/bawah bila tidak cukup ruang.",subtitlePosition,96));
+        panel.Controls.Add(SettingRow("Subtitle Position","Relatif wajah atau posisi layar; posisi bebas bisa digeser pada preview.",subtitlePosition,96));
         panel.Controls.Add(SettingRow("Subtitle Width","Lebar maksimum (px).",subtitleWidth,84));
         panel.Controls.Add(SettingRow("Subtitle Font","Ukuran teks (px).",subtitleFont,84));
         panel.Controls.Add(SettingRow("Subtitle Gap","Jarak dari wajah (px).",subtitleGap,84));
         panel.Controls.Add(SettingRow("Subtitle Offset X","Geser kiri/kanan (px).",subtitleX,84));
+        panel.Controls.Add(SettingRow("Subtitle Offset Y","Geser atas/bawah (px).",subtitleY,84));
+        panel.Controls.Add(SettingRow("Subtitle Alignment","Arah rata teks kiri/tengah/kanan.",subtitleAlign,84));
+        panel.Controls.Add(autoExpression);
+        panel.Controls.Add(TextLine("SUBTITLE PREVIEW · drag area subtitle untuk posisi bebas",60,true));
+        var subtitlePreview = new CapriSubtitlePreview {
+            Height=230, Width=550, BackColor=Color.FromArgb(17,19,24)
+        };
+        var subtitleSample = new Panel {Height=172,Width=550,BackColor=Color.FromArgb(17,19,24)};
+        panel.Controls.Add(subtitlePreview);
+        panel.Controls.Add(TextLine("Preview teks (ukuran mendekati asli)",48));
+        panel.Controls.Add(subtitleSample);
         panel.Controls.Add(MakeButton("Reset subtitle",(_,_) => {
             subtitleStyle.SelectedIndex=4; subtitlePosition.SelectedIndex=0;
             subtitleWidth.Value=360; subtitleFont.Value=16; subtitleGap.Value=6; subtitleX.Value=0;
+            subtitleY.Value=0; subtitleAlign.SelectedIndex=1;
         }));
         var liveStatus = TextLine(aieProbeCommand?.Invoke("face-live-status") ?? "Tidak tersedia.", 76);
         var saveFaceStatus = TextLine("Preferensi wajah lokal · tersimpan otomatis ketika diubah.",64);
-        string FacePayload() => FormattableString.Invariant($"{eyeChoice.SelectedIndex},{mouthChoice.SelectedIndex},{(int)mouthOffset.Value},{(faceFlip.Checked ? 1 : 0)},{(greenEyePanel.Checked ? 1 : 0)},{(int)liveWidth.Value},{liveCorner.SelectedIndex},{(liveGaze.SelectedIndex > 0 ? 1 : 0)},{(liveBlink.Checked ? 1 : 0)},{liveMouthModes[Math.Max(0, liveMouthMode.SelectedIndex)]},{gazeModes[Math.Max(0,liveGaze.SelectedIndex)]},{subtitleStyles[Math.Max(0,subtitleStyle.SelectedIndex)]},{subtitlePositions[Math.Max(0,subtitlePosition.SelectedIndex)]},{(int)subtitleWidth.Value},{(int)subtitleFont.Value},{(int)subtitleGap.Value},{(int)subtitleX.Value}");
+        string FacePayload() => FormattableString.Invariant($"{eyeChoice.SelectedIndex},{mouthChoice.SelectedIndex},{(int)mouthOffset.Value},{(faceFlip.Checked ? 1 : 0)},{(greenEyePanel.Checked ? 1 : 0)},{(int)liveWidth.Value},{liveCorner.SelectedIndex},{(liveGaze.SelectedIndex > 0 ? 1 : 0)},{(liveBlink.Checked ? 1 : 0)},{liveMouthModes[Math.Max(0, liveMouthMode.SelectedIndex)]},{gazeModes[Math.Max(0,liveGaze.SelectedIndex)]},{subtitleStyles[Math.Max(0,subtitleStyle.SelectedIndex)]},{subtitlePositions[Math.Max(0,subtitlePosition.SelectedIndex)]},{(int)subtitleWidth.Value},{(int)subtitleFont.Value},{(int)subtitleGap.Value},{(int)subtitleX.Value},{(int)subtitleY.Value},{subtitleAligns[Math.Max(0,subtitleAlign.SelectedIndex)]},{(autoExpression.Checked ? 1 : 0)}");
+        CapriFaceCaptionOptions CurrentCaption() => new(
+            subtitleStyles[Math.Max(0,subtitleStyle.SelectedIndex)],
+            subtitlePositions[Math.Max(0,subtitlePosition.SelectedIndex)],
+            (int)subtitleWidth.Value,(int)subtitleFont.Value,(int)subtitleGap.Value,(int)subtitleX.Value,
+            (int)subtitleY.Value,subtitleAligns[Math.Max(0,subtitleAlign.SelectedIndex)],autoExpression.Checked);
+        void RefreshSubtitlePreview()
+        {
+            subtitlePreview.UpdatePreview(Screen.FromControl(this).WorkingArea,(int)liveWidth.Value,
+                liveCorner.SelectedIndex,CurrentCaption());
+            subtitleSample.Invalidate();
+        }
+        subtitleSample.Paint += (_, e) => {
+            var opts=CurrentCaption();
+            if(!opts.Enabled) return;
+            int w=Math.Min(opts.Width,Math.Max(80,subtitleSample.ClientSize.Width-12));
+            int h=CapriLiveSubtitleOverlay.MeasureHeight(CapriSubtitlePreview.Sample,opts,w);
+            float scale=Math.Min(1f,(subtitleSample.ClientSize.Height-8)/(float)Math.Max(1,h));
+            if(scale<=0) return;
+            var state=e.Graphics.Save();
+            e.Graphics.TranslateTransform((subtitleSample.ClientSize.Width-w*scale)/2,4);
+            e.Graphics.ScaleTransform(scale,scale);
+            CapriLiveSubtitleOverlay.DrawCaption(e.Graphics,CapriSubtitlePreview.Sample,opts,w,h);
+            e.Graphics.Restore(state);
+        };
+        subtitlePreview.PositionChanged += point => {
+            syncingFace=true;
+            try { subtitlePosition.SelectedIndex=6; subtitleX.Value=point.X; subtitleY.Value=point.Y; }
+            finally { syncingFace=false; }
+            SaveFace();
+        };
         void SaveFace()
         {
             if (syncingFace || page.IsDisposed || choice.SelectedIndex < 0) return;
+            RefreshSubtitlePreview();
             var next = new CapriFacePreferences(choice.SelectedIndex,FacePayload());
             saveFaceStatus.Text = CapriFacePreferences.Save(projectRoot,next)
                 ? "Preferensi wajah tersimpan. Tampilkan / perbarui untuk menerapkan."
                 : "Gagal menyimpan preferensi wajah. Periksa izin folder lokal.";
         }
         persistFace = SaveFace;
-        foreach (var n in new[] {mouthOffset,liveWidth,subtitleWidth,subtitleFont,subtitleGap,subtitleX})
+        foreach (var n in new[] {mouthOffset,liveWidth,subtitleWidth,subtitleFont,subtitleGap,subtitleX,subtitleY})
             n.ValueChanged += (_,_) => SaveFace();
-        foreach (var c in new[] {choice,eyeChoice,mouthChoice,liveCorner,liveGaze,liveMouthMode,subtitleStyle,subtitlePosition})
+        foreach (var c in new[] {choice,eyeChoice,mouthChoice,liveCorner,liveGaze,liveMouthMode,subtitleStyle,subtitlePosition,subtitleAlign})
             c.SelectedIndexChanged += (_,_) => SaveFace();
-        foreach (var c in new[] {faceFlip,greenEyePanel,liveBlink})
+        foreach (var c in new[] {faceFlip,greenEyePanel,liveBlink,autoExpression})
             c.CheckedChanged += (_,_) => SaveFace();
+        RefreshSubtitlePreview();
         panel.Controls.Add(saveFaceStatus);
         panel.Controls.Add(MakeButton("Tampilkan / perbarui wajah desktop", (_, _) => {
             SaveFace();

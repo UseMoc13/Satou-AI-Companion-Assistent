@@ -7,7 +7,7 @@ using System.Drawing.Imaging;
 namespace Satou.Desktop;
 
 // Cache independent eye/panel and mouth layers rather than the cartesian
-// product of expressions. At most 10 eyes + 6 mouths, ~12.7 MiB pixels.
+// product of expressions. At most 13 eyes + 6 mouths, ~15.1 MiB pixels.
 // No asset reads or managed bitmap allocations on animation ticks.
 internal sealed class CapriLiveEyeFrames : IDisposable
 {
@@ -34,7 +34,7 @@ internal sealed class CapriLiveEyeFrames : IDisposable
     }
 
     internal static CapriLiveEyeFrames? TryCreate(string? root, int eye, int mouth,
-        int offset, bool flip, bool panel, bool gaze, bool blink, string mode, Size size)
+        int offset, bool flip, bool panel, bool gaze, bool blink, string mode, Size size, bool autoExpression = false)
     {
         var cache = new CapriLiveEyeFrames();
         bool complete = false;
@@ -46,7 +46,7 @@ internal sealed class CapriLiveEyeFrames : IDisposable
                 !CapriFaceExpressionPolicy.ValidMouthMode(mode)) return null;
             using var blankMouth = new Bitmap(1024,339,PixelFormat.Format32bppPArgb);
             using var blankEyes = new Bitmap(1024,342,PixelFormat.Format32bppPArgb);
-            foreach (int index in CapriFaceExpressionPolicy.NeededEyes(eye, gaze, blink))
+            foreach (int index in CapriFaceExpressionPolicy.ActivityEyes(eye,mouth,gaze,blink,autoExpression))
             {
                 if (!CapriFacePreviewAssets.TryLoadPair(root, index, mouth, out var layer, out var unused))
                     return null;
@@ -59,7 +59,7 @@ internal sealed class CapriLiveEyeFrames : IDisposable
                     AddLayer(cache.eyes, index, composite, size);
                 }
             }
-            foreach (int index in CapriFaceExpressionPolicy.NeededMouths(mouth, mode))
+            foreach (int index in CapriFaceExpressionPolicy.ActivityMouths(eye,mouth,mode,autoExpression))
             {
                 if (!CapriFacePreviewAssets.TryLoadPair(root, eye, index, out var unused, out var layer))
                     return null;
