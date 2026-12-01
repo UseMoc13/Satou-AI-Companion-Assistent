@@ -11,10 +11,12 @@ VERSION = "h36-suite-v1"
 BROWSER_VERSION = "h41-browser-v1"
 BROWSER_TOOL = "agent_desktop_browser_navigate"
 REGISTERED_LAUNCH_TOOL = "agent_desktop_registered_launch"
+REGISTERED_WINDOW_TOOL = "agent_desktop_registered_window"
+REGISTERED_WINDOW_VERSION = "ciae-window-v1"
 APP_LAUNCH_VERSION = "ciae-app-v1"
 
 def group_version(group):
-    return BROWSER_VERSION if group == "browser" else APP_LAUNCH_VERSION if group == "app_launch" else VERSION
+    return BROWSER_VERSION if group == "browser" else APP_LAUNCH_VERSION if group == "app_launch" else REGISTERED_WINDOW_VERSION if group == "registered_window" else VERSION
 GROUPS = {
     "discovery": ("DISCOVERY", "Nama aplikasi, judul jendela, jendela aktif, display."),
     "observe": ("OBSERVE", "Struktur UI dan pencarian/pembacaan elemen lokal pada jendela yang dipilih."),
@@ -27,6 +29,7 @@ GROUPS = {
     "orchestration": ("ORCHESTRATION", "Urutan 2–4 instruksi eksplisit dengan izin setiap langkah, stop pada hasil tidak pasti."),
     "browser": ("BROWSER", "Navigasi HTTPS YouTube dan Google via browser default; pencarian dikirim ke situs tujuan. Browser eksplisit memerlukan persetujuan executable terpisah."),
     "app_launch": ("APP_LAUNCH", "Buka executable App Paths yang disetujui secara terpisah; tanpa argumen."),
+    "registered_window": ("REGISTERED_WINDOW", "Fokus, minimize, maximize dan restore jendela unik aplikasi dalam daftar Generic Launch."),
     "voice": ("VOICE", "Eksekusi dan rekomendasi lewat suara hanya setelah konfirmasi transkrip F8."),
 }
 PREFIX = "SATOU_CAPRI_SUITE_"
@@ -87,6 +90,7 @@ _ROWS = (
     ("agent_desktop_press", "physical", "Tekan shortcut atau tombol terbatas pada jendela aplikasi uji", "Tekan ctrl+f di Notepad"),
     ("agent_desktop_drag", "physical", "Drag antara dua elemen unik pada snapshot yang sama di aplikasi uji", 'Drag "Item A" ke "Item B" di Paint'),
     ("agent_desktop_wait", "orchestration", "Tunggu satu sampai lima detik secara lokal", "Tunggu 2 detik"),
+    (REGISTERED_WINDOW_TOOL, "registered_window", "Kontrol satu jendela aplikasi terdaftar yang disetujui", "Minimize Firefox"),
     (REGISTERED_LAUNCH_TOOL, "app_launch", "Buka satu aplikasi terdaftar yang disetujui secara lokal", "Buka Firefox"),
     (BROWSER_TOOL, "browser", "Kirim navigasi atau pencarian YouTube dan Google ke browser default; halaman belum terverifikasi. Browser eksplisit memerlukan persetujuan executable", "Buka YouTube di browser"),
     ("agent_desktop_sequence", "orchestration", "Jalankan dua sampai empat instruksi yang dikenali, dengan izin setiap langkah", "Buka kalkulator lalu tunggu 2 detik lalu lihat UI kalkulator"),
@@ -288,6 +292,11 @@ def classify_registered(text):
     # Separate local-only capability. Never add this to frozen H36 model proposals.
     from satou.tools.ciae_registered_launch import launch_target
     return request(REGISTERED_LAUNCH_TOOL,text) if launch_target(text) is not None else None
+
+
+def classify_registered_window(text):
+    from satou.tools.ciae_registered_window import parse
+    return request(REGISTERED_WINDOW_TOOL,text) if parse(text) is not None else None
 
 
 def explanation(tool):
