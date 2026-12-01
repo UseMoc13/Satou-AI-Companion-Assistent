@@ -119,3 +119,16 @@ def followup(text, context):
                else f"Cari {plan.query} di {plan.site} di {browser}")
     # Reuse the exact existing parser, not a raw model/tool argument.
     return request(BROWSER_TOOL,canonical) if preview_browser(canonical)==plan else None
+
+
+def clarification(text):
+    """Do not let an unresolved browser search become a fictional cloud action."""
+    if type(text) is not str or len(text)>500:
+        return None
+    t=text.strip().casefold()
+    if re.match(r"^setelah (youtube|google),?\s+coba\s+['\"“‘]",t):
+        return "Maksudmu mau langsung mencari di situs itu? Beri perintah pencariannya tanpa kutipan."
+    if re.fullmatch(r"(?:capri, )?(?:tolong |coba )?(?:cari|pencarian) (?:lagu|musik) .{1,300}[.!]?",t) or re.fullmatch(r"(?:tolong |coba )?(?:cari|pencarian) .{1,300} (?:melalui|lewat|di) (?:firefox|chrome|edge|mozilla firefox|google chrome|microsoft edge)[.!]?",t):
+        if not re.search(r"\b(jangan|tidak|jika|kalau|lalu|kemudian|batal)\b",t):
+            return "Mau kucari di YouTube atau Google? Aku belum punya konteks situs yang aktif."
+    return None
