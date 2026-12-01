@@ -14,6 +14,7 @@ function Invoke-Python {
 Invoke-Python -m unittest discover -s tests -p "test_ciae_*.py" -v
 Invoke-Python -m satou.tools.ciae_qa_report_h40 development
 Invoke-Python -m satou.tools.ciae_qa_report_h40 evaluation
+Invoke-Python -m satou.tools.ciae_adaptive_eval_h40
 if ($ProviderPilot -or $AllProfiles) {
     Write-Host 'Groq model-list access probe (no inference or user data)'
     $probe = & python -m satou.providers.ciae_model_benchmark_h40 --provider groq --probe-access --allow-synthetic-model-call --load-project-env
