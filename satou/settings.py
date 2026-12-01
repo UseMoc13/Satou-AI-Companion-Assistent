@@ -1,5 +1,6 @@
 """Settings loaded once, paths relative to project root, not current shell directory."""
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 import os
 
@@ -17,6 +18,7 @@ def _path(key: str, default: str) -> Path:
     p = Path(os.environ.get(key, default)).expanduser()
     return (p if p.is_absolute() else ROOT / p).resolve()
 
+@lru_cache(maxsize=1)
 def _launch_list_snapshot():
     from satou.tools.ciae_launch_list import snapshot
     return snapshot(ROOT)
