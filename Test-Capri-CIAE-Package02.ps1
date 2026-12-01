@@ -27,6 +27,9 @@ try {
     Invoke-QACheck "CIAE frozen 200-case evaluation" {
         Invoke-PythonCheck @("-m","satou.tools.ciae_qa_report_h40","evaluation")
     }
+    Invoke-QACheck "CIAE adaptive contrast evaluation" {
+        Invoke-PythonCheck @("-m","satou.tools.ciae_adaptive_eval_h40")
+    }
     Invoke-QACheck "H36 desktop and .NET regression" {
         & (Join-Path $PSScriptRoot "Test-Capri-Desktop-Suite.ps1")
     }
