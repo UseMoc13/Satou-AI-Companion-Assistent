@@ -97,8 +97,8 @@ class WindowVerificationTests(unittest.TestCase):
     def test_response_distinguishes_existing_and_new_window(self):
         intent=classify_registered("Buka Discord")
         for message,expected in (
-            ("Jendela aplikasi sudah terdeteksi; tidak dibuka ulang.","discord sudah terbuka, kok."),
-            ("Jendela aplikasi terdeteksi setelah permintaan buka.","Jendela discord sudah terbuka.")):
+            ("Jendela aplikasi sudah terdeteksi; tidak dibuka ulang.","Discord sudah terbuka, kok."),
+            ("Jendela aplikasi terdeteksi setelah permintaan buka.","Jendela Discord sudah terbuka.")):
             result=format_action(REGISTERED_LAUNCH_TOOL,{"ok":True,"reason":"verified","message":message},
                                  intent,choose=lambda variants:variants[0])
             self.assertEqual(result,expected)
