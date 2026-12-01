@@ -56,7 +56,7 @@ CASES = (
     Example("R031","Halo, selamat pagi Capri", "chat"),
     Example("R032","Aku lagi santai di rumah", "chat"),
     Example("R033","Tolong bantu aku belajar", "chat"),
-    Example("R034","Lihat antarmuka Paint ya", "reasoning_review"),
+    Example("R034","Lihat antarmuka Paint ya", "review"),
     Example("R035","Screenshot Notepad", "review"),
     Example("R036","Buka Paint\x00", "review"),
 )
