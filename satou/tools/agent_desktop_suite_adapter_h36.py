@@ -860,7 +860,7 @@ def validate_intent(intent):
     return op in {"find","get","click","check","uncheck","expand","collapse","scroll_to","double_click","triple_click","right_click","hover","focus_element"} and len(args) == 2 and _text(args[1],250)
 
 
-def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subprocess.run, platform=sys.platform):
+def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subprocess.run, platform=sys.platform, browser_receipt=None):
     if not validate_intent(intent):
         return failure("invalid_request")
     if platform != "win32":
@@ -873,9 +873,15 @@ def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subproc
         text = intent.args[0]
         plan = preview_browser(text)
         if plan.browser != "default":
-            return result(False, "unsupported_target",
-                          "Aku mengenali browser yang kamu pilih, tetapi persetujuan executable khusus belum tersedia. Aku tidak akan menggantinya dengan browser default tanpa perintahmu.")
-        outcome = deliver(text, plan, authorize=authorize, platform=platform)
+            if browser_receipt is None:
+                return result(False, "unsupported_target",
+                              "Browser pilihan belum disetujui di PC Control atau izinnya dicabut. Aku tidak akan menggantinya dengan browser default.")
+            from satou.tools.ciae_app_approval_h41 import deliver_approved_browser
+            from satou.tools.ciae_browser_receipt_h41 import fingerprint
+            outcome = deliver_approved_browser(text,receipt=browser_receipt,authorize=authorize,
+                                               identity=fingerprint,platform=platform)
+        else:
+            outcome = deliver(text, plan, authorize=authorize, platform=platform)
         if outcome.status == "delivered_unverified":
             return result(True, "unverified", outcome.message)
         reasons = {"denied":"cancelled", "cancelled_after_dispatch":"cancelled",
