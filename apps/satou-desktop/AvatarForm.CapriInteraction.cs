@@ -114,7 +114,9 @@ public sealed partial class AvatarForm
     private CapriAnswerBox? patBubble;
     private string? patVoiceId;
     private bool patVoiceOwned;
-    private bool PatOwnVoice => patVoiceOwned && (voicePhase is "idle" or "processing" or "speaking");
+    private bool patVoiceEnding;
+    private long patOwnPressAt = -1;
+    private bool PatOwnVoice => CapriHeadPatEscapePolicy.VoiceOwned(patVoiceOwned, voicePhase);
     private string headPatVoiceMode = "off";
     private int lastPatLine = -1;
     private string lastPatKind = "";
@@ -134,7 +136,8 @@ public sealed partial class AvatarForm
     {
         patHintUntil = -1;
         patVoiceId = null;
-        patVoiceOwned = false;
+        patVoiceOwned = patVoiceEnding = false;
+        patOwnPressAt = -1;
         patBubble?.Hide();
     }
 
@@ -147,14 +150,20 @@ public sealed partial class AvatarForm
             if (!CanPresentPatReaction(allowOwnVoice: true, acceptingVoice: true))
             { ClearPatHint(); return; }
             patVoiceOwned = true;
+            patVoiceEnding = false;
             patHintUntil = now + 12000;
         }
         else
         {
-            patVoiceOwned = false;
             patVoiceId = null;
             if (state == "cancelled") ClearPatHint();
-            else patHintUntil = now + 1000;
+            else
+            {
+                // The done ACK precedes the authoritative idle phase.
+                // Do not accidentally cancel a repeat escape between packets.
+                patVoiceEnding = patVoiceOwned;
+                patHintUntil = now + 1000;
+            }
         }
     }
 
@@ -208,12 +217,14 @@ public sealed partial class AvatarForm
     private void TickPatReaction(long now)
     {
         headPatTolerance.Blocked(now, headPatToleranceSettings);
+        if (patVoiceEnding && voicePhase == "idle") patVoiceOwned = patVoiceEnding = false;
         if (!CanPresentPatReaction(allowOwnVoice: true))
         {
             // A short local press prepares a drag; keep the in-flight
             // reaction during that press only, not after a real drag.
-            if (patEscapePressAt >= 0 && dragging && !dragMoved &&
-                CapriHeadPatPolicy.PendingTap(patEscapePressAt, now, dragMoved)) return;
+            if (dragging && !dragMoved &&
+                (CapriHeadPatPolicy.PendingTap(patEscapePressAt, now, dragMoved) ||
+                 PatOwnVoice && CapriHeadPatPolicy.PendingTap(patOwnPressAt, now, dragMoved))) return;
             ClearPatReaction();
             return;
         }

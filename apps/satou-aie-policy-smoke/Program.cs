@@ -285,3 +285,16 @@ try
 }
 finally { if (System.IO.Directory.Exists(voiceRoot)) System.IO.Directory.Delete(voiceRoot, true); }
 Console.WriteLine($"AIE-02D voice policy: {passed}/{passed} PASS");
+
+Check(CapriHeadPatEscapePolicy.CanRepeat(true, true, true, true, false), "recovery left escape");
+Check(!CapriHeadPatEscapePolicy.CanRepeat(false, true, true, true, false), "right never escapes");
+Check(!CapriHeadPatEscapePolicy.CanRepeat(true, false, true, true, false), "normal interval not recovery");
+Check(!CapriHeadPatEscapePolicy.CanRepeat(true, true, false, true, false), "teleport off");
+Check(!CapriHeadPatEscapePolicy.CanRepeat(true, true, true, false, false), "priority blocks");
+Check(!CapriHeadPatEscapePolicy.CanRepeat(true, true, true, true, true), "no overlapping escape");
+Check(CapriHeadPatEscapePolicy.VoiceOwned(true, "speaking"), "own speech");
+Check(CapriHeadPatEscapePolicy.VoiceOwned(true, "processing"), "own synthesis");
+Check(!CapriHeadPatEscapePolicy.VoiceOwned(false, "speaking"), "unowned speech");
+Check(!CapriHeadPatEscapePolicy.VoiceOwned(true, "recording"), "mic never own");
+Check(!CapriHeadPatEscapePolicy.VoiceOwned(true, "confirming"), "review never own");
+Console.WriteLine($"AIE-02D1 repeat escape + voice ownership: {passed}/{passed} PASS");

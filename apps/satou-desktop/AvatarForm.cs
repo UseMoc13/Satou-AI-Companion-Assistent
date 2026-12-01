@@ -6213,6 +6213,8 @@ public sealed partial class AvatarForm : Form
                     if (voicePhase != value)
                         pendingMicRequestId = null;
                     voicePhase = value;
+                    if (value == "idle" && patVoiceEnding) patVoiceOwned = patVoiceEnding = false;
+                    if (value is "recording" or "confirming") ClearPatReaction();
                     if (value is "recording" or "confirming")
                         capriMicChoiceSuspended = true;
                     else if (value == "idle")
@@ -6466,11 +6468,17 @@ public sealed partial class AvatarForm : Form
         // A second left click during a running escape is consumed, never
         // queued or used to restart the same transition.
         if (e.Button == MouseButtons.Left && patEscape && sceneTeleportStartedAt >= 0) return;
-        patEscapePressAt = -1;
-        if (e.Button == MouseButtons.Left && headPatToleranceSettings.Teleport &&
-            headPatTolerance.Blocked(patNow, headPatToleranceSettings) &&
-            CanPresentPatReaction(allowOwnVoice: true) && !AieLocalContext().Transitioning)
-            patEscapePressAt = patNow;
+        patEscapePressAt = patOwnPressAt = -1;
+        if (e.Button == MouseButtons.Left)
+        {
+            if (CapriHeadPatEscapePolicy.CanRepeat(true,
+                headPatTolerance.Blocked(patNow, headPatToleranceSettings),
+                headPatToleranceSettings.Teleport && !stayTeleport,
+                CanPresentPatReaction(allowOwnVoice: true), AieLocalContext().Transitioning))
+                patEscapePressAt = patNow;
+            if (PatOwnVoice) patOwnPressAt = patNow;
+            else if (patEscapePressAt < 0) ClearPatHint();
+        }
         else ClearPatHint();
         if (patEscape) { patEscape = patEscapeRepeat = false; CancelSceneTeleport(); }
         StopHeadRub();
@@ -6629,7 +6637,7 @@ public sealed partial class AvatarForm : Form
                 Environment.TickCount64, dragMoved) &&
                 CapriHeadPatPolicy.WithinTapSlop(mouseStart, PointToScreen(e.Location)) &&
                 headPatTolerance.Blocked(Environment.TickCount64, headPatToleranceSettings);
-            patEscapePressAt = -1;
+            patEscapePressAt = patOwnPressAt = -1;
             bool deferHeadPat = clicked && scenePose != "sleep" && (headPatPressAt >= 0 || escapeTap);
             bool exceeded = dragging && dragMoved && dragDangle;
             CancelHoldRest();
@@ -6706,7 +6714,7 @@ public sealed partial class AvatarForm : Form
     {
         base.OnMouseCaptureChanged(e);
         if (!dragging || Capture) return;
-        patEscapePressAt = -1;
+        patEscapePressAt = patOwnPressAt = -1;
         CancelHeadPat();
         // Capture can be lost without mouse-up (Alt-Tab or another window).
         bool detached = dragMoved && dragDangle;

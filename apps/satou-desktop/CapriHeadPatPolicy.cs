@@ -235,3 +235,14 @@ internal static class CapriHeadPatVoicePolicy
         ((kind == "reject" && index is >= 0 and < 4) ||
          (mode == "all" && kind == "warning" && index is >= 0 and < 3));
 }
+
+
+internal static class CapriHeadPatEscapePolicy
+{
+    internal static bool CanRepeat(bool left, bool recoveryBlocked, bool teleportEnabled,
+        bool presentationReady, bool transitioning) =>
+        left && recoveryBlocked && teleportEnabled && presentationReady && !transitioning;
+
+    internal static bool VoiceOwned(bool ownerAck, string phase) =>
+        ownerAck && phase is ("idle" or "processing" or "speaking");
+}
