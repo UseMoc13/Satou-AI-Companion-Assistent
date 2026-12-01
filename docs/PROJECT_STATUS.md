@@ -1,3 +1,9 @@
+## CIAE H40–H41 — live adaptive and explicit browser integration candidate (2026-12-01)
+
+Settings opt-in h40-adaptive-v1 default OFF; additive fast variants use trusted Chat/F8 paths and existing scoped gateway, live revocation. Firefox/Chrome/Edge exact App Paths identity approval via local Settings, fixed path+file SHA-256 receipts, independent revoke, restart for new approvals, base navigation consent required, no default fallback or page verification. 13 Python and 13 managed test definitions; consolidated full offline QA updated. Container unavailable; current build/tests and native execution unverified. Preserve 867 owner checkpoint. Generic launch adapter still isolated, broader discovery and model/retrieval comparisons pending. [Scope, constraints and QA](CIAE_PACKAGE_02_H40_H41_20261130.md).
+
+---
+
 ## CIAE H40–H41 — owner adaptive and approval offline QA PASS (2026-12-01)
 
 Owner Windows CIAE 77/77 PASS in 1.023s at 253ef5af; cumulative 867/867 checks (not fresh full regression). Checkpoint `checkpoint/ciae-h40-h41-867-checks-adaptive-approval-20261201`. Adaptive contrast 36/36, 10 fast candidates, zero unexpected candidates, zero execution/network, median 0.05675ms. Injected approval/delivery tests PASS; native actions, live routing and Settings not integrated or accepted. Frozen legacy baseline unchanged (89/200, four unsafe proposals, 32 deferred). Groq 403 and semantic/Pydantic comparison remain open. [Evidence and next gates](CIAE_PACKAGE_02_H40_H41_20261130.md).
