@@ -53,6 +53,7 @@ def remember(engine,intent,data,*,now=None):
             return
     else:
         return
+    print("[CIAE-CONTEXT] remembered browser="+browser+"; site="+str(site))
     engine._ciae_context=(engine.settings,engine._visual_feed,
                          Context(browser,site,(time.monotonic() if now is None else now)+TTL))
 
