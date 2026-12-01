@@ -33,6 +33,12 @@ def recognize(settings, text, *, context=None):
             return ("explain",question)
     if type(text) is str and text.casefold().startswith("jangan ") and runtime_intent(settings,text[7:])[0] is not None:
         return ("explain","Baik, aku tidak akan menjalankan tool itu.")
+    from satou.voice.ciae_task_status import is_query
+    if is_query(text):
+        return ("last_task",None)
+    from satou.voice.ciae_intent_review_runtime import candidate
+    if candidate(settings,text):
+        return ("intent_review",text)
     from satou.tools.ciae_task_plan import clarify_unparsed, VERSION as PLAN_VERSION
     if getattr(settings,"capri_suite_task_plan","off")==PLAN_VERSION:
         message=clarify_unparsed(text)
@@ -41,7 +47,7 @@ def recognize(settings, text, *, context=None):
     return None
 
 
-def respond(engine, recognized, cancel, *, confirmed, feed):
+def respond(engine, recognized, cancel, *, confirmed, feed, progress=None):
     """Return (display, speech). Unreviewed transcripts can never execute."""
     if confirmed is not True or cancel.is_set() or engine._cancel is not cancel:
         return None
@@ -53,6 +59,21 @@ def respond(engine, recognized, cancel, *, confirmed, feed):
         return None
     engine._ciae_context=None
     kind,item = recognized
+    if kind=="last_task":
+        from satou.voice.ciae_task_status import last_answer
+        message=last_answer(engine)
+        return message,message
+    if kind=="intent_review":
+        from satou.voice.ciae_intent_review_runtime import review_text
+        def allowed():
+            return (not cancel.is_set() and engine._cancel is cancel and engine.settings is settings
+                    and _available(engine,feed,idle=False) and group_granted(settings,"voice"))
+        if not allowed():
+            return "Izin suara atau resolver belum aktif.","Izin suara atau resolver belum aktif."
+        message=review_text(settings,item,allowed=allowed)
+        if not allowed():
+            return None
+        return message,"Hasil peninjauan perintah ada di chat. Belum ada tindakan."
     if kind == "explain":
         return item, item if len(item) <= 350 else "Penjelasan tool sudah aku tampilkan di chat."
     tool = item.tool_id
@@ -84,6 +105,8 @@ def respond(engine, recognized, cancel, *, confirmed, feed):
         kwargs = {"adaptive":True} if adaptive else {}
         if contextual:
             kwargs["contextual"]=True
+        if tool=="agent_desktop_task_plan" and callable(progress):
+            kwargs["progress"]=progress
         data = execute(settings,tool,cancelled=revoked,intent=item,**kwargs)
         if revoked():
             return None
@@ -97,6 +120,8 @@ def respond(engine, recognized, cancel, *, confirmed, feed):
     if tool in SPECS:
         from satou.tools.ciae_working_context import remember
         remember(engine,item,data)
+        from satou.voice.ciae_task_status import remember as remember_task
+        remember_task(engine,tool,data)
     print("[H36-SUITE] confirmed voice result=" + tool + ("; reason="+data["reason"] if tool in SPECS else ""))
     # UI, clipboard, notifications, screenshots and sequence results may contain
     # private data. Keep them visible in local chat rather than speaking aloud.
