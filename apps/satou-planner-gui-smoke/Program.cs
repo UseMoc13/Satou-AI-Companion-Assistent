@@ -332,6 +332,17 @@ try
         [taskPlanKey]="off"},out _) && SafeEnvSettings.Read(suiteRoot)[taskPlanKey]=="off",
         "CIAE task plan revokes");
 
+    const string intentReviewKey = "SATOU_CAPRI_INTENT_REVIEW";
+    Check(initial[intentReviewKey]=="off","CIAE intent review default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [intentReviewKey]="auto"},out _),"CIAE review rejects auto");
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [intentReviewKey]="ciae-review-v1"},out _),"CIAE review saves");
+    Check(SafeEnvSettings.Read(suiteRoot)[intentReviewKey]=="ciae-review-v1","CIAE review persists");
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [intentReviewKey]="off"},out _) && SafeEnvSettings.Read(suiteRoot)[intentReviewKey]=="off",
+        "CIAE review revokes");
+
     foreach (var key in suiteKeys)
         Check(initial[key] == "off", "Suite default off: " + key);
     var allowed = suiteKeys.ToDictionary(k => k, _ => "h36-suite-v1");
