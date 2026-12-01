@@ -159,7 +159,7 @@ class PlanTests(unittest.TestCase):
         self.dispatch.reset_mock()
         self.cancelled=False
         self.dispatch.side_effect=None
-        self.assertEqual(self.run_plan(clock=Mock(side_effect=[0,31]))["reason"],"cancelled")
+        self.assertEqual(self.run_plan(clock=Mock(side_effect=[0,46]))["reason"],"cancelled")
         self.dispatch.assert_not_called()
 
     def test_invalid_result_stops(self):
@@ -176,6 +176,7 @@ class PlanTests(unittest.TestCase):
             out=execute(self.settings,TOOL,root=self.root,intent=intent)
         self.assertEqual(out["reason"],"verified")
         launch.assert_called_once()
+        self.assertTrue(launch.call_args.kwargs["planned"])
         window.assert_called_once()
 
     def test_legacy_sequence_and_direct_native_adapter_cannot_run_plan(self):
