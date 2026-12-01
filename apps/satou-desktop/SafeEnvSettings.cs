@@ -51,6 +51,16 @@ internal static class SafeEnvSettings
             ["SATOU_CAPRI_SUITE_VOICE"] = "off",
             ["SATOU_CAPRI_SUITE_BROWSER"] = "off",
             ["SATOU_CAPRI_ADAPTIVE_ROUTE"] = "off",
+            ["SATOU_CAPRI_SUITE_APP_LAUNCH"] = "off",
+            ["SATOU_CAPRI_CONTEXT_ROUTE"] = "off",
+            ["SATOU_CAPRI_APP_SLOT_1"] = "off",
+            ["SATOU_CAPRI_APP_SLOT_2"] = "off",
+            ["SATOU_CAPRI_APP_SLOT_3"] = "off",
+            ["SATOU_CAPRI_APP_SLOT_4"] = "off",
+            ["SATOU_CAPRI_APP_SLOT_5"] = "off",
+            ["SATOU_CAPRI_APP_SLOT_6"] = "off",
+            ["SATOU_CAPRI_APP_SLOT_7"] = "off",
+            ["SATOU_CAPRI_APP_SLOT_8"] = "off",
             ["SATOU_CAPRI_BROWSER_FIREFOX_RECEIPT"] = "off",
             ["SATOU_CAPRI_BROWSER_CHROME_RECEIPT"] = "off",
             ["SATOU_CAPRI_BROWSER_MSEDGE_RECEIPT"] = "off",
@@ -140,7 +150,7 @@ internal static class SafeEnvSettings
 
     private static bool IsValid(string key, string value)
     {
-        if (!Defaults.ContainsKey(key) || value is null || value.Length > 96)
+        if (!Defaults.ContainsKey(key) || value is null || value.Length > (key.StartsWith("SATOU_CAPRI_APP_SLOT_", StringComparison.Ordinal) ? 160 : 96))
             return false;
         if (value.Length == 0)
             return key is "SATOU_MODEL_CHAT_SATOU" or "SATOU_MODEL_CHAT_CAPRI";
@@ -151,6 +161,10 @@ internal static class SafeEnvSettings
             "SATOU_CAPRI_LOCAL_TOOL_INVENTORY" => value is "off" or "h36-d2-v1",
             "SATOU_CAPRI_SUITE_BROWSER" => value is "off" or "h41-browser-v1",
             "SATOU_CAPRI_ADAPTIVE_ROUTE" => value is "off" or "h40-adaptive-v1",
+            "SATOU_CAPRI_SUITE_APP_LAUNCH" => value is "off" or "ciae-app-v1",
+            "SATOU_CAPRI_CONTEXT_ROUTE" => value is "off" or "ciae-context-v1",
+            _ when key.StartsWith("SATOU_CAPRI_APP_SLOT_", StringComparison.Ordinal)
+                => value == "off" || Regex.IsMatch(value, @"\Aciae-app-v1:[a-z0-9][a-z0-9 _-]{0,79}:[0-9a-f]{64}\z"),
             "SATOU_CAPRI_BROWSER_FIREFOX_RECEIPT" or "SATOU_CAPRI_BROWSER_CHROME_RECEIPT"
               or "SATOU_CAPRI_BROWSER_MSEDGE_RECEIPT"
                 => value == "off" || Regex.IsMatch(value, @"\Ah41-explicit-v1:[0-9a-f]{64}\z"),
