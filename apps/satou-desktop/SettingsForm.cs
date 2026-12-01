@@ -5074,6 +5074,15 @@ internal sealed partial class SettingsForm : Form
         };
         panel.Controls.Add(SettingRow("Navigasi browser · H41",
             "Kirim alamat HTTPS YouTube/Google atau kata pencarian yang kamu minta ke browser default Windows. Situs tujuan menerima kata pencarian. Tidak membaca profil, akun, atau isi halaman; tidak ada submit lain. Browser pilihan khusus belum diaktifkan.", browserChoice, 128));
+        const string adaptiveKey = "SATOU_CAPRI_ADAPTIVE_ROUTE";
+        const string adaptiveVersion = "h40-adaptive-v1";
+        var adaptiveChoice = new CheckBox {
+            Text = "Aktifkan Adaptive Routing lokal (H40)",
+            Checked = saved && initialValues[adaptiveKey] == adaptiveVersion,
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground,
+        };
+        panel.Controls.Add(SettingRow("Adaptive Routing · H40",
+            "Kenali variasi instruksi eksplisit untuk aplikasi bawaan yang didukung. Tetap memerlukan kategori tool dan mode Otomatis; suara perlu F8 dan izin Voice. Tidak memberi akses cloud, aplikasi baru, atau eksekusi dari proposal model. Default OFF.", adaptiveChoice, 132));
         var accepted = new CheckBox {
             Text = "Saya menyetujui akses lokal berulang untuk tool terpilih.",
             Checked = saved, AutoSize = true, BackColor = Surface, ForeColor = Foreground,
@@ -5091,7 +5100,7 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(MakeButton("SIMPAN MODE & IZIN TOOL LOKAL · restart Capri", (_, _) => {
             string selectedMode = modeChoice.SelectedIndex == 2 ? "auto" :
                                   modeChoice.SelectedIndex == 1 ? "suggest" : "off";
-            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked || suiteChoices.Any(c => c.Checked) || browserChoice.Checked;
+            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked || suiteChoices.Any(c => c.Checked) || browserChoice.Checked || adaptiveChoice.Checked;
             if (hasGrant && !accepted.Checked) {
                 status.Text = "Centang persetujuan syarat atau hapus pilihan tool.";
                 return;
@@ -5106,6 +5115,7 @@ internal sealed partial class SettingsForm : Form
             for (int i = 0; i < keys.Length; i++) values[keys[i]] = choices[i].Checked ? "true" : "false";
             values[inventoryKey] = inventoryChoice.Checked ? inventoryVersion : "off";
             values[browserKey] = browserChoice.Checked ? browserVersion : "off";
+            values[adaptiveKey] = adaptiveChoice.Checked ? adaptiveVersion : "off";
             for (int i = 0; i < suiteKeys.Length; i++) values[suiteKeys[i]] = suiteChoices[i].Checked ? suiteVersion : "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
@@ -5119,12 +5129,14 @@ internal sealed partial class SettingsForm : Form
             foreach (string key in keys) values[key] = "false";
             values[inventoryKey] = "off";
             values[browserKey] = "off";
+            values[adaptiveKey] = "off";
             foreach (string key in suiteKeys) values[key] = "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
                 foreach (var choice in choices) choice.Checked = false;
                 inventoryChoice.Checked = false;
                 browserChoice.Checked = false;
+                adaptiveChoice.Checked = false;
                 foreach (var choice in suiteChoices) choice.Checked = false;
                 accepted.Checked = false;
                 modeChoice.SelectedIndex = 0;
