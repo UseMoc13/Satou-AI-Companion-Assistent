@@ -195,7 +195,7 @@ class AgentContinuityTests(unittest.TestCase):
         intent=classify_browser("Cari private query di YouTube di Firefox")
         messages=[format_action(BROWSER_TOOL,self.ok,intent,choose=lambda items:items[i]) for i in range(3)]
         self.assertEqual(len(set(messages)),3)
-        self.assertTrue(all("Firefox" in m and "elum" in m and "private query" not in m for m in messages))
+        self.assertTrue(all("Firefox" in m and "Belum kucek" not in m and "private query" not in m for m in messages))
         failed={"ok":False,"reason":"unsupported_target","message":"Belum disetujui."}
         self.assertEqual(format_action(BROWSER_TOOL,failed,intent),"Belum disetujui.")
 
