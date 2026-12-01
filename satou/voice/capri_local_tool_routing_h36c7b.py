@@ -223,6 +223,12 @@ def try_route(engine, ident, text, feed, *, research):
                 and runtime_intent(settings,text[7:])[0] is not None):
             _reply(feed, ident, "Baik, aku tidak akan menjalankan tool itu.")
             return True
+        from satou.tools.ciae_task_plan import clarify_unparsed, VERSION as PLAN_VERSION
+        if getattr(settings,"character_id","")=="capri" and getattr(settings,"capri_suite_task_plan","off")==PLAN_VERSION:
+            question=clarify_unparsed(text)
+            if question is not None:
+                _reply(feed,ident,question)
+                return True
         return False
     current = mode(settings)
     if current == "off":
