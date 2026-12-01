@@ -19,6 +19,8 @@ from satou.tools.agent_desktop_suite_adapter_h36 import validated_result as suit
 VERSION = "h36-c7b-v1"
 MODE = "SATOU_CAPRI_LOCAL_TOOL_MODE"
 TERMS = "SATOU_CAPRI_LOCAL_TOOL_TERMS"
+ADAPTIVE_KEY = "SATOU_CAPRI_ADAPTIVE_ROUTE"
+ADAPTIVE_VERSION = "h40-adaptive-v1"
 GRANTS = {
     "system_status": ("SATOU_CAPRI_LOCAL_TOOL_SYSTEM", "capri_local_tool_system"),
     "agent_desktop_status": ("SATOU_CAPRI_LOCAL_TOOL_AGENT", "capri_local_tool_agent"),
@@ -32,6 +34,7 @@ def live_preferences(root: Path) -> dict[str, str] | None:
     allowed = {MODE: {"off", "suggest", "auto"}, TERMS: {"off", VERSION}}
     allowed.update({key: {"true", "false"} for key, _ in GRANTS.values()})
     required = set(allowed)
+    allowed[ADAPTIVE_KEY] = {"off", ADAPTIVE_VERSION}
     allowed[GRANT_KEY] = {"off", GRANT_VERSION}
     for group, (suffix, _) in SUITE_GROUPS.items():
         allowed[SUITE_PREFIX + suffix] = {"off", group_version(group)}
@@ -117,6 +120,17 @@ def request_granted(settings, intent, *, root: Path = ROOT):
     return True
 
 
+def adaptive_granted(settings, intent, *, root: Path = ROOT):
+    """Additional versioned opt-in for expanded recognition; not a new tool grant."""
+    if getattr(settings, "capri_adaptive_route", "off") != ADAPTIVE_VERSION:
+        return False
+    live = live_preferences(root)
+    if not live or live.get(ADAPTIVE_KEY) != ADAPTIVE_VERSION:
+        return False
+    from satou.tools.ciae_adaptive_router_h40 import fast_scope
+    return fast_scope(intent) and request_granted(settings, intent, root=root)
+
+
 def registry_for(settings, tool_id: str, *, root: Path = ROOT):
     # Suite actions never enter the legacy read-only registry.
     if tool_id in SUITE_SPECS or not granted(settings, tool_id, root=root):
@@ -157,12 +171,15 @@ def safe_result(tool_id: str, data: dict) -> dict | None:
     return dict(data)
 
 
-def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None) -> dict:
+def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None, adaptive=False) -> dict:
+    if type(adaptive) is not bool or (adaptive and not adaptive_granted(settings, intent, root=root)):
+        raise PermissionError("adaptive_route_not_granted")
     if tool_id in SUITE_SPECS:
         if intent is None or getattr(intent, "tool_id", None) != tool_id or not request_granted(settings, intent, root=root) or cancelled():
             raise PermissionError("local_tool_not_granted")
         return execute_suite(intent, settings.workspace,
-                             lambda: not cancelled() and request_granted(settings, intent, root=root))
+                             lambda: not cancelled() and request_granted(settings, intent, root=root)
+                             and (not adaptive or adaptive_granted(settings, intent, root=root)))
     registry = registry_for(settings, tool_id, root=root)
     if registry is None or cancelled() or not granted(settings, tool_id, root=root):
         raise PermissionError("local_tool_not_granted")
