@@ -143,6 +143,15 @@ def execute_entry(entry,*,authorize,identity=fingerprint,platform=None,lock=None
                     return Delivery("already_open_verified","Jendela aplikasi sudah terdeteksi; tidak dibuka ulang.")
         if not _allowed(authorize):
             return Delivery("denied","Izin shortcut dicabut.")
+        if observing and may_observe():
+            # Observation can take time. Recheck identity before dispatch.
+            try:
+                if identity(entry.target)!=first:
+                    raise ValueError("identity")
+            except (OSError,ValueError,TypeError,IndexError):
+                return Delivery("identity_mismatch","File aplikasi berubah. Setujui ulang di PC Control.")
+        if not _allowed(authorize):
+            return Delivery("denied","Izin shortcut dicabut.")
         try:
             if entry.kind=="app":
                 if launch is None:
