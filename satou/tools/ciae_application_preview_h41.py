@@ -129,7 +129,9 @@ def preview_browser(text):
     if type(text) is not str or not 4<=len(text)<=500 or any(ord(c)<32 or ord(c)==127 for c in text):
         return None
     t=text.strip()
-    if t.endswith((".", "!", "?")):
+    if t.endswith("?"):
+        return None  # a question is not authorization for navigation
+    if t.endswith((".", "!")):
         t=t[:-1]
     for prefix in ("capri, ","tolong ","coba "):
         if t.casefold().startswith(prefix):
