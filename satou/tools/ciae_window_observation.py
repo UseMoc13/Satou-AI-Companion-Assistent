@@ -47,15 +47,13 @@ def window_exists(path):
         target=ntpath.normcase(ntpath.normpath(path))
         found=False
         count=0
-        incomplete=False
         cache={}
 
         @callback_type
         def visit(hwnd,_):
-            nonlocal found,count,incomplete
+            nonlocal found,count
             count+=1
             if count>MAX_WINDOWS:
-                incomplete=True
                 return False
             try:
                 if not user.IsWindowVisible(hwnd):
@@ -67,14 +65,12 @@ def window_exists(path):
                     handle=kernel.OpenProcess(0x1000,False,pid.value)
                     if not handle:
                         cache[pid.value]=False
-                        incomplete=True
                     else:
                         try:
                             buf=c.create_unicode_buffer(32768)
                             size=w.DWORD(len(buf))
                             queried=kernel.QueryFullProcessImageNameW(handle,0,buf,c.byref(size))
-                            if not queried:
-                                incomplete=True
+
                             cache[pid.value]=bool(queried and ntpath.normcase(ntpath.normpath(buf.value))==target)
                         finally:
                             kernel.CloseHandle(handle)
@@ -87,7 +83,6 @@ def window_exists(path):
                         return False
                 return True
             except Exception:
-                incomplete=True
                 return False
         completed=user.EnumWindows(visit,0)
         return True if found else None if not completed else False
