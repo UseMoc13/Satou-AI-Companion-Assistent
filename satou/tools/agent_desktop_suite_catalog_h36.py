@@ -14,9 +14,11 @@ REGISTERED_LAUNCH_TOOL = "agent_desktop_registered_launch"
 REGISTERED_WINDOW_TOOL = "agent_desktop_registered_window"
 REGISTERED_WINDOW_VERSION = "ciae-window-v1"
 APP_LAUNCH_VERSION = "ciae-app-v1"
+TASK_PLAN_TOOL = "agent_desktop_task_plan"
+TASK_PLAN_VERSION = "ciae-plan-v1"
 
 def group_version(group):
-    return BROWSER_VERSION if group == "browser" else APP_LAUNCH_VERSION if group == "app_launch" else REGISTERED_WINDOW_VERSION if group == "registered_window" else VERSION
+    return BROWSER_VERSION if group == "browser" else APP_LAUNCH_VERSION if group == "app_launch" else REGISTERED_WINDOW_VERSION if group == "registered_window" else TASK_PLAN_VERSION if group == "task_plan" else VERSION
 GROUPS = {
     "discovery": ("DISCOVERY", "Nama aplikasi, judul jendela, jendela aktif, display."),
     "observe": ("OBSERVE", "Struktur UI dan pencarian/pembacaan elemen lokal pada jendela yang dipilih."),
@@ -30,6 +32,7 @@ GROUPS = {
     "browser": ("BROWSER", "Navigasi HTTPS YouTube dan Google via browser default; pencarian dikirim ke situs tujuan. Browser eksplisit memerlukan persetujuan executable terpisah."),
     "app_launch": ("APP_LAUNCH", "Buka executable App Paths yang disetujui secara terpisah; tanpa argumen."),
     "registered_window": ("REGISTERED_WINDOW", "Fokus, minimize, maximize dan restore jendela unik aplikasi dalam daftar Generic Launch."),
+    "task_plan": ("TASK_PLAN", "Urutan 2–4 tindakan aplikasi terdaftar; verifikasi tiap langkah, berhenti jika tidak pasti."),
     "voice": ("VOICE", "Eksekusi dan rekomendasi lewat suara hanya setelah konfirmasi transkrip F8."),
 }
 PREFIX = "SATOU_CAPRI_SUITE_"
@@ -90,6 +93,7 @@ _ROWS = (
     ("agent_desktop_press", "physical", "Tekan shortcut atau tombol terbatas pada jendela aplikasi uji", "Tekan ctrl+f di Notepad"),
     ("agent_desktop_drag", "physical", "Drag antara dua elemen unik pada snapshot yang sama di aplikasi uji", 'Drag "Item A" ke "Item B" di Paint'),
     ("agent_desktop_wait", "orchestration", "Tunggu satu sampai lima detik secara lokal", "Tunggu 2 detik"),
+    (TASK_PLAN_TOOL, "task_plan", "Jalankan urutan aplikasi terdaftar dengan izin tiap langkah", "Buka Firefox lalu besarkan jendelanya lalu buka YouTube"),
     (REGISTERED_WINDOW_TOOL, "registered_window", "Kontrol satu jendela aplikasi terdaftar yang disetujui", "Minimize Firefox"),
     (REGISTERED_LAUNCH_TOOL, "app_launch", "Buka satu aplikasi terdaftar yang disetujui secara lokal", "Buka Firefox"),
     (BROWSER_TOOL, "browser", "Kirim navigasi atau pencarian YouTube dan Google ke browser default; halaman belum terverifikasi. Browser eksplisit memerlukan persetujuan executable", "Buka YouTube di browser"),
