@@ -118,7 +118,7 @@ class Win32:
             return None
         u=self.u
         if op=="focus":
-            return u.GetForegroundWindow()==row.handle
+            return u.GetForegroundWindow()==row.handle and not bool(u.IsIconic(row.handle))
         if op=="minimize":
             return bool(u.IsIconic(row.handle))
         if op=="maximize":
@@ -132,6 +132,8 @@ class Win32:
         if self.identify(row.handle)!=row:
             return False
         if op=="focus":
+            if self.u.IsIconic(row.handle):
+                return False  # explicit restore is a separate action
             return bool(self.u.SetForegroundWindow(row.handle))
         return bool(self.u.ShowWindowAsync(row.handle,{"minimize":6,"maximize":3,"restore":9}[op]))
 
@@ -186,7 +188,7 @@ def execute(settings,text,*,root,authorize,identity=fingerprint,native=Win32,
             if not allowed():
                 return Delivery("cancelled","Izin dicabut setelah tindakan mungkin terkirim.")
             if sent is not True:
-                return Delivery("execution_failed","Windows belum menerima tindakan. Periksa jendelanya.")
+                return Delivery("execution_failed","Windows belum menerima tindakan. Pulihkan dahulu jika jendela diminimize." if op=="focus" else "Windows belum menerima tindakan. Periksa jendelanya.")
             for attempt in range(9):
                 if not allowed():
                     return Delivery("cancelled","Izin dicabut setelah tindakan terkirim.")
