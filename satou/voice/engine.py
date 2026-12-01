@@ -445,12 +445,28 @@ class VoiceEngine:
                         else:
                             print("[H36-SUITE] Aktifkan review transkrip F8 untuk tool suara.")
                         return
-                    voice_reply = respond(self, recognized, cancel, confirmed=True,
-                                          feed=self._visual_feed)
+                    kind, item = recognized
+                    task_display = (kind == "intent_review" or
+                                    getattr(item,"tool_id",None) == "agent_desktop_task_plan")
+                    visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
+                    if task_display:
+                        from satou.voice.ciae_task_status import progress_message
+                        self._visual("publish_voice_text","voice.question",visual_id,transcript)
+                        self._visual("publish_chat_backend",visual_id,"local")
+                        def task_progress(index,total,step):
+                            msg=progress_message(index,total,step)
+                            if msg and not cancel.is_set() and self._cancel is cancel:
+                                self._visual("publish_voice_text","voice.partial",visual_id,msg)
+                        if kind=="intent_review":
+                            self._visual("publish_voice_text","voice.partial",visual_id,"Capri sedang memahami perintah...")
+                        voice_reply=respond(self,recognized,cancel,confirmed=True,
+                                            feed=self._visual_feed,progress=task_progress)
+                    else:
+                        voice_reply=respond(self,recognized,cancel,confirmed=True,feed=self._visual_feed)
                     if voice_reply is not None and not cancel.is_set():
                         answer, spoken = voice_reply
-                        visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
-                        self._visual("publish_voice_text", "voice.question", visual_id, transcript)
+                        if not task_display:
+                            self._visual("publish_voice_text", "voice.question", visual_id, transcript)
                         self._visual("publish_chat_backend", visual_id, "local")
                         visual_answer(answer)
                         if self._await_confirmation_audio_idle():
@@ -3349,6 +3365,17 @@ class VoiceEngine:
                              or getattr(self.settings, "web_search_mode", "off") != "manual"
                              or extra[0] != getattr(self.settings, "search_provider", "")):
                 feed.publish_result(request_id, "Riset web tidak tersedia pada sesi ini.", error=True)
+                return True
+            from satou.voice.ciae_task_status import is_stop
+            if (not research and feed is self._visual_feed and
+                    getattr(self.settings,"character_id","")=="capri" and is_stop(text)):
+                if self.phase in (VoicePhase.PROCESSING,VoicePhase.SPEAKING):
+                    self._cancel.set()
+                    message="Penghentian diminta. Aksi yang sudah terkirim mungkin telah terjadi."
+                else:
+                    message="Tidak ada tugas aktif yang perlu dihentikan."
+                feed.publish_chat_backend(request_id,"local")
+                feed.publish_result(request_id,message)
                 return True
             if self.phase != VoicePhase.IDLE or (
                     self._worker is not None and self._worker.is_alive()):
