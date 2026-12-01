@@ -38,7 +38,7 @@ def launch_target(text):
     if not m:
         return None
     name=m[1].casefold().strip()
-    if re.search(r"\b(dan|atau|lalu|kemudian|jika|kalau|setelah|sebelum|jangan|batal|di|lewat|melalui|dengan|itu|ini)\b",name):
+    if re.search(r"\b(dan|atau|lalu|kemudian|jika|kalau|setelah|sebelum|jangan|batal|di|lewat|melalui|dengan|itu|ini)\b",name) or re.search(r"\byang\s+(?:tadi|sebelumnya|terakhir|barusan|sedang|aktif)\b",name):
         return None
     try:
         name=normalize_name(name)
