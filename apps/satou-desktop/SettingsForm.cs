@@ -5055,7 +5055,7 @@ internal sealed partial class SettingsForm : Form
         return TryLaunchFileIdentity(paths.Single(),out path,out receipt);
     }
 
-    private static bool TryLaunchFileIdentity(string raw, out string path, out string receipt)
+    private static bool TryLaunchFileIdentity(string raw, out string path, out string receipt, long limit=128L*1024*1024)
     {
         path=""; receipt="";
         try
@@ -5070,7 +5070,6 @@ internal sealed partial class SettingsForm : Form
             var before = new FileInfo(full);
             long size = before.Length;
             var stamp = before.LastWriteTimeUtc;
-            const long limit = 128L * 1024 * 1024;
             if (size <= 0 || size > limit || (before.Attributes & FileAttributes.ReparsePoint) != 0) return false;
             using var digest = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
             digest.AppendData(System.Text.Encoding.ASCII.GetBytes(full.ToLowerInvariant() + "\0"));
@@ -5099,7 +5098,7 @@ internal sealed partial class SettingsForm : Form
                                    or System.Security.Cryptography.CryptographicException) { return false; }
     }
 
-    private sealed record LaunchListEntry(string name,string kind,string target,string digest);
+    private sealed record LaunchListEntry(string name,string kind,string target,string digest,string windowTarget="",string windowDigest="");
 
     private static bool ValidLaunchName(string name) => RegisteredNameAllowed(name) &&
         name is not ("notepad" or "calculator" or "paint" or "mspaint" or "action center" or "start menu") &&
@@ -5143,9 +5142,11 @@ internal sealed partial class SettingsForm : Form
             foreach (var item in doc.RootElement.EnumerateArray()) {
                 if (item.ValueKind!=JsonValueKind.Object) return false;
                 var props=item.EnumerateObject().ToArray();
-                if (props.Length!=4 || props.Select(p=>p.Name).Distinct(StringComparer.Ordinal).Count()!=4 ||
-                    props.Any(p=>p.Name is not ("name" or "kind" or "target" or "digest") ||
-                                 p.Value.ValueKind!=JsonValueKind.String)) return false;
+                if (props.Length is not (4 or 6) || props.Select(p=>p.Name).Distinct(StringComparer.Ordinal).Count()!=props.Length ||
+                    props.Any(p=>p.Name is not ("name" or "kind" or "target" or "digest" or "windowTarget" or "windowDigest") ||
+                                 p.Value.ValueKind!=JsonValueKind.String) ||
+                    !new[]{"name","kind","target","digest"}.All(key=>props.Any(p=>p.Name==key)) ||
+                    (props.Length==6 && !new[]{"windowTarget","windowDigest"}.All(key=>props.Any(p=>p.Name==key)))) return false;
             }
             var parsed=JsonSerializer.Deserialize<List<LaunchListEntry>>(raw);
             if (parsed==null || parsed.Count>128 ||
@@ -5153,6 +5154,11 @@ internal sealed partial class SettingsForm : Form
                     !ValidLaunchName(r.name) || (r.kind=="url" ?
                     (!ValidLaunchUrl(r.target) || r.digest!="" || r.name is "firefox" or "chrome" or "msedge") :
                     (r.kind!="app" || !ValidManualPathSyntax(r.target) || !System.Text.RegularExpressions.Regex.IsMatch(r.digest,@"\Ah41-explicit-v1:[0-9a-f]{64}\z")))) ||
+                parsed.Any(r=>r.windowTarget==null || r.windowDigest==null ||
+                    ((r.windowTarget!="" || r.windowDigest!="") &&
+                     (r.kind!="app" || !ValidManualPathSyntax(r.windowTarget) ||
+                      !string.Equals(Path.GetFileName(r.target),Path.GetFileName(r.windowTarget),StringComparison.OrdinalIgnoreCase) ||
+                      !System.Text.RegularExpressions.Regex.IsMatch(r.windowDigest,@"\Ah41-explicit-v1:[0-9a-f]{64}\z")))) ||
                 parsed.Select(r=>r.name).Distinct(StringComparer.Ordinal).Count()!=parsed.Count) return false;
             rows=parsed;
             return true;
@@ -5399,7 +5405,8 @@ internal sealed partial class SettingsForm : Form
         };
         appList.SelectedIndexChanged += (_,_) => {
             int index=appList.SelectedIndex;
-            appDetail.Text=index>=0 && index<launchRows.Count ? launchRows[index].target : "";
+            appDetail.Text=index>=0 && index<launchRows.Count ? launchRows[index].target +
+                (launchRows[index].windowTarget=="" ? "" : Environment.NewLine+"Window: "+launchRows[index].windowTarget) : "";
         };
         appList.SizeChanged += (_,_)=>appList.Invalidate();
         var appStatus=TextLine(!listOk ? "Daftar tidak valid; cabut semua izin untuk reset." :
@@ -5494,6 +5501,69 @@ internal sealed partial class SettingsForm : Form
             if (launchKind.SelectedIndex==1) AddLaunchRow(name,"url",target,"");
             else if (TryLaunchFileIdentity(target,out string full,out string digest)) AddLaunchRow(name,"app",full,digest);
             else appStatus.Text="Path executable tidak valid, terlarang, atau file tidak dapat diverifikasi.";
+        }));
+        panel.Controls.Add(TextLine("TARGET PROSES JENDELA // OPSIONAL",42,true));
+        var windowTargetPath=new TextBox { Dock=DockStyle.Fill,BackColor=Surface,ForeColor=Foreground,MaxLength=1024 };
+        panel.Controls.Add(SettingRow("Path proses jendela","Pilih item APP di daftar. Jika launcher berbeda dari proses utama, masukkan path executable proses jendela dengan nama file yang sama. Tidak mengubah path launch.",windowTargetPath,104));
+        LaunchListEntry? SelectedApp() {
+            int index=appList.SelectedIndex;
+            return listOk && index>=0 && index<launchRows.Count && launchRows[index].kind=="app" ? launchRows[index] : null;
+        }
+        appList.SelectedIndexChanged += (_,_)=>windowTargetPath.Text=SelectedApp()?.windowTarget ?? "";
+        windowTargetPath.Text=SelectedApp()?.windowTarget ?? "";
+        panel.Controls.Add(MakeButton("DETEKSI PATH JENDELA APLIKASI TERPILIH",(_,_)=>{
+            var item=SelectedApp();
+            if (item==null || !MayAddLaunch() || initialValues[windowKey]!=windowVersion ||
+                initialValues["SATOU_CAPRI_SUITE_DISCOVERY"]!=suiteVersion ||
+                initialValues["SATOU_CAPRI_SUITE_WINDOWS"]!=suiteVersion) {
+                appStatus.Text="Pilih aplikasi dan simpan izin Discovery, Windows, Generic Launch dan Active Application Control dahulu."; return;
+            }
+            var candidates=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try {
+                var processes=Process.GetProcessesByName(Path.GetFileNameWithoutExtension(item.target));
+                try {
+                    foreach(var process in processes.Take(128)) {
+                        try {
+                            if(process.MainWindowHandle!=IntPtr.Zero && process.MainModule?.FileName is string candidate &&
+                               ValidManualPathSyntax(candidate) &&
+                               string.Equals(Path.GetFileName(candidate),Path.GetFileName(item.target),StringComparison.OrdinalIgnoreCase))
+                                candidates.Add(candidate);
+                        } catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException or System.Security.SecurityException) {}
+                    }
+                    if(processes.Length>128) { appStatus.Text="Terlalu banyak proses; pilih path manual."; return; }
+                } finally { foreach(var process in processes) process.Dispose(); }
+            } catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or ArgumentException or NotSupportedException or System.Security.SecurityException) {
+                appStatus.Text="Deteksi proses tidak tersedia."; return;
+            }
+            if(candidates.Count!=1) { appStatus.Text="Path proses jendela belum unik. Buka aplikasi dahulu atau gunakan Browse."; return; }
+            windowTargetPath.Text=candidates.Single();
+            appStatus.Text="Kandidat terdeteksi. Periksa path lalu setujui; belum ada izin baru.";
+        }));
+        panel.Controls.Add(MakeButton("BROWSE PATH PROSES JENDELA",(_,_)=>{
+            using var dialog=new OpenFileDialog { Filter="Executable (*.exe)|*.exe",CheckFileExists=true,Multiselect=false };
+            if(dialog.ShowDialog(this)==DialogResult.OK) windowTargetPath.Text=dialog.FileName;
+        }));
+        panel.Controls.Add(MakeButton("SETUJUI TARGET PROSES JENDELA",(_,_)=>{
+            var item=SelectedApp();
+            if(item==null || !MayAddLaunch() || initialValues[windowKey]!=windowVersion) {
+                appStatus.Text="Pilih item aplikasi dan simpan izin Active Application Control dahulu."; return;
+            }
+            string raw=windowTargetPath.Text.Trim();
+            if(!TryLaunchFileIdentity(raw,out string full,out string digest,512L*1024*1024) ||
+               !string.Equals(Path.GetFileName(full),Path.GetFileName(item.target),StringComparison.OrdinalIgnoreCase)) {
+                appStatus.Text="Path proses tidak valid, nama file berbeda, atau ukuran melebihi 512 MiB."; return;
+            }
+            if(MessageBox.Show(this,"Setujui proses pemilik jendela untuk '"+item.name+"'?\n\n"+full+
+                "\n\nHanya untuk verifikasi dan kontrol jendela. Path launch tetap "+item.target+
+                "\nPeriksa bahwa file ini benar milik aplikasi yang kamu maksud.",
+                "Capri · Persetujuan proses jendela",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+            SaveLaunchRows(launchRows.Select(r=>r==item ? r with {windowTarget=full,windowDigest=digest} : r).ToList());
+        }));
+        panel.Controls.Add(MakeButton("HAPUS TARGET PROSES JENDELA",(_,_)=>{
+            var item=SelectedApp();
+            if(item!=null && item.windowTarget!="")
+                SaveLaunchRows(launchRows.Select(r=>r==item ? r with {windowTarget="",windowDigest=""} : r).ToList());
         }));
         panel.Controls.Add(MakeButton("SIMPAN / MIGRASI DAFTAR",(_,_)=>{
             if (!MayAddLaunch()) { appStatus.Text="Simpan izin Generic Launch dan syarat lokal dahulu."; return; }
