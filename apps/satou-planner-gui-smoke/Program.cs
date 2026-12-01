@@ -321,6 +321,17 @@ try
         [registeredWindowKey]="off"},out _) && SafeEnvSettings.Read(suiteRoot)[registeredWindowKey]=="off",
         "CIAE registered window revokes");
 
+    const string taskPlanKey = "SATOU_CAPRI_SUITE_TASK_PLAN";
+    Check(initial[taskPlanKey]=="off","CIAE task plan default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [taskPlanKey]="h36-suite-v1"},out _),"CIAE task plan rejects legacy grant");
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [taskPlanKey]="ciae-plan-v1"},out _),"CIAE task plan saves");
+    Check(SafeEnvSettings.Read(suiteRoot)[taskPlanKey]=="ciae-plan-v1","CIAE task plan persists");
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [taskPlanKey]="off"},out _) && SafeEnvSettings.Read(suiteRoot)[taskPlanKey]=="off",
+        "CIAE task plan revokes");
+
     foreach (var key in suiteKeys)
         Check(initial[key] == "off", "Suite default off: " + key);
     var allowed = suiteKeys.ToDictionary(k => k, _ => "h36-suite-v1");
