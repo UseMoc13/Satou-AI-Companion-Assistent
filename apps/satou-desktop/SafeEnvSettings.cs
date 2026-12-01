@@ -50,6 +50,7 @@ internal static class SafeEnvSettings
             ["SATOU_CAPRI_SUITE_ORCHESTRATION"] = "off",
             ["SATOU_CAPRI_SUITE_VOICE"] = "off",
             ["SATOU_CAPRI_SUITE_BROWSER"] = "off",
+            ["SATOU_CAPRI_ADAPTIVE_ROUTE"] = "off",
             // C6D explicit, scoped, revocable and versioned cloud-tool terms.
             // No blanket approval or sensitive/OS-control permissions.
             ["SATOU_CAPRI_CLOUD_TOOL_TERMS"] = "off",
@@ -146,6 +147,7 @@ internal static class SafeEnvSettings
             "SATOU_CAPRI_LOCAL_TOOL_TERMS" => value is "off" or "h36-c7b-v1",
             "SATOU_CAPRI_LOCAL_TOOL_INVENTORY" => value is "off" or "h36-d2-v1",
             "SATOU_CAPRI_SUITE_BROWSER" => value is "off" or "h41-browser-v1",
+            "SATOU_CAPRI_ADAPTIVE_ROUTE" => value is "off" or "h40-adaptive-v1",
             "SATOU_CAPRI_SUITE_DISCOVERY"
               or "SATOU_CAPRI_SUITE_OBSERVE"
               or "SATOU_CAPRI_SUITE_WINDOWS"
