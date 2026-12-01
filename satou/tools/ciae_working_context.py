@@ -61,11 +61,21 @@ def remember(engine,intent,data,*,now=None):
 def current(engine, *, now=None):
     from satou.settings import ROOT
     saved=getattr(engine,"_ciae_context",None)
-    if (type(saved) is not tuple or len(saved)!=3 or saved[0] is not engine.settings
-            or saved[1] is not getattr(engine,"_visual_feed",None)
-            or type(saved[2]) is not Context or saved[2].expires <= (time.monotonic() if now is None else now)
-            or not context_enabled(engine.settings,root=ROOT)):
+    if saved is None:
+        return None
+    reason=None
+    if type(saved) is not tuple or len(saved)!=3 or type(saved[2]) is not Context:
+        reason="invalid"
+    elif saved[0] is not engine.settings or saved[1] is not getattr(engine,"_visual_feed",None):
+        reason="session_changed"
+    elif saved[2].expires <= (time.monotonic() if now is None else now):
+        reason="expired"
+    elif not context_enabled(engine.settings,root=ROOT):
+        reason="permission_changed"
+    if reason is not None:
         engine._ciae_context=None
+        # Only fixed diagnostics, never original request, paths or queries.
+        print("[CIAE-CONTEXT] cleared reason="+reason)
         return None
     return saved[2]
 
