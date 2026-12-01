@@ -1,3 +1,9 @@
+## CIAE H40–H41 — adaptive route and scoped executable approval candidate (2026-12-01)
+
+Added offline adaptive router, 36 developer-authored contrast cases, trusted-local in-process identity approval and isolated app/browser delivery adapters, 11 new regression definitions and consolidated offline report. No live routing or new grants. App Paths only, no page/window verification, UI receipt issuer or persistence. Git clone unavailable (DNS); tests pending. Preserve owner 856-check checkpoint. Groq 403, semantic/Pydantic comparison and integrated native acceptance remain open. [Scope and QA](CIAE_PACKAGE_02_H40_H41_20261130.md).
+
+---
+
 ## CIAE H40 — owner five-profile pilot (2026-12-01)
 
 CIAE 66/66 PASS at d5e571ee, cumulative 856/856 (not fresh whole regression); checkpoint `checkpoint/ciae-h40-856-checks-five-profile-pilot-20261201`. Groq model-list HTTP403, inference skipped. Ollama default-512 11/12, 0 incomplete, 0 unexpected proposals, median 11.74s; all three no-think profiles 7/12, 0 incomplete, 4 unexpected proposals each, median ~3.56–3.58s. All profiles 3 bound candidates, 0 unexpected bindings, 0 execution. Baseline incomplete cases hit 256 token cap. Default-512 provisional accuracy reference only; fast rules remain preferred for clear intents, no live model config or permission change. Hybrid/Pydantic and H41 native gates pending. [Evidence](CIAE_PACKAGE_02_H40_H41_20261130.md).
