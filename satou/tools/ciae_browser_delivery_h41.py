@@ -45,7 +45,8 @@ def _default_open(url):
 
 
 def _explicit_open(path,url):
-    subprocess.Popen([path,url],shell=False,close_fds=True)
+    from satou.tools.agent_desktop_suite_adapter_h36 import _local_env
+    subprocess.Popen([path,url],shell=False,close_fds=True,env=_local_env())
 
 
 def deliver(text, plan, *, authorize, approved_executable=None,
