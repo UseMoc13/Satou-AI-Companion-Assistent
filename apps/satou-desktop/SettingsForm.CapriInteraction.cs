@@ -13,7 +13,7 @@ internal sealed partial class SettingsForm
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-03A1", 42, true));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-03B", 42, true));
         panel.Controls.Add(TextLine("HEAD PAT", 36, true));
         panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Tubuh menyusut lalu pulih cepat; posisi jendela tetap. Tutup Settings sebelum mencoba.", 76));
         var headPatStatus = TextLine("Head Pat OFF", 44);
@@ -161,7 +161,7 @@ internal sealed partial class SettingsForm
         }));
         panel.Controls.Add(voiceStatus);
         panel.Controls.Add(TextLine("FACIAL EXPRESSION LAB", 36, true));
-        panel.Controls.Add(TextLine("AIE-03A1 · wajah digital terpisah, tidak mengubah sprite tubuh. Aset lokal saja; preview dibersihkan saat halaman ditutup.", 88));
+        panel.Controls.Add(TextLine("AIE-03B · wajah digital terpisah, tidak mengubah sprite tubuh. Aset lokal saja; preview dibersihkan saat halaman ditutup.", 88));
         panel.Controls.Add(TextLine("Jika aset belum tersedia: python scripts/aie_face_asset_import.py --install", 64));
 
         var choice = MakeChoice(CapriFaceExpressionPolicy.Presets.Select(p => p.Label).Concat(new[] {"Custom"}).ToArray(), 0);
@@ -258,6 +258,22 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(eyes);
         panel.Controls.Add(TextLine("MOUTH", 30, true));
         panel.Controls.Add(mouth);
+        panel.Controls.Add(TextLine("LIVE DIGITAL FACE", 36, true));
+        panel.Controls.Add(TextLine("Uji desktop manual 60 detik. Overlay transparan, tidak mengambil fokus atau klik. Tutup Settings untuk melihatnya. Berakhir saat avatar disembunyikan, aktivitas prioritas, fullscreen atau waktu habis.", 112));
+        var liveWidth = Number(120, 480, 20, 240);
+        var liveCorner = MakeChoice(new[] {"Kanan atas", "Kiri atas", "Kanan bawah", "Kiri bawah"}, 0);
+        panel.Controls.Add(SettingRow("Live Face Width", "120–480 px; tinggi proporsional.", liveWidth, 84));
+        panel.Controls.Add(SettingRow("Live Face Position", "Sudut pilihan, alternatif bila bertabrakan dengan avatar/dock.", liveCorner, 96));
+        var liveStatus = TextLine(aieProbeCommand?.Invoke("face-live-status") ?? "Tidak tersedia.", 76);
+        panel.Controls.Add(MakeButton("Tampilkan / perbarui wajah desktop", (_, _) => {
+            string payload = FormattableString.Invariant($"{eyeChoice.SelectedIndex},{mouthChoice.SelectedIndex},{(int)mouthOffset.Value},{(faceFlip.Checked ? 1 : 0)},{(greenEyePanel.Checked ? 1 : 0)},{(int)liveWidth.Value},{liveCorner.SelectedIndex}");
+            liveStatus.Text = aieProbeCommand?.Invoke("face-live-show:" + payload) ?? "Tidak tersedia.";
+        }));
+        panel.Controls.Add(MakeButton("Baca status wajah desktop", (_, _) =>
+            liveStatus.Text = aieProbeCommand?.Invoke("face-live-status") ?? "Tidak tersedia."));
+        panel.Controls.Add(MakeButton("Hentikan wajah desktop", (_, _) =>
+            liveStatus.Text = aieProbeCommand?.Invoke("face-live-stop") ?? "Tidak tersedia."));
+        panel.Controls.Add(liveStatus);
         page.VisibleChanged += (_, _) => {
             if (!page.Visible) { Clear(); if (!status.IsDisposed) status.Text = "Preview belum dimuat."; }
         };

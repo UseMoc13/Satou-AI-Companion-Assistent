@@ -66,4 +66,56 @@ internal static class CapriFaceExpressionPolicy
         mouthRect = new Rectangle(0, 422 + mouthOffset, mouth.Width, mouth.Height);
         return true;
     }
+
+    internal const int LiveDurationMs = 60_000;
+    internal const int MinLiveWidth = 120;
+    internal const int MaxLiveWidth = 480;
+
+    internal static bool CanShowLive(CapriInteractionContext context) =>
+        context.Enabled && context.CapriActive && !context.VoiceBusy &&
+        !context.GestureActive && !context.DesktopTaskActive &&
+        !context.Fullscreen && !context.FocusMode &&
+        !context.Dragging && !context.Transitioning;
+
+    internal static bool TryParseLive(string payload, out int eye, out int mouth,
+        out int offset, out bool flip, out bool panel, out int width, out int corner)
+    {
+        eye = mouth = offset = width = corner = 0;
+        flip = panel = false;
+        if (payload.Length > 64) return false;
+        var parts = payload.Split(',');
+        if (parts.Length != 7 ||
+            !int.TryParse(parts[0], out eye) || !int.TryParse(parts[1], out mouth) ||
+            !int.TryParse(parts[2], out offset) || parts[3] is not ("0" or "1") ||
+            parts[4] is not ("0" or "1") || !int.TryParse(parts[5], out width) ||
+            !int.TryParse(parts[6], out corner)) return false;
+        flip = parts[3] == "1"; panel = parts[4] == "1";
+        return TryPair(eye, mouth, out _, out _) &&
+            offset >= MinMouthOffset && offset <= MaxMouthOffset &&
+            width >= MinLiveWidth && width <= MaxLiveWidth && corner is >= 0 and <= 3;
+    }
+
+    // Corners: top right, top left, bottom right, bottom left.
+    // Keep the canvas clear of the owner's avatar and dock, and fail closed
+    // when no corner fits. No movement of another window or cursor.
+    internal static bool TryLiveBounds(Rectangle work, int width, int corner,
+        Rectangle avatar, Rectangle dock, out Rectangle bounds)
+    {
+        bounds = Rectangle.Empty;
+        if (width < MinLiveWidth || width > MaxLiveWidth || corner is < 0 or > 3) return false;
+        int height = (int)Math.Round(width * (double)CanvasHeight / CanvasWidth);
+        const int margin = 12;
+        if (work.Width < width + margin * 2 || work.Height < height + margin * 2) return false;
+        for (int i = 0; i < 4; i++)
+        {
+            int c = (corner + i) % 4;
+            var candidate = new Rectangle(c % 2 == 0 ? work.Right - width - margin : work.Left + margin,
+                c < 2 ? work.Top + margin : work.Bottom - height - margin, width, height);
+            if ((!avatar.IsEmpty && candidate.IntersectsWith(avatar)) ||
+                (!dock.IsEmpty && candidate.IntersectsWith(dock))) continue;
+            bounds = candidate;
+            return true;
+        }
+        return false;
+    }
 }

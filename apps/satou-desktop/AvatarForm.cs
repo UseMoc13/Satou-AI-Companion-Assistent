@@ -621,6 +621,7 @@ public sealed partial class AvatarForm : Form
             if (!Visible) {
                 // A Hide is not necessarily a crash: track it separately.
                 Program.LogDesktopLifecycle("avatar_hidden");
+                StopLiveFace();
                 aieProbe.Cancel();
                 headPatPressAt = -1;
                 ClearPatReaction();
@@ -684,6 +685,7 @@ public sealed partial class AvatarForm : Form
             Program.LogDesktopLifecycle("avatar_form_closing_" +
                 args.CloseReason.ToString());
             aieProbe.SetEnabled(false);
+            StopLiveFace();
             headPatPressAt = -1;
             headPatPulse.Cancel();
             gestureProcess.RequestShutdown();

@@ -34,6 +34,8 @@ public sealed partial class AvatarForm
     {
         switch (command)
         {
+            case "face-live-status": return LiveFaceStatus();
+            case "face-live-stop": StopLiveFace(); return LiveFaceStatus();
             case "headpat-status": return headPatEnabled ? "ON" : "OFF";
             case "headpat-tuning": return CapriHeadPatPreferences.FormatTuning(headPatTuning);
             case "headpat-tolerance": return CapriHeadPatPreferences.FormatTolerance(headPatToleranceSettings);
@@ -56,6 +58,8 @@ public sealed partial class AvatarForm
                 return "Lease uji aktif (maks. 10 detik) · tanpa efek avatar.";
             case "status": break;
             default:
+                if (command.StartsWith("face-live-show:", StringComparison.Ordinal))
+                    return ShowLiveFace(command["face-live-show:".Length..]);
                 if (command.StartsWith("headpat-voice:", StringComparison.Ordinal))
                 {
                     string next = command["headpat-voice:".Length..];

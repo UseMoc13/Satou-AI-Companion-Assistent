@@ -370,3 +370,34 @@ foreach (int h in new[] {341,342})
         out var panelEye,out var panelMouth) && facePanelRect.Contains(panelEye) &&
         panelMouth.Top >= facePanelRect.Bottom, "eye covered and default mouth below panel");
 Console.WriteLine($"AIE-03A1 green eye panel geometry: {passed}/{passed} PASS");
+
+Check(CapriFaceExpressionPolicy.TryParseLive("5,1,0,0,1,240,0",out int liveEye,out int liveMouth,out int liveOffset,
+    out bool liveFlip,out bool livePanel,out int liveWidth,out int liveCorner) &&
+    liveEye == 5 && liveMouth == 1 && liveOffset == 0 && !liveFlip && livePanel &&
+    liveWidth == 240 && liveCorner == 0, "live payload");
+foreach (string badLive in new[] {"5,1,0,0,1,119,0","5,1,0,0,1,481,0","39,1,0,0,1,240,0",
+    "5,13,0,0,1,240,0","5,1,121,0,1,240,0","5,1,0,2,1,240,0",
+    "5,1,0,0,2,240,0","5,1,0,0,1,240,4","5,1,0,0,1,240","5,1,0,0,1,240,0,0"})
+    Check(!CapriFaceExpressionPolicy.TryParseLive(badLive,out _,out _,out _,out _,out _,out _,out _), "bad live payload");
+Check(CapriFaceExpressionPolicy.CanShowLive(ready), "explicit live idle");
+Check(!CapriFaceExpressionPolicy.CanShowLive(default), "live inactive");
+Check(!CapriFaceExpressionPolicy.CanShowLive(ready with {VoiceBusy=true}), "live yields voice");
+Check(!CapriFaceExpressionPolicy.CanShowLive(ready with {GestureActive=true}), "live yields gesture");
+Check(!CapriFaceExpressionPolicy.CanShowLive(ready with {DesktopTaskActive=true}), "live yields task");
+Check(!CapriFaceExpressionPolicy.CanShowLive(ready with {Fullscreen=true}), "live yields fullscreen");
+Check(!CapriFaceExpressionPolicy.CanShowLive(ready with {FocusMode=true}), "live yields focus");
+Check(!CapriFaceExpressionPolicy.CanShowLive(ready with {Dragging=true}), "live yields drag");
+Check(!CapriFaceExpressionPolicy.CanShowLive(ready with {Transitioning=true}), "live yields transition");
+var liveWork = new System.Drawing.Rectangle(-1920,0,1920,1040);
+for (int lc = 0; lc < 4; lc++)
+    Check(CapriFaceExpressionPolicy.TryLiveBounds(liveWork,240,lc,default,default,out var liveRect) &&
+        liveWork.Contains(liveRect) && liveRect.Width == 240 && liveRect.Height == 216 &&
+        liveRect.X == (lc%2==0 ? -252 : -1908) && liveRect.Y == (lc<2 ? 12 : 812), "live corner");
+Check(CapriFaceExpressionPolicy.TryLiveBounds(liveWork,240,0,new(-252,12,240,216),default,out var liveFallback) &&
+    liveFallback.X == -1908 && liveFallback.Y == 12, "live avoids avatar");
+Check(CapriFaceExpressionPolicy.TryLiveBounds(liveWork,240,0,new(-252,12,240,216),new(-1908,12,240,216),out var liveDockFallback) &&
+    liveDockFallback.Y == 812, "live avoids dock");
+Check(!CapriFaceExpressionPolicy.TryLiveBounds(liveWork,240,0,liveWork,default,out _), "no free corner");
+Check(!CapriFaceExpressionPolicy.TryLiveBounds(new(0,0,130,130),120,0,default,default,out _), "small work area");
+Check(CapriFaceExpressionPolicy.LiveDurationMs == 60000, "bounded manual live session");
+Console.WriteLine($"AIE-03B live face placement + guard: {passed}/{passed} PASS");
