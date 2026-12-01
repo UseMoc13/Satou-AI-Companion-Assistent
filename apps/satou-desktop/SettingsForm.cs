@@ -5102,7 +5102,16 @@ internal sealed partial class SettingsForm : Form
     private sealed record LaunchListEntry(string name,string kind,string target,string digest);
 
     private static bool ValidLaunchName(string name) => RegisteredNameAllowed(name) &&
-        name is not ("notepad" or "calculator" or "paint" or "mspaint" or "action center" or "start menu");
+        name is not ("notepad" or "calculator" or "paint" or "mspaint" or "action center" or "start menu") &&
+        !System.Text.RegularExpressions.Regex.IsMatch(name,@"\b(dan|atau|lalu|kemudian|jika|kalau|setelah|sebelum|jangan|batal|di|lewat|melalui|dengan|itu|ini)\b");
+
+    private static bool ValidManualPathSyntax(string raw) =>
+        raw.Length>=4 && raw.Length<=1024 &&
+        !raw.Any(ch=>ch<32 || ch>126 || "\"<>|?*%".Contains(ch)) &&
+        char.IsAsciiLetter(raw[0]) && raw[1]==':' && (raw[2]=='\\' || raw[2]=='/') &&
+        !raw.Substring(2).Contains(':') && !raw.Split('\\','/').Any(part=>part=="..") &&
+        string.Equals(Path.GetExtension(raw),".exe",StringComparison.OrdinalIgnoreCase) &&
+        RegisteredNameAllowed(Path.GetFileNameWithoutExtension(raw).ToLowerInvariant());
 
     private static bool ValidLaunchUrl(string value) =>
         value.Length <= 2048 && value.StartsWith("https://",StringComparison.Ordinal) &&
@@ -5127,12 +5136,23 @@ internal sealed partial class SettingsForm : Form
             exists=true;
             var info=new FileInfo(path);
             if (info.Length>256*1024 || (info.Attributes&FileAttributes.ReparsePoint)!=0) return false;
-            var parsed=JsonSerializer.Deserialize<List<LaunchListEntry>>(File.ReadAllText(path));
+            var raw=File.ReadAllBytes(path);
+            if (raw.Length>256*1024) return false;
+            using var doc=JsonDocument.Parse(raw);
+            if (doc.RootElement.ValueKind!=JsonValueKind.Array || doc.RootElement.GetArrayLength()>128) return false;
+            foreach (var item in doc.RootElement.EnumerateArray()) {
+                if (item.ValueKind!=JsonValueKind.Object) return false;
+                var props=item.EnumerateObject().ToArray();
+                if (props.Length!=4 || props.Select(p=>p.Name).Distinct(StringComparer.Ordinal).Count()!=4 ||
+                    props.Any(p=>p.Name is not ("name" or "kind" or "target" or "digest") ||
+                                 p.Value.ValueKind!=JsonValueKind.String)) return false;
+            }
+            var parsed=JsonSerializer.Deserialize<List<LaunchListEntry>>(raw);
             if (parsed==null || parsed.Count>128 ||
                 parsed.Any(r=>r==null || r.name==null || r.kind==null || r.target==null || r.digest==null ||
                     !ValidLaunchName(r.name) || (r.kind=="url" ?
                     (!ValidLaunchUrl(r.target) || r.digest!="" || r.name is "firefox" or "chrome" or "msedge") :
-                    (r.kind!="app" || !System.Text.RegularExpressions.Regex.IsMatch(r.digest,@"\Ah41-explicit-v1:[0-9a-f]{64}\z")))) ||
+                    (r.kind!="app" || !ValidManualPathSyntax(r.target) || !System.Text.RegularExpressions.Regex.IsMatch(r.digest,@"\Ah41-explicit-v1:[0-9a-f]{64}\z")))) ||
                 parsed.Select(r=>r.name).Distinct(StringComparer.Ordinal).Count()!=parsed.Count) return false;
             rows=parsed;
             return true;
@@ -5417,6 +5437,11 @@ internal sealed partial class SettingsForm : Form
             if (launchKind.SelectedIndex==1) AddLaunchRow(name,"url",target,"");
             else if (TryLaunchFileIdentity(target,out string full,out string digest)) AddLaunchRow(name,"app",full,digest);
             else appStatus.Text="Path executable tidak valid, terlarang, atau file tidak dapat diverifikasi.";
+        }));
+        panel.Controls.Add(MakeButton("SIMPAN / MIGRASI DAFTAR",(_,_)=>{
+            if (!MayAddLaunch()) { appStatus.Text="Simpan izin Generic Launch dan syarat lokal dahulu."; return; }
+            if (MessageBox.Show(this,"Simpan daftar ini dan gantikan persetujuan slot lama?","Capri · Migrasi",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
+                SaveLaunchRows(launchRows.ToList());
         }));
         panel.Controls.Add(MakeButton("HAPUS ITEM TERPILIH",(_,_)=>{
             if (!listOk || appList.SelectedIndex<0 || appList.SelectedIndex>=launchRows.Count) return;
