@@ -2775,7 +2775,10 @@ class VoiceEngine:
         }:
             revoke_gui_planner(self)
             revoke_auto_read(self)
-            revoke_local_tool(self)
+            if action in ("gui_chat","f9"):
+                revoke_local_tool(self,preserve_context=True)
+            else:
+                revoke_local_tool(self)
         if action == "gui_pc_session" and type(payload) is tuple and len(payload) == 2:
             event = payload[0]
             if getattr(event, "action", "") in ("start", "resume", "pause", "stop"):
@@ -3358,6 +3361,7 @@ class VoiceEngine:
                 research=research,
             )
             if capability is not None:
+                self._ciae_context=None
                 self._capri_recent_model_answer = None
                 self._capri_guided_speech_pending = None
                 self._desktop_groq_turn = None
