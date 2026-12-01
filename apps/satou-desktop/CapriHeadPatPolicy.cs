@@ -165,3 +165,64 @@ internal sealed class CapriHeadRub
         return false;
     }
 }
+
+
+// Session-local character reaction, independent of animation cooldown and permissions.
+internal readonly record struct CapriHeadPatToleranceSettings(bool Enabled, int Limit, int RecoverySeconds, bool Teleport)
+{
+    internal static CapriHeadPatToleranceSettings Default => new(false, 8, 15, true);
+    internal bool Valid => Limit is >= 3 and <= 30 && RecoverySeconds is >= 5 and <= 120;
+}
+
+internal enum CapriHeadPatReaction { None, Warning, Reject }
+
+internal sealed class CapriHeadPatTolerance
+{
+    private int count;
+    private long last = -1, blockedUntil = -1;
+    private long observed = -1;
+    internal int Count => count;
+    internal void Reset() { count = 0; last = blockedUntil = observed = -1; }
+    internal bool Blocked(long now, CapriHeadPatToleranceSettings settings)
+    {
+        if (!settings.Enabled || !settings.Valid || now < 0 || now < observed)
+        { Reset(); return false; }
+        observed = now;
+        if (blockedUntil >= 0)
+        {
+            if (now < blockedUntil) return true;
+            blockedUntil = last = -1; count = 0;
+        }
+        if (last >= 0 && now - last >= settings.RecoverySeconds * 1000L)
+        { count = 0; last = -1; }
+        return false;
+    }
+    internal CapriHeadPatReaction Admit(long now, CapriHeadPatToleranceSettings settings)
+    {
+        if (Blocked(now, settings) || !settings.Enabled || !settings.Valid || now < 0)
+            return CapriHeadPatReaction.None;
+        last = now;
+        count++;
+        if (count >= settings.Limit)
+        {
+            blockedUntil = now > long.MaxValue - settings.RecoverySeconds * 1000L
+                ? long.MaxValue : now + settings.RecoverySeconds * 1000L;
+            return CapriHeadPatReaction.Reject;
+        }
+        return count == settings.Limit - 1 ? CapriHeadPatReaction.Warning : CapriHeadPatReaction.None;
+    }
+
+    // Own avatar only; stay on the current display, with enough distance from the current location.
+    internal static bool TryDestination(Rectangle area, Size size, Point current, out Point destination)
+    {
+        destination = current;
+        if (size.Width <= 0 || size.Height <= 0 || size.Width > area.Width || size.Height > area.Height)
+            return false;
+        int left = area.Left, right = area.Right - size.Width;
+        int x = Math.Abs((long)current.X - left) >= Math.Abs((long)current.X - right) ? left : right;
+        int y = Math.Clamp(current.Y, area.Top, area.Bottom - size.Height);
+        if (Math.Abs((long)x - current.X) < Math.Max(80, size.Width / 2)) return false;
+        destination = new Point(x, y);
+        return true;
+    }
+}

@@ -220,3 +220,43 @@ Check(!rubTest.Move(800, new(20,10), true), "timeout resets");
 rubTest.Reset();
 Check(!rubTest.Move(810, new(30,10), true), "explicit reset");
 Console.WriteLine($"AIE-02B2 advanced tuning + rub: {passed}/{passed} PASS");
+
+var tol = new CapriHeadPatToleranceSettings(true, 3, 5, true);
+var patience = new CapriHeadPatTolerance();
+Check(CapriHeadPatToleranceSettings.Default.Valid && !CapriHeadPatToleranceSettings.Default.Enabled, "tolerance default off");
+Check(!patience.Blocked(0, CapriHeadPatToleranceSettings.Default), "off never blocks");
+Check(patience.Admit(0, CapriHeadPatToleranceSettings.Default) == CapriHeadPatReaction.None && patience.Count == 0, "off no count");
+Check(patience.Admit(100, tol) == CapriHeadPatReaction.None && patience.Count == 1, "first pat");
+Check(patience.Admit(400, tol) == CapriHeadPatReaction.Warning && patience.Count == 2, "warn once");
+Check(patience.Admit(700, tol) == CapriHeadPatReaction.Reject && patience.Count == 3, "reject at limit");
+Check(patience.Blocked(701, tol), "cooldown blocks");
+Check(patience.Admit(900, tol) == CapriHeadPatReaction.None && patience.Count == 3, "blocked attempts do not extend");
+Check(patience.Blocked(5699, tol), "before recovery");
+Check(!patience.Blocked(5700, tol) && patience.Count == 0, "recovered");
+Check(patience.Admit(5800, tol) == CapriHeadPatReaction.None, "fresh count");
+Check(patience.Admit(10800, tol) == CapriHeadPatReaction.None && patience.Count == 1, "idle resets");
+patience.Reset();
+Check(patience.Count == 0 && !patience.Blocked(0, tol), "manual reset");
+Check(!(tol with { Limit = 2 }).Valid && !(tol with { Limit = 31 }).Valid, "limit bounds");
+Check(!(tol with { RecoverySeconds = 4 }).Valid && !(tol with { RecoverySeconds = 121 }).Valid, "recovery bounds");
+Check(CapriHeadPatPreferences.ParseTolerance(CapriHeadPatPreferences.FormatTolerance(tol)) == tol, "tolerance roundtrip");
+Check(CapriHeadPatPreferences.ParseTolerance("1,0,5,1") == CapriHeadPatToleranceSettings.Default, "invalid tolerance fallback");
+Check(CapriHeadPatPreferences.ParseTolerance("1,3,5,2") == CapriHeadPatToleranceSettings.Default, "invalid teleport flag");
+var tolRoot = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aie-tol-" + Guid.NewGuid().ToString("N"));
+try
+{
+    Check(CapriHeadPatPreferences.LoadTolerance(tolRoot) == CapriHeadPatToleranceSettings.Default, "missing tolerance");
+    Check(CapriHeadPatPreferences.SaveTolerance(tolRoot, tol), "save tolerance");
+    Check(CapriHeadPatPreferences.LoadTolerance(tolRoot) == tol, "load tolerance");
+    Check(!CapriHeadPatPreferences.SaveTolerance(tolRoot, tol with { Limit = 0 }), "invalid save rejected");
+    Check(CapriHeadPatPreferences.LoadTolerance(tolRoot) == tol, "invalid save preserves");
+    Check(CapriHeadPatPreferences.LoadTuning(tolRoot) == CapriHeadPatTuning.Default, "independent tuning");
+}
+finally { if (System.IO.Directory.Exists(tolRoot)) System.IO.Directory.Delete(tolRoot, true); }
+Check(CapriHeadPatTolerance.TryDestination(new(0,0,1000,700), new(200,300), new(50,500), out var escapePoint) &&
+    escapePoint.X == 800 && escapePoint.Y == 400, "same screen far side clamped");
+Check(CapriHeadPatTolerance.TryDestination(new(-1000,0,1000,700), new(200,300), new(-200,100), out var escapeLeft) &&
+    escapeLeft.X == -1000 && escapeLeft.Y == 100, "negative monitor coordinates");
+Check(!CapriHeadPatTolerance.TryDestination(new(0,0,250,400), new(240,300), new(0,0), out _), "no room to escape");
+Check(!CapriHeadPatTolerance.TryDestination(new(0,0,100,100), new(200,300), new(0,0), out _), "oversize denied");
+Console.WriteLine($"AIE-02C tolerance + rejection: {passed}/{passed} PASS");

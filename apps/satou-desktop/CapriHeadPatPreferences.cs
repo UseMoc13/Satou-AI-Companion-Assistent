@@ -94,6 +94,40 @@ internal static class CapriHeadPatPreferences
         !string.IsNullOrWhiteSpace(root) && tuning.Valid &&
         SaveText(TuningPathFor(root), FormatTuning(tuning));
 
+    internal static string TolerancePathFor(string root) =>
+        Path.Combine(root, "workspace", "avatar", "capri-headpat-tolerance-v1.txt");
+
+    internal static CapriHeadPatToleranceSettings ParseTolerance(string text)
+    {
+        var parts = text.Split(',');
+        if (parts.Length != 4 || parts[0] is not ("0" or "1") ||
+            !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int limit) ||
+            !int.TryParse(parts[2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int seconds) ||
+            parts[3] is not ("0" or "1")) return CapriHeadPatToleranceSettings.Default;
+        var result = new CapriHeadPatToleranceSettings(parts[0] == "1", limit, seconds, parts[3] == "1");
+        return result.Valid ? result : CapriHeadPatToleranceSettings.Default;
+    }
+    internal static string FormatTolerance(CapriHeadPatToleranceSettings settings) =>
+        FormattableString.Invariant($"{(settings.Enabled ? 1 : 0)},{settings.Limit},{settings.RecoverySeconds},{(settings.Teleport ? 1 : 0)}");
+    internal static CapriHeadPatToleranceSettings LoadTolerance(string? root)
+    {
+        if (string.IsNullOrWhiteSpace(root)) return CapriHeadPatToleranceSettings.Default;
+        try
+        {
+            var path = TolerancePathFor(root);
+            if (!SafePath(path)) return CapriHeadPatToleranceSettings.Default;
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length is < 1 or > 32) return CapriHeadPatToleranceSettings.Default;
+            var bytes = new byte[(int)stream.Length];
+            stream.ReadExactly(bytes);
+            return ParseTolerance(Encoding.ASCII.GetString(bytes));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        { return CapriHeadPatToleranceSettings.Default; }
+    }
+    internal static bool SaveTolerance(string? root, CapriHeadPatToleranceSettings settings) =>
+        !string.IsNullOrWhiteSpace(root) && settings.Valid && SaveText(TolerancePathFor(root), FormatTolerance(settings));
+
     private static bool SaveText(string path, string value)
     {
         string? temporary = null;

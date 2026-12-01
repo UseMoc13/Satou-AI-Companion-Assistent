@@ -475,6 +475,7 @@ public sealed partial class AvatarForm : Form
         behaviorPreferences = BehaviorPreferences.Load(root);
         headPatEnabled = CapriHeadPatPreferences.Load(root);
         headPatTuning = CapriHeadPatPreferences.LoadTuning(root);
+        headPatToleranceSettings = CapriHeadPatPreferences.LoadTolerance(root);
         if (headPatTuning.HandGif) headPatHand = CapriHeadPatHandFrames.TryLoad(root);
         gesturePreferences = CapriGesturePreferences.Load(root);
         var restored = AvatarPreferences.TryLoad(root, out var preference);
@@ -620,6 +621,8 @@ public sealed partial class AvatarForm : Form
                 Program.LogDesktopLifecycle("avatar_hidden");
                 aieProbe.Cancel();
                 headPatPressAt = -1;
+                ClearPatReaction();
+                headPatTolerance.Reset();
                 headRub.Reset();
                 rubPulse = false;
                 headPatPulse.Cancel();
@@ -689,6 +692,7 @@ public sealed partial class AvatarForm : Form
             StopPreviewBridge();
         };
         FormClosed += (_, _) => {
+            patHint.Dispose();
             headPatHand?.Dispose();
             headPatHand = null;
             characterSwitchWatchdog.Stop();
@@ -6441,6 +6445,8 @@ public sealed partial class AvatarForm : Form
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
+        ClearPatHint();
+        if (patEscape) { patEscape = false; CancelSceneTeleport(); }
         StopHeadRub();
         if (e.Button != MouseButtons.Left) CancelHeadPat();
         if (e.Button == MouseButtons.Right)

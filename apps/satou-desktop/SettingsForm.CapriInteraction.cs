@@ -13,7 +13,7 @@ internal sealed partial class SettingsForm
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-02B2", 42, true));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-02C", 42, true));
         panel.Controls.Add(TextLine("HEAD PAT", 36, true));
         panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Tubuh menyusut lalu pulih cepat; posisi jendela tetap. Tutup Settings sebelum mencoba.", 76));
         var headPatStatus = TextLine("Head Pat OFF", 44);
@@ -116,6 +116,37 @@ internal sealed partial class SettingsForm
         }));
         panel.Controls.Add(tuningStatus);
         RefreshTuningStatus();
+        panel.Controls.Add(TextLine("HEAD PAT TOLERANCE", 36, true));
+        var tolerance = CapriHeadPatPreferences.ParseTolerance(aieProbeCommand?.Invoke("headpat-tolerance") ?? "");
+        var toleranceEnabled = new CheckBox { Text = "Aktifkan toleransi Head Pat", Checked = tolerance.Enabled,
+            AutoSize = true, ForeColor = Foreground, BackColor = Surface };
+        var escape = new CheckBox { Text = "Teleport saat menolak", Checked = tolerance.Teleport,
+            AutoSize = true, ForeColor = Foreground, BackColor = Surface };
+        var limit = Number(3, 30, 1, tolerance.Limit);
+        var recovery = Number(5, 120, 1, tolerance.RecoverySeconds);
+        panel.Controls.Add(toleranceEnabled);
+        panel.Controls.Add(SettingRow("Tolerance Limit", "Jumlah Head Pat yang berhasil; peringatan satu sebelum batas.", limit, 96));
+        panel.Controls.Add(SettingRow("Recovery", "Detik tanpa Head Pat untuk reset, atau jeda setelah penolakan.", recovery, 96));
+        panel.Controls.Add(escape);
+        var toleranceStatus = TextLine("Reaksi lokal, tanpa model dan tanpa audio. Tutup Settings sebelum mencoba.", 76);
+        panel.Controls.Add(MakeButton("Simpan toleransi", (_, _) => {
+            var next = new CapriHeadPatToleranceSettings(toleranceEnabled.Checked,
+                (int)limit.Value, (int)recovery.Value, escape.Checked);
+            string result = aieProbeCommand?.Invoke("headpat-tolerance:" +
+                CapriHeadPatPreferences.FormatTolerance(next)) ?? "SAVE_FAILED";
+            if (result == "SAVED") { tolerance = next; toleranceStatus.Text = "Tersimpan · toleransi sesi direset."; }
+            else
+            {
+                toleranceEnabled.Checked = tolerance.Enabled; escape.Checked = tolerance.Teleport;
+                limit.Value = tolerance.Limit; recovery.Value = tolerance.RecoverySeconds;
+                toleranceStatus.Text = "Gagal menyimpan toleransi.";
+            }
+        }));
+        panel.Controls.Add(MakeButton("Reset toleransi sesi", (_, _) => {
+            toleranceStatus.Text = aieProbeCommand?.Invoke("headpat-tolerance-reset") == "RESET"
+                ? "Toleransi sesi direset." : "Reset tidak tersedia.";
+        }));
+        panel.Controls.Add(toleranceStatus);
         panel.Controls.Add(TextLine("FACE PREVIEW · aset lokal, tidak mengganti sprite tubuh Capri.", 60));
         panel.Controls.Add(TextLine("Jalankan python scripts/aie_face_asset_import.py --install dari root proyek, lalu klik Muat preview. Jika aset belum terpasang, avatar lama tetap digunakan.", 90));
 
@@ -156,7 +187,7 @@ internal sealed partial class SettingsForm
             if (!page.Visible) { Clear(); status.Text = "Preview belum dimuat."; }
         };
         page.Disposed += (_, _) => Clear();
-        panel.Controls.Add(TextLine("Toleransi, teleport penolakan, Possessed Mode, Mischief, Mood, Music dan Task Reaction belum aktif pada batch ini.", 68));
+        panel.Controls.Add(TextLine("Suara penolakan, Possessed Mode, Mischief, Mood, Music dan Task Reaction belum aktif pada batch ini.", 68));
         panel.Controls.Add(TextLine("RUNTIME DIAGNOSTIC", 36, true));
         panel.Controls.Add(TextLine("Uji lifecycle sesi ini saja, tanpa animasi, kontrol desktop, atau model. OFF saat Settings ditutup.", 76));
         var probeStatus = TextLine("OFF · diagnostik sesi.", 52);

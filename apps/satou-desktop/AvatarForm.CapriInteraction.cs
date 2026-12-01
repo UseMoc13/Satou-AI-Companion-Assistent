@@ -36,6 +36,8 @@ public sealed partial class AvatarForm
         {
             case "headpat-status": return headPatEnabled ? "ON" : "OFF";
             case "headpat-tuning": return CapriHeadPatPreferences.FormatTuning(headPatTuning);
+            case "headpat-tolerance": return CapriHeadPatPreferences.FormatTolerance(headPatToleranceSettings);
+            case "headpat-tolerance-reset": ResetHeadPatTolerance(); return "RESET";
             case "headpat-gif-status": return !headPatTuning.HandGif ? "OFF" :
                 headPatHand == null ? "GIF tidak tersedia; animasi tubuh tetap aktif." :
                 $"GIF siap ({headPatHand.Count} frame).";
@@ -53,6 +55,16 @@ public sealed partial class AvatarForm
                 return "Lease uji aktif (maks. 10 detik) · tanpa efek avatar.";
             case "status": break;
             default:
+                if (command.StartsWith("headpat-tolerance:", StringComparison.Ordinal))
+                {
+                    string payload = command["headpat-tolerance:".Length..];
+                    var next = CapriHeadPatPreferences.ParseTolerance(payload);
+                    if (CapriHeadPatPreferences.FormatTolerance(next) != payload ||
+                        !CapriHeadPatPreferences.SaveTolerance(FindProjectRoot(), next)) return "SAVE_FAILED";
+                    headPatToleranceSettings = next;
+                    ResetHeadPatTolerance();
+                    return "SAVED";
+                }
                 if (command.StartsWith("headpat-tuning:", StringComparison.Ordinal))
                 {
                     string payload = command["headpat-tuning:".Length..];
@@ -82,6 +94,110 @@ public sealed partial class AvatarForm
     private CapriHeadPatHandFrames? headPatHand;
     private readonly CapriHeadRub headRub = new();
     private bool rubPulse;
+    private readonly CapriHeadPatTolerance headPatTolerance = new();
+    private CapriHeadPatToleranceSettings headPatToleranceSettings = CapriHeadPatToleranceSettings.Default;
+    private CapriHeadPatReaction pendingPatReaction;
+    private long pendingPatAt = -1;
+    private long patHintUntil = -1;
+    private bool patEscape;
+    private int lastPatLine = -1;
+    private readonly System.Windows.Forms.ToolTip patHint = new() { ShowAlways = true };
+
+    private void ClearPatHint()
+    {
+        if (patHintUntil < 0) return;
+        patHintUntil = -1;
+        patHint.Hide(this);
+    }
+
+    private void ClearPatReaction()
+    {
+        pendingPatReaction = CapriHeadPatReaction.None;
+        pendingPatAt = -1;
+        ClearPatHint();
+        if (patEscape) { patEscape = false; CancelSceneTeleport(); }
+    }
+
+    private void ResetHeadPatTolerance()
+    {
+        ClearPatReaction();
+        headPatTolerance.Reset();
+        CancelHeadPat();
+    }
+
+    private bool TryStartHeadPat(long now)
+    {
+        if (headPatTolerance.Blocked(now, headPatToleranceSettings)) return false;
+        if (!headPatPulse.TryStart(now, HeadPatContext(now), headPatTuning)) return false;
+        var reaction = headPatTolerance.Admit(now, headPatToleranceSettings);
+        if (reaction != CapriHeadPatReaction.None)
+        {
+            pendingPatReaction = reaction;
+            pendingPatAt = now;
+            if (reaction == CapriHeadPatReaction.Reject) CancelHeadPat();
+        }
+        return reaction != CapriHeadPatReaction.Reject;
+    }
+
+    private bool CanPresentPatReaction()
+    {
+        var c = AieLocalContext();
+        return headPatEnabled && headPatToleranceSettings.Enabled && c.CapriActive &&
+            !c.Dragging && !c.VoiceBusy && !c.GestureActive && !c.DesktopTaskActive && !c.FocusMode &&
+            settingsPanel?.Visible != true && chatPanel?.Visible != true &&
+            capriAnswerBox?.Visible != true && !rightPending &&
+            WindowState != System.Windows.Forms.FormWindowState.Minimized;
+    }
+
+    private void TickPatReaction(long now)
+    {
+        headPatTolerance.Blocked(now, headPatToleranceSettings);
+        if (!CanPresentPatReaction())
+        {
+            ClearPatReaction();
+            return;
+        }
+        if (patHintUntil >= 0 && now >= patHintUntil) ClearPatHint();
+        if (patEscape)
+        {
+            if (sceneTeleportStartedAt >= 0) return;
+            patEscape = false;
+            ShowPatHint("reject", now);
+        }
+        if (pendingPatReaction == CapriHeadPatReaction.None) return;
+        if (now < pendingPatAt || now - pendingPatAt > 1500)
+        { pendingPatReaction = CapriHeadPatReaction.None; pendingPatAt = -1; return; }
+        if (Capture || AieLocalContext().Transitioning) return;
+        var reaction = pendingPatReaction;
+        pendingPatReaction = CapriHeadPatReaction.None;
+        pendingPatAt = -1;
+        if (reaction == CapriHeadPatReaction.Reject && headPatToleranceSettings.Teleport &&
+            !stayTeleport && CapriHeadPatPolicy.Eligible(HeadPatContext(now)) &&
+            CapriHeadPatTolerance.TryDestination(System.Windows.Forms.Screen.FromControl(this).WorkingArea,
+                Size, Location, out var target))
+        {
+            ClearPatHint();
+            BeginRandomSceneTeleport(fixedDestination: target, fixedPose: "floating");
+            if (sceneTeleportStartedAt >= 0) { patEscape = true; return; }
+        }
+        ShowPatHint(reaction == CapriHeadPatReaction.Warning ? "warning" : "reject", now);
+    }
+
+    private void ShowPatHint(string kind, long now)
+    {
+        string[] lines = kind == "warning"
+            ? new[] { "Hei, pelan-pelan.", "Sudah hampir cukup.", "Kau belum bosan?" }
+            : new[] { "Tidak, nanti lagi!", "Sudah cukup!", "Hei, berhenti dulu!", "Aku istirahat dulu." };
+        int index = sceneRandom.Next(lines.Length);
+        if (index == lastPatLine) index = (index + 1) % lines.Length;
+        lastPatLine = index;
+        ClearPatHint();
+        // Separate local tooltip: never overwrite voice review, chat or history.
+        var visual = HoverVisualBounds();
+        var pos = PointToClient(new System.Drawing.Point(visual.Right + 5, visual.Top));
+        patHint.Show(lines[index], this, pos.X, pos.Y, 2400);
+        patHintUntil = now + 2400;
+    }
 
     private bool RubModifier => System.Windows.Forms.Control.ModifierKeys == System.Windows.Forms.Keys.Shift &&
         System.Windows.Forms.Control.MouseButtons == System.Windows.Forms.MouseButtons.None;
@@ -91,7 +207,7 @@ public sealed partial class AvatarForm
         bool allowed = headPatTuning.Rub && RubModifier && !dragging && !rightPending &&
             CapriHeadPatPolicy.Eligible(HeadPatContext(now)) && HeadPatHit(screen, now);
         if (!allowed) { StopHeadRub(); return; }
-        if (headRub.Move(now, screen, true) && headPatPulse.TryStart(now, HeadPatContext(now), headPatTuning))
+        if (headRub.Move(now, screen, true) && TryStartHeadPat(now))
         {
             rubPulse = true;
             UpdateAnimationCadence();
@@ -172,7 +288,7 @@ public sealed partial class AvatarForm
         if (!enabled)
         {
             headPatEnabled = false;
-            CancelHeadPat();
+            ResetHeadPatTolerance();
         }
         if (!CapriHeadPatPreferences.Save(FindProjectRoot(), enabled)) return "SAVE_FAILED";
         headPatEnabled = enabled;
@@ -226,7 +342,7 @@ public sealed partial class AvatarForm
             !CapriHeadPatPolicy.Eligible(HeadPatContext(now))) return false;
         // A legitimate rapid repeat within cooldown is consumed, not routed
         // into the generic click lift and not allowed to cancel the prior pulse.
-        if (headPatPulse.TryStart(now, HeadPatContext(now), headPatTuning))
+        if (TryStartHeadPat(now))
         {
             UpdateAnimationCadence();
             Invalidate();
@@ -236,6 +352,7 @@ public sealed partial class AvatarForm
 
     private void TickHeadPat(long now)
     {
+        TickPatReaction(now);
         if (!headPatTuning.Rub || !RubModifier || !CapriHeadPatPolicy.Eligible(HeadPatContext(now)))
             StopHeadRub();
         if (rubPulse && !HeadPatHit(System.Windows.Forms.Control.MousePosition, now)) StopHeadRub();
