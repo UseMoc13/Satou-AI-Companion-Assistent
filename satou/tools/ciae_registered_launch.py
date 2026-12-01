@@ -63,7 +63,7 @@ def selected_slot(settings, name, *, root):
 
 def execute_registered(settings,text,*,root,authorize,
                        inventory=discover_app_paths,identity=fingerprint,
-                       platform=None,lock=None,launch=None):
+                       platform=None,lock=None,launch=None,observe_authorize=None,observe=None):
     name=launch_target(text)
     if name is None:
         return Delivery("intent_mismatch","Aku belum memahami nama satu aplikasi yang ingin dibuka.")
@@ -82,7 +82,8 @@ def execute_registered(settings,text,*,root,authorize,
                 from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL
                 return granted(settings,BROWSER_TOOL,root=root)
             return True
-        return execute_entry(entry,authorize=list_authorize,identity=identity,platform=platform,lock=lock,launch=launch)
+        return execute_entry(entry,authorize=list_authorize,identity=identity,platform=platform,lock=lock,launch=launch,
+                             observe_authorize=observe_authorize,observe=observe)
     slot=selected_slot(settings,name,root=root)
     if slot is None:
         return Delivery("approval_required","Aplikasi itu belum memiliki persetujuan di PC Control.")
