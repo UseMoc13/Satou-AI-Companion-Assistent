@@ -205,6 +205,10 @@ def try_route(engine, ident, text, feed, *, research):
             or type(ident) is not str or not _REQUEST.fullmatch(ident)
             or ident.startswith(("chat-ws-", "chat-voice-"))):
         return False
+    from satou.voice.ciae_task_status import is_query,last_answer
+    if getattr(settings,"character_id","")=="capri" and is_query(text):
+        _reply(feed,ident,last_answer(engine))
+        return True
     from satou.tools.ciae_working_context import current as current_context, clarification, VERSION as CONTEXT_VERSION
     context=current_context(engine)
     intent, suggestion, adaptive, contextual = runtime_with_context(settings,text,context)
@@ -222,6 +226,9 @@ def try_route(engine, ident, text, feed, *, research):
                 and type(text) is str and text.casefold().startswith("jangan ")
                 and runtime_intent(settings,text[7:])[0] is not None):
             _reply(feed, ident, "Baik, aku tidak akan menjalankan tool itu.")
+            return True
+        from satou.voice.ciae_intent_review_runtime import begin
+        if begin(engine,ident,text,feed):
             return True
         from satou.tools.ciae_task_plan import clarify_unparsed, VERSION as PLAN_VERSION
         if getattr(settings,"character_id","")=="capri" and getattr(settings,"capri_suite_task_plan","off")==PLAN_VERSION:
@@ -325,6 +332,14 @@ def _worker(engine, ident, tool, cancel, feed, settings, intent=None, adaptive=F
             kwargs = {"adaptive":True} if adaptive else {}
             if contextual:
                 kwargs["contextual"]=True
+            if tool=="agent_desktop_task_plan":
+                from satou.voice.ciae_task_status import progress_message
+                from satou.voice.ciae_intent_review_runtime import progress
+                def update(index,total,step):
+                    message=progress_message(index,total,step)
+                    if message and not cancel.is_set() and engine._cancel is cancel and engine.settings is settings and _available(engine,feed,idle=False):
+                        progress(feed,ident,message)
+                kwargs["progress"]=update
             data = execute(settings, tool, cancelled=cancel.is_set, intent=intent, **kwargs)
     except (ValueError, TypeError, PermissionError, RuntimeError, OSError):
         pass
@@ -411,6 +426,13 @@ def finish(engine, payload):
     engine._capri_local_contextual = False
     engine._capri_local_suite_intent = None
     engine._capri_local_adaptive = False
+    from satou.voice.ciae_intent_review_runtime import TOOL as REVIEW_TOOL,enabled as review_enabled,CANCELLED,FAIL
+    if tool==REVIEW_TOOL:
+        if cancel.is_set() or engine._cancel is not cancel or engine.settings is not settings or not _available(engine,feed,idle=False) or not review_enabled(settings):
+            _reply(feed,ident,CANCELLED,error=True)
+        else:
+            _reply(feed,ident,data if type(data) is str else FAIL)
+        return
     if (cancel.is_set() or engine._cancel is not cancel or engine.settings is not settings
             or not _available(engine, feed, idle=False) or not granted(settings, tool)
             or (tool in SUITE_SPECS and (suite_intent is None or not can_run(settings, suite_intent, adaptive=adaptive, contextual=contextual)))):
@@ -425,6 +447,8 @@ def finish(engine, payload):
     if tool in SUITE_SPECS:
         from satou.tools.ciae_working_context import remember
         remember(engine,suite_intent,data)
+        from satou.voice.ciae_task_status import remember as remember_task
+        remember_task(engine,tool,data)
         _reply(feed, ident, message, error=not data["ok"])
         print("[H36-SUITE] local tool result=" + tool + "; reason=" + data["reason"])
     else:
@@ -436,6 +460,8 @@ def finish(engine, payload):
 
 def revoke(engine, *, preserve_context=False):
     # A new trusted chat/mic turn cancels workers, not a completed task context.
+    if not preserve_context:
+        engine._ciae_last_task=None
     if not preserve_context or getattr(engine,"_capri_local_tool_pending",None) is not None:
         if getattr(engine,"_ciae_context",None) is not None:
             print("[CIAE-CONTEXT] cleared reason=control_event")
@@ -449,4 +475,7 @@ def revoke(engine, *, preserve_context=False):
         ident, tool, cancel, feed, _ = pending
         cancel.set()
         if feed is getattr(engine, "_visual_feed", None) and not getattr(feed, "_closed", True):
+            if tool=="ciae_intent_review":
+                _reply(feed,ident,"Peninjauan dibatalkan. Belum ada tindakan.",error=True)
+                return
             _reply(feed, ident, "Pemeriksaan dibatalkan. Aksi yang sudah terkirim mungkin telah terjadi." if tool in SUITE_SPECS else "Pemeriksaan dibatalkan.", error=True)
