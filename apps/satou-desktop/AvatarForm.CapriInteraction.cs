@@ -59,8 +59,12 @@ public sealed partial class AvatarForm
     private bool headPatEnabled;
     private long headPatPressAt = -1;
 
-    private CapriInteractionContext HeadPatContext() => AieLocalContext() with {
+    private CapriInteractionContext HeadPatContext(long now) => AieLocalContext() with {
         Enabled = headPatEnabled,
+        // This exception is for a presentation already running, not drag ownership.
+        // The actual drag/capture state stays unchanged.
+        Dragging = dragging && !(headPatPulse.Active &&
+            CapriHeadPatPolicy.PendingTap(headPatPressAt, now, dragMoved)),
         CapriActive = companionEnabled && packId == "capri-desktop" &&
             characterName == "Capri" && Visible && !closing &&
             pendingCharacterSwitch == null && desktopAnimations != null &&
@@ -92,34 +96,56 @@ public sealed partial class AvatarForm
         Invalidate();
     }
 
-    private bool HeadPatHit(System.Drawing.Point screen)
+    private bool HeadPatHit(System.Drawing.Point screen, long now)
     {
         var visual = HoverVisualBounds();
-        return visual != Bounds && CapriHeadPatPolicy.InHead(visual, screen);
+        if (visual == Bounds || visual.IsEmpty) return false;
+        // Hit-test the displayed standing body, not its unswayed window anchor.
+        if (CapriIdleMotionPolicy.ShouldBobAndSway(
+                CapriPhysicsActive, scenePose == "idle", dragging,
+                walk.Active, capriGravity.Falling,
+                transit.Active || dockExit.Active, sceneTeleportStartedAt >= 0,
+                motionMode == "static"))
+            visual.Offset((int)Math.Round(CapriGravityMotion.SwayX(now)),
+                (int)Math.Round(CapriGravityMotion.BobY(now, capriGravity.Hovering(now))));
+        var compressed = CapriHeadPatPolicy.SquashedBounds(visual,
+            headPatPulse.ScaleY(now, HeadPatContext(now)));
+        return CapriHeadPatPolicy.InHead(compressed, screen);
     }
 
     private void BeginHeadPatPress(System.Drawing.Point screen, long now)
     {
-        CancelHeadPat();
-        if (CapriHeadPatPolicy.Eligible(HeadPatContext()) && HeadPatHit(screen))
+        headPatPressAt = -1;
+        if (CapriHeadPatPolicy.Eligible(HeadPatContext(now)) && HeadPatHit(screen, now))
             headPatPressAt = now;
+        else CancelHeadPat();
     }
 
     private bool FinishHeadPatPress(System.Drawing.Point screen, long now)
     {
         long start = headPatPressAt;
         headPatPressAt = -1;
+        // The down-hit was checked against the painted sprite. Do not re-hit
+        // against a different bob/frame after the legacy press suspended gravity.
         if (!CapriHeadPatPolicy.ShortPress(start, now, dragMoved) || dragWasFalling ||
-            !HeadPatHit(screen)) return false;
-        if (!headPatPulse.TryStart(now, HeadPatContext())) return false;
-        UpdateAnimationCadence();
-        Invalidate();
+            !CapriHeadPatPolicy.WithinTapSlop(mouseStart, screen) ||
+            !CapriHeadPatPolicy.Eligible(HeadPatContext(now))) return false;
+        // A legitimate rapid repeat within cooldown is consumed, not routed
+        // into the generic click lift and not allowed to cancel the prior pulse.
+        if (headPatPulse.TryStart(now, HeadPatContext(now)))
+        {
+            UpdateAnimationCadence();
+            Invalidate();
+        }
         return true;
     }
 
     private void TickHeadPat(long now)
     {
-        if (headPatPulse.Active && !headPatPulse.Tick(now, HeadPatContext()))
+        if (headPatPressAt >= 0 &&
+            !CapriHeadPatPolicy.PendingTap(headPatPressAt, now, dragMoved))
+            CancelHeadPat();
+        if (headPatPulse.Active && !headPatPulse.Tick(now, HeadPatContext(now)))
             UpdateAnimationCadence();
     }
 }

@@ -42,8 +42,8 @@ Check(!life.Tick(5, ready with { GestureActive = true }), "gesture cancels");
 Check(life.Active == null, "cancel clears");
 Check(!life.TryStart(CapriInteractionEvent.HeadPat, 6, ready, 5000), "cancel does not refund");
 Check(life.TryStart(CapriInteractionEvent.HeadPat, 5003, ready, 5000), "cooldown boundary");
-Check(life.Tick(7502, ready), "before deadline");
-Check(!life.Tick(7503, ready), "exact deadline");
+Check(life.Tick(5282, ready), "before deadline");
+Check(!life.Tick(5283, ready), "exact deadline");
 Check(life.TryStart(CapriInteractionEvent.VisualPossession, 8000, ready, 10000), "possession");
 Check(!life.Tick(8001, ready with { VoiceBusy = true }), "voice cancels");
 Check(life.TryStart(CapriInteractionEvent.TaskReaction, 8002, ready with { DesktopTaskActive = true }, 4000), "task presentation");
@@ -84,18 +84,18 @@ Check(!CapriHeadPatPolicy.ShortPress(100, 451, false), "long hold");
 Check(!CapriHeadPatPolicy.ShortPress(100, 200, true), "drag");
 Check(!CapriHeadPatPolicy.ShortPress(-1, 200, false), "no press");
 Check(!CapriHeadPatPolicy.ShortPress(200, 199, false), "clock");
-Check(CapriHeadPatPolicy.Offset(0, 200) == 0, "start baseline");
-Check(CapriHeadPatPolicy.Offset(325, 200) < -4, "visible peak");
-Check(CapriHeadPatPolicy.Offset(650, 200) == 0, "end baseline");
+Check(CapriHeadPatPolicy.ScaleY(0) == 1f, "start baseline");
+Check(Math.Abs(CapriHeadPatPolicy.ScaleY(70) - .9f) < .001f, "visible squash peak");
+Check(CapriHeadPatPolicy.ScaleY(280) == 1f, "end baseline");
 var pat = new CapriHeadPatPulse();
 Check(!pat.TryStart(0, default), "pat default off");
 Check(!pat.TryStart(1, ready with { FocusMode = true }), "pat static denied");
 Check(pat.TryStart(2, ready), "pat explicit");
-Check(pat.Offset(327, 200, ready) < 0, "pat renders");
-Check(!pat.Tick(328, ready with { VoiceBusy = true }), "pat voice cancellation");
-Check(!pat.TryStart(329, ready), "pat cooldown");
-Check(pat.TryStart(2502, ready), "pat cooldown boundary");
-Check(!pat.Tick(3152, ready), "pat expires");
+Check(pat.ScaleY(72, ready) < 1f, "pat renders");
+Check(!pat.Tick(73, ready with { VoiceBusy = true }), "pat voice cancellation");
+Check(!pat.TryStart(74, ready), "pat cooldown");
+Check(pat.TryStart(302, ready), "pat cooldown boundary");
+Check(!pat.Tick(582, ready), "pat expires");
 var prefRoot = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aie-headpat-" + Guid.NewGuid().ToString("N"));
 try
 {
@@ -105,3 +105,26 @@ try
 }
 finally { if (System.IO.Directory.Exists(prefRoot)) System.IO.Directory.Delete(prefRoot, true); }
 Console.WriteLine($"AIE-02A policy + lifecycle + head pat: {passed}/{passed} PASS");
+
+Check(CapriHeadPatPolicy.ScaleY(35) < 1f && CapriHeadPatPolicy.ScaleY(35) > .9f, "quick compression");
+Check(CapriHeadPatPolicy.ScaleY(175) > .9f && CapriHeadPatPolicy.ScaleY(175) < 1f, "smooth recovery");
+var squashed = CapriHeadPatPolicy.SquashedBounds(head, .9f);
+Check(squashed.Bottom == head.Bottom && squashed.Top == 210 && squashed.Width == head.Width, "bottom fixed");
+Check(CapriHeadPatPolicy.PendingTap(10, 360, false), "pending stationary press");
+Check(!CapriHeadPatPolicy.PendingTap(10, 361, false), "long press takes precedence");
+Check(!CapriHeadPatPolicy.PendingTap(10, 20, true), "actual drag takes precedence");
+Check(CapriHeadPatPolicy.WithinTapSlop(new(10,10), new(13,13)), "release slop boundary");
+Check(!CapriHeadPatPolicy.WithinTapSlop(new(10,10), new(14,13)), "release outside slop");
+var repeat = new CapriHeadPatPulse();
+Check(repeat.TryStart(100, ready), "repeat initial");
+float priorScale = repeat.ScaleY(170, ready);
+Check(!repeat.TryStart(170, ready) && repeat.Active, "early repeat preserves pulse");
+Check(repeat.ScaleY(170, ready) == priorScale, "early repeat preserves phase");
+Check(!repeat.TryStart(380, ready) && !repeat.Active, "expiry before cooldown");
+Check(repeat.TryStart(400, ready), "repeat allowed 300ms");
+Check(!repeat.Tick(410, ready with { Dragging = true }), "actual drag cancels");
+Check(repeat.ScaleY(411, ready) == 1f, "cancel restores scale");
+Check(repeat.TryStart(700, ready), "repeat after cancellation cooldown");
+Check(!repeat.Tick(710, ready with { Falling = true }), "fall cancels");
+Check(repeat.ScaleY(710, ready) == 1f, "fall restores baseline");
+Console.WriteLine($"AIE-02A2 squash + repeat: {passed}/{passed} PASS");

@@ -5363,7 +5363,7 @@ public sealed partial class AvatarForm : Form
         }
         if (headPatPulse.Active)
         {
-            fps = Math.Max(fps, 24);
+            fps = Math.Max(fps, 30);
             cadencePhase = "speaking";
         }
         int interval = AnimationPolicy.Interval(motionMode, cadencePhase, fps,
@@ -6499,6 +6499,7 @@ public sealed partial class AvatarForm : Form
         int dx = pointer.X - mouseStart.X;
         int dy = pointer.Y - mouseStart.Y;
         if (Math.Abs(dx) + Math.Abs(dy) <= 6 && !dragMoved) return;
+        if (!dragMoved) CancelHeadPat();
         dragMoved = true;
         // Drag moves the avatar without turning it, including dangle.
         lastFacingDirection = CompanionScenePolicy.FacingDuringDrag(
@@ -6579,6 +6580,7 @@ public sealed partial class AvatarForm : Form
         if (e.Button == MouseButtons.Left)
         {
             bool clicked = dragging && !dragMoved;
+            bool deferHeadPat = clicked && scenePose != "sleep" && headPatPressAt >= 0;
             bool exceeded = dragging && dragMoved && dragDangle;
             CancelHoldRest();
             dragging = false;
@@ -6589,8 +6591,7 @@ public sealed partial class AvatarForm : Form
             if (clicked)
             {
                 if (scenePose == "sleep") SetScenePose("wake");
-                else if (!FinishHeadPatPress(PointToScreen(e.Location), Environment.TickCount64))
-                    TriggerVisual("avatar.clicked");
+                else if (!deferHeadPat) TriggerVisual("avatar.clicked");
             }
             else if (exceeded)
             {
@@ -6616,6 +6617,9 @@ public sealed partial class AvatarForm : Form
                 else capriGravity.RestoreAfterStationaryPress(
                     dragWasFloating, dragWasFalling, Environment.TickCount64);
             }
+            // Resolve direct taps after restoring the pre-press gravity state.
+            if (deferHeadPat && !FinishHeadPatPress(PointToScreen(e.Location), Environment.TickCount64))
+                TriggerVisual("avatar.clicked");
             headPatPressAt = -1;
             dragWasFloating = dragWasFalling = false;
             if (dragMoved && !exceeded && sceneWindow != IntPtr.Zero)
@@ -6647,7 +6651,7 @@ public sealed partial class AvatarForm : Form
     {
         base.OnMouseCaptureChanged(e);
         if (!dragging || Capture) return;
-        headPatPressAt = -1;
+        CancelHeadPat();
         // Capture can be lost without mouse-up (Alt-Tab or another window).
         bool detached = dragMoved && dragDangle;
         CancelHoldRest();
@@ -6939,11 +6943,16 @@ public sealed partial class AvatarForm : Form
                         behaviorPreferences.CapriShadowLayers);
                 if (headPatPulse.Active)
                 {
-                    float offset = headPatPulse.Offset(now, avatarHeight, HeadPatContext());
-                    if (offset != 0)
+                    float squash = headPatPulse.ScaleY(now, HeadPatContext(now));
+                    var bodyBounds = HoverVisualBounds();
+                    if (squash < 1f && bodyBounds != Bounds && !bodyBounds.IsEmpty)
                     {
+                        // Keep the visual lower edge on the existing support.
+                        // World transforms (including bob) remain outside this scale.
+                        float pivotY = bodyBounds.Bottom - Top;
                         headPatPaint = g.Save();
-                        g.TranslateTransform(0, offset);
+                        g.TranslateTransform(0, pivotY * (1f - squash));
+                        g.ScaleTransform(1f, squash);
                     }
                 }
                 if (!painted && sceneTeleportStartedAt < 0 &&

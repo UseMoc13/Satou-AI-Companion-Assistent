@@ -13,9 +13,9 @@ internal sealed partial class SettingsForm
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-02A", 42, true));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-02A2", 42, true));
         panel.Controls.Add(TextLine("HEAD PAT", 36, true));
-        panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Gerakan kecil, tanpa mengubah posisi jendela. Tutup Settings sebelum mencoba.", 76));
+        panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Tubuh menyusut lalu pulih cepat; posisi jendela tetap. Tutup Settings sebelum mencoba.", 76));
         var headPatStatus = TextLine("Head Pat OFF", 44);
         var headPatCheck = new CheckBox { Text = "Aktifkan Head Pat", AutoSize = true,
             ForeColor = Foreground, BackColor = Surface, Enabled = aieProbeCommand != null,

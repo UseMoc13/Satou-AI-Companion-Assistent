@@ -50,7 +50,7 @@ internal static class CapriInteractionPolicy
     {
         CapriInteractionEvent.VisualPossession => 10000,
         CapriInteractionEvent.FloatingFace => 5000,
-        CapriInteractionEvent.HeadPat => 2500,
+        CapriInteractionEvent.HeadPat => 280,
         CapriInteractionEvent.StartupGreeting => 8000,
         CapriInteractionEvent.AmbientDialogue => 8000,
         CapriInteractionEvent.MusicPerch => 10000,

@@ -8,8 +8,9 @@ namespace Satou.Desktop;
 internal static class CapriHeadPatPolicy
 {
     internal const int MaxPressMs = 350;
-    internal const int PulseMs = 650;
-    internal const int CooldownMs = 2500;
+    internal const int PulseMs = 280;
+    internal const int CompressionMs = 70;
+    internal const int CooldownMs = 300;
 
     internal static bool InHead(Rectangle sprite, Point point)
     {
@@ -23,10 +24,28 @@ internal static class CapriHeadPatPolicy
     internal static bool Eligible(CapriInteractionContext context) =>
         !context.FocusMode && CapriInteractionPolicy.CanPresent(CapriInteractionEvent.HeadPat, context);
 
-    internal static float Offset(long age, int height)
+    // Only a stationary, already hit-tested head press may preserve a
+    // running pulse while the legacy mouse capture is still held.
+    internal static bool PendingTap(long start, long now, bool moved) =>
+        ShortPress(start, now, moved);
+
+    internal static bool WithinTapSlop(Point start, Point end) =>
+        Math.Abs((long)start.X - end.X) + Math.Abs((long)start.Y - end.Y) <= 6;
+
+    internal static float ScaleY(long age)
     {
-        if (age <= 0 || age >= PulseMs || height <= 0) return 0;
-        return -(float)Math.Sin(Math.PI * age / PulseMs) * Math.Clamp(height * 0.025f, 2f, 6f);
+        if (age <= 0 || age >= PulseMs) return 1f;
+        float t = age <= CompressionMs ? age / (float)CompressionMs
+            : (PulseMs - age) / (float)(PulseMs - CompressionMs);
+        float smooth = t * t * (3f - 2f * t);
+        return 1f - 0.10f * smooth;
+    }
+
+    internal static Rectangle SquashedBounds(Rectangle sprite, float scale)
+    {
+        if (sprite.IsEmpty || scale >= 1f) return sprite;
+        int height = Math.Max(1, (int)Math.Round(sprite.Height * scale));
+        return new Rectangle(sprite.X, sprite.Bottom - height, sprite.Width, height);
     }
 }
 
@@ -39,6 +58,7 @@ internal sealed class CapriHeadPatPulse
     internal bool TryStart(long now, CapriInteractionContext context)
     {
         if (!CapriHeadPatPolicy.Eligible(context)) return false;
+        if (Active) Tick(now, context);
         if (!lifecycle.TryStart(CapriInteractionEvent.HeadPat, now, context,
                 CapriHeadPatPolicy.CooldownMs)) return false;
         startedAt = now;
@@ -57,9 +77,9 @@ internal sealed class CapriHeadPatPulse
         return true;
     }
 
-    internal float Offset(long now, int height, CapriInteractionContext context) =>
-        Active && CapriHeadPatPolicy.Eligible(context)
-            ? CapriHeadPatPolicy.Offset(now - startedAt, height) : 0;
+    internal float ScaleY(long now, CapriInteractionContext context) =>
+        Active && now >= startedAt && CapriHeadPatPolicy.Eligible(context)
+            ? CapriHeadPatPolicy.ScaleY(now - startedAt) : 1f;
 
     internal void Cancel()
     {
