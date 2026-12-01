@@ -16,7 +16,7 @@ from satou.tools.ciae_launch_list import select
 TOOL="agent_desktop_task_plan"
 VERSION="ciae-plan-v1"
 MAX_STEPS=4
-MAX_SECONDS=30
+MAX_SECONDS=45
 BROWSERS=frozenset({"firefox","chrome","msedge"})
 GUARD=re.compile(r"\b(jangan|jgn|tidak|tak|batal|urungkan|kalau|jika|bila|seandainya|andaikan|sebelum|setelah|atau|mungkin|seharusnya|misalnya|contoh|bagaimana)\b",re.I)
 SEPARATOR=re.compile(r",?\s+(?:lalu|kemudian|terus)\s+|,\s+(?=(?:buka|bukain|jalankan|fokus|fokuskan|alihkan|minimize|kecilkan|perkecil|maximize|besarkan|perbesar|restore|pulihkan|kembalikan|cari)\b)",re.I)
@@ -66,7 +66,7 @@ def compile_plan(text):
                 steps.append(request(BROWSER_TOOL,part))
             continue
         # Explicit in-plan reference: never infer an app from desktop focus.
-        ref=re.fullmatch(r"(.+?) (?:jendelanya|aplikasinya)",part,re.I)
+        ref=re.fullmatch(r"(.+?) (?:jendela\s*nya|jindala\s*nya|aplikasi\s*nya)",part,re.I)
         if ref:
             if last_app is None:
                 return None
@@ -144,7 +144,9 @@ def run(settings,text,*,root,authorize,cancelled,permission,dispatch,check,clock
         if denied():
             return result(False,"cancelled",f"Urutan dihentikan sebelum langkah {index}/{total}. Terverifikasi: {verified}.")
         try:
+            started=clock()
             data=check(step.tool_id,dispatch(step,denied))
+            print(f"[CIAE-PLAN] step={index}/{total}; tool={step.tool_id}; result={data['reason'] if data else 'invalid'}; ms={(clock()-started)*1000:.0f}")
         except (PermissionError,ValueError,TypeError,RuntimeError,OSError):
             data=None
         if stopped():
