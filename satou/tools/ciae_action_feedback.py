@@ -32,7 +32,7 @@ def format_action(tool,data,intent,*,choose=choice):
             return data["message"]
     if tool==REGISTERED_LAUNCH_TOOL and data["ok"] and reason=="unverified":
         name=launch_target(intent.args[0])
-        label=APP_LABEL.get(name,"aplikasi pilihanmu")
+        label=APP_LABEL.get(name,"shortcut pilihanmu")
         return choose((f"Sudah kuminta Windows membuka {label}. Belum kucek.",
                        f"Oke, perintah buka {label} terkirim. Belum kucek."))
     if tool=="agent_desktop_launch" and getattr(intent,"args",()):
