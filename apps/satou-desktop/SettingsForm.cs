@@ -5052,9 +5052,21 @@ internal sealed partial class SettingsForm : Form
                                        or System.Security.SecurityException or NotSupportedException) { }
         }
         if (paths.Count != 1) return false;
+        return TryLaunchFileIdentity(paths.Single(),out path,out receipt);
+    }
+
+    private static bool TryLaunchFileIdentity(string raw, out string path, out string receipt)
+    {
+        path=""; receipt="";
         try
         {
-            var full = paths.Single();
+            if (raw.Length < 4 || raw.Length > 1024 || raw.Any(ch=>ch<32 || ch>126 || "\"<>|?*%".Contains(ch))
+                || raw[1]!=':' || (raw[2]!='\\' && raw[2]!='/') || raw.Substring(2).Contains(':')
+                || raw.Split('\\','/').Any(part=>part=="..")) return false;
+            var full=Path.GetFullPath(raw);
+            if (!string.Equals(Path.GetExtension(full),".exe",StringComparison.OrdinalIgnoreCase)
+                || !RegisteredNameAllowed(Path.GetFileNameWithoutExtension(full).ToLowerInvariant())
+                || !File.Exists(full)) return false;
             var before = new FileInfo(full);
             long size = before.Length;
             var stamp = before.LastWriteTimeUtc;
@@ -5085,6 +5097,69 @@ internal sealed partial class SettingsForm : Form
         catch (Exception exc) when (exc is IOException or UnauthorizedAccessException or ArgumentException
                                    or System.Security.SecurityException or NotSupportedException
                                    or System.Security.Cryptography.CryptographicException) { return false; }
+    }
+
+    private sealed record LaunchListEntry(string name,string kind,string target,string digest);
+
+    private static bool ValidLaunchName(string name) => RegisteredNameAllowed(name) &&
+        name is not ("notepad" or "calculator" or "paint" or "mspaint" or "action center" or "start menu");
+
+    private static bool ValidLaunchUrl(string value) =>
+        value.Length <= 2048 && value.StartsWith("https://",StringComparison.Ordinal) &&
+        !value.Any(ch=>ch<33 || ch>126 || ch=='\\') &&
+        Uri.TryCreate(value,UriKind.Absolute,out var uri) && uri.Scheme=="https" &&
+        !string.IsNullOrWhiteSpace(uri.Host) && string.IsNullOrEmpty(uri.UserInfo) &&
+        !value.Substring(8).Split('/','?','#')[0].Contains('@');
+
+    private string? LaunchListPath() => string.IsNullOrWhiteSpace(projectRoot) ? null :
+        Path.Combine(projectRoot,"data","capri-launch-list.json");
+
+    private bool TryReadLaunchList(out List<LaunchListEntry> rows, out bool exists)
+    {
+        rows=new(); exists=false;
+        try
+        {
+            var path=LaunchListPath();
+            if (path==null) return false;
+            var folder=Path.GetDirectoryName(path)!;
+            if (Directory.Exists(folder) && (File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0) return false;
+            if (!File.Exists(path)) return true;
+            exists=true;
+            var info=new FileInfo(path);
+            if (info.Length>256*1024 || (info.Attributes&FileAttributes.ReparsePoint)!=0) return false;
+            var parsed=JsonSerializer.Deserialize<List<LaunchListEntry>>(File.ReadAllText(path));
+            if (parsed==null || parsed.Count>128 ||
+                parsed.Any(r=>r==null || r.name==null || r.kind==null || r.target==null || r.digest==null ||
+                    !ValidLaunchName(r.name) || (r.kind=="url" ?
+                    (!ValidLaunchUrl(r.target) || r.digest!="" || r.name is "firefox" or "chrome" or "msedge") :
+                    (r.kind!="app" || !System.Text.RegularExpressions.Regex.IsMatch(r.digest,@"\Ah41-explicit-v1:[0-9a-f]{64}\z")))) ||
+                parsed.Select(r=>r.name).Distinct(StringComparer.Ordinal).Count()!=parsed.Count) return false;
+            rows=parsed;
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or JsonException or NotSupportedException or System.Security.SecurityException) { return false; }
+    }
+
+    private bool TrySaveLaunchList(List<LaunchListEntry> rows)
+    {
+        string? temp=null;
+        try
+        {
+            var path=LaunchListPath();
+            if (path==null || rows.Count>128) return false;
+            var folder=Path.GetDirectoryName(path)!;
+            Directory.CreateDirectory(folder);
+            if ((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0 ||
+                (File.Exists(path) && (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)) return false;
+            var bytes=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(rows);
+            if (bytes.Length>256*1024) return false;
+            temp=Path.Combine(folder,".capri-launch-"+Guid.NewGuid().ToString("N")+".tmp");
+            File.WriteAllBytes(temp,bytes);
+            File.Move(temp,path,true);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException) { return false; }
+        finally { if (temp!=null) try { File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
     }
 
     private void BuildCapriLocalToolPermissions(FlowLayoutPanel panel)
@@ -5222,7 +5297,7 @@ internal sealed partial class SettingsForm : Form
         const string contextKey = "SATOU_CAPRI_CONTEXT_ROUTE";
         const string contextVersion = "ciae-context-v1";
         var appLaunchChoice = new CheckBox {
-            Text = "Izinkan buka aplikasi terdaftar",
+            Text = "Izinkan Generic Launch (aplikasi & website)",
             Checked = saved && initialValues[appLaunchKey] == appLaunchVersion,
             AutoSize = true, BackColor = Surface, ForeColor = Foreground,
         };
@@ -5232,54 +5307,122 @@ internal sealed partial class SettingsForm : Form
             AutoSize = true, BackColor = Surface, ForeColor = Foreground,
         };
         panel.Controls.Add(SettingRow("Application Launcher · CIAE",
-            "Buka satu executable App Paths yang kamu setujui, tanpa argumen atau shell. Tidak memberi izin navigasi, membaca halaman, atau interaksi UI. Default OFF; simpan dulu lalu setujui identitas di bawah.", appLaunchChoice, 132));
+            "Buka executable atau link HTTPS yang kamu setujui dalam daftar, tanpa shell atau argumen. Website juga perlu izin Navigasi browser. Default OFF; simpan izin dahulu.", appLaunchChoice, 132));
         panel.Controls.Add(SettingRow("Working Context · CIAE",
             "Ingat browser dan situs yang terakhir diminta selama maksimal 90 detik. Instruksi lanjutan dapat memakai tujuan itu; bukan bukti tab aktif. Izin browser tetap berlaku. Default OFF.", contextChoice, 116));
         string[] appSlotKeys = Enumerable.Range(1,8).Select(i => "SATOU_CAPRI_APP_SLOT_" + i).ToArray();
-        string AppSlotStatus() => string.Join(" · ", appSlotKeys.Select((k,i) => {
-            string value = initialValues[k];
-            return (i+1) + ": " + (value == "off" ? "OFF" : value.Split(':')[1]);
+        bool listOk=TryReadLaunchList(out var launchRows,out bool listExists);
+        int skippedLegacy=0;
+        // Preserve only exact matching legacy identity; changed paths need approval.
+        if (listOk && !listExists)
+        {
+            foreach (string key in appSlotKeys)
+            {
+                string value=initialValues[key];
+                if (value=="off") continue;
+                var parts=value.Split(':');
+                if (parts.Length==3 && ValidLaunchName(parts[1]) &&
+                    !launchRows.Any(r=>r.name==parts[1]) &&
+                    TryBrowserIdentity(parts[1],out string previousPath,out string previousDigest) &&
+                    previousDigest=="h41-explicit-v1:"+parts[2])
+                    launchRows.Add(new LaunchListEntry(parts[1],"app",previousPath,previousDigest));
+                else skippedLegacy++;
+            }
+        }
+        panel.Controls.Add(TextLine("GENERIC LAUNCH // DAFTAR APLIKASI & WEBSITE",42,true));
+        var appList=new ListBox {
+            Dock=DockStyle.Fill,BackColor=Surface,ForeColor=Foreground,BorderStyle=BorderStyle.FixedSingle,
+            HorizontalScrollbar=true,IntegralHeight=false
+        };
+        var appStatus=TextLine(!listOk ? "Daftar tidak valid; cabut semua izin untuk reset." :
+            skippedLegacy>0 ? "Beberapa identitas lama perlu disetujui ulang: "+skippedLegacy :
+            "Pilih item untuk menghapus. Izin baru perlu restart.",76);
+        void RefreshLaunchList()
+        {
+            appList.Items.Clear();
+            foreach (var item in launchRows)
+                appList.Items.Add(item.name+"  ["+(item.kind=="app"?"APP":"WEB")+"]  "+item.target);
+            if (appList.Items.Count>0) appList.SelectedIndex=0;
+        }
+        RefreshLaunchList();
+        panel.Controls.Add(SettingRow("Daftar shortcut","Nama perintah, jenis, dan lokasi yang telah disetujui. Maksimal 128 item, tanpa slot.",appList,205));
+        panel.Controls.Add(appStatus);
+        bool SaveLaunchRows(List<LaunchListEntry> next)
+        {
+            if (!TrySaveLaunchList(next)) { appStatus.Text="Gagal menyimpan daftar lokal."; return false; }
+            launchRows=next;
+            listExists=true;
+            listOk=true;
+            var old=appSlotKeys.ToDictionary(k=>k,_=>"off");
+            bool cleared=SafeEnvSettings.TrySave(projectRoot,old,out _);
+            if (cleared) foreach(var pair in old) initialValues[pair.Key]=pair.Value;
+            RefreshLaunchList();
+            appStatus.Text="Daftar tersimpan ("+launchRows.Count+"). Restart untuk izin baru."+
+                (cleared ? "" : " Izin slot lama tidak dapat dibersihkan; daftar baru tetap diutamakan.");
+            return true;
+        }
+        bool MayAddLaunch() => listOk && initialValues[appLaunchKey]==appLaunchVersion && initialValues[terms]==version;
+        void AddLaunchRow(string name,string kind,string target,string digest)
+        {
+            if (!MayAddLaunch()) { appStatus.Text="Simpan izin Generic Launch dan syarat lokal dahulu."; return; }
+            if (!ValidLaunchName(name)) { appStatus.Text="Nama tidak valid atau sudah dipakai tool bawaan."; return; }
+            if (kind=="url" && (initialValues[browserKey]!=browserVersion || !ValidLaunchUrl(target) ||
+                               name is "firefox" or "chrome" or "msedge")) {
+                appStatus.Text="Website memerlukan izin Navigasi browser, nama unik, dan link HTTPS tanpa login di URL."; return;
+            }
+            if (kind=="app" && name is ("firefox" or "chrome" or "msedge") &&
+                !string.Equals(Path.GetFileNameWithoutExtension(target),name,StringComparison.OrdinalIgnoreCase)) {
+                appStatus.Text="Alias browser harus cocok dengan executable browser."; return;
+            }
+            if (MessageBox.Show(this,"Setujui shortcut '"+name+"'?\n\n"+target+
+                "\n\n"+(kind=="app"?"Jalankan executable tanpa argumen dengan hak pengguna Windows.":
+                "Buka link ini di browser default; situs menerima alamat tersebut.")+
+                "\nTidak memberi izin tambahan untuk membaca atau mengendalikan isi aplikasi.",
+                "Capri · Persetujuan shortcut",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+            var next=launchRows.Where(r=>r.name!=name).Append(new LaunchListEntry(name,kind,target,digest))
+                .OrderBy(r=>r.name,StringComparer.Ordinal).ToList();
+            if (next.Count>128) { appStatus.Text="Daftar penuh (128 item)."; return; }
+            SaveLaunchRows(next);
+        }
+        var installedNames=DiscoverRegisteredNames().Where(ValidLaunchName).ToArray();
+        var appSelect=MakeChoice(installedNames.Length==0?new[]{"(tidak ditemukan)"}:installedNames,0);
+        panel.Controls.Add(SettingRow("Deteksi otomatis","Pilih hasil App Paths, lalu setujui identitasnya. Tidak menjalankan atau menyetujui otomatis.",appSelect,90));
+        panel.Controls.Add(MakeButton("TAMBAH DARI DETEKSI",(_,_)=>{
+            if (!MayAddLaunch()) { appStatus.Text="Simpan izin Generic Launch dan syarat lokal dahulu."; return; }
+            if (appSelect.SelectedItem is not string name || !TryBrowserIdentity(name,out string target,out string digest)) {
+                appStatus.Text="Executable tidak ditemukan secara unik."; return;
+            }
+            AddLaunchRow(name,"app",target,digest);
         }));
-        var appSlotStatus = TextLine(AppSlotStatus(), 100);
-        panel.Controls.Add(appSlotStatus);
-        var appSlot = MakeChoice(Enumerable.Range(1,8).Select(i=>"Slot "+i).ToArray(), 0);
-        panel.Controls.Add(SettingRow("Slot persetujuan", "Pilih slot untuk menyimpan atau mencabut satu aplikasi.", appSlot, 80));
-        var installedNames = DiscoverRegisteredNames();
-        var appSelect = MakeChoice(installedNames.Length == 0 ? new[] { "(tidak ditemukan)" } : installedNames, 0);
-        panel.Controls.Add(SettingRow("Aplikasi App Paths", "Daftar terbatas pada nama executable terdaftar Windows; tidak mencakup semua aplikasi.", appSelect, 90));
-        panel.Controls.Add(MakeButton("SETUJUI IDENTITAS APLIKASI", (_, _) => {
-            if (initialValues[appLaunchKey] != appLaunchVersion || initialValues[terms] != version) {
-                appSlotStatus.Text = "Simpan izin Application Launcher dan syarat lokal dahulu.";
-                return;
+        var launchName=new TextBox { Dock=DockStyle.Fill,BackColor=Surface,ForeColor=Foreground,MaxLength=80 };
+        var launchTarget=new TextBox { Dock=DockStyle.Fill,BackColor=Surface,ForeColor=Foreground,MaxLength=2048 };
+        var launchKind=MakeChoice(new[]{"Aplikasi (.exe)","Website (HTTPS)"},0);
+        panel.Controls.Add(SettingRow("Jenis shortcut","Aplikasi lokal atau link browser default.",launchKind,76));
+        panel.Controls.Add(SettingRow("Nama perintah","Contoh: discord, steam, kampus. Ucapkan 'Buka' + nama.",launchName,78));
+        panel.Controls.Add(SettingRow("Path / link","Path .exe absolut atau URL https:// yang kamu pilih sendiri.",launchTarget,84));
+        panel.Controls.Add(MakeButton("BROWSE FILE .EXE",(_,_)=>{
+            using var dialog=new OpenFileDialog { Filter="Executable (*.exe)|*.exe",CheckFileExists=true,Multiselect=false };
+            if (dialog.ShowDialog(this)==DialogResult.OK) {
+                launchKind.SelectedIndex=0;
+                launchTarget.Text=dialog.FileName;
+                if (string.IsNullOrWhiteSpace(launchName.Text))
+                    launchName.Text=Path.GetFileNameWithoutExtension(dialog.FileName).ToLowerInvariant();
             }
-            if (appSlot.SelectedIndex < 0 || appSelect.SelectedItem is not string name ||
-                !RegisteredNameAllowed(name) || !TryBrowserIdentity(name,out string executable,out string fingerprint)) {
-                appSlotStatus.Text = "Identitas aplikasi belum ditemukan secara unik.";
-                return;
-            }
-            string key = appSlotKeys[appSlot.SelectedIndex];
-            if (appSlotKeys.Any(k => k != key && initialValues[k].StartsWith(appLaunchVersion + ":" + name + ":", StringComparison.Ordinal))) {
-                appSlotStatus.Text = "Aplikasi sudah disetujui di slot lain.";
-                return;
-            }
-            if (MessageBox.Show(this,
-                "Izinkan Capri membuka aplikasi ini ketika kamu memintanya?\n\n" + executable +
-                "\n\nAplikasi berjalan dengan hak pengguna Windows, tanpa argumen. Ini tidak memberi izin membaca data atau mengontrol isi aplikasi.",
-                "Capri · Persetujuan aplikasi", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
-                MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-            string receipt = appLaunchVersion + ":" + name + ":" + fingerprint.Split(':')[1];
-            if (SafeEnvSettings.TrySave(projectRoot,new Dictionary<string,string> { [key]=receipt },out _)) {
-                initialValues[key]=receipt;
-                appSlotStatus.Text=AppSlotStatus() + ". Restart Capri untuk izin baru.";
-            } else appSlotStatus.Text="Gagal menyimpan persetujuan aplikasi.";
         }));
-        panel.Controls.Add(MakeButton("CABUT SLOT APLIKASI", (_, _) => {
-            if (appSlot.SelectedIndex < 0) return;
-            string key=appSlotKeys[appSlot.SelectedIndex];
-            if (SafeEnvSettings.TrySave(projectRoot,new Dictionary<string,string> { [key]="off" },out _)) {
-                initialValues[key]="off";
-                appSlotStatus.Text=AppSlotStatus();
-            } else appSlotStatus.Text="Gagal mencabut persetujuan aplikasi.";
+        panel.Controls.Add(MakeButton("TAMBAH / PERBARUI MANUAL",(_,_)=>{
+            if (!MayAddLaunch()) { appStatus.Text="Simpan izin Generic Launch dan syarat lokal dahulu."; return; }
+            string name=launchName.Text.Trim().ToLowerInvariant();
+            string target=launchTarget.Text.Trim();
+            if (launchKind.SelectedIndex==1) AddLaunchRow(name,"url",target,"");
+            else if (TryLaunchFileIdentity(target,out string full,out string digest)) AddLaunchRow(name,"app",full,digest);
+            else appStatus.Text="Path executable tidak valid, terlarang, atau file tidak dapat diverifikasi.";
+        }));
+        panel.Controls.Add(MakeButton("HAPUS ITEM TERPILIH",(_,_)=>{
+            if (!listOk || appList.SelectedIndex<0 || appList.SelectedIndex>=launchRows.Count) return;
+            var next=launchRows.ToList();
+            next.RemoveAt(appList.SelectedIndex);
+            SaveLaunchRows(next);
         }));
         const string adaptiveKey = "SATOU_CAPRI_ADAPTIVE_ROUTE";
         const string adaptiveVersion = "h40-adaptive-v1";
@@ -5353,7 +5496,8 @@ internal sealed partial class SettingsForm : Form
                 adaptiveChoice.Checked = false;
                 appLaunchChoice.Checked = false;
                 contextChoice.Checked = false;
-                appSlotStatus.Text = AppSlotStatus();
+                if (!SaveLaunchRows(new List<LaunchListEntry>()))
+                    appStatus.Text="Izin global OFF, tetapi daftar belum dapat dihapus. Jangan aktifkan kembali sebelum reset.";
                 foreach (var choice in suiteChoices) choice.Checked = false;
                 accepted.Checked = false;
                 modeChoice.SelectedIndex = 0;
