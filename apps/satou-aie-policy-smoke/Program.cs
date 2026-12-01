@@ -298,3 +298,27 @@ Check(!CapriHeadPatEscapePolicy.VoiceOwned(false, "speaking"), "unowned speech")
 Check(!CapriHeadPatEscapePolicy.VoiceOwned(true, "recording"), "mic never own");
 Check(!CapriHeadPatEscapePolicy.VoiceOwned(true, "confirming"), "review never own");
 Console.WriteLine($"AIE-02D1 repeat escape + voice ownership: {passed}/{passed} PASS");
+
+var escapeRng = new Random(124);
+var escapePositions = new System.Collections.Generic.HashSet<System.Drawing.Point>();
+for (int i = 0; i < 20; i++)
+{
+    bool found = CapriHeadPatEscapePolicy.TryRandomDestination(
+        new(-1000, 0, 1000, 700), new(200, 300), new(-500, 200),
+        escapeRng, out var randomEscape);
+    Check(found && randomEscape.X >= -1000 && randomEscape.X <= -200 &&
+        randomEscape.Y >= 0 && randomEscape.Y <= 400 &&
+        CapriHeadPatEscapePolicy.FarEnough(new(-500,200), randomEscape, new(200,300)),
+        "random escape bounded and distant");
+    escapePositions.Add(randomEscape);
+}
+Check(escapePositions.Count > 2, "escape not fixed left/right");
+Check(!CapriHeadPatEscapePolicy.TryRandomDestination(new(0,0,200,300), new(200,300),
+    new(0,0), escapeRng, out _), "cramped area fails closed");
+Check(!CapriHeadPatEscapePolicy.TryRandomDestination(new(0,0,100,100), new(200,300),
+    new(0,0), escapeRng, out _), "oversized avatar denied");
+Check(CapriHeadPatEscapePolicy.BriefReactionPress(100,120,true,false), "short click retains bubble");
+Check(!CapriHeadPatEscapePolicy.BriefReactionPress(100,120,true,true), "real drag yields bubble");
+Check(!CapriHeadPatEscapePolicy.BriefReactionPress(100,5000,true,false), "long hold yields bubble");
+Check(!CapriHeadPatEscapePolicy.BriefReactionPress(-1,120,true,false), "no stale press");
+Console.WriteLine($"AIE-02D2 random escape + bubble press: {passed}/{passed} PASS");

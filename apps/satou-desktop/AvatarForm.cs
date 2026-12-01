@@ -3732,6 +3732,19 @@ public sealed partial class AvatarForm : Form
                 string next = sceneAfterTeleport;
                 bool wasAmbient = sceneTeleportAmbient;
                 bool floatAfter = sceneAfterFloating;
+                // Recheck the attached window at landing; never sit on a
+                // vanished/minimized target. A valid taskbar uses legacy geometry.
+                if (patEscape && next == "perch" && sceneAfterWindow != IntPtr.Zero &&
+                    (!CompanionWindowSurfaces.AttachedWindowExists(sceneAfterWindow) ||
+                     CompanionWindowSurfaces.AttachedWindowMinimized(sceneAfterWindow) ||
+                     !CompanionWindowSurfaces.TryBounds(sceneAfterWindow, out _)))
+                {
+                    next = "idle";
+                    floatAfter = true;
+                    var work = Screen.FromControl(this).WorkingArea;
+                    Location = new Point(Math.Clamp(Left, work.Left, Math.Max(work.Left, work.Right - Width)),
+                        Math.Clamp(Top, work.Top, Math.Max(work.Top, work.Bottom - Height)));
+                }
                 CancelSceneTeleport();
                 if (floatAfter && CapriPhysicsActive)
                 {
@@ -6476,8 +6489,9 @@ public sealed partial class AvatarForm : Form
                 headPatToleranceSettings.Teleport && !stayTeleport,
                 CanPresentPatReaction(allowOwnVoice: true), AieLocalContext().Transitioning))
                 patEscapePressAt = patNow;
-            if (PatOwnVoice) patOwnPressAt = patNow;
-            else if (patEscapePressAt < 0) ClearPatHint();
+            // Keep a pending voice ACK or text reaction alive through a
+            // normal short click, even before the owner starts speaking.
+            if (patHintUntil >= 0) patOwnPressAt = patNow;
         }
         else ClearPatHint();
         if (patEscape) { patEscape = patEscapeRepeat = false; CancelSceneTeleport(); }

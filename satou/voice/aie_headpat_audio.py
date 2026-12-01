@@ -70,20 +70,26 @@ def read_mode(root=None):
 # The local Supertonic backend supports speed, not independent emotional
 # conditioning. Relative timing varies per cue; never mutate main settings.
 _SPEED = {"warning-0": .94, "warning-1": .97, "warning-2": 1.055,
-          "reject-0": 1.04, "reject-1": 1.07, "reject-2": 1.05, "reject-3": .94}
+          "reject-0": 1.04, "reject-1": .94, "reject-2": 1.05, "reject-3": .94}
 
 def reaction_settings(cue, settings):
     import math
     if (type(cue) is not str or cue not in _SPEED
             or getattr(settings, "character_id", None) != "capri"
-            or getattr(settings, "tts_backend", None) != "supertonic"
-            or getattr(settings, "capri_emotional_voice_mode", "subtle") not in ("subtle", "expressive")):
+            or getattr(settings, "tts_backend", None) != "supertonic"):
         return settings
+    # Only these seven local reactions get a padded final waveform. The
+    # user's main TTS settings and C5.3 experiment remain unchanged.
+    overrides = {"headpat_tail_pad_ms": 250}
     speed = getattr(settings, "supertonic_speed", 1.05)
-    if type(speed) not in (int, float) or not math.isfinite(speed) or not .7 <= speed <= 1.5:
-        return settings
+    if (getattr(settings, "capri_emotional_voice_mode", "subtle") in ("subtle", "expressive")
+            and type(speed) in (int, float) and math.isfinite(speed) and .7 <= speed <= 1.5):
+        overrides["supertonic_speed"] = round(max(.7, min(1.5, speed * _SPEED[cue])), 4)
+    if (cue == "reject-1" and getattr(settings, "supertonic_steps", 8) == 6
+            and getattr(settings, "capri_supertonic_step_experiment", "off") == "off"):
+        overrides["supertonic_steps"] = 7
     from satou.voice.runtime_style import voice_settings
-    return voice_settings(settings, None, supertonic_speed=round(max(.7, min(1.5, speed * _SPEED[cue])), 4))
+    return voice_settings(settings, None, **overrides)
 
 def cache_path(cue, settings, *, root=None):
     if type(cue) is not str or cue not in PHRASES:
@@ -92,7 +98,7 @@ def cache_path(cue, settings, *, root=None):
     from satou.voice.runtime_style import preset_for
     if root is None:
         from satou.settings import ROOT
-        root = ROOT / "workspace" / "audio_cache" / "headpat" / "capri" / "v2"
+        root = ROOT / "workspace" / "audio_cache" / "headpat" / "capri" / "v3"
     effective = reaction_settings(cue, settings)
     return cache_path_for(PHRASES[cue], effective, preset_for(effective, "supertonic"), root=Path(root))
 
@@ -104,8 +110,18 @@ def speak_reaction(cue, settings, cancel, on_speaking=None):
         return False
     from satou.voice.audio_cache_store import valid_wav
     from satou.voice.tts import speak
-    print("[AIE-AUDIO] headpat cache=" + ("HIT" if valid_wav(path) else "MISS"))
+    print("[AIE-AUDIO] headpat cache=" + ("HIT" if valid_wav(path) else "MISS") + " cue=" + cue)
     if cancel.is_set() or not mode_allows(read_mode(), cue):
         return False
+    import time
+    started = time.monotonic()
     speak(PHRASES[cue], reaction_settings(cue, settings), cancel, on_speaking=on_speaking, cache_path=path)
-    return True
+    duration = "unknown"
+    if valid_wav(path):
+        try:
+            from satou.voice.supertonic_silence import wav_edge_metrics
+            duration = str(wav_edge_metrics(path)["duration_ms"])
+        except (OSError, ValueError, EOFError):
+            pass
+    print(f"[AIE-AUDIO] cue={cue} cancelled={cancel.is_set()} elapsed_ms={round((time.monotonic()-started)*1000)} wav_ms={duration}")
+    return not cancel.is_set()

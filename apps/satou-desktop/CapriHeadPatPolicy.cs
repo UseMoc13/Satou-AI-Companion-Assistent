@@ -245,4 +245,41 @@ internal static class CapriHeadPatEscapePolicy
 
     internal static bool VoiceOwned(bool ownerAck, string phase) =>
         ownerAck && phase is ("idle" or "processing" or "speaking");
+
+    internal static bool FarEnough(Point current, Point target, Size size)
+    {
+        long dx = (long)target.X - current.X, dy = (long)target.Y - current.Y;
+        double distance = Math.Sqrt((double)dx * dx + (double)dy * dy);
+        return distance >= Math.Max(80, Math.Max(size.Width, size.Height) / 2);
+    }
+
+    // A bounded random sample uses both axes; the farthest valid corner is
+    // only a fallback when random samples fail (e.g. cramped work area).
+    internal static bool TryRandomDestination(Rectangle area, Size size, Point current,
+        Random random, out Point destination)
+    {
+        destination = current;
+        if (size.Width <= 0 || size.Height <= 0 ||
+            size.Width > area.Width || size.Height > area.Height) return false;
+        int dx = area.Width - size.Width, dy = area.Height - size.Height;
+        for (int i = 0; i < 16; i++)
+        {
+            var candidate = new Point(area.Left + random.Next(dx + 1),
+                area.Top + random.Next(dy + 1));
+            if (!FarEnough(current, candidate, size)) continue;
+            destination = candidate;
+            return true;
+        }
+        var corner = new Point(
+            Math.Abs((long)current.X - area.Left) >= Math.Abs((long)current.X - (area.Right - size.Width))
+                ? area.Left : area.Right - size.Width,
+            Math.Abs((long)current.Y - area.Top) >= Math.Abs((long)current.Y - (area.Bottom - size.Height))
+                ? area.Top : area.Bottom - size.Height);
+        if (!FarEnough(current, corner, size)) return false;
+        destination = corner;
+        return true;
+    }
+
+    internal static bool BriefReactionPress(long start, long now, bool dragging, bool moved) =>
+        dragging && !moved && CapriHeadPatPolicy.PendingTap(start, now, moved);
 }

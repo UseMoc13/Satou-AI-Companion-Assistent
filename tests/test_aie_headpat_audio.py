@@ -79,9 +79,21 @@ class HeadPatAudioTests(unittest.TestCase):
         self.assertGreater(reaction_settings("warning-2", settings).supertonic_speed, 1.0)
         self.assertEqual(settings.supertonic_speed, 1.0)
         settings.supertonic_speed = 1.5
-        self.assertEqual(reaction_settings("reject-1", settings).supertonic_speed, 1.5)
+        self.assertEqual(reaction_settings("reject-2", settings).supertonic_speed, 1.5)
         settings.capri_emotional_voice_mode = "off"
-        self.assertIs(reaction_settings("warning-0", settings), settings)
+        self.assertEqual(reaction_settings("warning-0", settings).supertonic_speed, 1.5)
+        self.assertEqual(reaction_settings("warning-0", settings).headpat_tail_pad_ms, 250)
+
+    def test_short_rejection_quality_override(self):
+        settings = SimpleNamespace(character_id="capri", tts_backend="supertonic",
+                                   supertonic_steps=6, supertonic_speed=1.0)
+        tuned = reaction_settings("reject-1", settings)
+        self.assertEqual(tuned.supertonic_steps, 7)
+        self.assertLess(tuned.supertonic_speed, settings.supertonic_speed)
+        self.assertEqual(settings.supertonic_steps, 6)
+        self.assertEqual(reaction_settings("reject-0", settings).supertonic_steps, 6)
+        settings.capri_supertonic_step_experiment = "6"
+        self.assertEqual(reaction_settings("reject-1", settings).supertonic_steps, 6)
 
     def test_mode_rechecked_before_speech(self):
         with patch("satou.voice.aie_headpat_audio.read_mode", side_effect=["all", "off"]), \

@@ -147,7 +147,7 @@ public sealed partial class AvatarForm
         long now = Environment.TickCount64;
         if (state is "started" or "speaking")
         {
-            if (!CanPresentPatReaction(allowOwnVoice: true, acceptingVoice: true))
+            if (!CanPresentPatReaction(allowOwnVoice: true, acceptingVoice: true, allowBriefPress: true))
             { ClearPatHint(); return; }
             patVoiceOwned = true;
             patVoiceEnding = false;
@@ -197,11 +197,17 @@ public sealed partial class AvatarForm
         return reaction != CapriHeadPatReaction.Reject;
     }
 
-    private bool CanPresentPatReaction(bool allowOwnVoice = false, bool acceptingVoice = false)
+    private bool PatBriefPress(long now) =>
+        CapriHeadPatEscapePolicy.BriefReactionPress(patOwnPressAt, now, dragging, dragMoved) ||
+        CapriHeadPatEscapePolicy.BriefReactionPress(patEscapePressAt, now, dragging, dragMoved);
+
+    private bool CanPresentPatReaction(bool allowOwnVoice = false, bool acceptingVoice = false,
+        bool allowBriefPress = false)
     {
         var c = AieLocalContext();
         return headPatEnabled && headPatToleranceSettings.Enabled && c.CapriActive &&
-            !c.Dragging && (!c.VoiceBusy || allowOwnVoice && (PatOwnVoice || acceptingVoice &&
+            (!c.Dragging || allowBriefPress && PatBriefPress(Environment.TickCount64)) &&
+            (!c.VoiceBusy || allowOwnVoice && (PatOwnVoice || acceptingVoice &&
                 (voicePhase is "processing" or "speaking"))) &&
             pendingMicRequestId == null && pendingStudioRequest == null &&
             pendingGroqRequestId == null && pendingPlannerRequestId == null &&
@@ -210,7 +216,8 @@ public sealed partial class AvatarForm
             settingsPanel?.Visible != true && chatPanel?.Visible != true &&
             capriAnswerBox?.Visible != true && capriComposer?.Visible != true &&
             capriVoiceConfirmation?.Visible != true && capriGuidedChoices?.Visible != true &&
-            !rightPending &&
+            !rightPending && radialMenu?.Visible != true && cascadeMenu?.Visible != true &&
+            categoryMenu?.Visible != true && emoteMenu?.Visible != true &&
             WindowState != System.Windows.Forms.FormWindowState.Minimized;
     }
 
@@ -218,27 +225,24 @@ public sealed partial class AvatarForm
     {
         headPatTolerance.Blocked(now, headPatToleranceSettings);
         if (patVoiceEnding && voicePhase == "idle") patVoiceOwned = patVoiceEnding = false;
-        if (!CanPresentPatReaction(allowOwnVoice: true))
+        if (!CanPresentPatReaction(allowOwnVoice: true, allowBriefPress: true))
         {
-            // A short local press prepares a drag; keep the in-flight
-            // reaction during that press only, not after a real drag.
-            if (dragging && !dragMoved &&
-                (CapriHeadPatPolicy.PendingTap(patEscapePressAt, now, dragMoved) ||
-                 PatOwnVoice && CapriHeadPatPolicy.PendingTap(patOwnPressAt, now, dragMoved))) return;
             ClearPatReaction();
             return;
         }
         if (patHintUntil >= 0 && now >= patHintUntil) ClearPatHint();
         if (patEscape)
         {
-            if (sceneTeleportStartedAt >= 0) { patBubble?.Hide(); return; }
-            bool repeat = patEscapeRepeat;
-            patEscape = patEscapeRepeat = false;
-            if (!repeat) ShowPatHint("reject", now);
+            if (sceneTeleportStartedAt < 0)
+            {
+                bool repeat = patEscapeRepeat;
+                patEscape = patEscapeRepeat = false;
+                if (!repeat) ShowPatHint("reject", now);
+            }
         }
         if (patHintUntil >= 0 && patBubble is { IsDisposed: false } bubble)
         {
-            if (CanShowPassiveCapriAnswer())
+            if (CanShowPassiveCapriAnswer() || patEscape || PatBriefPress(now))
             {
                 if (bubble.Visible) bubble.Follow(HoverVisualBounds(),
                     System.Windows.Forms.Screen.FromControl(this).WorkingArea, ActiveCapriOverlayReservation());
@@ -247,7 +251,7 @@ public sealed partial class AvatarForm
             }
             else bubble.Hide();
         }
-        if (pendingPatReaction == CapriHeadPatReaction.None) return;
+        if (patEscape || dragging || pendingPatReaction == CapriHeadPatReaction.None) return;
         if (now < pendingPatAt || now - pendingPatAt > 1500)
         { pendingPatReaction = CapriHeadPatReaction.None; pendingPatAt = -1; return; }
         if (Capture || AieLocalContext().Transitioning) return;
@@ -262,12 +266,32 @@ public sealed partial class AvatarForm
     {
         if (!headPatToleranceSettings.Teleport || stayTeleport || patEscape ||
             !CanPresentPatReaction(allowOwnVoice: repeat) || Capture ||
-            AieLocalContext().Transitioning ||
-            !CapriHeadPatTolerance.TryDestination(System.Windows.Forms.Screen.FromControl(this).WorkingArea,
-                Size, Location, out var target)) return false;
+            AieLocalContext().Transitioning) return false;
+        var screen = System.Windows.Forms.Screen.FromControl(this);
+        System.Drawing.Point target = Location;
+        IntPtr window = IntPtr.Zero;
+        bool seated = false;
+        // Prefer a real perch half the time, including while speaking. Reuse
+        // the existing window/taskbar consent settings and geometry.
+        if (desktopAnimations?.HasClip("perch") == true && sceneRandom.Next(2) == 0)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                if (TryRandomRestTarget(screen, "perch", out window, out target) &&
+                    CapriHeadPatEscapePolicy.FarEnough(Location, target, Size))
+                { seated = true; break; }
+            }
+        }
+        if (!seated)
+        {
+            window = IntPtr.Zero;
+            if (!CapriHeadPatEscapePolicy.TryRandomDestination(screen.WorkingArea,
+                Size, Location, sceneRandom, out target)) return false;
+        }
         if (!repeat) ClearPatHint();
-        else patBubble?.Hide();
-        BeginRandomSceneTeleport(fixedDestination: target, fixedPose: "floating",
+        BeginRandomSceneTeleport(fixedDestination: target,
+            fixedPose: seated ? "perch" : "floating",
+            fixedWindow: window, fixedTaskbar: seated && window == IntPtr.Zero,
             headPatEscape: repeat);
         if (sceneTeleportStartedAt < 0) return false;
         patEscape = true;

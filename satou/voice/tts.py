@@ -143,6 +143,15 @@ def speak(text: str, settings, cancel, on_speaking=None, *, cache_path=None) -> 
             def save_and_play(source, stopped, on_start=None):
                 if stopped.is_set():
                     return 0.0
+                # Head Pat fixed reactions opt into a short final tail
+                # AFTER studio DSP, before cache storage or playback.
+                # No changes to the ordinary confirmation/CIAE/LLM path.
+                pad = getattr(settings, "headpat_tail_pad_ms", 0)
+                if type(pad) is int and 0 < pad <= 500:
+                    from satou.voice.supertonic_audio import add_wav_edge_padding
+                    add_wav_edge_padding(Path(source), tail_ms=pad)
+                if stopped.is_set():
+                    return 0.0
                 stored = store_if_valid(Path(source), target, stopped)
                 return _play_file(target if stored else Path(source),
                                   stopped, on_start)
