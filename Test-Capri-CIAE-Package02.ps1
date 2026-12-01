@@ -1,4 +1,8 @@
-# Consolidated offline CIAE + H36 regression; no model calls or desktop mutations.
+# Consolidated CIAE + H36 regression; offline unless explicit IntentModelPilot. No desktop mutations.
+param(
+    [switch]$IntentModelPilot,
+    [ValidateRange(1,28)][int]$IntentCases = 14
+)
 $ErrorActionPreference = "Stop"
 Push-Location $PSScriptRoot
 $failures = [System.Collections.Generic.List[string]]::new()
@@ -29,6 +33,14 @@ try {
     }
     Invoke-QACheck "CIAE adaptive contrast evaluation" {
         Invoke-PythonCheck @("-m","satou.tools.ciae_adaptive_eval_h40")
+    }
+    Invoke-QACheck "CIAE intent review offline baseline" {
+        Invoke-PythonCheck @("-m","satou.providers.ciae_intent_review_pilot")
+    }
+    if ($IntentModelPilot) {
+        Invoke-QACheck "CIAE local Qwen intent pilot" {
+            Invoke-PythonCheck @("-m","satou.providers.ciae_intent_review_pilot","--allow-local-model","--profile","default-512","--limit","$IntentCases")
+        }
     }
     Invoke-QACheck "H36 desktop and .NET regression" {
         & (Join-Path $PSScriptRoot "Test-Capri-Desktop-Suite.ps1")
