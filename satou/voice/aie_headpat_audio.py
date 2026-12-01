@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import wave
 from pathlib import Path
 
 PHRASES = {
@@ -95,12 +96,19 @@ def cache_path(cue, settings, *, root=None):
     if type(cue) is not str or cue not in PHRASES:
         return None
     from satou.voice.confirmation_cache import cache_path_for
-    from satou.voice.runtime_style import preset_for
+    from satou.voice.runtime_style import preset_for, voice_settings
+    from satou.voice.supertonic_step_experiment_c53 import select_supertonic_steps
     if root is None:
         from satou.settings import ROOT
         root = ROOT / "workspace" / "audio_cache" / "headpat" / "capri" / "v3"
     effective = reaction_settings(cue, settings)
-    return cache_path_for(PHRASES[cue], effective, preset_for(effective, "supertonic"), root=Path(root))
+    try:
+        # Hash the real worker step count, including a valid C5.3 experiment.
+        actual_steps = select_supertonic_steps(effective)
+    except ValueError:
+        return None
+    key_settings = voice_settings(effective, None, supertonic_steps=actual_steps)
+    return cache_path_for(PHRASES[cue], key_settings, preset_for(effective, "supertonic"), root=Path(root))
 
 def speak_reaction(cue, settings, cancel, on_speaking=None):
     if cancel.is_set() or not mode_allows(read_mode(), cue):
@@ -121,7 +129,7 @@ def speak_reaction(cue, settings, cancel, on_speaking=None):
         try:
             from satou.voice.supertonic_silence import wav_edge_metrics
             duration = str(wav_edge_metrics(path)["duration_ms"])
-        except (OSError, ValueError, EOFError):
+        except (OSError, ValueError, EOFError, wave.Error):
             pass
     print(f"[AIE-AUDIO] cue={cue} cancelled={cancel.is_set()} elapsed_ms={round((time.monotonic()-started)*1000)} wav_ms={duration}")
     return not cancel.is_set()

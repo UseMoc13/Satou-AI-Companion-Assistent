@@ -95,6 +95,49 @@ class HeadPatAudioTests(unittest.TestCase):
         settings.capri_supertonic_step_experiment = "6"
         self.assertEqual(reaction_settings("reject-1", settings).supertonic_steps, 6)
 
+    def test_padded_cached_audio_is_not_padded_twice_or_global(self):
+        import wave
+        from satou.voice.tts import speak
+        cfg = SimpleNamespace(character_id="capri", tts_backend="supertonic",
+                              supertonic_steps=6, supertonic_speed=1.0,
+                              voice_studio_enabled=False, profile=False)
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            original = b"\x01\x00" * 1600
+            def synth(text, cfg, cancel, *, on_speaking=None, player=None,
+                      progressive_override=None):
+                source = folder / "generated.wav"
+                with wave.open(str(source), "wb") as output:
+                    output.setnchannels(1)
+                    output.setsampwidth(2)
+                    output.setframerate(16000)
+                    output.writeframes(original)
+                player(source, cancel, on_speaking)
+            played = []
+            def play(path, *_):
+                with wave.open(str(path), "rb") as audio:
+                    played.append(audio.readframes(audio.getnframes()))
+                return 0.0
+            with patch("satou.voice.supertonic_backend.speak_supertonic", side_effect=synth) as worker, \
+                 patch("satou.voice.tts._play_file", side_effect=play):
+                reaction = reaction_settings("reject-1", cfg)
+                path = folder / "reaction.wav"
+                speak(PHRASES["reject-1"], reaction, Event(), cache_path=path)
+                speak(PHRASES["reject-1"], reaction, Event(), cache_path=path)
+                speak("Dialog biasa.", cfg, Event(), cache_path=folder / "normal.wav")
+                self.assertEqual(worker.call_count, 2)
+            self.assertEqual(played[0], original + bytes(8000))
+            self.assertEqual(played[1], played[0])
+            self.assertEqual(played[2], original)
+
+    def test_cache_key_uses_effective_experiment_steps(self):
+        cfg = SimpleNamespace(character_id="capri", tts_backend="supertonic",
+                              supertonic_steps=8, capri_supertonic_step_experiment="off")
+        root = Path("cache")
+        baseline = cache_path("reject-0", cfg, root=root)
+        cfg.capri_supertonic_step_experiment = "6"
+        self.assertNotEqual(cache_path("reject-0", cfg, root=root), baseline)
+
     def test_mode_rechecked_before_speech(self):
         with patch("satou.voice.aie_headpat_audio.read_mode", side_effect=["all", "off"]), \
              patch("satou.voice.aie_headpat_audio.cache_path", return_value=Path("fixed.wav")), \
