@@ -6,7 +6,7 @@ import tempfile
 import threading
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 
 from satou.tools.agent_desktop_suite_catalog_h36 import (
     BROWSER_TOOL,BROWSER_VERSION,VERSION as SUITE_VERSION,classify_browser,request,
@@ -19,7 +19,9 @@ from satou.tools.ciae_browser_receipt_h41 import (
     KEYS,VERSION as RECEIPT_VERSION,persisted_receipt,resolve_approval,fingerprint,
 )
 from satou.tools.ciae_application_preview_h41 import app_candidate
-from satou.voice.capri_local_tool_routing_h36c7b import runtime_intent
+from satou.voice.capri_local_tool_routing_h36c7b import runtime_intent, _worker
+from satou.tools.agent_desktop_suite_adapter_h36 import execute as adapter_execute
+from satou.tools.ciae_browser_delivery_h41 import Delivery
 from satou.voice.capri_desktop_suite_voice_h36 import recognize,respond
 
 
@@ -98,6 +100,44 @@ class RuntimeBridgeTests(unittest.TestCase):
         with patch("satou.voice.capri_desktop_suite_voice_h36.execute") as run:
             self.assertIsNone(respond(None,recognized,threading.Event(),confirmed=False,feed=None))
             run.assert_not_called()
+
+    def test_chat_worker_propagates_expanded_scope(self):
+        engine=SimpleNamespace(events=Mock())
+        cancel=threading.Event()
+        with patch("satou.voice.capri_local_tool_routing_h36c7b.execute",
+                   return_value={"ok":True,"reason":"verified","message":"fixture"}) as run:
+            _worker(engine,"chat-fixture",self.intent.tool_id,cancel,None,self.settings,
+                    self.intent,True)
+        self.assertIs(run.call_args.kwargs["adaptive"],True)
+        self.assertEqual(run.call_args.kwargs["intent"],self.intent)
+        self.assertEqual(engine.events.put.call_count,2)
+
+    def test_confirmed_voice_propagates_expanded_scope(self):
+        cancel=threading.Event()
+        feed=SimpleNamespace(_closed=False)
+        engine=SimpleNamespace(settings=self.settings,_cancel=cancel,_visual_feed=feed,
+                               assistant=SimpleNamespace(memory=Mock()))
+        with patch("satou.voice.capri_desktop_suite_voice_h36.group_granted",return_value=True), \
+             patch("satou.voice.capri_desktop_suite_voice_h36.mode",return_value="auto"), \
+             patch("satou.voice.capri_desktop_suite_voice_h36.can_run",return_value=True) as allowed, \
+             patch("satou.voice.capri_desktop_suite_voice_h36._available",return_value=True), \
+             patch("satou.voice.capri_desktop_suite_voice_h36.reserve_budget",return_value=True), \
+             patch("satou.voice.capri_desktop_suite_voice_h36.execute",
+                   return_value={"ok":True,"reason":"verified","message":"fixture"}) as run:
+            out=respond(engine,("adaptive_run",self.intent),cancel,confirmed=True,feed=feed)
+        self.assertEqual(out,("fixture","fixture"))
+        self.assertIs(run.call_args.kwargs["adaptive"],True)
+        self.assertTrue(all(call.kwargs.get("adaptive") is True for call in allowed.call_args_list))
+
+    def test_explicit_browser_adapter_never_uses_default_sender(self):
+        with patch("satou.tools.ciae_app_approval_h41.deliver_approved_browser",
+                   return_value=Delivery("delivered_unverified","fixture")) as send, \
+             patch("satou.tools.ciae_browser_delivery_h41.deliver") as fallback:
+            out=adapter_execute(self.browser_intent,self.root,lambda:True,platform="win32",
+                                browser_receipt="fixture")
+        self.assertEqual(out["reason"],"unverified")
+        self.assertEqual(send.call_args.kwargs["receipt"],"fixture")
+        fallback.assert_not_called()
 
     def test_browser_receipt_optional_and_strict(self):
         self.assertIsNone(persisted_receipt(self.settings,"firefox",root=self.root))
