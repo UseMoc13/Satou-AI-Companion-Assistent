@@ -5338,6 +5338,15 @@ internal sealed partial class SettingsForm : Form
         };
         panel.Controls.Add(SettingRow("Task Planner · CIAE",
             "Urutan 2–4 perintah eksplisit aplikasi terdaftar. Memerlukan Orkestrasi dan izin setiap langkah. Berhenti jika hasil antara belum terverifikasi. Navigasi browser hanya sebagai langkah terakhir. Default OFF.", planChoice, 144));
+        const string reviewKey = "SATOU_CAPRI_INTENT_REVIEW";
+        const string reviewVersion = "ciae-review-v1";
+        var intentReviewChoice = new CheckBox {
+            Text = "Review perintah natural dengan Qwen lokal",
+            Checked = saved && initialValues[reviewKey] == reviewVersion,
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground,
+        };
+        panel.Controls.Add(SettingRow("Intelligent Intent Review · CIAE",
+            "Jika parser tidak mengenali perintah aplikasi, Qwen lokal dapat mengusulkan perintah yang lebih jelas. Hanya teks perintah yang dikirim ke Ollama lokal. Usulan tidak dijalankan otomatis. Default OFF.", intentReviewChoice, 144));
         const string contextKey = "SATOU_CAPRI_CONTEXT_ROUTE";
         const string contextVersion = "ciae-context-v1";
         var appLaunchChoice = new CheckBox {
@@ -5611,7 +5620,7 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(MakeButton("SIMPAN MODE & IZIN TOOL LOKAL · restart Capri", (_, _) => {
             string selectedMode = modeChoice.SelectedIndex == 2 ? "auto" :
                                   modeChoice.SelectedIndex == 1 ? "suggest" : "off";
-            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked || suiteChoices.Any(c => c.Checked) || browserChoice.Checked || adaptiveChoice.Checked || appLaunchChoice.Checked || contextChoice.Checked || windowChoice.Checked || planChoice.Checked;
+            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked || suiteChoices.Any(c => c.Checked) || browserChoice.Checked || adaptiveChoice.Checked || appLaunchChoice.Checked || contextChoice.Checked || windowChoice.Checked || planChoice.Checked || intentReviewChoice.Checked;
             if (hasGrant && !accepted.Checked) {
                 status.Text = "Centang persetujuan syarat atau hapus pilihan tool.";
                 return;
@@ -5631,6 +5640,7 @@ internal sealed partial class SettingsForm : Form
             values[contextKey] = contextChoice.Checked ? contextVersion : "off";
             values[windowKey] = windowChoice.Checked ? windowVersion : "off";
             values[planKey] = planChoice.Checked ? planVersion : "off";
+            values[reviewKey] = intentReviewChoice.Checked ? reviewVersion : "off";
             for (int i = 0; i < suiteKeys.Length; i++) values[suiteKeys[i]] = suiteChoices[i].Checked ? suiteVersion : "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
@@ -5650,6 +5660,7 @@ internal sealed partial class SettingsForm : Form
             values[contextKey] = "off";
             values[windowKey] = "off";
             values[planKey] = "off";
+            values[reviewKey] = "off";
             foreach (string key in appSlotKeys) values[key] = "off";
             foreach (string key in suiteKeys) values[key] = "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
@@ -5663,6 +5674,7 @@ internal sealed partial class SettingsForm : Form
                 contextChoice.Checked = false;
                 windowChoice.Checked = false;
                 planChoice.Checked = false;
+                intentReviewChoice.Checked = false;
                 if (!SaveLaunchRows(new List<LaunchListEntry>()))
                     appStatus.Text="Izin global OFF, tetapi daftar belum dapat dihapus. Jangan aktifkan kembali sebelum reset.";
                 foreach (var choice in suiteChoices) choice.Checked = false;
