@@ -32,7 +32,8 @@ def validated(row):
         raise ValueError("entry_shape")
     name,kind,target,digest=(row[k] for k in ("name","kind","target","digest"))
     if (not re.fullmatch(r"[a-z0-9][a-z0-9 _-]{0,79}",name)
-            or normalize_name(name)!=name or name in RESERVED):
+            or normalize_name(name)!=name or name in RESERVED
+            or re.search(r"\b(dan|atau|lalu|kemudian|jika|kalau|setelah|sebelum|jangan|batal|di|lewat|melalui|dengan|itu|ini)\b",name)):
         raise ValueError("name")
     if not 1<=len(target)<=2048 or not target.isascii() or any(ord(c)<32 or ord(c)==127 for c in target):
         raise ValueError("target")
