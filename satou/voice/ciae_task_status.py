@@ -25,7 +25,7 @@ def progress_message(index,total,tool):
     return None
 
 
-def remember(engine,tool,data):
+def remember(engine,tool,data,*,intent=None):
     if tool!=PLAN:
         return
     from satou.tools.capri_local_tool_consent_h36c7b import safe_result,granted
@@ -36,6 +36,20 @@ def remember(engine,tool,data):
     status=("Tugas terakhir selesai dan semua langkah terverifikasi." if checked["ok"] and reason=="verified" else
             "Tugas terakhir mengirim langkah terakhir; hasil akhir belum terverifikasi." if checked["ok"] and reason=="unverified" else
             "Tugas terakhir tidak selesai. Rincian langkah ada di chat sebelumnya.")
+    # Only a completed task's requested final target/action. Do not infer
+    # current foreground, retain search terms, raw owner text or paths.
+    if checked["ok"] and getattr(intent,"tool_id",None)==PLAN:
+        from satou.tools.ciae_task_plan import compile_plan
+        from satou.tools.ciae_action_registry import signature
+        plan=compile_plan(intent.args[0])
+        if plan is not None:
+            final=signature(plan)[-1]
+            if final["action"]=="navigate":
+                status+=" Permintaan terakhir: "+final["site"]+" melalui "+final["browser"]+"."
+            else:
+                action={"launch":"buka","focus":"fokus","minimize":"minimize",
+                        "maximize":"maximize","restore":"restore"}[final["action"]]
+                status+=" Permintaan terakhir: "+action+" "+final["app"]+"."
     engine._ciae_last_task=(engine.settings,getattr(engine,"_visual_feed",None),time.monotonic()+TTL,status)
 
 
