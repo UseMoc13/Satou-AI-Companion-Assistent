@@ -11,7 +11,7 @@ import time
 KEY="SATOU_CAPRI_INTENT_REVIEW"
 VERSION="ciae-review-v1"
 TOOL="ciae_intent_review"
-PREFIX=re.compile(r"^(?:capri,? )?(?:tolong |coba )?(?:munculin|munculkan|bukain|buka|jalankan|alihkan|pindahin|pindahkan|fokuskan|fokus|bikin|buat|besarkan|perbesar|kecilkan|perkecil|sembunyikan|pulihkan|kembalikan|minimize|maximize|restore)\b",re.I)
+PREFIX=re.compile(r"^(?:capri,? )?(?:tolong |coba )?(?:munculin|munculkan|bukain|buka|jalankan|alihkan|pindahin|pindahkan|fokuskan|fokus|bikin|besarkan|perbesar|kecilkan|perkecil|sembunyikan|pulihkan|kembalikan|minimize|maximize|restore)\b",re.I)
 BLOCK=re.compile(r"\b(?:kata sandi|password|token|api key|credential|hapus|kirim|install|instal|unduh|download|login|submit)\b|[:\\/@]",re.I)
 DESKTOP_HINT=re.compile(r"\b(?:aplikasi|jendela|browser|taskbar|firefox|chrome|edge|msedge|discord|steam|notepad|kalkulator|calculator|paint|youtube|google)\b",re.I)
 GUARD=re.compile(r"\b(?:jangan|jgn|tidak|tak|batal|kalau|jika|bila|mungkin|seandainya|atau|nanti|misalnya|contoh|bagaimana|yang tadi|yang itu)\b",re.I)
@@ -27,7 +27,8 @@ def candidate(settings,text):
             and not any(ord(c)<32 or ord(c)==127 for c in text)
             and not any(c in text for c in ('?','"',"'",';','(',')'))
             and not GUARD.search(text) and not BLOCK.search(text)
-            and PREFIX.match(text.strip()) is not None and DESKTOP_HINT.search(text) is not None)
+            and PREFIX.match(text.strip()) is not None and DESKTOP_HINT.search(text) is not None
+            and not re.match(r"^(?:capri,? )?(?:tolong |coba )?bikin (?:puisi|cerita|kode|program|gambar|surat|tulisan)\b",text.strip(),re.I))
 
 
 def enabled(settings,*,root=None):
