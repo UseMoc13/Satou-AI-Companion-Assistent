@@ -286,6 +286,30 @@ try
         [firefoxReceiptKey] = "off" }, out _), "H41 explicit receipt revoke");
     Check(SafeEnvSettings.Read(suiteRoot)[firefoxReceiptKey] == "off", "H41 explicit receipt revoked");
 
+    const string appLaunchKey = "SATOU_CAPRI_SUITE_APP_LAUNCH";
+    const string contextRouteKey = "SATOU_CAPRI_CONTEXT_ROUTE";
+    var appSlots = Enumerable.Range(1,8).Select(i => "SATOU_CAPRI_APP_SLOT_" + i).ToArray();
+    Check(initial[appLaunchKey] == "off" && initial[contextRouteKey] == "off" &&
+          appSlots.All(k => initial[k] == "off"), "CIAE new scopes and slots default off");
+    Check(!SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [appLaunchKey]="h36-suite-v1" },out _), "CIAE rejects old Windows grant");
+    Check(!SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [appSlots[0]]="ciae-app-v1:firefox:invalid" },out _), "CIAE invalid slot rejected");
+    string appReceipt = "ciae-app-v1:firefox:" + new string('a',64);
+    Check(SafeEnvSettings.TrySave(suiteRoot,new Dictionary<string,string> {
+        [appLaunchKey]="ciae-app-v1",[contextRouteKey]="ciae-context-v1",[appSlots[0]]=appReceipt
+    },out _), "CIAE new scopes and slot save");
+    var agentSettings = SafeEnvSettings.Read(suiteRoot);
+    Check(agentSettings[appLaunchKey]=="ciae-app-v1" && agentSettings[contextRouteKey]=="ciae-context-v1" &&
+          agentSettings[appSlots[0]]==appReceipt && appSlots.Skip(1).All(k=>agentSettings[k]=="off"),
+          "CIAE scoped slot persisted");
+    var revokeAgent = appSlots.ToDictionary(k=>k,_=>"off");
+    revokeAgent[appLaunchKey]="off";
+    revokeAgent[contextRouteKey]="off";
+    Check(SafeEnvSettings.TrySave(suiteRoot,revokeAgent,out _),"CIAE revoke slots and scopes");
+    agentSettings=SafeEnvSettings.Read(suiteRoot);
+    Check(revokeAgent.Keys.All(k=>agentSettings[k]=="off"),"CIAE all receipts revoked");
+
     foreach (var key in suiteKeys)
         Check(initial[key] == "off", "Suite default off: " + key);
     var allowed = suiteKeys.ToDictionary(k => k, _ => "h36-suite-v1");
