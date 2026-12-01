@@ -121,7 +121,7 @@ def respond(engine, recognized, cancel, *, confirmed, feed, progress=None):
         from satou.tools.ciae_working_context import remember
         remember(engine,item,data)
         from satou.voice.ciae_task_status import remember as remember_task
-        remember_task(engine,tool,data)
+        remember_task(engine,tool,data,intent=item)
     print("[H36-SUITE] confirmed voice result=" + tool + ("; reason="+data["reason"] if tool in SPECS else ""))
     # UI, clipboard, notifications, screenshots and sequence results may contain
     # private data. Keep them visible in local chat rather than speaking aloud.
