@@ -1,6 +1,9 @@
 # Capri Intelligent Agent Engine (CIAE) — approved master roadmap
 Owner approval 2026-11-30. This is a development plan, not a claim of implemented capabilities. Milestone numbering H40–H46 is provisional if existing repository IDs collide.
 
+## Roadmap revision — 2026-12-01
+The owner approved the general-purpose computer-using agent direction after scoped native acceptance. Active sequencing and current gate: [CIAE_GENERAL_PURPOSE_AGENT_ROADMAP_20261201.md](CIAE_GENERAL_PURPOSE_AGENT_ROADMAP_20261201.md). The original package structure below is retained for historical traceability; no prior QA evidence or open issue is erased.
+
 ## Baseline and checkpoint
 Integrated suite bf71cf2874b3427594ff5bfec6cbf65ad3ee0e97: owner Windows consolidated automated QA 769/769 (420 Python, 349 managed assertions), build passed with pre-existing CS0649. Agent Desktop 1.3.1 protocol 2.6. Native checklist reported 26 PASS, 14 FAIL, 1 UNSUPPORTED; some passes were action-visible but unverified. No native acceptance. Missing tool audio, list-apps, UI snapshot/get, semantic/physical action, launch/close, notifications, sequence and clipboard receipts require work. Preserve checkpoint; do not overwrite it.
 
