@@ -10,9 +10,11 @@ import re
 VERSION = "h36-suite-v1"
 BROWSER_VERSION = "h41-browser-v1"
 BROWSER_TOOL = "agent_desktop_browser_navigate"
+REGISTERED_LAUNCH_TOOL = "agent_desktop_registered_launch"
+APP_LAUNCH_VERSION = "ciae-app-v1"
 
 def group_version(group):
-    return BROWSER_VERSION if group == "browser" else VERSION
+    return BROWSER_VERSION if group == "browser" else APP_LAUNCH_VERSION if group == "app_launch" else VERSION
 GROUPS = {
     "discovery": ("DISCOVERY", "Nama aplikasi, judul jendela, jendela aktif, display."),
     "observe": ("OBSERVE", "Struktur UI dan pencarian/pembacaan elemen lokal pada jendela yang dipilih."),
@@ -23,7 +25,8 @@ GROUPS = {
     "capture": ("CAPTURE", "Screenshot jendela lokal dan OCR Tesseract; tidak dikirim ke model."),
     "physical": ("PHYSICAL", "Input fisik satu kali pada elemen/aplikasi uji yang unik; tidak menahan tombol atau memakai koordinat mentah."),
     "orchestration": ("ORCHESTRATION", "Urutan 2–4 instruksi eksplisit dengan izin setiap langkah, stop pada hasil tidak pasti."),
-    "browser": ("BROWSER", "Navigasi HTTPS YouTube dan Google via browser default; pencarian dikirim ke situs tujuan. Browser eksplisit belum memiliki persetujuan executable."),
+    "browser": ("BROWSER", "Navigasi HTTPS YouTube dan Google via browser default; pencarian dikirim ke situs tujuan. Browser eksplisit memerlukan persetujuan executable terpisah."),
+    "app_launch": ("APP_LAUNCH", "Buka executable App Paths yang disetujui secara terpisah; tanpa argumen."),
     "voice": ("VOICE", "Eksekusi dan rekomendasi lewat suara hanya setelah konfirmasi transkrip F8."),
 }
 PREFIX = "SATOU_CAPRI_SUITE_"
@@ -84,7 +87,8 @@ _ROWS = (
     ("agent_desktop_press", "physical", "Tekan shortcut atau tombol terbatas pada jendela aplikasi uji", "Tekan ctrl+f di Notepad"),
     ("agent_desktop_drag", "physical", "Drag antara dua elemen unik pada snapshot yang sama di aplikasi uji", 'Drag "Item A" ke "Item B" di Paint'),
     ("agent_desktop_wait", "orchestration", "Tunggu satu sampai lima detik secara lokal", "Tunggu 2 detik"),
-    (BROWSER_TOOL, "browser", "Kirim navigasi atau pencarian YouTube dan Google ke browser default; halaman belum terverifikasi. Browser eksplisit menunggu persetujuan executable", "Buka YouTube di browser"),
+    (REGISTERED_LAUNCH_TOOL, "app_launch", "Buka satu aplikasi terdaftar yang disetujui secara lokal", "Buka Firefox"),
+    (BROWSER_TOOL, "browser", "Kirim navigasi atau pencarian YouTube dan Google ke browser default; halaman belum terverifikasi. Browser eksplisit memerlukan persetujuan executable", "Buka YouTube di browser"),
     ("agent_desktop_sequence", "orchestration", "Jalankan dua sampai empat instruksi yang dikenali, dengan izin setiap langkah", "Buka kalkulator lalu tunggu 2 detik lalu lihat UI kalkulator"),
 )
 SPECS = {row[0]: Spec(*row) for row in _ROWS}
@@ -278,6 +282,12 @@ def classify_browser(text):
     if preview_browser(text) is None:
         return None
     return request(BROWSER_TOOL, text)
+
+
+def classify_registered(text):
+    # Separate local-only capability. Never add this to frozen H36 model proposals.
+    from satou.tools.ciae_registered_launch import launch_target
+    return request(REGISTERED_LAUNCH_TOOL,text) if launch_target(text) is not None else None
 
 
 def explanation(tool):
