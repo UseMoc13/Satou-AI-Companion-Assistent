@@ -9,21 +9,39 @@ public sealed partial class AvatarForm
     private long aceWindowListAt=-1,acePossessionDeadline=-1;
     private CapriAceWindow? acePossessionPending,acePossessionAttaching;
     private string acePossessionStatus="IDLE";
-    private string AceWindowList()
+    private bool aceChoiceOpen;
+    private string? acePossessionReceipt;
+    private int acePossessionReplyVariant;
+    private bool AceConversation(string source)=>source is "chat" or "voice";
+    private string FormatAceWindows(CapriAceWindow[] list)=>string.Join("\r\n",list.Select((w,i)=>$"{i+1}. {w.App} · {w.Bounds.Width}×{w.Bounds.Height} · ({w.Bounds.X},{w.Bounds.Y})"));
+    private void CompleteAcePossessionReceipt(string result)
+    {
+        string? prior=acePossessionReceipt;acePossessionReceipt=null;
+        if(prior!=null) chatPanel?.CompleteLocalAvatarPossession(prior,result);
+        ShowSurfaceHint(result);
+    }
+    private string AceWindowList(string source)
     {
         aceWindowList=CompanionWindowSurfaces.AceWindows(out bool complete);
         aceWindowListAt=Environment.TickCount64;
-        if(aceWindowList.Length==0)return "Tidak ada jendela yang memenuhi syarat.";
+        aceChoiceOpen=AceConversation(source) && aceWindowList.Length>0;
+        if(aceWindowList.Length==0)return complete?"Aku tidak menemukan jendela yang bisa kurasuki.":"Pencarian jendela belum lengkap. Coba lagi atau pilih foreground.";
+        if(AceConversation(source))return "Ini jendela yang bisa kupilih"+(complete?".": " (daftar belum lengkap).")+"\r\n"+FormatAceWindows(aceWindowList)+"\r\nPilih nomornya saja, ya. Daftar berlaku 60 detik.";
         return (complete?"TARGET LIST":"TARGET LIST · terbatas")+" (60 detik)\r\n"+
             string.Join("\r\n",aceWindowList.Select((w,i)=>$"{i+1}. {w.App} · {w.Bounds.Width}×{w.Bounds.Height} · ({w.Bounds.X},{w.Bounds.Y})"))+
             "\r\nPilih: Capri, rasuki nomor 1.";
     }
     private void CancelAcePossession(string reason)
     {
-        if(acePossessionPending.HasValue || acePossessionAttaching.HasValue)
+        bool owned=acePossessionPending.HasValue || acePossessionAttaching.HasValue;
+        aceChoiceOpen=false;
+        if(owned)
             acePossessionStatus="CANCELLED · "+reason;
         if(acePossessionPending.HasValue || acePossessionAttaching.HasValue) acePriorityUntil=-1;
         acePossessionPending=acePossessionAttaching=null;acePossessionDeadline=-1;
+        if(owned && acePossessionReceipt!=null && !closing && MoodSessionActive)
+            CompleteAcePossessionReceipt(reason=="USER_STOP"?"Oke, kubatalkan pemilihan jendelanya.":reason is "TARGET_LOST" or "TARGET_CHANGED"?"Jendela target sudah berubah atau hilang. Aku batalkan dulu.":"Aku belum bisa menyelesaikan possession tadi, jadi aku hentikan permintaannya.");
+        else acePossessionReceipt=null;
     }
     private void AbortAcePossession(string reason)
     {
@@ -36,11 +54,11 @@ public sealed partial class AvatarForm
     }
     private string ExecuteAcePossession(string wire,string source)
     {
-        string Finish(string result){aceLastResult=wire+" · "+source+" · "+result;return result;}
+        string Finish(string result){aceLastResult=wire+" · "+source+" · "+result;return AceConversation(source)?CapriAceNaturalPolicy.Reply(result,wire):result;}
         if(!CapriAcePossessionPolicy.TryWire(wire))return Finish("INVALID");
         if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return Finish("BLOCKED · CAPRI_INACTIVE");
         if(!aceEnabled)return Finish("BLOCKED · CONTROL_OFF");
-        if(wire=="possess-list")return AceWindowList();
+        if(wire=="possess-list")return AceWindowList(source);
         if(wire=="possess-active")return ExecuteAvatarCommand("possess",source);
         if(acePossessionPending.HasValue || acePossessionAttaching.HasValue)return Finish("BLOCKED · SELECTION_ACTIVE");
         var mode=AceMode();
@@ -53,18 +71,29 @@ public sealed partial class AvatarForm
             int index=int.Parse(wire[14..])-1;
             if(!CapriAcePossessionPolicy.ListFresh(Environment.TickCount64,aceWindowListAt) || index>=aceWindowList.Length)
                 return Finish("BLOCKED · daftar kedaluwarsa/tidak valid. Minta daftar jendela lagi.");
-            candidate=aceWindowList[index];
+            candidate=aceWindowList[index];aceChoiceOpen=false;
         }
         else
         {
             var list=CompanionWindowSurfaces.AceWindows(out bool complete);
             var matches=CapriAcePossessionPolicy.Matches(list,wire[12..]);
+            aceChoiceOpen=false;
             if(!complete || matches.Length!=1)
             {
-                aceWindowList=list;aceWindowListAt=Environment.TickCount64;
-                if(matches.Length==0 && complete)return Finish("NOT_FOUND · aplikasi belum terbuka atau tidak eligible.");
-                return Finish("AMBIGUOUS · pilih nomor dari daftar lokal.\r\n"+
-                    string.Join("\r\n",list.Select((w,i)=>$"{i+1}. {w.App} · {w.Bounds.Width}×{w.Bounds.Height} · ({w.Bounds.X},{w.Bounds.Y})")));
+                // Only the requested app appears in a named selection.
+                // Never guess from a partial enumeration, even for one match.
+                aceWindowList=matches.Select(i=>list[i]).ToArray();aceWindowListAt=Environment.TickCount64;
+                aceChoiceOpen=AceConversation(source) && aceWindowList.Length>0;
+                if(matches.Length==0)
+                {
+                    aceLastResult=complete?"NOT_FOUND":"ENUMERATION_INCOMPLETE";
+                    return complete?"Aku belum menemukan jendela "+wire[12..]+". Buka aplikasinya dulu, ya.":"Pencarianku belum lengkap dan belum menemukan target itu. Coba lagi atau pilih jendela secara manual.";
+                }
+                aceLastResult=complete?"AMBIGUOUS":"ENUMERATION_INCOMPLETE";
+                string intro=matches.Length==1?"Aku menemukan satu jendela "+wire[12..]+", tapi pencarian belum lengkap. Pastikan ini targetnya.":
+                    "Ada "+matches.Length+" jendela "+wire[12..]+". Yang mana yang ingin kurasuki?";
+                if(!complete && matches.Length>1)intro+=" Daftar ini belum lengkap.";
+                return intro+"\r\n"+FormatAceWindows(aceWindowList)+"\r\nBalas nomornya saja (berlaku 60 detik).";
             }
             candidate=list[matches[0]];
         }
@@ -79,7 +108,11 @@ public sealed partial class AvatarForm
         acePossessionPending=current;acePossessionDeadline=Environment.TickCount64+CapriAcePossessionPolicy.SelectionTimeoutMs;
         acePossessionStatus="PENDING · "+current.App+" · tunggu Face siap / tampilkan target.";
         acePriorityUntil=acePossessionDeadline;
-        return Finish(acePossessionStatus);
+        aceLastResult=acePossessionStatus;
+        if(!AceConversation(source))return acePossessionStatus;
+        string reply=(acePossessionReplyVariant++%2==0?"Oke, aku coba masuk ke ":"Baik, aku akan merasuki ")+current.App+". Kalau jendelanya tertutup, tampilkan dulu, ya.";
+        acePossessionReceipt=reply;
+        return reply;
     }
     private void TickAcePossession()
     {
@@ -95,6 +128,7 @@ public sealed partial class AvatarForm
             {
                 acePossessionStatus="ATTACHED · "+attached.App;aceLastResult=acePossessionStatus;
                 acePossessionAttaching=null;acePossessionDeadline=-1;acePriorityUntil=now+1000;
+                CompleteAcePossessionReceipt("Aku sudah berada di "+attached.App+".");
             }
             return;
         }
