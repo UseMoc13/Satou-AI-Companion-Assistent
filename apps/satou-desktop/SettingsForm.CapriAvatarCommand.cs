@@ -10,7 +10,7 @@ internal sealed partial class SettingsForm
         var page=NewPage("Avatar Control");
         var panel=Stack(page);
         panel.Controls.Add(TextLine("Avatar Control // ACE-02 · Advanced Body Control",40,true));
-        panel.Controls.Add(TextLine("Izin lokal tersimpan hingga dinonaktifkan. Default OFF bila belum pernah disetujui. Mengaktifkan pose manual melalui ACE; tidak mengaktifkan event otomatis, akses file, tool CIAE atau izin Groq.",100));
+        panel.Controls.Add(TextLine("Izin lokal tersimpan hingga dinonaktifkan. Default ON sesuai preferensi pengguna; OFF tersimpan. Mengaktifkan pose manual melalui ACE; tidak mengaktifkan event otomatis, akses file, tool CIAE atau izin Groq.",100));
         var status=TextLine("Membaca status...",145);
         void Status(string command="ace-status")
         {status.Text=aieProbeCommand?.Invoke(command) ?? "UNAVAILABLE";}
