@@ -588,6 +588,11 @@ internal sealed partial class SettingsForm
             FillMoodTuning(CapriMoodTuning.Default); SaveMoodTuning();
         }));
         panel.Controls.Add(moodSaveStatus);
+        var moodHealth=TextLine("Pemeriksaan invariant sesi dan konfigurasi; bukan pengukuran resource native.",112);
+        panel.Controls.Add(MakeButton("Baca diagnostik lifecycle mood",(_,_)=>{
+            moodHealth.Text=aieProbeCommand?.Invoke("mood-health") ?? "Tidak tersedia.";
+        }));
+        panel.Controls.Add(moodHealth);
         MoodCommand("mood-status");
         panel.Controls.Add(TextLine("RUNTIME DIAGNOSTIC", 36, true));
         panel.Controls.Add(TextLine("Uji lease diagnostik terpisah (bukan Dynamic Mood), tanpa animasi, kontrol desktop, atau model. Lease OFF saat Settings ditutup.", 76));
