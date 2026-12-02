@@ -344,7 +344,7 @@ public sealed partial class AvatarForm
                 emoteMenu?.Close();
                 surfaceHint.Hide(this);
                 RefreshDock();
-                if(!refreshing) BeginModeTravel(false,bounds);
+                if(!refreshing) { BeginModeTravel(false,bounds); Invalidate(); }
                 Program.LogDesktopLifecycle(refreshing ? "aie-mode-floating-refresh" : "aie-mode-floating-start");
                 bool tracking = gaze && CapriFaceExpressionPolicy.CanTrack(eye);
                 bool blinking = blink && CapriFaceExpressionPolicy.CanBlink(eye);
