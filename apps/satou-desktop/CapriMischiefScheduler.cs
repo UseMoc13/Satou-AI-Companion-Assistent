@@ -181,3 +181,20 @@ internal sealed class CapriMischiefScheduler
         $"Jumlah pilihan={Selections} · tanpa efek / aksi desktop\r\n"+
         $"Jeda={Tuning.MinSeconds}–{Tuning.MaxSeconds}s · Cooldown={Tuning.CooldownSeconds}s · Idle={Tuning.IdleSeconds}s";
 }
+
+
+// Pure policy for the initial native cue batch; actual avatar relocation is
+// deliberately not part of this surface.
+internal static class CapriMischiefCursorPolicy
+{
+    internal const int DurationMs = 1800;
+    internal static bool Supports(CapriMischiefMode mode, CapriMischiefEvent kind) =>
+        (kind == CapriMischiefEvent.CursorTeleport || kind == CapriMischiefEvent.CursorChase) &&
+        CapriMischiefScheduler.Supports(mode, kind);
+    internal static bool WithinLease(long elapsed) => elapsed >= 0 && elapsed < DurationMs;
+    internal static int ClampOrigin(int coordinate, int start, int end, int size) =>
+        Math.Clamp(coordinate, start, Math.Max(start, end-size));
+    internal static bool MayContinue(bool eligible, bool preview, bool settingsOpen,
+        bool enabled, bool leaseMatches, bool quiet) =>
+        eligible && (preview ? settingsOpen : !settingsOpen && enabled && leaseMatches && quiet);
+}
