@@ -23,6 +23,7 @@ public sealed partial class AvatarForm
         $"Last: {aceLastResult}";
     private string? TryAvatarChat(string text)
     {
+        if(CapriAceFacePolicy.TryParse(text,out var face)) return ExecuteAvatarCommand(face.Id,"chat");
         if(CapriBodySequencePolicy.TryParse(text,out var steps)) return StartAcePlan(steps,"chat");
         if(!CapriAvatarCommandPolicy.TryParse(text,out var command,out bool slash))
             return slash ? "Perintah avatar tidak dikenal. Ketik /avatar untuk katalog." : null;
@@ -40,7 +41,7 @@ public sealed partial class AvatarForm
         if(command=="ace-disable")
         {
             if(!CapriAvatarControlPreferences.Save(FindProjectRoot(),false)) return "SAVE_FAILED · izin tidak berubah.";
-            CancelAcePlan("CONTROL_OFF",true);aceEnabled=false;aceVoicePending=null;acePriorityUntil=-1;return AceStatus();
+            ClearAceFace("CONTROL_OFF");CancelAcePlan("CONTROL_OFF",true);aceEnabled=false;aceVoicePending=null;acePriorityUntil=-1;return AceStatus();
         }
         if(command.StartsWith("ace-sequence:",StringComparison.Ordinal))
             return CapriBodySequencePolicy.TryParse(command["ace-sequence:".Length..],out var plan) ?
@@ -64,6 +65,7 @@ public sealed partial class AvatarForm
     private string ExecuteAvatarCommand(string id,string source)
     {
         string Finish(string result) {aceLastResult=id+" · "+source+" · "+result;return result;}
+        if(CapriAceFacePolicy.TryId(id,out var face)) return ExecuteAceFace(face,source);
         if(!CapriAvatarCommandPolicy.TryId(id,out var command)) return Finish("INVALID");
         if(aceBodyPlan!=null && source!="sequence" && id is not ("stop" or "status" or "help")) return Finish("BLOCKED · SEQUENCE_ACTIVE");
         var mode=AceMode();
@@ -71,11 +73,11 @@ public sealed partial class AvatarForm
         string block=CapriAvatarCommandPolicy.Block(command,mode,aceEnabled,session,
             id is "help" or "status" or "stop" ? false : AceBusy());
         if(block.Length!=0) return Finish("BLOCKED · "+block);
-        if(id=="help") return CapriAvatarCommandPolicy.Help();
+        if(id=="help") return CapriAvatarCommandPolicy.Help()+"\r\n\r\nFLOATING FACE\r\n"+CapriAceFacePolicy.Help();
         if(id=="status") return AceStatus();
         if(id=="stop")
         {
-            CancelAcePlan("USER_STOP",true);aceVoicePending=null;acePriorityUntil=-1;
+            ClearAceFace("USER_STOP");CancelAcePlan("USER_STOP",true);aceVoicePending=null;acePriorityUntil=-1;
             mischief.Cancel(Environment.TickCount64,"avatar-command-stop");StopMischiefCue();
             possessionSelectAt=-1;
             if(!exclusiveFace && !dragging && !transit.Active && !dockExit.Active)
@@ -88,6 +90,7 @@ public sealed partial class AvatarForm
             return Finish("BLOCKED · WALK_LOCK");
         if((id is "teleport" or "perch-taskbar" or "lay-taskbar" or "perch-window" or "lay-window") && stayTeleport)
             return Finish("BLOCKED · TELEPORT_LOCK");
+        ClearAceFace("NEW_COMMAND");
         // An explicit owner command may interrupt automatic Mischief; it
         // never authorizes other desktop tools or overwrites user drag.
         mischief.Cancel(Environment.TickCount64,"avatar-command");
@@ -126,7 +129,7 @@ public sealed partial class AvatarForm
     private void QueueAceVoice(string id,string action)
     {
         if(!MoodSessionActive || !voiceReady || pendingCharacterSwitch!=null ||
-            !CapriAvatarCommandPolicy.VoiceId(id) || !(CapriAvatarCommandPolicy.TryId(action,out _) || CapriBodySequencePolicy.TryWire(action,out _))
+            !CapriAvatarCommandPolicy.VoiceId(id) || !(CapriAvatarCommandPolicy.TryId(action,out _) || CapriAceFacePolicy.TryId(action,out _) || CapriBodySequencePolicy.TryWire(action,out _))
             || !aceVoiceSeen.Add(id)) return;
         aceVoiceHistory.Enqueue(id);
         while(aceVoiceHistory.Count>64) aceVoiceSeen.Remove(aceVoiceHistory.Dequeue());
@@ -135,7 +138,7 @@ public sealed partial class AvatarForm
     }
     private void TickAceVoice()
     {
-        if(!MoodSessionActive) {CancelAcePlan("SESSION_INACTIVE",false);aceVoicePending=null;acePriorityUntil=-1;return;}
+        if(!MoodSessionActive) {ClearAceFace("SESSION_INACTIVE");CancelAcePlan("SESSION_INACTIVE",false);aceVoicePending=null;acePriorityUntil=-1;return;}
         if(!aceVoicePending.HasValue) return;
         var p=aceVoicePending.Value;
         if(!MoodSessionActive || pendingCharacterSwitch!=null || closing)
