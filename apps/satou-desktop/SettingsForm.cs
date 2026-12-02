@@ -516,6 +516,10 @@ internal sealed partial class SettingsForm : Form
         content.Controls.Add(sectionHeader);
         var pages = new List<(Panel Page, Button Button)>();
         Action<string>? expandNavigationGroup = null;
+        // New Capri-only page inherits Avatar Interaction navigation grouping.
+        const string mischiefPage="Mischief & Random Interaction";
+        string RegistryKey(string name)=>name==mischiefPage ? "Avatar Interaction" : name;
+        string PageLabel(string name)=>name==mischiefPage ? "Mischief / Random" : SettingsPageRegistry.Label(name);
         void SelectPage(int index)
         {
             // G21.1.2: the custom ToolStrip popup is a separate native
@@ -532,14 +536,14 @@ internal sealed partial class SettingsForm : Form
             }
             pages[index].Page.BringToFront();
             expandNavigationGroup?.Invoke(SettingsPageRegistry.Group(
-                pages[index].Page.Name, theme.IsCapri));
-            sectionTitle.Text = SettingsPageRegistry.Label(pages[index].Page.Name);
+                RegistryKey(pages[index].Page.Name), theme.IsCapri));
+            sectionTitle.Text = PageLabel(pages[index].Page.Name);
             if (pages[index].Page.Name == "Chat") refreshChatEditor?.Invoke();
             SyncCapriTransitEditors();
         }
         void AddPage(Panel page)
         {
-            if (!SettingsPageRegistry.Visible(page.Name, theme.IsCapri))
+            if ((page.Name==mischiefPage && !theme.IsCapri) || !SettingsPageRegistry.Visible(RegistryKey(page.Name), theme.IsCapri))
             {
                 page.Dispose();
                 return;
@@ -550,7 +554,7 @@ internal sealed partial class SettingsForm : Form
             if (page.Name == "Capri PC Control" && theme.IsCapri)
                 selectPcControlPage = () => SelectPage(index);
             var button = new Button {
-                Text = SettingsPageRegistry.Label(page.Name),
+                Text = PageLabel(page.Name),
                 Width = 158, Height = 32, FlatStyle = FlatStyle.Flat,
                 Font = new Font("Segoe UI", 8.4f),
                 TextAlign = ContentAlignment.MiddleLeft,
@@ -603,6 +607,7 @@ internal sealed partial class SettingsForm : Form
             AddPage(BuildPoseCalibration());
             AddPage(BuildBehavior());
             AddPage(BuildCapriInteraction());
+            AddPage(BuildCapriMischief());
             AddPage(BuildRandomEvents());
         }
         AddPage(BuildTeleportFx());
@@ -694,10 +699,10 @@ internal sealed partial class SettingsForm : Form
         }
         expandNavigationGroup = Expand;
         foreach (var item in pages.Select((entry, index) => (entry, index))
-            .OrderBy(item => SettingsPageRegistry.Order(item.entry.Page.Name,
+            .OrderBy(item => SettingsPageRegistry.Order(RegistryKey(item.entry.Page.Name),
                 theme.IsCapri)).ThenBy(item => item.index))
         {
-            string group = SettingsPageRegistry.Group(item.entry.Page.Name,
+            string group = SettingsPageRegistry.Group(RegistryKey(item.entry.Page.Name),
                 theme.IsCapri);
             if (group != groupRendered)
             {
