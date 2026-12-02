@@ -884,3 +884,29 @@ foreach(int possessionPhaseMs in new[]{300,450,600})
 Check(CapriPossessionPolicy.EffectFrame(300,0,false)==((byte)255,true),"invalid duration defaults safely");
 Check(CapriPossessionPolicy.EffectFrame(150,300,true).Alpha==128,"exit midpoint");
 Console.WriteLine($"AIE-04B3 possession materialization: {passed}/{passed} PASS");
+
+var fxFrom=new System.Drawing.Rectangle(100,100,160,90);
+var fxTo=new System.Drawing.Rectangle(450,300,160,90);
+Check(CapriPossessionPolicy.Center(fxFrom)==new System.Drawing.Point(180,145),"source center");
+Check(CapriPossessionPolicy.Center(fxTo)==new System.Drawing.Point(530,345),"destination center");
+Check(CapriPossessionPolicy.CanTravel(true,true,true,fxFrom,fxTo),"entry travel");
+Check(CapriPossessionPolicy.CanTravel(true,true,true,fxTo,fxFrom),"reverse travel");
+Check(!CapriPossessionPolicy.CanTravel(false,true,true,fxFrom,fxTo),"hidden source skip");
+Check(!CapriPossessionPolicy.CanTravel(true,false,true,fxFrom,fxTo),"covered destination skip");
+Check(!CapriPossessionPolicy.CanTravel(true,true,false,fxFrom,fxTo),"unsafe foreground skip");
+Check(!CapriPossessionPolicy.CanTravel(true,true,true,fxFrom,fxFrom),"same anchor skip");
+Check(!CapriPossessionPolicy.CanTravel(true,true,true,System.Drawing.Rectangle.Empty,fxTo),"invalid source skip");
+Check(!CapriPossessionPolicy.CanTravel(true,true,true,fxFrom,System.Drawing.Rectangle.Empty),"invalid target skip");
+Check(CapriPossessionPolicy.FullyExposed(fxTo.Size,new[]{new System.Drawing.Rectangle(System.Drawing.Point.Empty,fxTo.Size)}),"full clip permits path");
+Check(!CapriPossessionPolicy.FullyExposed(fxTo.Size,null),"unverified clip rejects path");
+Check(!CapriPossessionPolicy.FullyExposed(fxTo.Size,Array.Empty<System.Drawing.Rectangle>()),"hidden clip rejects path");
+Check(!CapriPossessionPolicy.FullyExposed(fxTo.Size,new[]{new System.Drawing.Rectangle(0,0,80,90)}),"partial clip rejects path");
+foreach(int pathPhaseMs in new[]{300,450,600})
+{
+    Check(CapriPossessionPolicy.TravelProgress(-10,pathPhaseMs)==0f,"path before start");
+    Check(CapriPossessionPolicy.TravelProgress(pathPhaseMs/2,pathPhaseMs)==.5f,"path midpoint");
+    Check(CapriPossessionPolicy.TravelProgress(pathPhaseMs,pathPhaseMs)==1f,"path complete");
+    Check(CapriPossessionPolicy.TravelProgress(pathPhaseMs*3,pathPhaseMs)==1f,"path clamps late tick");
+}
+Check(CapriPossessionPolicy.TravelProgress(150,0)==.5f,"path invalid duration fallback");
+Console.WriteLine($"AIE-04B3A directed possession teleport: {passed}/{passed} PASS");
