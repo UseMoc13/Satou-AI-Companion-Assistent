@@ -117,3 +117,7 @@ B4A1 accepted at 9dab0464 (1607/1607 managed, 6/6 manual, build PASS), checkpoin
 ## AIE-04B4C candidate — 2026-12-02
 
 B4A2/B4B accepted at 0a962546 (1636/1636 managed, 9/9 manual, Windows build PASS), checkpoint/aie-04b4b-1636-owner-pass-20261202. B4C adds opt-in idle Window Border Glitch with four bounded edge strips, geometry clipping, smooth pulse and deterministic cleanup; shared ambient scheduler with Multi-eye/Peek. Expected 1667 managed checks pending Windows QA. See CAPRI_AIE_04B4C_20261202.md. Next B5 consolidated possession QA, then AIE-05. Canonical milestone order unchanged.
+
+## AIE-04B4C1 candidate — 2026-12-02
+
+B4C accepted at 712db43f (1667/1667 managed, 8/8 manual, build PASS), checkpoint/aie-04b4c-1667-owner-pass-20261202. Owner requests effect settings. B4C1 adds RGB palette, duration, opacity, independent/inherited detail and shared ambient delay range with legacy defaults. Expected 1693 checks pending Windows QA. See CAPRI_AIE_04B4C1_20261202.md. B5 finalization next, then AIE-05; canonical sequence unchanged.
