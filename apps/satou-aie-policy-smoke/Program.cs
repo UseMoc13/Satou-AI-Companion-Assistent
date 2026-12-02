@@ -2133,3 +2133,38 @@ Check(!CapriAcePossessionPolicy.Same(ace04Win,ace04Win with {Pid=99}),"ACE04A PI
 Check(!CapriAcePossessionPolicy.Same(ace04Win,ace04Win with {Thread=99}),"ACE04A thread changed");
 Check(!CapriAcePossessionPolicy.Same(ace04Win,ace04Win with {App="chrome"}),"ACE04A process changed");
 Console.WriteLine($"ACE-04A possession command and target selection policy: {passed}/{passed} PASS");
+
+
+Check(CapriAceNaturalPolicy.Normalize("Tolong joget dong")=="Capri, menari","ACE04A1 polite pose");
+Check(CapriAceNaturalPolicy.Normalize("Capri, istirahat dulu")=="Capri, tidur","ACE04A1 sleep variation");
+Check(CapriAceNaturalPolicy.Normalize("Coba loncat tiga kali")=="Capri, lompat tiga kali","ACE04A1 repeat variation");
+Check(CapriAceNaturalPolicy.Normalize("Capri, duduk di atas taskbar")=="Capri, duduk di taskbar","ACE04A1 perch variation");
+Check(CapriAceNaturalPolicy.Normalize("Capri, tampilkan tubuhmu")=="Capri, jadi body","ACE04A1 body variation");
+Check(CapriAceNaturalPolicy.Normalize("Ubah ke mode face")=="Capri, jadi face","ACE04A1 unprefixed mode");
+Check(CapriAceNaturalPolicy.Normalize("Capri, jadi wajah saja")=="Capri, jadi face","ACE04A1 face variation");
+Check(CapriAceNaturalPolicy.Normalize("Capri, tersenyumlah")=="Capri, senyum","ACE04A1 expression variation");
+Check(CapriAceNaturalPolicy.Normalize("Coba buat wajah marah")=="Capri, coba marah","ACE04A1 angry expression");
+Check(CapriAceNaturalPolicy.Normalize("Tolong masuk ke aplikasi Firefox")=="Capri, rasuki firefox","ACE04A1 possess variation");
+Check(CapriAceNaturalPolicy.Normalize("Capri, possess Notepad")=="Capri, rasuki notepad","ACE04A1 English possess");
+Check(CapriAceNaturalPolicy.Normalize("Capri, jadi possessed")=="Capri, daftar jendela","ACE04A1 mode requests target");
+Check(CapriAceNaturalPolicy.Normalize("Capri, keluar dari mode possessed")=="Capri, keluar dari jendela","ACE04A1 release variation");
+Check(CapriAceNaturalPolicy.Normalize("pilih nomor dua")=="Capri, rasuki nomor 2","ACE04A1 spoken number");
+Check(CapriAceNaturalPolicy.Normalize("3")=="3","ACE04A1 bare number not global action");
+Check(CapriAceNaturalPolicy.Normalize("menari")=="menari","ACE04A1 unaddressed ordinary conversation");
+Check(CapriAceNaturalPolicy.Normalize("Capri, rasuki firefox?")=="Capri, rasuki firefox?","ACE04A1 question unchanged");
+Check(CapriAceNaturalPolicy.Normalize("/avatar dance")=="/avatar dance","ACE04A1 slash unchanged");
+Check(!CapriAvatarCommandPolicy.TryParse(CapriAceNaturalPolicy.Normalize("Capri, jangan menari"),out _,out _),"ACE04A1 negation rejected");
+Check(!CapriAcePossessionPolicy.TryParse(CapriAceNaturalPolicy.Normalize("Tolong rasuki semua"),out _),"ACE04A1 mass rejected");
+Check(CapriAceNaturalPolicy.TryChoice("3",out int ace04a1Number) && ace04a1Number==3,"ACE04A1 bare choice");
+Check(CapriAceNaturalPolicy.TryChoice("yang nomor 2",out ace04a1Number) && ace04a1Number==2,"ACE04A1 contextual prefix");
+Check(CapriAceNaturalPolicy.TryChoice("pilih nomor dua",out ace04a1Number) && ace04a1Number==2,"ACE04A1 number word");
+Check(CapriAceNaturalPolicy.TryChoice("99",out ace04a1Number) && ace04a1Number==99,"ACE04A1 range checked by runtime snapshot");
+Check(!CapriAceNaturalPolicy.TryChoice("2 tambah 3",out _),"ACE04A1 arithmetic not choice");
+Check(!CapriAceNaturalPolicy.TryChoice("3?",out _),"ACE04A1 choice question rejected");
+Check(!CapriAceNaturalPolicy.TryChoice("123",out _),"ACE04A1 bounded choice");
+Check(CapriAceNaturalPolicy.Reply("PENDING · picker","possess").Contains("tiga detik"),"ACE04A1 natural picker");
+Check(CapriAceNaturalPolicy.Reply("BLOCKED · TARGET_CHANGED","possess-index:2").Contains("hilang"),"ACE04A1 natural target guard");
+Check(CapriAceNaturalPolicy.Reply("BLOCKED · CONTROL_OFF","dance").Contains("Settings"),"ACE04A1 natural permission guard");
+Check(CapriAceNaturalPolicy.Reply("REQUESTED · transition","release").Contains("keluar"),"ACE04A1 natural release");
+Check(CapriAceNaturalPolicy.Reply("QUEUED · 0/3","sequence").Contains("satu per satu"),"ACE04A1 natural queued not completed");
+Console.WriteLine($"ACE-04A1 natural avatar intent and contextual dialogue policy: {passed}/{passed} PASS");
