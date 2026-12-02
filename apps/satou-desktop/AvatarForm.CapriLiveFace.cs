@@ -86,7 +86,7 @@ public sealed partial class AvatarForm
                     surface=new CapriPossessionBorderOverlay(edge);
                     possessionBorderSurfaces.Add(edge,surface);
                 }
-                if(!surface.Present(elapsed,modeOptions.Intensity,fragments)) return false;
+                if(!surface.Present(elapsed,modeOptions.EffectiveBorder.EffectiveDetail(modeOptions.Intensity),fragments,modeOptions.EffectiveBorder)) return false;
                 if(!surface.Visible) surface.Show(this);
             }
             return true;
@@ -103,6 +103,7 @@ public sealed partial class AvatarForm
         bool allowed=CapriPossessionPolicy.AmbientAllowed(possessionTarget!=IntPtr.Zero,
             !possessionEntering && possessionFxStarted<0 && possessionReleaseAt<0,
             voicePhase=="idle",liveFace!=null && CapriPossessionPolicy.FullyExposed(liveFace.Size,possessionFragments),motionMode=="static");
+        var tuning=modeOptions.EffectiveBorder;
         int next=possessionAmbientKind;
         int count=CapriPossessionPolicy.AmbientCount(modeOptions.MultiEye,modeOptions.Peek,modeOptions.BorderGlitch);
         if(!allowed || count==0)
@@ -111,14 +112,15 @@ public sealed partial class AvatarForm
         { next=0; possessionAmbientNext=-1; }
         else if(next==0)
         {
-            if(possessionAmbientNext<0) possessionAmbientNext=now+sceneRandom.Next(CapriPossessionPolicy.AmbientWaitMinMs,CapriPossessionPolicy.AmbientWaitMaxMs+1);
+            if(possessionAmbientNext<0) possessionAmbientNext=now+CapriPossessionPolicy.AmbientDelay(tuning,
+                sceneRandom.Next((tuning.MaxSeconds-tuning.MinSeconds)*1000+1));
             else if(now>=possessionAmbientNext)
             { next=CapriPossessionPolicy.ChooseAmbient(modeOptions.MultiEye,modeOptions.Peek,modeOptions.BorderGlitch,sceneRandom.Next(count));
-                possessionAmbientUntil=now+CapriPossessionPolicy.AmbientDuration(next); }
+                possessionAmbientUntil=now+CapriPossessionPolicy.AmbientDuration(next,tuning); }
         }
         if(next==3)
         {
-            if(!TickPossessionBorder(now-(possessionAmbientUntil-CapriPossessionPolicy.BorderHoldMs)))
+            if(!TickPossessionBorder(now-(possessionAmbientUntil-tuning.DurationMs)))
             { next=0; possessionAmbientNext=possessionAmbientUntil=-1; ClosePossessionBorder(); }
         }
         else if(possessionBorderEdges!=null) ClosePossessionBorder();
