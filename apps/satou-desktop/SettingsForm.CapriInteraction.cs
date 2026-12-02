@@ -172,6 +172,7 @@ internal sealed partial class SettingsForm
         if(faceParts.Length==24) faceParts=faceParts.Concat(new[]{"screen"}).ToArray();
         if(faceParts.Length==25) faceParts=faceParts.Concat(faceParts.Skip(11).Take(8)).Concat(new[]{"0","0"}).ToArray();
         if(faceParts.Length==35) faceParts=faceParts.Concat(new[]{"0"}).ToArray();
+        if(faceParts.Length==36) faceParts=faceParts.Concat(new[]{"1000","0","180","8","16","02FA95","FF236A"}).ToArray();
         int FaceNumber(int i) => int.Parse(faceParts[i],System.Globalization.CultureInfo.InvariantCulture);
         Action? persistFace = null;
         var choice = MakeChoice(CapriFaceExpressionPolicy.Presets.Select(p => p.Label).Concat(new[] {"Custom"}).ToArray(), savedFace.Preset);
@@ -346,6 +347,28 @@ internal sealed partial class SettingsForm
         var possessedMulti=new CheckBox {Text="Multi-eye · mata tambahan sesekali",Checked=faceParts[33]=="1",AutoSize=true,ForeColor=Foreground,BackColor=Surface};
         var possessedPeek=new CheckBox {Text="Peek · intip dari sisi area wajah",Checked=faceParts[34]=="1",AutoSize=true,ForeColor=Foreground,BackColor=Surface};
         var possessedBorder=new CheckBox {Text="Window Border Glitch · energi digital di tepi jendela",Checked=faceParts[35]=="1",AutoSize=true,ForeColor=Foreground,BackColor=Surface};
+        var borderDuration=Number(500,2500,100,FaceNumber(36));
+        var borderDetailChoice=MakeChoice(new[]{"Inherit Transformation Detail","Rendah","Sedang","Tinggi"},FaceNumber(37));
+        var borderOpacity=Number(30,220,5,FaceNumber(38));
+        var ambientMin=Number(4,60,1,FaceNumber(39));
+        var ambientMax=Number(4,60,1,FaceNumber(40));
+        int borderPrimary=Convert.ToInt32(faceParts[41],16),borderSecondary=Convert.ToInt32(faceParts[42],16);
+        var borderPrimaryButton=MakeButton("#"+borderPrimary.ToString("X6"),(_,_)=>PickBorderColor(true));
+        var borderSecondaryButton=MakeButton("#"+borderSecondary.ToString("X6"),(_,_)=>PickBorderColor(false));
+        void PickBorderColor(bool primary)
+        {
+            using var picker=new ColorDialog {FullOpen=true,Color=Color.FromArgb(unchecked((int)0xFF000000)|(primary?borderPrimary:borderSecondary))};
+            if(picker.ShowDialog(this)!=DialogResult.OK) return;
+            int rgb=picker.Color.ToArgb()&0xFFFFFF;
+            if(primary) borderPrimary=rgb; else borderSecondary=rgb;
+            RefreshBorderColors();
+            SaveFace();
+        }
+        void RefreshBorderColors()
+        {
+            borderPrimaryButton.Text="#"+borderPrimary.ToString("X6");
+            borderSecondaryButton.Text="#"+borderSecondary.ToString("X6");
+        }
         CapriFaceCaptionOptions PossessedCaption()=>new(subtitleStyles[Math.Max(0,possessedStyle.SelectedIndex)],subtitlePositions[Math.Max(0,possessedPosition.SelectedIndex)],
             (int)possessedWidth.Value,(int)possessedFont.Value,(int)possessedGap.Value,(int)possessedX.Value,(int)possessedY.Value,subtitleAligns[Math.Max(0,possessedAlign.SelectedIndex)]);
         var possessedSample=new Panel {Height=172,Width=550,BackColor=Color.FromArgb(17,19,24)};
@@ -362,7 +385,7 @@ internal sealed partial class SettingsForm
             CapriLiveSubtitleOverlay.DrawCaption(ev.Graphics,CapriSubtitlePreview.Sample,opts,w,h);
             ev.Graphics.Restore(state);
         };
-        string FacePayload() => FormattableString.Invariant($"{eyeChoice.SelectedIndex},{mouthChoice.SelectedIndex},{(int)mouthOffset.Value},{(faceFlip.Checked ? 1 : 0)},{(greenEyePanel.Checked ? 1 : 0)},{(int)liveWidth.Value},{liveCorner.SelectedIndex},{(liveGaze.SelectedIndex > 0 ? 1 : 0)},{(liveBlink.Checked ? 1 : 0)},{liveMouthModes[Math.Max(0, liveMouthMode.SelectedIndex)]},{gazeModes[Math.Max(0,liveGaze.SelectedIndex)]},{subtitleStyles[Math.Max(0,subtitleStyle.SelectedIndex)]},{subtitlePositions[Math.Max(0,subtitlePosition.SelectedIndex)]},{(int)subtitleWidth.Value},{(int)subtitleFont.Value},{(int)subtitleGap.Value},{(int)subtitleX.Value},{(int)subtitleY.Value},{subtitleAligns[Math.Max(0,subtitleAlign.SelectedIndex)]},{(autoExpression.Checked ? 1 : 0)},{transformEffects[Math.Max(0,transformEffect.SelectedIndex)]},{transformTimes[Math.Max(0,transformTime.SelectedIndex)]},{Math.Max(0,transformLevel.SelectedIndex)+1},{(int)perchChance.Value},{possessedCaptionPlacements[Math.Max(0,possessedCaptionPlacement.SelectedIndex)]},{subtitleStyles[Math.Max(0,possessedStyle.SelectedIndex)]},{subtitlePositions[Math.Max(0,possessedPosition.SelectedIndex)]},{(int)possessedWidth.Value},{(int)possessedFont.Value},{(int)possessedGap.Value},{(int)possessedX.Value},{(int)possessedY.Value},{subtitleAligns[Math.Max(0,possessedAlign.SelectedIndex)]},{(possessedMulti.Checked?1:0)},{(possessedPeek.Checked?1:0)},{(possessedBorder.Checked?1:0)}");
+        string FacePayload() => FormattableString.Invariant($"{eyeChoice.SelectedIndex},{mouthChoice.SelectedIndex},{(int)mouthOffset.Value},{(faceFlip.Checked ? 1 : 0)},{(greenEyePanel.Checked ? 1 : 0)},{(int)liveWidth.Value},{liveCorner.SelectedIndex},{(liveGaze.SelectedIndex > 0 ? 1 : 0)},{(liveBlink.Checked ? 1 : 0)},{liveMouthModes[Math.Max(0, liveMouthMode.SelectedIndex)]},{gazeModes[Math.Max(0,liveGaze.SelectedIndex)]},{subtitleStyles[Math.Max(0,subtitleStyle.SelectedIndex)]},{subtitlePositions[Math.Max(0,subtitlePosition.SelectedIndex)]},{(int)subtitleWidth.Value},{(int)subtitleFont.Value},{(int)subtitleGap.Value},{(int)subtitleX.Value},{(int)subtitleY.Value},{subtitleAligns[Math.Max(0,subtitleAlign.SelectedIndex)]},{(autoExpression.Checked ? 1 : 0)},{transformEffects[Math.Max(0,transformEffect.SelectedIndex)]},{transformTimes[Math.Max(0,transformTime.SelectedIndex)]},{Math.Max(0,transformLevel.SelectedIndex)+1},{(int)perchChance.Value},{possessedCaptionPlacements[Math.Max(0,possessedCaptionPlacement.SelectedIndex)]},{subtitleStyles[Math.Max(0,possessedStyle.SelectedIndex)]},{subtitlePositions[Math.Max(0,possessedPosition.SelectedIndex)]},{(int)possessedWidth.Value},{(int)possessedFont.Value},{(int)possessedGap.Value},{(int)possessedX.Value},{(int)possessedY.Value},{subtitleAligns[Math.Max(0,possessedAlign.SelectedIndex)]},{(possessedMulti.Checked?1:0)},{(possessedPeek.Checked?1:0)},{(possessedBorder.Checked?1:0)},{(int)borderDuration.Value},{Math.Max(0,borderDetailChoice.SelectedIndex)},{(int)borderOpacity.Value},{(int)ambientMin.Value},{(int)ambientMax.Value},{borderPrimary:X6},{borderSecondary:X6}");
         CapriFaceCaptionOptions CurrentCaption() => new(
             subtitleStyles[Math.Max(0,subtitleStyle.SelectedIndex)],
             subtitlePositions[Math.Max(0,subtitlePosition.SelectedIndex)],
@@ -404,12 +427,26 @@ internal sealed partial class SettingsForm
                 : "Gagal menyimpan preferensi wajah. Periksa izin folder lokal.";
         }
         persistFace = SaveFace;
-        foreach (var n in new[] {mouthOffset,liveWidth,subtitleWidth,subtitleFont,subtitleGap,subtitleX,subtitleY,perchChance,possessedWidth,possessedFont,possessedGap,possessedX,possessedY})
+        foreach (var n in new[] {mouthOffset,liveWidth,subtitleWidth,subtitleFont,subtitleGap,subtitleX,subtitleY,perchChance,possessedWidth,possessedFont,possessedGap,possessedX,possessedY,borderDuration,borderOpacity})
             n.ValueChanged += (_,_) => SaveFace();
-        foreach (var c in new[] {choice,eyeChoice,mouthChoice,liveCorner,liveGaze,liveMouthMode,subtitleStyle,subtitlePosition,subtitleAlign,transformEffect,transformTime,transformLevel,possessedCaptionPlacement,possessedStyle,possessedPosition,possessedAlign})
+        foreach (var c in new[] {choice,eyeChoice,mouthChoice,liveCorner,liveGaze,liveMouthMode,subtitleStyle,subtitlePosition,subtitleAlign,transformEffect,transformTime,transformLevel,possessedCaptionPlacement,possessedStyle,possessedPosition,possessedAlign,borderDetailChoice})
             c.SelectedIndexChanged += (_,_) => SaveFace();
         foreach (var c in new[] {faceFlip,greenEyePanel,liveBlink,autoExpression,possessedMulti,possessedPeek,possessedBorder})
             c.CheckedChanged += (_,_) => SaveFace();
+        ambientMin.ValueChanged += (_,_)=>{
+            if(syncingFace) return;
+            syncingFace=true;
+            try { if(ambientMax.Value<ambientMin.Value) ambientMax.Value=ambientMin.Value; }
+            finally { syncingFace=false; }
+            SaveFace();
+        };
+        ambientMax.ValueChanged += (_,_)=>{
+            if(syncingFace) return;
+            syncingFace=true;
+            try { if(ambientMin.Value>ambientMax.Value) ambientMin.Value=ambientMax.Value; }
+            finally { syncingFace=false; }
+            SaveFace();
+        };
         RefreshSubtitlePreview();
         panel.Controls.Add(saveFaceStatus);
         panel.Controls.Add(MakeButton("Aktifkan / perbarui Floating Face", (_, _) => {
@@ -441,8 +478,26 @@ internal sealed partial class SettingsForm
             SaveFace();
         }));
         panel.Controls.Add(possessedMulti); panel.Controls.Add(possessedPeek); panel.Controls.Add(possessedBorder);
-        panel.Controls.Add(TextLine("Border Glitch: aksen pink/hijau di tepi jendela selama 1 detik. Detail mengikuti Transformation Detail; berhenti saat bicara, tertutup, atau target bergerak saat efek.",88));
-        panel.Controls.Add(TextLine("Efek opsional: idle, area wajah tidak tertutup, 8–16 detik antar kesempatan; berhenti saat bicara/transisi. Terapkan via Aktifkan / perbarui Floating Face.",100));
+        panel.Controls.Add(TextLine("BORDER GLITCH · kustomisasi",40,true));
+        panel.Controls.Add(SettingRow("Primary Color","Pilih warna RGB utama.",borderPrimaryButton,84));
+        panel.Controls.Add(SettingRow("Secondary Color","Pilih warna RGB kedua.",borderSecondaryButton,84));
+        panel.Controls.Add(SettingRow("Duration (ms)","500–2500 ms; fade halus.",borderDuration,84));
+        panel.Controls.Add(SettingRow("Opacity","30–220 dari 255; batas aman visual.",borderOpacity,84));
+        panel.Controls.Add(SettingRow("Border Detail","Independen atau mengikuti Transformation Detail.",borderDetailChoice,100));
+        panel.Controls.Add(TextLine("AMBIENT INTERVAL · semua efek idle",40,true));
+        panel.Controls.Add(SettingRow("Minimum (detik)","Jeda minimum antar kesempatan efek.",ambientMin,84));
+        panel.Controls.Add(SettingRow("Maximum (detik)","Jeda maksimum; minimum tidak boleh melebihi maksimum.",ambientMax,96));
+        panel.Controls.Add(MakeButton("Reset pengaturan efek ke default",(_,_)=>{
+            var defaults=CapriBorderTuning.Default;
+            syncingFace=true;
+            try {
+                borderDuration.Value=defaults.DurationMs; borderDetailChoice.SelectedIndex=defaults.Detail;
+                borderOpacity.Value=defaults.PeakAlpha; ambientMin.Value=defaults.MinSeconds; ambientMax.Value=defaults.MaxSeconds;
+                borderPrimary=defaults.PrimaryRgb; borderSecondary=defaults.SecondaryRgb; RefreshBorderColors();
+            } finally { syncingFace=false; }
+            SaveFace();
+        }));
+        panel.Controls.Add(TextLine("Satu efek idle pada satu waktu. Berhenti saat bicara/transisi atau wajah tertutup. Border dibatalkan jika target bergerak. Terapkan via Aktifkan / perbarui Floating Face.",100));
         panel.Controls.Add(TextLine("Aktifkan Floating Face, lalu pilih target dan klik jendela normal dalam 3 detik. Wajah mengikuti jendela termasuk maximize; bagian yang tertutup aplikasi lain disembunyikan. Tidak mengontrol aplikasi.",112));
         panel.Controls.Add(TextLine("Efek masuk/keluar memakai Transformation Effect, Duration, Detail dan efek teleport Capri. Perjalanan opsional; pemulihan target hilang tetap langsung.",80));
         panel.Controls.Add(MakeButton("Pilih target Possessed Mode (3 detik)", (_,_) =>
