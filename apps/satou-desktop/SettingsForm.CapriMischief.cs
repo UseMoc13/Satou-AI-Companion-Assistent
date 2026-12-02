@@ -9,7 +9,29 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Mischief & Random Interaction");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06E · Movement & Exploration",38,true));
+        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06F · Dynamic Mood Integration",38,true));
+        panel.Controls.Add(TextLine("DYNAMIC MOOD INTEGRATION",36,true));
+        panel.Controls.Add(TextLine("Mood engine AIE-05 dan Ambient Influence harus ON. Bias sesi default ON; Mischief master tetap OFF saat startup. Mood hanya mengubah bobot dan jeda, bukan izin.",84));
+        var moodStatus=TextLine("Membaca mood...",96);
+        void RefreshMood(string command="mischief-mood-status")
+        { moodStatus.Text=aieProbeCommand?.Invoke(command) ?? "UNAVAILABLE"; }
+        panel.Controls.Add(MakeButton("ON · gunakan mood untuk Mischief",(_,_)=>RefreshMood("mischief-mood-on")));
+        panel.Controls.Add(MakeButton("OFF · pemilihan uniform",(_,_)=>RefreshMood("mischief-mood-off")));
+        panel.Controls.Add(MakeButton("Baca mood & pilihan terakhir",(_,_)=>RefreshMood()));
+        panel.Controls.Add(moodStatus);
+        var moodMode=MakeChoice(new[]{"Body","Face"},0);
+        var moodProfile=MakeChoice(new[]{"Uniform","Calm","Happy","Playful","Curious","Focused","Sleepy"},0);
+        var moodPreview=TextLine("Pilih profil untuk melihat bobot kandidat tersimpan.",280);
+        panel.Controls.Add(SettingRow("Mode simulasi","Body atau Floating Face",moodMode,84));
+        panel.Controls.Add(SettingRow("Mood simulasi","Tidak mengubah mood asli, scheduler atau izin.",moodProfile,84));
+        panel.Controls.Add(MakeButton("Preview distribusi mood",(_,_)=>{
+            string mode=moodMode.SelectedIndex==1?"Face":"Body";
+            if(moodProfile.SelectedItem is not string profile) return;
+            moodPreview.Text=aieProbeCommand?.Invoke("mischief-mood-preview:"+mode+":"+profile) ?? "UNAVAILABLE";
+        }));
+        panel.Controls.Add(moodPreview);
+        page.VisibleChanged+=(_,_)=>{if(page.Visible) RefreshMood();};
+        RefreshMood();
         panel.Controls.Add(TextLine("MOVEMENT & EXPLORATION PREVIEW",36,true));
         panel.Controls.Add(TextLine("Body: hop, pose native, eksplorasi floating. Face: eksplorasi proyeksi tanpa pindah anchor. Gunakan mode idle; arahkan mouse jauh dari avatar.",72));
         var exploreStatus=TextLine("Belum ada preview eksplorasi.",64);
@@ -81,7 +103,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(quickStatus);
         panel.Controls.Add(MakeButton("Baca hasil render preview",(_,_)=>quickStatus.Text=aieProbeCommand?.Invoke("mischief-visual-status") ?? "UNAVAILABLE"));
         panel.Controls.Add(TextLine("SCHEDULER OTOMATIS · dijeda selama Settings terbuka",40,true));
-        var status=TextLine("Membaca status scheduler...",136);
+        var status=TextLine("Membaca status scheduler...",230);
         void Command(string command)
         {
             if(!status.IsDisposed) status.Text=aieProbeCommand?.Invoke(command) ?? "Tidak tersedia.";
