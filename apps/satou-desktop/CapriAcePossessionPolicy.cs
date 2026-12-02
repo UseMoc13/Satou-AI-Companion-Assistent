@@ -21,7 +21,7 @@ internal static class CapriAcePossessionPolicy
     }
     internal static bool TryWire(string? wire)
     {
-        if(wire is "possess-list" or "possess-active")return true;
+        if(wire is "possess-list" or "possess-active" or "possess-previous")return true;
         if(wire==null)return false;
         if(wire.StartsWith("possess-app:",StringComparison.Ordinal))
         {string name=wire[12..];return name.Length>0 && Normalize(name)==name;}
@@ -40,6 +40,14 @@ internal static class CapriAcePossessionPolicy
         if(!value.StartsWith("capri,",StringComparison.Ordinal)&&!value.StartsWith("capri ",StringComparison.Ordinal))return false;
         value=value[6..].Trim().TrimEnd('.').Trim();
         if(value is "rasuki jendela aktif" or "rasuki foreground"){wire="possess-active";return true;}
+        if(value is "kembali ke jendela sebelumnya" or "pindah ke jendela sebelumnya"){wire="possess-previous";return true;}
+        foreach(string prefix in new[]{"pindah ke aplikasi ","pindah ke jendela ","pindah ke ","transfer ke "})
+        {
+            if(!value.StartsWith(prefix,StringComparison.Ordinal))continue;
+            string app=Normalize(value[prefix.Length..]);
+            if(app.Length==0 || app is "body" or "face" or "mode" or "sebelumnya")return false;
+            wire="possess-app:"+app;return true;
+        }
         if(value is "daftar jendela" or "daftar target possession"){wire="possess-list";return true;}
         if(!value.StartsWith("rasuki ",StringComparison.Ordinal))return false;
         string target=value[7..].Trim();

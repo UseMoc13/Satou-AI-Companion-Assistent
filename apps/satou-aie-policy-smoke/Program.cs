@@ -2241,3 +2241,17 @@ Check(CapriAceActionVoicePolicy.Possession("NOT_FOUND")=="missing","ACE04A3 miss
 Check(CapriAceActionVoicePolicy.Possession("BLOCKED · TARGET_CHANGED")=="changed","ACE04A3 identity change");
 Check(CapriAceActionVoicePolicy.Possession("ALREADY · notepad")=="already-attached","ACE04A3 same target");
 Console.WriteLine($"ACE-04A3 cached action voice feedback policy: {passed}/{passed} PASS");
+
+Check(CapriAcePossessionPolicy.TryWire("possess-previous"),"ACE04B previous wire");
+Check(CapriAcePossessionPolicy.TryParse("Capri, pindah ke Firefox",out var ace04bWire) && ace04bWire=="possess-app:firefox","ACE04B named transfer");
+Check(CapriAcePossessionPolicy.TryParse("Capri, pindah ke aplikasi Notepad",out ace04bWire) && ace04bWire=="possess-app:notepad","ACE04B named app");
+Check(CapriAcePossessionPolicy.TryParse("Capri, transfer ke chrome",out ace04bWire) && ace04bWire=="possess-app:chrome","ACE04B explicit transfer");
+Check(CapriAcePossessionPolicy.TryParse("Capri, kembali ke jendela sebelumnya",out ace04bWire) && ace04bWire=="possess-previous","ACE04B previous target");
+Check(CapriAcePossessionPolicy.TryParse(CapriAceNaturalPolicy.Normalize("kembali ke jendela sebelumnya"),out ace04bWire) && ace04bWire=="possess-previous","ACE04B bare previous");
+Check(!CapriAcePossessionPolicy.TryParse("Capri, pindah ke semua",out _),"ACE04B no mass");
+Check(!CapriAcePossessionPolicy.TryParse("Capri, pindah ke taskmgr",out _),"ACE04B protected process");
+Check(!CapriAcePossessionPolicy.TryParse("Capri, pindah ke ../notepad",out _),"ACE04B no path");
+Check(!CapriAcePossessionPolicy.TryParse("Capri, pindah ke body",out _),"ACE04B no body alias theft");
+Check(!CapriAcePossessionPolicy.TryParse("Capri, jangan pindah ke firefox",out _),"ACE04B negation");
+Check(!CapriAcePossessionPolicy.TryParse("Capri, pindah ke firefox?",out _),"ACE04B question");
+Console.WriteLine($"ACE-04B direct possession transfer intent policy: {passed}/{passed} PASS");

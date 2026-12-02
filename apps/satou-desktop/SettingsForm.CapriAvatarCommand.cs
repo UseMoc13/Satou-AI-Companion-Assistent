@@ -9,7 +9,7 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Avatar Control");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Avatar Control // ACE-04A2 · Context-Aware Window Control",40,true));
+        panel.Controls.Add(TextLine("Avatar Control // ACE-04B · Window Transfer",40,true));
         panel.Controls.Add(TextLine("Izin lokal tersimpan hingga dinonaktifkan. Default ON sesuai preferensi pengguna; OFF tersimpan. Mengaktifkan pose manual melalui ACE; tidak mengaktifkan event otomatis, akses file, tool CIAE atau izin Groq.",100));
         var status=TextLine("Membaca status...",220);
         void Status(string command="ace-status")
@@ -39,6 +39,8 @@ internal sealed partial class SettingsForm
         var targetNumber=MakeChoice(Array.ConvertAll(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Range(1,64)),x=>x.ToString()),0);
         panel.Controls.Add(SettingRow("Nomor target","Nomor sesuai daftar terakhir (60 detik).",targetNumber,80));
         panel.Controls.Add(MakeButton("▶ Rasuki nomor target",(_,_)=>targetResult.Text=aieProbeCommand?.Invoke("ace-possession:possess-index:"+(targetNumber.SelectedIndex+1)) ?? "UNAVAILABLE"));
+        panel.Controls.Add(MakeButton("Kembali ke jendela sebelumnya (Possessed)",(_,_)=>targetResult.Text=aieProbeCommand?.Invoke("ace-possession:possess-previous") ?? "UNAVAILABLE"));
+        panel.Controls.Add(TextLine("Saat Possessed, pilih nama atau nomor target lain untuk transfer langsung. Tampilkan target jika tertutup; jendela asal tetap terikat selama menunggu. Tidak mengaktifkan atau mengubah jendela Windows.",110));
         panel.Controls.Add(MakeButton("Pilih foreground dalam 3 detik (Face)",(_,_)=>targetResult.Text=aieProbeCommand?.Invoke("ace-possession:possess-active") ?? "UNAVAILABLE"));
         var targetList=new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Height=220,Width=400,WordWrap=true};
         DarkNative(targetList);

@@ -112,7 +112,7 @@ public sealed partial class AvatarForm
         string block=CapriAvatarCommandPolicy.Block(command,mode,aceEnabled,session,
             id is "help" or "status" or "stop" ? false : AceBusy());
         if(block.Length!=0) return Finish("BLOCKED · "+block);
-        if(id=="help") return CapriAvatarCommandPolicy.Help()+"\r\n\r\nFLOATING FACE\r\n"+CapriAceFacePolicy.Help()+"\r\n\r\nPOSSESSION\r\n/avatar possess-list\r\n/avatar possess-app:firefox\r\n/avatar possess-index:1\r\n/avatar window:maximize:current\r\n/avatar window:minimize:current\r\n/avatar window:restore:current\r\n/avatar window:close:current";
+        if(id=="help") return CapriAvatarCommandPolicy.Help()+"\r\n\r\nFLOATING FACE\r\n"+CapriAceFacePolicy.Help()+"\r\n\r\nPOSSESSION\r\n/avatar possess-list\r\n/avatar possess-app:firefox\r\n/avatar possess-index:1\r\n/avatar possess-previous\r\n/avatar window:maximize:current\r\n/avatar window:minimize:current\r\n/avatar window:restore:current\r\n/avatar window:close:current";
         if(id=="status") return AceStatus();
         if(id=="stop")
         {

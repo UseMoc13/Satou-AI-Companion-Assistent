@@ -227,7 +227,7 @@ def normalize_possession(name: str) -> str:
 def valid_possession(wire: str) -> bool:
     if not isinstance(wire, str):
         return False
-    if wire in ("possess-list", "possess-active"):
+    if wire in ("possess-list", "possess-active", "possess-previous"):
         return True
     if wire.startswith("possess-app:"):
         name = wire[12:]
@@ -249,6 +249,12 @@ def recognize_possession(text: str) -> str | None:
     value = value[6:].strip().rstrip(".").strip()
     if value in ("rasuki jendela aktif", "rasuki foreground"):
         return "possess-active"
+    if value in ("kembali ke jendela sebelumnya", "pindah ke jendela sebelumnya"):
+        return "possess-previous"
+    for prefix in ("pindah ke aplikasi ", "pindah ke jendela ", "pindah ke ", "transfer ke "):
+        if value.startswith(prefix):
+            app = normalize_possession(value[len(prefix):])
+            return "possess-app:" + app if app and app not in {"body", "face", "mode", "sebelumnya"} else None
     if value in ("daftar jendela", "daftar target possession"):
         return "possess-list"
     if not value.startswith("rasuki "):
@@ -402,7 +408,8 @@ def normalize_avatar_intent(text: str) -> str:
             value = value[len(prefix):].strip()
             polite = True
             break
-    if not addressed and not polite and not re.match(r"^(rasuki|possess|masuk ke|pindah ke mode|ubah ke mode|ganti ke mode|ganti mode ke|pilih nomor) ", value):
+    if (not addressed and not polite and not re.match(r"^(rasuki|possess|masuk ke|pindah ke mode|ubah ke mode|ganti ke mode|ganti mode ke|pilih nomor) ", value)
+            and value not in ("kembali ke jendela sebelumnya", "pindah ke jendela sebelumnya")):
         return text
     if value.endswith("?") and not polite:
         return text
