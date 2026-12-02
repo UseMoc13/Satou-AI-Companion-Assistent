@@ -436,6 +436,24 @@ class VoiceEngine:
                                      (cancel, stage, target_id,
                                       previous_token)))
                 return
+            # ACE-01: only the human-reviewed transcript can request an avatar
+            # action; this path does not use a model, tools, or Groq.
+            if (getattr(self.settings, "character_id", "") == "capri"
+                    and self._visual_feed is not None):
+                from satou.voice.capri_avatar_command_ace01 import recognize as recognize_avatar
+                avatar_action = recognize_avatar(transcript)
+                if avatar_action is not None:
+                    if confirmed_text is None:
+                        if getattr(self.settings, "voice_confirmation", True):
+                            self.events.put(("confirm_required", transcript))
+                        else:
+                            print("[ACE-01] Aktifkan review transkrip F8; tidak ada aksi avatar.")
+                        return
+                    if not cancel.is_set():
+                        self._visual("publish_reviewed_avatar_command",
+                                     "ace-" + uuid.uuid4().hex, avatar_action)
+                        print("[ACE-01] Perintah avatar diteruskan ke UI lokal; hasil belum diverifikasi.")
+                    return
             # H36 suite: exact local capability/suggestion/operation intents
             # are intercepted before web/model routes. The existing owner
             # supplies confirmed_text only after human transcript review.
