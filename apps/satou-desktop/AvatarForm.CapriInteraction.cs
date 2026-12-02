@@ -36,6 +36,8 @@ public sealed partial class AvatarForm
         {
             case "face-live-status": return LiveFaceStatus();
             case "face-live-stop": return RequestBodyMode();
+            case "face-possession-select": return BeginPossessionSelection();
+            case "face-possession-release": return ReleasePossession();
             case "headpat-status": return headPatEnabled ? "ON" : "OFF";
             case "headpat-tuning": return CapriHeadPatPreferences.FormatTuning(headPatTuning);
             case "headpat-tolerance": return CapriHeadPatPreferences.FormatTolerance(headPatToleranceSettings);
