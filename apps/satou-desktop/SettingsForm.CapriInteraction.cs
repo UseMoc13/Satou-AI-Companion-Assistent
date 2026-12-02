@@ -519,7 +519,7 @@ internal sealed partial class SettingsForm
             if (!page.Visible) { Clear(); if (!status.IsDisposed) status.Text = "Preview belum dimuat."; }
         };
         page.Disposed += (_, _) => Clear();
-        panel.Controls.Add(TextLine("Possessed Mode · visual-only, mengikuti target walau bukan foreground. Mischief, Music dan Task Reaction belum aktif; mood internal tidak mengubah ekspresi idle; konteks ucapan memberi aksen sementara.", 68));
+        panel.Controls.Add(TextLine("Possessed Mode · visual-only, mengikuti target walau bukan foreground. Mischief masih shadow; Music dan Task Reaction belum aktif; mood internal tidak mengubah ekspresi idle; konteks ucapan memberi aksen sementara.", 68));
         panel.Controls.Add(TextLine("DYNAMIC MOOD · Internal State",40,true));
         panel.Controls.Add(TextLine("Bobot mood internal tidak mengganti wajah idle. Auto Expression tetap Calm dengan gaze/blink dan aksen ucapan. Head pat/rub yang diterima dan awal recording/processing memberi bobot lokal saat mood ON; cooldown bersama dapat diatur. Tidak membaca isi percakapan.",120));
         panel.Controls.Add(TextLine("Mood Ambient (Possessed saja): Happy/Playful cenderung jeda pendek, Focused/Sleepy jeda panjang, Curious lebih sering Peek. Tetap dalam interval dan pilihan efek yang kamu aktifkan. Mood OFF/Calm = acak normal. Diagnostik lifecycle menunjukkan jeda dan pilihan terakhir (bukan bukti render).",132));
@@ -594,6 +594,24 @@ internal sealed partial class SettingsForm
         }));
         panel.Controls.Add(moodHealth);
         MoodCommand("mood-status");
+        panel.Controls.Add(TextLine("MISCHIEF · Random Interaction Foundation",40,true));
+        panel.Controls.Add(TextLine("Shadow scheduler lokal: belum menjalankan efek. Default OFF; ON berlaku selama sesi Capri. Tunggu desktop idle 5 detik lalu jeda acak 15–30 detik; kandidat maksimal 3 detik, cooldown 30 detik. Settings terbuka menjeda pilihan baru. Body dan Floating Face saja; Possessed tetap memakai scheduler lama.",152));
+        var mischiefStatus=TextLine("Membaca status scheduler...",100);
+        void ReadMischief(string command)
+        {
+            if(!mischiefStatus.IsDisposed)
+                mischiefStatus.Text=aieProbeCommand?.Invoke(command) ?? "Tidak tersedia.";
+        }
+        panel.Controls.Add(MakeButton("Aktifkan shadow Mischief",(_,_)=>ReadMischief("mischief-enable")));
+        panel.Controls.Add(MakeButton("OFF / hentikan Mischief",(_,_)=>ReadMischief("mischief-disable")));
+        panel.Controls.Add(MakeButton("Batalkan kandidat / cooldown",(_,_)=>ReadMischief("mischief-cancel")));
+        panel.Controls.Add(MakeButton("Baca diagnostik Mischief",(_,_)=>ReadMischief("mischief-status")));
+        panel.Controls.Add(mischiefStatus);
+        page.VisibleChanged += (_,_)=> { if(page.Visible) ReadMischief("mischief-status"); };
+        EventHandler refreshMischief=(_,_)=> { if(!page.IsDisposed && page.Visible) ReadMischief("mischief-status"); };
+        Activated += refreshMischief;
+        page.Disposed += (_,_)=> Activated -= refreshMischief;
+        ReadMischief("mischief-status");
         panel.Controls.Add(TextLine("RUNTIME DIAGNOSTIC", 36, true));
         panel.Controls.Add(TextLine("Uji lease diagnostik terpisah (bukan Dynamic Mood), tanpa animasi, kontrol desktop, atau model. Lease OFF saat Settings ditutup.", 76));
         var probeStatus = TextLine("OFF · diagnostik sesi.", 52);
