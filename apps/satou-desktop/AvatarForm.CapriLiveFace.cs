@@ -33,6 +33,8 @@ public sealed partial class AvatarForm
     private long possessionReleaseAt=-1;
     private bool possessionTravelIsExit;
     private bool possessionTravelVisibleFrame;
+    private bool possessionRecoveryTravel;
+    private Rectangle possessionLastAnchor;
 
     private void PossessionTravelLog(string code,bool exiting)
     {
@@ -43,6 +45,7 @@ public sealed partial class AvatarForm
     {
         var old=possessionTravel;
         possessionTravel=null;
+        possessionRecoveryTravel=false;
         if(old!=null)
         {
             PossessionTravelLog("travel-"+reason,possessionTravelIsExit);
@@ -94,11 +97,16 @@ public sealed partial class AvatarForm
     private void TickPossessionTravel(long now,Rectangle destination,bool exposed,Rectangle? source=null)
     {
         if(possessionTravel==null) return;
-        float progress=possessionFxStarted<0 ? 1f :
-            CapriPossessionPolicy.SynchronizedProgress(now-possessionFxStarted,modeOptions.PhaseMs,possessionFxExit);
-        string cancel=CapriPossessionPolicy.TravelCancellation(exposed,
+        float progress=possessionFxStarted<0 ? 1f : possessionRecoveryTravel
+            ? CapriPossessionPolicy.RecoveryProgress(now-possessionFxStarted,modeOptions.PhaseMs)
+            : CapriPossessionPolicy.SynchronizedProgress(now-possessionFxStarted,modeOptions.PhaseMs,possessionFxExit);
+        bool safe=possessionTravelIsExit
+            ? CapriPossessionPolicy.ExitRouteSafe(CompanionWindowSurfaces.ForegroundIsFullscreen(),
+                possessionTarget!=IntPtr.Zero && CompanionWindowSurfaces.ForegroundHandle()==possessionTarget)
+            : exposed;
+        string cancel=CapriPossessionPolicy.TravelCancellation(safe,
             destination==possessionTravelDestination,!source.HasValue || source.Value==possessionTravelSource,
-            CompanionWindowSurfaces.ForegroundHandle()==possessionTravelForeground,progress>=1f);
+            possessionTravelIsExit || CompanionWindowSurfaces.ForegroundHandle()==possessionTravelForeground,progress>=1f);
         if(cancel.Length!=0) { ClosePossessionTravel(cancel); return; }
         if(!possessionTravel.SetProgress(progress,PossessionTravelUiCovers()))
         { ClosePossessionTravel("frame-failed"); return; }
@@ -127,6 +135,7 @@ public sealed partial class AvatarForm
         possessionSelectAt=-1;
         possessionReleaseAt=-1;
         possessionOriginalBounds=Rectangle.Empty;
+        possessionLastAnchor=Rectangle.Empty;
         possessionRedraw=false;
         possessionNotice="";
         possessionFragments=null;
@@ -192,7 +201,8 @@ public sealed partial class AvatarForm
         // Settings may hide the face itself; it must not veto an explicit
         // release route. Clip the route against our own UI instead.
         BeginPossessionTravel(departure,destination,exposed,true,
-            !CompanionWindowSurfaces.ForegroundIsFullscreen(),manualExit:true);
+            CapriPossessionPolicy.ExitRouteSafe(CompanionWindowSurfaces.ForegroundIsFullscreen(),
+                CompanionWindowSurfaces.ForegroundHandle()==possessionTarget),manualExit:true);
         return LiveFaceStatus();
     }
 
@@ -208,9 +218,12 @@ public sealed partial class AvatarForm
         if(!TryPossessionReturnBounds(out var original))
         { StopLiveFace("possession-release-no-space"); return LiveFaceStatus(); }
         string? exitEffect=possessionFxExit ? possessionFxEffect : null;
-        bool keepTravel=reason=="manual" && possessionFxExit && !possessionEntering &&
+        bool animateMinimize=reason=="target-minimized" &&
+            CapriPossessionPolicy.AnimateTargetLoss(true,possessionEntering,possessionFxExit);
+        var recoverySource=possessionLastAnchor;
+        bool keepTravel=(reason=="manual" || reason=="target-minimized") && possessionFxExit && !possessionEntering &&
             possessionTravel!=null && original==possessionTravelDestination;
-        if(reason=="manual")
+        if(reason=="manual" || reason=="target-minimized")
             PossessionTravelLog(keepTravel ? "handoff-route-kept" : "handoff-no-route",true);
         ResetPossession(keepTravel);
         if(keepTravel) possessionTravelVisibleFrame=false;
@@ -220,10 +233,20 @@ public sealed partial class AvatarForm
         liveFace.Location=original.Location;
         liveFace.TopMost=TopMost;
         possessionRedraw=true;
-        if(reason=="manual")
+        if(reason=="manual" || animateMinimize || keepTravel)
         {
             long now=Environment.TickCount64;
             StartPossessionEffect(now,false,exitEffect);
+            if((animateMinimize || reason=="manual") && !keepTravel && !recoverySource.IsEmpty)
+            {
+                // A real minimize removes the HWND before its departure can
+                // render. Recall the energy from the last validated anchor,
+                // without bringing back a face on the vanished window.
+                BeginPossessionTravel(recoverySource,original,true,true,
+                    !CompanionWindowSurfaces.ForegroundIsFullscreen(),manualExit:true);
+                possessionRecoveryTravel=possessionTravel!=null;
+                if(possessionRecoveryTravel) PossessionTravelLog("detached-recall",true);
+            }
             TickPossessionTravel(now,original,true);
         }
         CloseLiveSubtitle();
@@ -269,6 +292,7 @@ public sealed partial class AvatarForm
             else
             {
                 possessionOriginalBounds=liveFace.Bounds;
+                possessionLastAnchor=destination;
                 possessionTarget=candidate;
                 possessionFallback=false;
                 possessionPid=pid; possessionThread=thread;
@@ -308,7 +332,12 @@ public sealed partial class AvatarForm
         if(!CompanionWindowSurfaces.TryPossessionTarget(possessionTarget,out uint currentPid,out uint currentThread,out var window) ||
             !CapriPossessionPolicy.SameTarget(possessionPid,possessionThread,currentPid,currentThread) ||
             !PossessionBounds(window,out var bounds))
-        { ReleasePossessionToFace("target-lost"); return false; }
+        {
+            bool minimized=CompanionWindowSurfaces.AttachedWindowMinimized(possessionTarget);
+            ReleasePossessionToFace(minimized ? "target-minimized" : "target-lost");
+            return false;
+        }
+        possessionLastAnchor=bounds;
         if(possessionEntering)
         {
             var sourceWork=Screen.FromRectangle(liveFace.Bounds).WorkingArea;
@@ -345,9 +374,8 @@ public sealed partial class AvatarForm
         if(possessionFxExit)
         {
             if(TryPossessionReturnBounds(out var returnBounds))
-                TickPossessionTravel(now,returnBounds,CapriPossessionPolicy.ManualTravelSource(bounds.Size,
-                    CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,bounds)),bounds);
-            else ClosePossessionTravel();
+                TickPossessionTravel(now,returnBounds,true,bounds);
+            else ClosePossessionTravel("return-bounds-invalid");
         }
         else TickPossessionTravel(now,bounds,CapriPossessionPolicy.FullyExposed(bounds.Size,fragments));
         if(possessionFxExit && possessionFxStarted>=0 &&
@@ -884,7 +912,9 @@ public sealed partial class AvatarForm
                         var fx=CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,
                             modeOptions.PhaseMs,possessionFxExit);
                         renderAlpha=!possessionFxExit && possessionTravel!=null
-                            ? CapriPossessionPolicy.SynchronizedReveal(now-possessionFxStarted,modeOptions.PhaseMs)
+                            ? possessionRecoveryTravel
+                                ? CapriPossessionPolicy.RevealAtProgress(CapriPossessionPolicy.RecoveryProgress(now-possessionFxStarted,modeOptions.PhaseMs))
+                                : CapriPossessionPolicy.SynchronizedReveal(now-possessionFxStarted,modeOptions.PhaseMs)
                             : fx.Alpha;
                         renderEffect=possessionFxEffect;
                         if(fx.Finished && !possessionFxExit) possessionFxStarted=-1;
