@@ -616,7 +616,15 @@ public sealed partial class AvatarForm
             string.IsNullOrWhiteSpace(captionText))
         { liveCaptionBlocked=false; CloseLiveSubtitle(); return; }
         // Re-evaluate available space even if caption text is unchanged.
-        var work = possessed ? possessionCaptionArea : Screen.FromRectangle(liveFace.Bounds).WorkingArea;
+        string placement=possessed ? modeOptions.PossessedCaptionPlacement : "inherit";
+        bool screenCaption=possessed && placement!="window";
+        var anchor=possessed && placement=="inherit" ? possessionOriginalBounds : liveFace.Bounds;
+        var work=possessed && placement=="window" ? possessionCaptionArea : Screen.FromRectangle(anchor).WorkingArea;
+        // Screen-level subtitles deliberately float above ordinary windows,
+        // but not unrelated fullscreen applications or Capri controls.
+        if(screenCaption && CompanionWindowSurfaces.ForegroundIsFullscreen() &&
+            CompanionWindowSurfaces.ForegroundHandle()!=possessionTarget)
+        { CloseLiveSubtitle(); return; }
         bool captionTopMost=possessed || TopMost;
         int availableWidth = Math.Min(liveCaptionOptions.Width,work.Width-16);
         if (availableWidth < 80) { CloseLiveSubtitle(); return; }
@@ -632,14 +640,15 @@ public sealed partial class AvatarForm
             { CloseLiveSubtitle(); return; }
         }
         int height = measuredCaptionHeight;
-        if (!CapriFaceCaptionPolicy.TryBounds(work,liveFace.Bounds,liveCaptionOptions,height,
+        if (!CapriPossessionPolicy.TryCaptionBounds(placement,work,anchor,liveFace.Bounds,liveCaptionOptions,height,
             exclusiveFace ? Rectangle.Empty : Bounds,dock is { Visible: true } ? dock.Bounds : Rectangle.Empty,out var target))
         {
             if(!liveCaptionBlocked) Program.LogDesktopLifecycle("aie-face-subtitle-no-space");
             liveCaptionBlocked=true; CloseLiveSubtitle(); return;
         }
         if(possessed && !CapriPossessionPolicy.CaptionExposed(target,work,
-            CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,target),PossessionTravelUiCovers()))
+            screenCaption ? Array.Empty<Rectangle>() : CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,target),
+            PossessionTravelUiCovers()))
         { CloseLiveSubtitle(); return; }
         liveCaptionBlocked=false;
         if (liveSubtitle != null && liveSubtitle.Bounds == target &&
