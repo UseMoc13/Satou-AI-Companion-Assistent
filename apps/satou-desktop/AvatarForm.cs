@@ -6293,6 +6293,9 @@ public sealed partial class AvatarForm : Form
                     }
                     lipSync.SetPhase(value, Environment.TickCount64);
                     speechAccent.SetPhase(value);
+                    var localMoodEvent=CapriMoodEngine.PhaseEvent(previousVoicePhase,value,
+                        patVoiceId!=null || patVoiceOwned || patVoiceEnding);
+                    if(localMoodEvent.HasValue) NoteLocalMood(localMoodEvent.Value,Environment.TickCount64);
                     if (voicePhase != value)
                         pendingMicRequestId = null;
                     voicePhase = value;
