@@ -38,6 +38,10 @@ public sealed partial class AvatarForm
     private Rectangle possessionCaptionArea;
     private long possessionAmbientNext=-1,possessionAmbientUntil=-1;
     private int possessionAmbientKind,possessionPeekStep;
+    private int possessionLastAmbientDelay,possessedAmbientChoices,possessionLastAmbientChoice;
+    private CapriMood possessionDelayMood=CapriMood.Calm,possessionChoiceMood=CapriMood.Calm;
+    private CapriMood CurrentAmbientMood => CapriPossessionPolicy.AmbientMood(
+        moodEngine.Enabled && MoodSessionActive && pendingCharacterSwitch==null,moodEngine.Dominant);
     private Rectangle possessionBorderWindow;
     private Rectangle[]? possessionBorderEdges;
     private readonly System.Collections.Generic.Dictionary<Rectangle,CapriPossessionBorderOverlay> possessionBorderSurfaces=new();
@@ -112,11 +116,25 @@ public sealed partial class AvatarForm
         { next=0; possessionAmbientNext=-1; }
         else if(next==0)
         {
-            if(possessionAmbientNext<0) possessionAmbientNext=now+CapriPossessionPolicy.AmbientDelay(tuning,
-                sceneRandom.Next((tuning.MaxSeconds-tuning.MinSeconds)*1000+1));
+            if(possessionAmbientNext<0)
+            {
+                possessionDelayMood=CurrentAmbientMood;
+                int span=(tuning.MaxSeconds-tuning.MinSeconds)*1000+1;
+                int first=sceneRandom.Next(span);
+                int second=CapriPossessionPolicy.AmbientDelayBiased(possessionDelayMood) ? sceneRandom.Next(span) : first;
+                possessionLastAmbientDelay=CapriPossessionPolicy.MoodAmbientDelay(tuning,possessionDelayMood,first,second);
+                possessionAmbientNext=now+possessionLastAmbientDelay;
+            }
             else if(now>=possessionAmbientNext)
-            { next=CapriPossessionPolicy.ChooseAmbient(modeOptions.MultiEye,modeOptions.Peek,modeOptions.BorderGlitch,sceneRandom.Next(count));
-                possessionAmbientUntil=now+CapriPossessionPolicy.AmbientDuration(next,tuning); }
+            {
+                possessionChoiceMood=CurrentAmbientMood;
+                int tickets=CapriPossessionPolicy.AmbientMoodTickets(modeOptions.MultiEye,modeOptions.Peek,modeOptions.BorderGlitch,possessionChoiceMood);
+                next=CapriPossessionPolicy.ChooseMoodAmbient(modeOptions.MultiEye,modeOptions.Peek,modeOptions.BorderGlitch,
+                    possessionChoiceMood,sceneRandom.Next(tickets));
+                possessionLastAmbientChoice=next;
+                if(possessedAmbientChoices<int.MaxValue) possessedAmbientChoices++;
+                possessionAmbientUntil=now+CapriPossessionPolicy.AmbientDuration(next,tuning);
+            }
         }
         if(next==3)
         {
@@ -242,6 +260,8 @@ public sealed partial class AvatarForm
         ClosePossessionBorder();
         possessionAmbientNext=possessionAmbientUntil=-1;
         possessionAmbientKind=possessionPeekStep=0;
+        possessionLastAmbientDelay=possessedAmbientChoices=possessionLastAmbientChoice=0;
+        possessionDelayMood=possessionChoiceMood=CapriMood.Calm;
         possessionRedraw=false;
         possessionNotice="";
         possessionFragments=null;
@@ -896,7 +916,9 @@ public sealed partial class AvatarForm
         Program.LogDesktopLifecycle("aie-possession-health-"+health);
         return $"Lifecycle: {health}\r\nFace={(face?1:0)} · Timer={(timer?1:0)} · Target={(attached?1:0)}\r\n"+
             $"Selection={(selecting?1:0)} · Release={(queued?1:0)} · Transition={(transition?1:0)}\r\n"+
-            $"Travel={(travel?1:0)} · Subtitle={(subtitle?1:0)} · Border={borders}/4 · Ambient={possessionAmbientKind}";
+            $"Travel={(travel?1:0)} · Subtitle={(subtitle?1:0)} · Border={borders}/4 · Ambient={possessionAmbientKind}\r\n"+
+            $"Mood ambient: {CurrentAmbientMood} · Jeda terakhir: {possessionLastAmbientDelay}ms ({possessionDelayMood})\r\n"+
+            $"Pilihan terakhir: {possessionLastAmbientChoice} ({possessionChoiceMood}) · Jumlah pilihan: {possessedAmbientChoices}";
     }
 
     private string LiveFaceStatus()
