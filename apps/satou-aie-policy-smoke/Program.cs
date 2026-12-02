@@ -1592,3 +1592,22 @@ Check(CapriMischiefCursorPolicy.PreviewBlock(true,true,false,true,false,false)==
 Check(CapriMischiefCursorPolicy.PreviewBlock(true,true,false,false,true,false)=="DESKTOP_TASK_ACTIVE","preview task guard");
 Check(CapriMischiefCursorPolicy.PreviewBlock(true,true,false,false,false,true)=="DRAGGING","preview drag guard");
 Console.WriteLine($"AIE-06B1.1 isolated visual preview: {passed}/{passed} PASS");
+
+
+var work06B2=new System.Drawing.Rectangle(0,0,1000,700);
+var body06B2=new System.Drawing.Size(120,220);
+var pointer06B2=new System.Drawing.Point(500,350);
+var empty06B2=System.Drawing.Rectangle.Empty;
+Check(CapriMischiefLandingPolicy.TryLanding(work06B2,body06B2,pointer06B2,empty06B2,empty06B2,out var landing06B2) && landing06B2.X==533,"right pointer gap");
+Check(work06B2.Contains(new System.Drawing.Rectangle(landing06B2,body06B2)),"whole avatar on screen");
+Check(CapriMischiefLandingPolicy.TryLanding(work06B2,body06B2,new System.Drawing.Point(999,350),empty06B2,empty06B2,out landing06B2) && landing06B2.X==847,"right edge fallback");
+Check(CapriMischiefLandingPolicy.TryLanding(work06B2,body06B2,new System.Drawing.Point(0,0),empty06B2,empty06B2,out landing06B2),"corner clamp");
+Check(CapriMischiefLandingPolicy.TryLanding(new System.Drawing.Rectangle(-1000,0,1000,700),body06B2,new System.Drawing.Point(-500,350),empty06B2,empty06B2,out landing06B2) && landing06B2.X==-467,"negative monitor");
+Check(!CapriMischiefLandingPolicy.TryLanding(work06B2,new System.Drawing.Size(1001,1),pointer06B2,empty06B2,empty06B2,out _),"oversized blocked");
+Check(!CapriMischiefLandingPolicy.TryLanding(work06B2,System.Drawing.Size.Empty,pointer06B2,empty06B2,empty06B2,out _),"empty avatar blocked");
+Check(!CapriMischiefLandingPolicy.TryLanding(work06B2,body06B2,new System.Drawing.Point(-1,0),empty06B2,empty06B2,out _),"pointer outside work");
+Check(!CapriMischiefLandingPolicy.TryLanding(work06B2,body06B2,pointer06B2,work06B2,empty06B2,out _),"dock blocks all");
+Check(!CapriMischiefLandingPolicy.TryLanding(work06B2,body06B2,pointer06B2,empty06B2,work06B2,out _),"pointer in settings blocked");
+Check(CapriMischiefLandingPolicy.TryLanding(work06B2,body06B2,pointer06B2,new System.Drawing.Rectangle(533,240,120,220),empty06B2,out landing06B2) && landing06B2.X==348,"dock alternative");
+Check(CapriMischiefLandingPolicy.PreviewDelayMs==1500,"explicit target delay");
+Console.WriteLine($"AIE-06B2A actual avatar landing policy: {passed}/{passed} PASS");
