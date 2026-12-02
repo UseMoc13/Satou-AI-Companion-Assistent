@@ -6,14 +6,14 @@ using System.Text;
 namespace Satou.Desktop;
 
 internal enum CapriMischiefMode { None, Body, Face }
-internal enum CapriMischiefEvent { None, CursorTeleport, CursorChase, Peek, FakeCursor, Hop, Pose, Clone, Glitch }
+internal enum CapriMischiefEvent { None, CursorTeleport, CursorChase, Peek, FakeCursor, Hop, Pose, Clone, Glitch, Explore }
 
 internal readonly record struct CapriMischiefTuning(int MinSeconds,int MaxSeconds,int CooldownSeconds,int IdleSeconds,int Mask)
 {
     internal static CapriMischiefTuning Default => new(15,30,30,5,63);
     internal bool Valid => MinSeconds is >=5 and <=120 && MaxSeconds>=MinSeconds && MaxSeconds<=120 &&
-        CooldownSeconds is >=5 and <=120 && IdleSeconds is >=5 and <=30 && Mask is >=0 and <=255;
-    internal bool Allows(CapriMischiefEvent kind) => (int)kind is >=1 and <=8 && (Mask & (1<<((int)kind-1)))!=0;
+        CooldownSeconds is >=5 and <=120 && IdleSeconds is >=5 and <=30 && Mask is >=0 and <=511;
+    internal bool Allows(CapriMischiefEvent kind) => (int)kind is >=1 and <=9 && (Mask & (1<<((int)kind-1)))!=0;
     internal string Format()=>FormattableString.Invariant($"{MinSeconds},{MaxSeconds},{CooldownSeconds},{IdleSeconds},{Mask}");
     internal static bool TryParse(string text,out CapriMischiefTuning value)
     {
@@ -58,11 +58,11 @@ internal sealed class CapriMischiefScheduler
     private static readonly CapriMischiefEvent[] BodyEvents={
         CapriMischiefEvent.CursorTeleport,CapriMischiefEvent.CursorChase,
         CapriMischiefEvent.Hop,CapriMischiefEvent.Pose,CapriMischiefEvent.Peek,
-        CapriMischiefEvent.FakeCursor,CapriMischiefEvent.Clone,CapriMischiefEvent.Glitch
+        CapriMischiefEvent.FakeCursor,CapriMischiefEvent.Clone,CapriMischiefEvent.Glitch,CapriMischiefEvent.Explore
     };
     private static readonly CapriMischiefEvent[] FaceEvents={
         CapriMischiefEvent.CursorTeleport,CapriMischiefEvent.Peek,CapriMischiefEvent.FakeCursor,
-        CapriMischiefEvent.Clone,CapriMischiefEvent.Glitch
+        CapriMischiefEvent.Clone,CapriMischiefEvent.Glitch,CapriMischiefEvent.Explore
     };
     internal bool Enabled {get;private set;}
     internal CapriMischiefTuning Tuning {get;private set;}=CapriMischiefTuning.Default;
@@ -364,4 +364,51 @@ internal static class CapriMischiefIllusionPolicy
         CapriMischiefMotionPolicy.Safe(work,target,pointer,dock,settings);
     internal static int BandOffset(int band,long elapsed) =>
         (int)Math.Round(5*Math.Sin(Math.Clamp(elapsed,0,DurationMs)/280.0+band*1.7));
+}
+
+
+// AIE-06E: bounded local movement; Face exploration is projection only.
+internal static class CapriMischiefExplorePolicy
+{
+    internal const int HopMs=900, MoveMs=1800, PoseMs=1800, EchoMs=2400;
+    internal const int HopHeight=42, MoveDistance=96;
+    internal static bool Supports(CapriMischiefMode mode,CapriMischiefEvent kind) =>
+        mode==CapriMischiefMode.Body && kind is (CapriMischiefEvent.Hop or CapriMischiefEvent.Pose or CapriMischiefEvent.Explore) ||
+        mode==CapriMischiefMode.Face && kind==CapriMischiefEvent.Explore;
+    internal static bool NeedsMovement(CapriMischiefMode mode,CapriMischiefEvent kind) =>
+        mode==CapriMischiefMode.Body && kind is (CapriMischiefEvent.Hop or CapriMischiefEvent.Explore);
+    internal static System.Drawing.Point Hop(System.Drawing.Point origin,long elapsed)
+    {
+        double t=Math.Clamp(elapsed/(double)HopMs,0,1);
+        return new(origin.X,origin.Y-(int)Math.Round(HopHeight*4*t*(1-t)));
+    }
+    internal static System.Drawing.Point Travel(System.Drawing.Point origin,System.Drawing.Point target,long elapsed)
+    {
+        double t=Math.Clamp(elapsed/(double)MoveMs,0,1);
+        t=t*t*(3-2*t);
+        return new(origin.X+(int)Math.Round((target.X-origin.X)*t),origin.Y+(int)Math.Round((target.Y-origin.Y)*t));
+    }
+    internal static bool PathSafe(System.Drawing.Rectangle work,System.Drawing.Rectangle from,System.Drawing.Rectangle to,
+        System.Drawing.Point pointer,System.Drawing.Rectangle dock,System.Drawing.Rectangle settings) =>
+        from.Size==to.Size && CapriMischiefMotionPolicy.Safe(work,System.Drawing.Rectangle.Union(from,to),pointer,dock,settings);
+    internal static bool TryTravel(System.Drawing.Rectangle work,System.Drawing.Rectangle home,
+        System.Drawing.Point pointer,System.Drawing.Rectangle dock,System.Drawing.Rectangle settings,int roll,out System.Drawing.Point target)
+    {
+        target=home.Location;
+        var offsets=new System.Drawing.Point[]{new(MoveDistance,0),new(-MoveDistance,0),new(0,-MoveDistance),new(0,MoveDistance)};
+        for(int i=0;i<4;i++)
+        {
+            var delta=offsets[(Math.Max(0,roll)%4+i)%4];
+            var end=new System.Drawing.Rectangle(home.X+delta.X,home.Y+delta.Y,home.Width,home.Height);
+            if(PathSafe(work,home,end,pointer,dock,settings)) {target=end.Location;return true;}
+        }
+        return false;
+    }
+    internal static byte EchoAlpha(long elapsed,int index,int count)
+    {
+        if(count<1 || index<0 || index>=count || elapsed<0 || elapsed>=EchoMs) return 0;
+        int slot=EchoMs/count;
+        long local=elapsed-index*slot;
+        return (byte)Math.Round(210*Math.Clamp(Math.Min(local,slot-(double)local)/250,0,1));
+    }
 }
