@@ -60,10 +60,11 @@ public sealed partial class AvatarForm
             string[] fields=command["mischief-visual:".Length..].Split(':');
             if(fields.Length!=2 || !Enum.TryParse<CapriMischiefMode>(fields[0],out var mode) ||
                 !Enum.TryParse<CapriMischiefEvent>(fields[1],out var kind)) return "INVALID";
-            var result=CapriMischiefScheduler.Preview(mischief.Tuning,mode,kind);
-            if(result!="PREVIEW_OK") return result;
+            if(!CapriMischiefScheduler.Supports(mode,kind)) return "UNSUPPORTED";
             if(!CapriMischiefCursorPolicy.Supports(mode,kind)) return "NOT_IMPLEMENTED";
-            return StartMischiefCue(mode,kind,true) ? "VISUAL_STARTED" : "BUSY";
+            string block=MischiefPreviewBlock();
+            if(block.Length!=0) return block;
+            return StartMischiefCue(mode,kind,true) ? "VISUAL_STARTED" : "RENDER_FAILED";
         }
         if(command=="mischief-visual-stop") { StopMischiefCue(); return "STOPPED"; }
         switch(command)
@@ -77,7 +78,7 @@ public sealed partial class AvatarForm
             case "mischief-status": break;
             default: return "Perintah mischief tidak dikenal.";
         }
-        return mischief.Snapshot().Replace("tanpa efek / aksi desktop","cursor cue AIE-06B1; kandidat lain shadow; tanpa aksi desktop")+"\r\nVisual="+mischiefCueStatus;
+        return mischief.Snapshot().Replace("Mischief shadow:","Mischief:").Replace("tanpa efek / aksi desktop","cursor cue AIE-06B1.1; kandidat lain shadow; tanpa aksi desktop")+"\r\nVisual="+mischiefCueStatus+(settingsPanel?.Visible==true?" · otomatis dijeda selama Settings terbuka":"");
     }
     private void TickMischief(long now)
     {
@@ -131,14 +132,22 @@ public sealed partial class AvatarForm
         if(cue!=null && !cue.IsDisposed) cue.Dispose();
         mischiefCueStatus="idle";
     }
+    private string MischiefPreviewBlock()
+    {
+        var local=AieLocalContext();
+        return CapriMischiefCursorPolicy.PreviewBlock(MoodSessionActive && pendingCharacterSwitch==null,
+            settingsPanel is {Visible:true,IsDisposed:false},local.VoiceBusy,
+            local.GestureActive,local.DesktopTaskActive,local.Dragging);
+    }
     private bool StartMischiefCue(CapriMischiefMode mode,CapriMischiefEvent kind,bool preview)
     {
         var actual=CurrentMischiefMode();
-        bool Allowed() => CurrentMischiefMode()==actual &&
+        bool Allowed() => preview ? MischiefPreviewBlock().Length==0 :
+            CurrentMischiefMode()==actual && actual!=CapriMischiefMode.None &&
             CapriMischiefCursorPolicy.MayContinue(MischiefCueEligible(Environment.TickCount64,actual),
-                preview,settingsPanel?.Visible==true,mischief.Enabled,mischief.Active==kind,
-                preview || MischiefQuietDesktop());
-        if(actual==CapriMischiefMode.None || !CapriMischiefCursorPolicy.Supports(mode,kind) || !Allowed()) return false;
+                false,settingsPanel?.Visible==true,mischief.Enabled,mischief.Active==kind,
+                MischiefQuietDesktop());
+        if(!CapriMischiefCursorPolicy.Supports(mode,kind) || !Allowed()) return false;
         StopMischiefCue();
         try
         {
@@ -148,10 +157,12 @@ public sealed partial class AvatarForm
                 if(mischiefCue==cue) { mischiefCue=null; mischiefCueStatus="ended"; }
             };
             mischiefCueStatus=preview?"preview":"automatic";
-            cue.Show();
+            if(preview && settingsPanel is {Visible:true,IsDisposed:false} owner) cue.Show(owner);
+            else cue.Show();
+            cue.Update();
             return !cue.IsDisposed;
         }
         catch(Exception ex) when(ex is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception)
-        { StopMischiefCue(); return false; }
+        { StopMischiefCue(); mischiefCueStatus="render-failed: "+ex.GetType().Name; return false; }
     }
 }
