@@ -521,8 +521,8 @@ internal sealed partial class SettingsForm
         page.Disposed += (_, _) => Clear();
         panel.Controls.Add(TextLine("Possessed Mode · visual-only, mengikuti target walau bukan foreground. Mischief, Music dan Task Reaction belum aktif; mood internal tidak mengubah ekspresi idle; konteks ucapan memberi aksen sementara.", 68));
         panel.Controls.Add(TextLine("DYNAMIC MOOD · Internal State",40,true));
-        panel.Controls.Add(TextLine("Bobot mood internal tidak mengganti wajah idle. Auto Expression memakai Calm dengan gaze/blink, serta aksen sementara berdasarkan frasa playback. Aktivitas dan Head Pat tetap lebih prioritas.",88));
-        var moodStatus=TextLine("OFF · simulasi mood sesi.",100);
+        panel.Controls.Add(TextLine("Bobot mood internal tidak mengganti wajah idle. Auto Expression tetap Calm dengan gaze/blink dan aksen ucapan. Head pat/rub yang diterima dan awal recording/processing memberi bobot lokal saat mood ON; cooldown bersama 3 detik. Tidak membaca isi percakapan.",120));
+        var moodStatus=TextLine("OFF · simulasi mood sesi.",136);
         void MoodCommand(string action) => moodStatus.Text=aieProbeCommand?.Invoke(action) ?? "Tidak tersedia.";
         panel.Controls.Add(MakeButton("Aktifkan simulasi mood",(_,_)=>MoodCommand("mood-enable")));
         panel.Controls.Add(MakeButton("OFF / bersihkan mood",(_,_)=>MoodCommand("mood-disable")));
