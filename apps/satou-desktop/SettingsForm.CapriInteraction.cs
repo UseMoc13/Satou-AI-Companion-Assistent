@@ -272,7 +272,7 @@ internal sealed partial class SettingsForm
         var transformEffect=MakeChoice(new[]{"OFF · fade standar","Scanline","Segmented glitch","Pixel dissolve","Random"},Array.IndexOf(transformEffects,faceParts[20]));
         var transformTime=MakeChoice(new[]{"0,6 detik","0,9 detik","1,2 detik"},Array.IndexOf(transformTimes,FaceNumber(21)));
         var transformLevel=MakeChoice(new[]{"Rendah","Sedang","Tinggi"},FaceNumber(22)-1);
-        panel.Controls.Add(SettingRow("Transformation Effect","Efek visual wajah saat masuk/keluar; tubuh tetap fade. Tidak ada efek kedip cepat.",transformEffect,104));
+        panel.Controls.Add(SettingRow("Transformation Effect","Efek wajah saat masuk/keluar; tubuh memakai sprite teleport jika tersedia. Jalur mengikuti efek teleport Capri.",transformEffect,104));
         panel.Controls.Add(SettingRow("Transition Duration","Durasi total dua tahap berurutan.",transformTime,84));
         panel.Controls.Add(SettingRow("Effect Detail","Jumlah segmen/pixel; tidak mengubah intensitas cahaya.",transformLevel,96));
         var liveWidth = Number(120, 480, 20, FaceNumber(5));
