@@ -9,15 +9,45 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Avatar Control");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Avatar Control // ACE-03 · Floating Face Expansion",40,true));
+        panel.Controls.Add(TextLine("Avatar Control // ACE-04A · Possession Target Selection",40,true));
         panel.Controls.Add(TextLine("Izin lokal tersimpan hingga dinonaktifkan. Default ON sesuai preferensi pengguna; OFF tersimpan. Mengaktifkan pose manual melalui ACE; tidak mengaktifkan event otomatis, akses file, tool CIAE atau izin Groq.",100));
-        var status=TextLine("Membaca status...",145);
+        var status=TextLine("Membaca status...",185);
         void Status(string command="ace-status")
         {status.Text=aieProbeCommand?.Invoke(command) ?? "UNAVAILABLE";}
         panel.Controls.Add(MakeButton("ON · simpan izin Avatar Control",(_,_)=>Status("ace-enable")));
         panel.Controls.Add(MakeButton("OFF · cabut izin Avatar Control",(_,_)=>Status("ace-disable")));
         panel.Controls.Add(MakeButton("Baca status / hasil terakhir",(_,_)=>Status()));
         panel.Controls.Add(status);
+        panel.Controls.Add(TextLine("POSSESSED · TARGET SELECTION",38,true));
+        var targetInput=new TextBox {Text="firefox",Width=240,MaxLength=48};
+        DarkNative(targetInput);
+        panel.Controls.Add(SettingRow("Nama aplikasi","Nama proses lokal, mis. firefox, notepad, chrome, explorer.",targetInput,88));
+        var targetResult=TextLine("Baca daftar atau pilih nama aplikasi.",240);
+        panel.Controls.Add(MakeButton("▶ Rasuki aplikasi terpilih",(_,_)=>{
+            var app=CapriAcePossessionPolicy.Normalize(targetInput.Text);
+            targetResult.Text=app.Length==0?"INVALID · nama aplikasi":aieProbeCommand?.Invoke("ace-possession:possess-app:"+app) ?? "UNAVAILABLE";
+        }));
+        var targetNumber=MakeChoice(Array.ConvertAll(System.Linq.Enumerable.Range(1,64).ToArray(),x=>x.ToString()),0);
+        panel.Controls.Add(SettingRow("Nomor target","Nomor sesuai daftar terakhir (60 detik).",targetNumber,80));
+        panel.Controls.Add(MakeButton("▶ Rasuki nomor target",(_,_)=>targetResult.Text=aieProbeCommand?.Invoke("ace-possession:possess-index:"+(targetNumber.SelectedIndex+1)) ?? "UNAVAILABLE"));
+        panel.Controls.Add(MakeButton("Pilih foreground dalam 3 detik (Face)",(_,_)=>targetResult.Text=aieProbeCommand?.Invoke("ace-possession:possess-active") ?? "UNAVAILABLE"));
+        var targetList=new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Height=220,Width=400,WordWrap=true};
+        DarkNative(targetList);
+        panel.Controls.Add(MakeButton("Baca daftar jendela lokal",(_,_)=>targetList.Text=aieProbeCommand?.Invoke("ace-possession-list") ?? "UNAVAILABLE"));
+        panel.Controls.Add(targetList);
+        panel.Controls.Add(MakeButton("Baca progress possession",(_,_)=>Status()));
+        panel.Controls.Add(MakeButton("■ Batalkan pemilihan",(_,_)=>{targetResult.Text=aieProbeCommand?.Invoke("ace-preview:stop") ?? "UNAVAILABLE";Status();}));
+        panel.Controls.Add(targetResult);
+        panel.Controls.Add(TextLine("FLOATING FACE · EXPRESSION & DIGITAL EFFECTS",38,true));
+        var faceItems=CapriAceFacePolicy.Catalog;
+        var faceChoice=MakeChoice(Array.ConvertAll(faceItems,x=>x.Label+" · "+x.Duration+"ms"),0);
+        var faceResult=TextLine("Aktifkan Floating Face dahulu.",100);
+        panel.Controls.Add(SettingRow("Face Action","Aksi sementara; anchor tidak bergerak.",faceChoice,88));
+        panel.Controls.Add(MakeButton("▶ Preview Face action",(_,_)=>{
+            if(faceChoice.SelectedIndex>=0) faceResult.Text=aieProbeCommand?.Invoke("ace-preview:"+faceItems[faceChoice.SelectedIndex].Id) ?? "UNAVAILABLE";
+        }));
+        panel.Controls.Add(MakeButton("Reset ekspresi wajah",(_,_)=>faceResult.Text=aieProbeCommand?.Invoke("ace-preview:face-reset") ?? "UNAVAILABLE"));
+        panel.Controls.Add(faceResult);
         panel.Controls.Add(TextLine("COMMAND PALETTE & PREVIEW",38,true));
         var items=CapriAvatarCommandPolicy.Catalog;
         var choice=MakeChoice(Array.ConvertAll(items,x=>x.Label+" · "+x.Mode),0);
@@ -39,7 +69,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Baca progress sequence",(_,_)=>Status()));
         panel.Controls.Add(MakeButton("■ Batalkan sequence",(_,_)=>{result.Text=aieProbeCommand?.Invoke("ace-preview:stop") ?? "UNAVAILABLE";Status();}));
         panel.Controls.Add(TextLine("CHAT / VOICE / SLASH",38,true));
-        panel.Controls.Add(TextLine("Chat: Capri, menari. Voice: F9, ucapkan perintah yang sama, review dan F8. Slash di full Chat: /avatar dance. /avatar menampilkan katalog. ACE-02: hop 1–5 kali, dance/sleep 1–15 detik, maksimal 8 langkah dengan kata lalu. Perintah bebas, negasi, dan target nama aplikasi belum didukung.",112));
+        panel.Controls.Add(TextLine("Chat: Capri, menari. Voice: F9, ucapkan perintah yang sama, review dan F8. Slash di full Chat: /avatar dance. /avatar menampilkan katalog. ACE-02: hop 1–5 kali, dance/sleep 1–15 detik, maksimal 8 langkah dengan kata lalu. Target possession nama proses dan nomor tersedia; perintah bebas dan negasi belum didukung.",112));
         panel.Controls.Add(TextLine(CapriAvatarCommandPolicy.Help(),520));
         panel.Controls.Add(TextLine(CapriAceFacePolicy.Help(),640));
         page.VisibleChanged+=(_,_)=>{if(page.Visible) Status();};
