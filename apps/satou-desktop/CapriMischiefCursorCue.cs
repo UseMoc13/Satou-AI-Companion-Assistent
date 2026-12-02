@@ -12,6 +12,7 @@ internal sealed class CapriMischiefCursorCue : Form
     private readonly CapriMischiefMode mode;
     private readonly CapriMischiefEvent kind;
     private readonly Func<bool> allowed;
+    private readonly CapriMischiefEffectProfile profile;
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 33 };
     private readonly long started = Environment.TickCount64;
     private bool timerDisposed;
@@ -20,9 +21,9 @@ internal sealed class CapriMischiefCursorCue : Form
     private const int Side = 144;
     internal int PaintCount {get;private set;}
     internal string EndReason {get;private set;}="stopped";
-    internal CapriMischiefCursorCue(CapriMischiefMode mode, CapriMischiefEvent kind, Func<bool> allowed)
+    internal CapriMischiefCursorCue(CapriMischiefMode mode, CapriMischiefEvent kind, Func<bool> allowed, CapriMischiefEffectProfile profile)
     {
-        this.mode = mode; this.kind = kind; this.allowed = allowed;
+        this.mode = mode; this.kind = kind; this.allowed = allowed; this.profile=profile;
         anchor = Cursor.Position;
         area = Screen.FromPoint(anchor).WorkingArea;
         FormBorderStyle = FormBorderStyle.None;
@@ -36,7 +37,7 @@ internal sealed class CapriMischiefCursorCue : Form
         Place(0);
         timer.Tick += (_, _) => {
             long elapsed = Environment.TickCount64 - started;
-            if (!CapriMischiefCursorPolicy.WithinLease(elapsed))
+            if (!CapriMischiefCursorPolicy.WithinLease(profile.Elapsed(elapsed)))
             { EndReason="completed"; Dispose(); return; }
             if (!allowed())
             { EndReason="guard-blocked"; Dispose(); return; }
@@ -64,7 +65,7 @@ internal sealed class CapriMischiefCursorCue : Form
     }
     private void Place(long elapsed)
     {
-        double t = Math.Clamp(elapsed / (double)CapriMischiefCursorPolicy.DurationMs, 0, 1);
+        double t = Math.Clamp(profile.Elapsed(elapsed) / (double)CapriMischiefCursorPolicy.DurationMs, 0, 1);
         int offset = kind == CapriMischiefEvent.CursorChase ? (int)(80 - 48 * t) : 42;
         int x = anchor.X + offset - Side / 2;
         int y = anchor.Y - 50 - Side / 2;
@@ -77,8 +78,8 @@ internal sealed class CapriMischiefCursorCue : Form
         if(PaintCount<int.MaxValue) PaintCount++;
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        double t = Math.Clamp((Environment.TickCount64 - started) / (double)CapriMischiefCursorPolicy.DurationMs, 0, 1);
-        float radius = (float)(18 + 30 * Math.Sin(Math.PI * t));
+        double t = Math.Clamp(profile.Elapsed(Environment.TickCount64 - started) / (double)CapriMischiefCursorPolicy.DurationMs, 0, 1);
+        float radius = (float)(18 + profile.Scale(30) * Math.Sin(Math.PI * t));
         Color accent = mode == CapriMischiefMode.Face ? Color.MediumSpringGreen : Color.DeepPink;
         using var pen = new Pen(accent, 3);
         using var thin = new Pen(Color.FromArgb(220, 240, 255), 1);
