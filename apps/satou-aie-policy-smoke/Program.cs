@@ -734,3 +734,13 @@ Check(!CapriAvatarModePolicy.CanStart(ready with {VoiceBusy=true},false,1,false)
 Check(!CapriAvatarModePolicy.CanStart(ready with {GestureActive=true},false,1,false),"gesture denied");
 Check(CapriAvatarModePolicy.CanStart(ready,false,0,true),"active face update");
 Console.WriteLine($"AIE-04A1 exclusive avatar mode transition: {passed}/{passed} PASS");
+
+Check(CapriAvatarModePolicy.CanRefresh(600,false,255,true),"settled face refresh");
+Check(CapriAvatarModePolicy.CanRefresh(long.MaxValue,false,255,true),"persistent face refresh");
+Check(!CapriAvatarModePolicy.CanRefresh(599,false,255,true),"entry not finished");
+Check(!CapriAvatarModePolicy.CanRefresh(600,true,255,true),"return rejects refresh");
+Check(!CapriAvatarModePolicy.CanRefresh(600,false,254,true),"partial alpha rejects refresh");
+Check(!CapriAvatarModePolicy.CanRefresh(600,false,0,true),"transparent face rejects refresh");
+Check(!CapriAvatarModePolicy.CanRefresh(600,false,255,false),"hidden face rejects refresh");
+Check(!CapriAvatarModePolicy.CanRefresh(-1,false,255,true),"negative elapsed rejects refresh");
+Console.WriteLine($"AIE-04A2 settled face refresh: {passed}/{passed} PASS");
