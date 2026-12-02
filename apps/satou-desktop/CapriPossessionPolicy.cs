@@ -8,6 +8,16 @@ internal static class CapriPossessionPolicy
 {
     internal const int SelectDelayMs=3000;
     internal const int Margin=16;
+
+    // Only the existing face surface is animated. Attachment, clipping and
+    // priority guards remain independent of visual progress.
+    internal static (byte Alpha,bool Finished) EffectFrame(long elapsed,int phaseMs,bool exiting)
+    {
+        int duration=phaseMs is 300 or 450 or 600 ? phaseMs : 300;
+        double t=Math.Clamp(elapsed/(double)duration,0,1);
+        double eased=t*t*(3-2*t);
+        return ((byte)Math.Round(255*(exiting ? 1-eased : eased)),elapsed>=duration);
+    }
     internal static bool SameTarget(uint pid,uint thread,uint currentPid,uint currentThread) =>
         pid!=0 && thread!=0 && pid==currentPid && thread==currentThread;
     internal static bool TryBounds(Rectangle window,Rectangle work,Size face,Rectangle dock,out Rectangle bounds)
