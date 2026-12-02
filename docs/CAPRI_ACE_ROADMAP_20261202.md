@@ -31,3 +31,7 @@ Owner agreed to expand avatar commands, Body poses, Floating Face expression/ill
 - After ACE-07 resume AIE-07 Task Reaction, AIE-08 Music Interaction, AIE-09 Startup & Proactive Dialogue, AIE Final QA, then Visual Effect Engine / Sound Effect Engine / Emotional Voice / Personality & Memory.
 
 ACE-01 candidate adds 22 commands, 53 exact aliases, local session consent default OFF, read-only help/status, F8-reviewed voice IPC with bounded queue, shared Settings/radial/chat dispatcher. No arbitrary target resolution, sequence, mass operations, new face expressions, or physical window controls yet.
+
+
+## ACE-01A accepted / ACE-02 candidate — 2026-12-02
+All six UI retests PASS at a176610e, exact checkpoint checkpoint/ace-01a-ui-owner-pass-20261202. Full ACE-01 command QA remains combined with ACE-02. Owner requested persistent avatar permission default ON until manually disabled; local preference now persists. ACE-02 implements bounded Body sequence, repeat hop, timed dance/sleep, verified native walk/teleport/transient progress, selected foreground ledge and safe cursor target, activity cancellation and Settings previews. 36 new managed checks target 2465; 9 combined Python test methods pending Windows QA. Named application resolution, arbitrary coordinate movement and cross-mode sequencing not yet implemented. See CAPRI_ACE_02_20261202.md. Next ACE-03 after owner acceptance.
