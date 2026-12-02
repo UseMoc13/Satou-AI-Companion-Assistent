@@ -6867,6 +6867,7 @@ public sealed partial class AvatarForm : Form
         var g = e.Graphics;
         g.Clear(TransparentColor);
         if(exclusiveFace && !modePaintBody) return;
+        ApplyMischiefBodyHide(g,now);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         if(DrawModeBody(g,now)) return;
