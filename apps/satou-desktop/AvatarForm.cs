@@ -515,6 +515,7 @@ public sealed partial class AvatarForm : Form
         else
             Text = CapriPreviewIdentityPolicy.PreviewWindowTitle(packId);
         moodEngine.Initialize(CapriMoodTuning.Load(root),MoodSessionActive,Environment.TickCount64);
+        mischief.Configure(CapriMischiefTuning.Load(root),Environment.TickCount64);
         var primaryArea = Screen.PrimaryScreen?.WorkingArea
             ?? new Rectangle(0, 0, 1280, 720);
         avatarHeight = Math.Min(
