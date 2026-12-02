@@ -17,6 +17,58 @@ public sealed partial class AvatarForm
     private string modeBodyClip="";
     private string modeBodyPose="idle";
     private int modeBodyFacing;
+    private bool modeReturnPerch;
+    private Point modeReturnPoint;
+    private Rectangle modeReturnDockBounds;
+    private int modeReturnLocalX;
+
+    private bool TryModeDockSeat(out Point at,out int center)
+    {
+        at=Point.Empty; center=0;
+        return CapriPhysicsActive && dock is {Visible:true,IsDisposed:false} &&
+            desktopAnimations?.HasClip("perch")==true &&
+            desktopAnimations.HasClip("perch_arrive") &&
+            desktopAnimations.HasClip("perch_leave") &&
+            CapriRecallLandingPolicy.TryDockSeat(dock.Bounds,Screen.FromControl(dock).Bounds,
+                Size,PoseHeight("perch"),out at,out center);
+    }
+
+    private void PlanModeBodyReturn()
+    {
+        modeReturnPerch=false;
+        modeReturnPoint=HomeLocation();
+        if(!TryModeDockSeat(out var at,out int center) ||
+            !CapriAvatarModePolicy.ChoosePerch(modeOptions.PerchChance,sceneRandom.Next(100),true)) return;
+        modeReturnPerch=true;
+        modeReturnPoint=at;
+        modeReturnLocalX=center;
+        modeReturnDockBounds=dock!.Bounds;
+    }
+
+    private bool ModePerchStillValid() =>
+        modeReturnPerch && dock is {Visible:true,IsDisposed:false} &&
+        dock.Bounds==modeReturnDockBounds &&
+        TryModeDockSeat(out var at,out _) && at==modeReturnPoint;
+
+    private void FinishModePerch()
+    {
+        // Install only after exclusiveFace is cleared, while the face is
+        // already disposed and before normal body painting resumes.
+        SetScenePose("perch",seated:true,onDock:true);
+        if(sceneSeated && sceneOnDock && scenePose=="perch")
+        {
+            dockSeatLocalX=modeReturnLocalX;
+            dockSeatPreviousBounds=dock!.Bounds;
+            dockSeatLastMovedAt=-1;
+            MarkPhysicsSeat(Environment.TickCount64);
+            nextSurfaceCheck=Environment.TickCount64+180;
+        }
+        else
+        {
+            Location=HomeLocation();
+            if(CapriPhysicsActive) capriGravity.LockFloating();
+        }
+    }
 
     private void CloseModeTravel()
     {
@@ -29,15 +81,23 @@ public sealed partial class AvatarForm
     {
         CloseModeTravel();
         modeBodyClip="";
-        modeBodyPose=returning ? "idle" : sceneSeated ? scenePose : "idle";
+        modeBodyPose=returning ? (modeReturnPerch ? "perch" : "idle") : sceneSeated ? scenePose : "idle";
         modeBodyFacing=lastFacingDirection;
         if(motionMode=="static" || desktopAnimations==null || packId!="capri-desktop") return;
         string style=DockTransitPolicy.RandomTeleportStyle(behaviorPreferences,packId);
-        if(style=="off") return;
+        if(returning && modeReturnPerch && dock!=null)
+            modeBodyFacing=CapriPerchFacingPolicy.ResolveForScreenSeat(
+                behaviorPreferences.CapriPerchDockFacingMode,Screen.FromControl(dock).Bounds,
+                modeReturnPoint.X+Width/2,lastFacingDirection);
+        if(style=="off")
+        {
+            if(returning && modeReturnPerch) modeBodyClip="perch";
+            return;
+        }
         modeBodyClip=CapriAvatarModePolicy.BodyTransitionClip(returning,modeBodyPose,desktopAnimations.HasClip);
         var faceAnchor=new Point(faceBounds.Left+faceBounds.Width/2,faceBounds.Top+faceBounds.Height/2);
-        var home=returning ? HomeLocation() : Location;
-        var bodyAnchor=new Point(home.X+Width/2,home.Y+Height-Math.Max(24,avatarHeight/2));
+        var home=returning ? modeReturnPoint : Location;
+        var bodyAnchor=new Point(home.X+Width/2,home.Y+Height-Math.Max(24,(modeBodyPose=="perch" ? PoseHeight("perch") : avatarHeight)/2));
         if(!CapriAvatarModePolicy.TravelStyle(style)) return;
         Point from=returning ? faceAnchor : bodyAnchor;
         Point to=returning ? bodyAnchor : faceAnchor;
@@ -65,17 +125,17 @@ public sealed partial class AvatarForm
                 seated ? ClipDisplayHeight(clip,modeBodyPose) : avatarHeight,Width,Height,
                 flipHorizontal: seated ? CapriPerchFacingPolicy.FlipPerch(modeBodyFacing) :
                     AvatarWalkController.FlipStanding(modeBodyFacing),
-                holdFrame: CapriAvatarModePolicy.BodyTransitionFrame(now-modeStartedAt,modeOptions.PhaseMs,modeReturning));
+                holdFrame: modeBodyClip=="perch" ? 0 : CapriAvatarModePolicy.BodyTransitionFrame(now-modeStartedAt,modeOptions.PhaseMs,modeReturning));
         }
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
             System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
         { return false; }
     }
 
-    private void PrepareBodyReturn()
+    private void PrepareBodyReturn(bool planned=false)
     {
         if(!modeBodyCleared) return;
-        Location=HomeLocation();
+        Location=planned && ModePerchStillValid() ? modeReturnPoint : HomeLocation();
         if(CapriPhysicsActive) capriGravity.LockFloating();
         modeBodyCleared=false;
     }
@@ -87,6 +147,7 @@ public sealed partial class AvatarForm
         if(Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)
         { StopLiveFace("switch-cancelled"); return LiveFaceStatus(); }
         modeReturning=true;
+        PlanModeBodyReturn();
         modeEffect=CapriAvatarModePolicy.ResolveEffect(modeOptions.Effect,modeOptions.Effect=="random" ? sceneRandom.Next(3) : 0);
         modeStartedAt=Environment.TickCount64;
         if(liveFace!=null) BeginModeTravel(true,liveFace.Bounds);
@@ -235,8 +296,18 @@ public sealed partial class AvatarForm
             Program.LogDesktopLifecycle("aie-face-stop-"+reason);
         }
         bool restoreBody=exclusiveFace && !preserveBodyHidden;
+        bool finishPerch=restoreBody && reason=="body-return" && Visible && !closing &&
+            ModePerchStillValid();
         if(restoreBody && Visible && !closing && reason!="avatar-closing" && reason!="avatar-hidden")
-            PrepareBodyReturn();
+        {
+            PrepareBodyReturn(finishPerch);
+            if(modeReturnPerch && !finishPerch)
+            {
+                Opacity=0;
+                Location=HomeLocation();
+                if(CapriPhysicsActive) capriGravity.LockFloating();
+            }
+        }
         if(!preserveBodyHidden)
         {
             exclusiveFace=modeReturning=modeBodyCleared=false;
@@ -256,6 +327,13 @@ public sealed partial class AvatarForm
         liveEyeFrames = null;
         if(restoreBody && !IsDisposed)
         {
+            if(finishPerch)
+            {
+                Location=modeReturnPoint;
+                lastFacingDirection=modeBodyFacing;
+                FinishModePerch();
+            }
+            modeReturnPerch=false;
             Opacity=1;
             if(Visible && !closing && reason!="avatar-closing")
             { RefreshDock(); UpdateAnimationCadence(); Invalidate(); }
@@ -378,6 +456,8 @@ public sealed partial class AvatarForm
                         if (liveFace.Bounds.IntersectsWith(currentDock)) { StopLiveFace("dock-overlap"); return; }
                         if (liveFace.TopMost != TopMost) liveFace.TopMost = TopMost;
                     }
+                    if(modeReturning && modeReturnPerch && !ModePerchStillValid())
+                    { StopLiveFace("perch-target-changed"); return; }
                     var transitionFrame=CapriAvatarModePolicy.Sample(now-modeStartedAt,modeReturning,modeOptions.PhaseMs);
                     if(modeTravel!=null)
                     {
@@ -397,7 +477,7 @@ public sealed partial class AvatarForm
                     if(modeReturning && !transitionFrame.FaceVisible && liveFace.Visible)
                     {
                         liveFace.Hide();
-                        PrepareBodyReturn();
+                        PrepareBodyReturn(true);
                     }
                     if(modeReturning && transitionFrame.Finished)
                     { StopLiveFace("body-return"); return; }
