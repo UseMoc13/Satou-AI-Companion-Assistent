@@ -1583,3 +1583,12 @@ Check(!CapriMischiefCursorPolicy.MayContinue(true,false,false,false,true,true),"
 Check(!CapriMischiefCursorPolicy.MayContinue(true,false,false,true,false,true),"lease lost");
 Check(!CapriMischiefCursorPolicy.MayContinue(true,false,true,true,true,true),"settings blocks automatic");
 Console.WriteLine($"AIE-06B1 native cursor cue policy: {passed}/{passed} PASS");
+
+Check(CapriMischiefCursorPolicy.PreviewBlock(true,true,false,false,false,false)=="","isolated preview admitted");
+Check(CapriMischiefCursorPolicy.PreviewBlock(false,true,false,false,false,false)=="CAPRI_INACTIVE","preview session required");
+Check(CapriMischiefCursorPolicy.PreviewBlock(true,false,false,false,false,false)=="SETTINGS_CLOSED","preview settings required");
+Check(CapriMischiefCursorPolicy.PreviewBlock(true,true,true,false,false,false)=="VOICE_BUSY","preview voice guard");
+Check(CapriMischiefCursorPolicy.PreviewBlock(true,true,false,true,false,false)=="GESTURE_ACTIVE","preview gesture guard");
+Check(CapriMischiefCursorPolicy.PreviewBlock(true,true,false,false,true,false)=="DESKTOP_TASK_ACTIVE","preview task guard");
+Check(CapriMischiefCursorPolicy.PreviewBlock(true,true,false,false,false,true)=="DRAGGING","preview drag guard");
+Console.WriteLine($"AIE-06B1.1 isolated visual preview: {passed}/{passed} PASS");
