@@ -68,3 +68,81 @@ def recognize(text: str) -> str | None:
     if not (value.startswith("capri,") or value.startswith("capri ")):
         return None
     return ALIASES.get(value[6:].strip().rstrip(".").strip())
+
+
+# ACE-02 extends, rather than loosens, the exact single-command recognizer.
+import re
+
+_BODY = ACTIONS - {"help", "status", "stop", "body", "face", "possess", "release"}
+_TARGETS = {"duduk di jendela ini": "perch-target", "perch-target": "perch-target",
+            "berbaring di jendela ini": "lay-target", "lay-target": "lay-target",
+            "dekat mouse": "cursor", "sini dekat mouse": "cursor", "cursor": "cursor"}
+_TIMED = {"dance", "sleep"}
+_COUNTS = {"satu": 1, "dua": 2, "tiga": 3, "empat": 4, "lima": 5}
+
+
+def valid_action(action: str) -> bool:
+    if not isinstance(action, str):
+        return False
+    if action in ACTIONS:
+        return True
+    if not action.startswith("plan:") or len(action) > 256:
+        return False
+    parts = action[5:].split(";")
+    if not 1 <= len(parts) <= 8:
+        return False
+    for part in parts:
+        match = re.fullmatch(r"([a-z-]+),([0-9]{1,2})", part)
+        if not match:
+            return False
+        name, raw = match.groups()
+        seconds = int(raw)
+        if name not in _BODY and name not in _TARGETS.values():
+            return False
+        if seconds != 0 and (name not in _TIMED or not 1 <= seconds <= 15):
+            return False
+    return True
+
+
+def recognize_plan(text: str) -> str | None:
+    if not isinstance(text, str) or not text.strip() or len(text) > 160:
+        return None
+    if any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in text):
+        return None
+    value = text.strip().lower().rstrip(".").strip()
+    if not (value.startswith("capri,") or value.startswith("capri ")):
+        return None
+    parts = value[6:].strip().split(" lalu ")
+    advanced = len(parts) > 1
+    steps = []
+    for raw in parts:
+        part, seconds, repeat = raw.strip(), 0, 1
+        duration = re.fullmatch(r"(.+) selama ([0-9]{1,2}) detik", part)
+        if duration:
+            part, number = duration.groups()
+            seconds = int(number)
+            if not 1 <= seconds <= 15:
+                return None
+            advanced = True
+        times = re.fullmatch(r"(.+) (1|2|3|4|5|satu|dua|tiga|empat|lima) kali", part)
+        if times:
+            if seconds:
+                return None
+            part, number = times.groups()
+            repeat = _COUNTS[number] if number in _COUNTS else int(number)
+            advanced = True
+        if part in _TARGETS:
+            name = _TARGETS[part]
+            advanced = True
+        else:
+            name = ALIASES.get(part)
+        if name not in _BODY and name not in _TARGETS.values():
+            return None
+        if seconds and name not in _TIMED:
+            return None
+        if repeat > 1 and name != "hop":
+            return None
+        if len(steps) + repeat > 8:
+            return None
+        steps.extend([f"{name},{seconds}"] * repeat)
+    return "plan:" + ";".join(steps) if advanced and steps else None
