@@ -55,6 +55,23 @@ internal static class CapriAvatarModePolicy
         return rank<(int)((long)alpha*count/255);
     }
 
+    // The native strip occupies only the body half, never the face half.
+    internal static string BodyTransitionClip(bool returning,string pose,Func<string,bool> available)
+    {
+        if(returning) return available("arrive") ? "arrive" : "";
+        string surface=pose switch {
+            "perch"=>"perch_leave", "laydown"=>"laydown_leave", _=>"leave"
+        };
+        return available(surface) ? surface : "";
+    }
+    internal static int BodyTransitionFrame(long elapsed,int phaseMs,bool returning)
+    {
+        int frames=returning ? 14 : 12;
+        double progress=Math.Clamp((elapsed-(returning ? (double)phaseMs : 0))/Math.Max(1,phaseMs),0,1);
+        return Math.Min(frames-1,(int)(progress*frames));
+    }
+    internal static bool TravelStyle(string style) => style is
+        "electric" or "glitch" or "electric-glitch" or "capri-glitch" or "capri-ribbons";
     internal static bool CanStart(CapriInteractionContext context,bool occluded,double opacity,bool updating) =>
         !context.Falling && !occluded && (updating || opacity>=.99) && CapriFaceExpressionPolicy.CanShowLive(context);
 }
