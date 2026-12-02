@@ -1642,3 +1642,25 @@ Check(!CapriMischiefMotionPolicy.AutoAllowed(true,false,false,true),"auto input 
 Check(!CapriMischiefMotionPolicy.AutoAllowed(true,false,true,false),"auto lease lost");
 Check(CapriMischiefMotionPolicy.FaceMs==600 && CapriMischiefMotionPolicy.ChaseMs==1800,"bounded presentation durations");
 Console.WriteLine($"AIE-06B2 full cursor interaction policy: {passed}/{passed} PASS");
+
+
+Check(CapriMischiefMotionPolicy.ProjectionAlpha(-1)==((byte)255,(byte)0),"projection before start");
+Check(CapriMischiefMotionPolicy.ProjectionAlpha(0)==((byte)255,(byte)0),"home initially visible");
+Check(CapriMischiefMotionPolicy.ProjectionAlpha(150)==((byte)127,(byte)128),"projection crossfade out");
+Check(CapriMischiefMotionPolicy.ProjectionAlpha(300)==((byte)0,(byte)255),"projection fully visible");
+Check(CapriMischiefMotionPolicy.ProjectionAlpha(750)==((byte)0,(byte)255),"projection hold");
+Check(CapriMischiefMotionPolicy.ProjectionAlpha(1200)==((byte)0,(byte)255),"projection return begins");
+Check(CapriMischiefMotionPolicy.ProjectionAlpha(1350)==((byte)127,(byte)128),"projection return crossfade");
+Check(CapriMischiefMotionPolicy.ProjectionAlpha(1500)==((byte)255,(byte)0),"home restored");
+Check(CapriMischiefMotionPolicy.ProjectionAlpha(99999)==((byte)255,(byte)0),"projection expired");
+var fixedHome06B=new System.Drawing.Rectangle(533,240,120,220);
+var fixedEcho06B=new System.Drawing.Rectangle(348,240,120,220);
+Check(CapriMischiefMotionPolicy.ProjectionAllowed(fixedHome06B,fixedEcho06B),"detached projection");
+Check(!CapriMischiefMotionPolicy.ProjectionAllowed(fixedHome06B,fixedHome06B),"no duplicate home");
+Check(!CapriMischiefMotionPolicy.ProjectionAllowed(fixedHome06B,new System.Drawing.Rectangle(600,240,120,220)),"partial overlap rejected");
+Check(!CapriMischiefMotionPolicy.ProjectionAllowed(fixedHome06B,new System.Drawing.Rectangle(348,240,60,110)),"projection preserves size");
+Check(!CapriMischiefMotionPolicy.ProjectionAllowed(System.Drawing.Rectangle.Empty,System.Drawing.Rectangle.Empty),"invalid anchor rejected");
+Check(CapriMischiefLandingPolicy.TryLanding(work06B2,body06B2,pointer06B2,empty06B2,empty06B2,out var fixedLanding06B,fixedHome06B) && fixedLanding06B==fixedEcho06B.Location,"alternate destination excludes home");
+Check(!CapriMischiefLandingPolicy.TryLanding(work06B2,body06B2,pointer06B2,empty06B2,empty06B2,out _,work06B2),"no projection if all destinations overlap anchor");
+Check(CapriMischiefMotionPolicy.ProjectionMs<CapriMischiefScheduler.LeaseMs,"projection within scheduler lease");
+Console.WriteLine($"AIE-06B fixed face anchor projection: {passed}/{passed} PASS");
