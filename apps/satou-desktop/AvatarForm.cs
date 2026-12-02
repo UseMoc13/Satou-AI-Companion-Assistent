@@ -1917,6 +1917,7 @@ public sealed partial class AvatarForm : Form
     private void DockRightRecall()
     {
         if(closing) return;
+        mischief.Cancel(Environment.TickCount64,"recall");
         if(packId!="capri-desktop" || characterName!="Capri" ||
             (Control.ModifierKeys & Keys.Shift)!=0)
         { QuickRecallHide(); return; }
@@ -4120,6 +4121,7 @@ public sealed partial class AvatarForm : Form
     private void SummonAvatar()
     {
         if (closing) return;
+        mischief.Cancel(Environment.TickCount64,"recall");
         if(exclusiveFace) { RequestBodyMode(); return; }
         if (restVisualSuppressed)
         {
@@ -4887,6 +4889,7 @@ public sealed partial class AvatarForm : Form
         if (nextName != characterName)
         {
             moodEngine.SetEnabled(false,Environment.TickCount64);
+            mischief.SetEnabled(false,Environment.TickCount64);
             if(exclusiveFace) StopLiveFace("character-switch");
             try
             {
@@ -5312,6 +5315,7 @@ public sealed partial class AvatarForm : Form
             if (characterName != previewCharacter)
             {
                 moodEngine.SetEnabled(false,Environment.TickCount64);
+                mischief.SetEnabled(false,Environment.TickCount64);
                 characterName = previewCharacter;
                 chatPanel?.SwitchCharacter(previewCharacter);
                 chatPanel?.ApplyCapriNightCityTheme(dockPrefs.Theme);
@@ -6527,6 +6531,7 @@ public sealed partial class AvatarForm : Form
         if (closing) return;
         closing = true;
         moodEngine.SetEnabled(false,Environment.TickCount64);
+        mischief.SetEnabled(false,Environment.TickCount64);
         animation.Stop();
         if (bridge == null) return;
         try
