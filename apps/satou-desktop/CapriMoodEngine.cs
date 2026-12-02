@@ -26,6 +26,15 @@ internal sealed class CapriMoodEngine
             return best;
         }
     }
+    // Session identity is independent of HWND visibility, selected Settings
+    // page, pose, overlay occlusion and pending character-switch requests.
+    internal static bool SessionActive(bool companion,bool capriPack,bool capriCharacter,bool closing) =>
+        companion && capriPack && capriCharacter && !closing;
+    internal void ReconcileSession(bool active,long now)
+    {
+        if(!active) SetEnabled(false,now);
+        else Tick(now);
+    }
     internal void SetEnabled(bool enabled,long now)
     {
         if(Enabled==enabled) return;
@@ -89,6 +98,6 @@ internal sealed class CapriMoodEngine
     internal string Snapshot()
     {
         if(!Enabled) return "OFF · simulasi mood sesi.";
-        return $"Simulasi lokal: {Dominant}\r\nCalm={Weight(CapriMood.Calm)} · Happy={Weight(CapriMood.Happy)} · Playful={Weight(CapriMood.Playful)}\r\nCurious={Weight(CapriMood.Curious)} · Focused={Weight(CapriMood.Focused)} · Sleepy={Weight(CapriMood.Sleepy)}\r\nEvent lokal: {LocalEventCount} · terakhir: {LastLocalEvent?.ToString() ?? "-"}";
+        return $"ON · Simulasi lokal: {Dominant}\r\nCalm={Weight(CapriMood.Calm)} · Happy={Weight(CapriMood.Happy)} · Playful={Weight(CapriMood.Playful)}\r\nCurious={Weight(CapriMood.Curious)} · Focused={Weight(CapriMood.Focused)} · Sleepy={Weight(CapriMood.Sleepy)}\r\nEvent lokal: {LocalEventCount} · terakhir: {LastLocalEvent?.ToString() ?? "-"}";
     }
 }
