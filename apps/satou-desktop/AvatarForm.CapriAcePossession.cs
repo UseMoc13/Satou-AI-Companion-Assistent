@@ -82,7 +82,8 @@ public sealed partial class AvatarForm
             var list=CompanionWindowSurfaces.AceWindows(out bool complete);
             var matches=CapriAcePossessionPolicy.Matches(list,wire[12..]);
             aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;
-            if(!complete || matches.Length!=1)
+            string resolution=CapriAcePossessionPolicy.Resolution(complete,matches.Length);
+            if(resolution!="UNIQUE")
             {
                 // Only the requested app appears in a named selection.
                 // Never guess from a partial enumeration, even for one match.
