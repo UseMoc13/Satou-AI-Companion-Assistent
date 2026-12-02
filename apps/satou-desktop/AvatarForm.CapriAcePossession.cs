@@ -25,7 +25,7 @@ public sealed partial class AvatarForm
         aceWindowList=CompanionWindowSurfaces.AceWindows(out bool complete);
         aceWindowListAt=Environment.TickCount64;
         aceChoiceOpen=AceConversation(source) && aceWindowList.Length>0;
-        if(AceConversation(source))SpeakAceAction(aceWindowList.Length==0?"missing":"choose");
+        if(AceConversation(source))SpeakAceAction(aceWindowList.Length==0?(complete?"missing":"unverified"):"choose");
         if(aceWindowList.Length==0)return complete?"Aku tidak menemukan jendela yang bisa kurasuki.":"Pencarian jendela belum lengkap. Coba lagi atau pilih foreground.";
         if(AceConversation(source))return "Ini jendela yang bisa kupilih"+(complete?".": " (daftar belum lengkap).")+"\r\n"+FormatAceWindows(aceWindowList)+"\r\nPilih nomornya saja, ya. Daftar berlaku 60 detik.";
         return (complete?"TARGET LIST":"TARGET LIST · terbatas")+" (60 detik)\r\n"+
@@ -41,7 +41,10 @@ public sealed partial class AvatarForm
         if(acePossessionPending.HasValue || acePossessionAttaching.HasValue) acePriorityUntil=-1;
         acePossessionPending=acePossessionAttaching=null;acePossessionDeadline=-1;
         if(owned && acePossessionReceipt!=null && !closing && MoodSessionActive)
+        {
             CompleteAcePossessionReceipt(reason=="USER_STOP"?"Oke, kubatalkan pemilihan jendelanya.":reason is "TARGET_LOST" or "TARGET_CHANGED"?"Jendela target sudah berubah atau hilang. Aku batalkan dulu.":"Aku belum bisa menyelesaikan possession tadi, jadi aku hentikan permintaannya.");
+            if(reason is not ("SESSION_CHANGED" or "SESSION_INACTIVE" or "SURFACE_STOP"))SpeakAceAction(reason=="USER_STOP"?"cancelled":reason is "TARGET_LOST" or "TARGET_CHANGED"?"changed":"unverified");
+        }
         else acePossessionReceipt=null;
     }
     private void AbortAcePossession(string reason)
@@ -98,7 +101,7 @@ public sealed partial class AvatarForm
                 if(matches.Length==0)
                 {
                     aceLastResult=complete?"NOT_FOUND":"ENUMERATION_INCOMPLETE";
-                    if(AceConversation(source))SpeakAceAction("missing");
+                    if(AceConversation(source))SpeakAceAction(complete?"missing":"unverified");
                     return complete?"Aku belum menemukan jendela "+wire[12..]+". Buka aplikasinya dulu, ya.":"Pencarianku belum lengkap dan belum menemukan target itu. Coba lagi atau pilih jendela secara manual.";
                 }
                 aceLastResult=complete?"AMBIGUOUS":"ENUMERATION_INCOMPLETE";
