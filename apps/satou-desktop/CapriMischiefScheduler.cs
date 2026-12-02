@@ -6,14 +6,14 @@ using System.Text;
 namespace Satou.Desktop;
 
 internal enum CapriMischiefMode { None, Body, Face }
-internal enum CapriMischiefEvent { None, CursorTeleport, CursorChase, Peek, FakeCursor, Hop, Pose }
+internal enum CapriMischiefEvent { None, CursorTeleport, CursorChase, Peek, FakeCursor, Hop, Pose, Clone, Glitch }
 
 internal readonly record struct CapriMischiefTuning(int MinSeconds,int MaxSeconds,int CooldownSeconds,int IdleSeconds,int Mask)
 {
     internal static CapriMischiefTuning Default => new(15,30,30,5,63);
     internal bool Valid => MinSeconds is >=5 and <=120 && MaxSeconds>=MinSeconds && MaxSeconds<=120 &&
-        CooldownSeconds is >=5 and <=120 && IdleSeconds is >=5 and <=30 && Mask is >=0 and <=63;
-    internal bool Allows(CapriMischiefEvent kind) => (int)kind is >=1 and <=6 && (Mask & (1<<((int)kind-1)))!=0;
+        CooldownSeconds is >=5 and <=120 && IdleSeconds is >=5 and <=30 && Mask is >=0 and <=255;
+    internal bool Allows(CapriMischiefEvent kind) => (int)kind is >=1 and <=8 && (Mask & (1<<((int)kind-1)))!=0;
     internal string Format()=>FormattableString.Invariant($"{MinSeconds},{MaxSeconds},{CooldownSeconds},{IdleSeconds},{Mask}");
     internal static bool TryParse(string text,out CapriMischiefTuning value)
     {
@@ -57,10 +57,12 @@ internal sealed class CapriMischiefScheduler
         CooldownMs=30000, IdleMs=5000;
     private static readonly CapriMischiefEvent[] BodyEvents={
         CapriMischiefEvent.CursorTeleport,CapriMischiefEvent.CursorChase,
-        CapriMischiefEvent.Hop,CapriMischiefEvent.Pose,CapriMischiefEvent.Peek
+        CapriMischiefEvent.Hop,CapriMischiefEvent.Pose,CapriMischiefEvent.Peek,
+        CapriMischiefEvent.FakeCursor,CapriMischiefEvent.Clone,CapriMischiefEvent.Glitch
     };
     private static readonly CapriMischiefEvent[] FaceEvents={
-        CapriMischiefEvent.CursorTeleport,CapriMischiefEvent.Peek,CapriMischiefEvent.FakeCursor
+        CapriMischiefEvent.CursorTeleport,CapriMischiefEvent.Peek,CapriMischiefEvent.FakeCursor,
+        CapriMischiefEvent.Clone,CapriMischiefEvent.Glitch
     };
     internal bool Enabled {get;private set;}
     internal CapriMischiefTuning Tuning {get;private set;}=CapriMischiefTuning.Default;
@@ -323,4 +325,43 @@ internal static class CapriMischiefPeekPolicy
         }
         return false;
     }
+}
+
+
+// AIE-06D: independent, bounded visual illusions. Never writes pointer or anchor.
+internal static class CapriMischiefIllusionPolicy
+{
+    internal const int DurationMs=2200, FadeMs=350, MaxClones=2;
+    internal static bool IsIllusion(CapriMischiefEvent kind) =>
+        kind is CapriMischiefEvent.FakeCursor or CapriMischiefEvent.Clone or CapriMischiefEvent.Glitch;
+    internal static bool Supports(CapriMischiefMode mode,CapriMischiefEvent kind) =>
+        (mode is CapriMischiefMode.Body or CapriMischiefMode.Face) && IsIllusion(kind);
+    internal static byte Alpha(long elapsed) =>
+        (byte)Math.Round(255*Math.Clamp(Math.Min(elapsed,DurationMs-(double)elapsed)/FadeMs,0,1));
+    internal static System.Drawing.Point FakeOffset(long elapsed)
+    {
+        double t=Math.Clamp(elapsed/(double)DurationMs,0,1);
+        return new(8+(int)Math.Round(64*t),20+(int)Math.Round(12*Math.Sin(t*2*Math.PI)));
+    }
+    internal static System.Drawing.Rectangle[] CloneTargets(System.Drawing.Rectangle work,
+        System.Drawing.Rectangle home,System.Drawing.Rectangle dock,System.Drawing.Rectangle settings,
+        System.Drawing.Point pointer,int roll)
+    {
+        var result=new System.Collections.Generic.List<System.Drawing.Rectangle>();
+        for(int i=0;i<4 && result.Count<MaxClones;i++)
+        {
+            if(!CapriMischiefPeekPolicy.TryTarget(work,work,home.Size,home,dock,settings,pointer,
+                (Math.Max(0,roll)%4+i)%4,out var target,out _)) continue;
+            if(result.Exists(r=>r.IntersectsWith(target))) continue;
+            result.Add(target);
+        }
+        return result.ToArray();
+    }
+    internal static bool SafeTarget(CapriMischiefEvent kind,System.Drawing.Rectangle work,
+        System.Drawing.Rectangle home,System.Drawing.Rectangle target,System.Drawing.Point pointer,
+        System.Drawing.Rectangle dock,System.Drawing.Rectangle settings) =>
+        IsIllusion(kind) && (kind==CapriMischiefEvent.Glitch ? target==home : !target.IntersectsWith(home)) &&
+        CapriMischiefMotionPolicy.Safe(work,target,pointer,dock,settings);
+    internal static int BandOffset(int band,long elapsed) =>
+        (int)Math.Round(5*Math.Sin(Math.Clamp(elapsed,0,DurationMs)/280.0+band*1.7));
 }
