@@ -9,11 +9,11 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Mischief & Random Interaction");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06B2",38,true));
-        panel.Controls.Add(TextLine("ACTUAL AVATAR PREVIEW · tes avatar asli",32,true));
-        panel.Controls.Add(TextLine("Gunakan Body atau Floating Face yang sedang aktif. Klik preview, lalu arahkan mouse ke area desktop di luar Settings dalam 1,5 detik. Jangan tutup Settings. Tidak menggerakkan mouse.",74));
+        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06B2 · Fixed Face Anchor",38,true));
+        panel.Controls.Add(TextLine("AVATAR INTERACTION PREVIEW · Body / Face",32,true));
+        panel.Controls.Add(TextLine("Body dapat berpindah. Face tetap pada posisi Settings; teleport hanya proyeksi sementara yang kembali. Klik preview, arahkan mouse ke luar Settings dalam 1,5 detik. Jangan tutup Settings.",74));
         var actualStatus=TextLine("Belum ada preview avatar.",58);
-        panel.Controls.Add(MakeButton("▶ Preview teleport avatar asli",(_,_)=>{
+        panel.Controls.Add(MakeButton("▶ Preview teleport Body / proyeksi Face",(_,_)=>{
             string result=aieProbeCommand?.Invoke("mischief-actual-teleport") ?? "UNAVAILABLE";
             actualStatus.Text=result=="QUEUED" ? "QUEUED · arahkan mouse ke luar Settings sekarang." : "BLOCKED · "+result;
         }));
@@ -58,7 +58,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Izinkan avatar asli bergerak otomatis (sesi ini)",(_,_)=>ActualAuto("mischief-actual-auto-on")));
         panel.Controls.Add(MakeButton("OFF · kembali ke cue visual otomatis",(_,_)=>ActualAuto("mischief-actual-auto-off")));
         panel.Controls.Add(actualAutoStatus);
-        panel.Controls.Add(TextLine("Perlu master Mischief ON dan kandidat tersimpan. Gerakan otomatis berhenti saat input terdeteksi; preview manual tetap bisa mengikuti mouse.",68));
+        panel.Controls.Add(TextLine("Perlu master Mischief ON dan kandidat tersimpan. Body boleh bergerak; Face hanya proyeksi di luar anchor. Input membatalkan efek otomatis. Preview chase manual tetap bisa mengikuti mouse.",68));
         page.VisibleChanged+=(_,_)=>{if(page.Visible) ActualAuto("mischief-actual-auto-status");};
         ActualAuto("mischief-actual-auto-status");
         page.VisibleChanged += (_,_)=> {if(page.Visible) Command("mischief-status"); else aieProbeCommand?.Invoke("mischief-visual-stop");};
@@ -150,7 +150,7 @@ internal sealed partial class SettingsForm
             previewStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE";
         }));
         panel.Controls.Add(previewStatus);
-        panel.Controls.Add(TextLine("AIE-06B2: Body/Face teleport dan Body chase asli tersedia. Kandidat lain masih shadow. Master dan izin actual movement tetap OFF saat startup.",104));
+        panel.Controls.Add(TextLine("AIE-06B2: teleport/chase Body; teleport Face berupa ilusi 1,5 detik dengan anchor tetap. Kandidat lain masih shadow. Master dan izin actual movement tetap OFF saat startup.",104));
         return page;
     }
 }
