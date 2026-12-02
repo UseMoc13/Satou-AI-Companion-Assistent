@@ -621,7 +621,7 @@ public sealed partial class AvatarForm : Form
             if (!Visible) {
                 // A Hide is not necessarily a crash: track it separately.
                 Program.LogDesktopLifecycle("avatar_hidden");
-                StopLiveFace();
+                StopLiveFace("avatar-hidden");
                 aieProbe.Cancel();
                 headPatPressAt = -1;
                 ClearPatReaction();
@@ -685,7 +685,7 @@ public sealed partial class AvatarForm : Form
             Program.LogDesktopLifecycle("avatar_form_closing_" +
                 args.CloseReason.ToString());
             aieProbe.SetEnabled(false);
-            StopLiveFace();
+            StopLiveFace("avatar-closing");
             headPatPressAt = -1;
             headPatPulse.Cancel();
             gestureProcess.RequestShutdown();
@@ -6508,6 +6508,7 @@ public sealed partial class AvatarForm : Form
     {
         base.OnMouseDown(e);
         long patNow = Environment.TickCount64;
+        livePatPressAt = -1;
         // A second left click during a running escape is consumed, never
         // queued or used to restart the same transition.
         if (e.Button == MouseButtons.Left && patEscape && sceneTeleportStartedAt >= 0) return;
@@ -6541,6 +6542,10 @@ public sealed partial class AvatarForm : Form
         }
         if (e.Button != MouseButtons.Left) return;
         BeginHeadPatPress(PointToScreen(e.Location), Environment.TickCount64);
+        if(liveFace != null && (headPatPressAt>=0 || patOwnPressAt>=0 || patEscapePressAt>=0 ||
+            headPatEnabled && headPatToleranceSettings.Enabled &&
+                headPatTolerance.Blocked(patNow,headPatToleranceSettings)))
+            livePatPressAt=patNow;
         SetRestVisualSuppressed(false, Environment.TickCount64);
         CancelHoldRest();
         CancelDockHide();
@@ -6677,6 +6682,7 @@ public sealed partial class AvatarForm : Form
         if (e.Button == MouseButtons.Left)
         {
             bool clicked = dragging && !dragMoved;
+            livePatPressAt=-1;
             bool escapeTap = clicked && CapriHeadPatPolicy.ShortPress(patEscapePressAt,
                 Environment.TickCount64, dragMoved) &&
                 CapriHeadPatPolicy.WithinTapSlop(mouseStart, PointToScreen(e.Location)) &&

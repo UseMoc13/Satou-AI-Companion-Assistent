@@ -124,7 +124,7 @@ public sealed partial class AvatarForm
     private string headPatVoiceMode = "off";
     private int lastPatLine = -1;
     private string lastPatKind = "";
-    private void SendPatReactionVoice(string kind, int index)
+    private void SendPatReactionVoice(string kind, int index, string phrase)
     {
         if (managedPack != "capri-desktop" || !voiceReady || !CanPresentPatReaction() ||
             !CapriHeadPatVoicePolicy.Allowed(headPatVoiceMode, kind, index)) return;
@@ -134,7 +134,11 @@ public sealed partial class AvatarForm
             version = 1, type = "avatar.headpat.voice",
             request_id = id,
             payload = new { cue = kind + "-" + index }
-        }), 512)) patVoiceId = id;
+        }), 512))
+        {
+            patVoiceId = id;
+            NoteLivePatCaptionRequest(id,phrase,Environment.TickCount64);
+        }
     }
     private void ClearPatHint()
     {
@@ -147,8 +151,9 @@ public sealed partial class AvatarForm
 
     private void ApplyPatVoiceState(string id, string state)
     {
-        if (id != patVoiceId || patHintUntil < 0) return;
         long now = Environment.TickCount64;
+        NoteLivePatCaptionAck(id,state,now);
+        if (id != patVoiceId || patHintUntil < 0) return;
         if (state is "started" or "speaking")
         {
             if (!CanPresentPatReaction(allowOwnVoice: true, acceptingVoice: true, allowBriefPress: true))
@@ -304,6 +309,8 @@ public sealed partial class AvatarForm
         if (sceneTeleportStartedAt < 0) return false;
         patEscape = true;
         patEscapeRepeat = repeat;
+        if (liveFace != null)
+            livePatEscapeUntil=Environment.TickCount64+Math.Clamp(sceneTeleportDurationMs,1,10000)+1000;
         return true;
     }
 
@@ -327,7 +334,7 @@ public sealed partial class AvatarForm
         patBubble.ShowAnswerNear(HoverVisualBounds(),
             System.Windows.Forms.Screen.FromControl(this).WorkingArea, this, ActiveCapriOverlayReservation());
         patHintUntil = now + 3000;
-        SendPatReactionVoice(kind, index);
+        SendPatReactionVoice(kind, index, lines[index]);
     }
 
     private bool RubModifier => System.Windows.Forms.Control.ModifierKeys == System.Windows.Forms.Keys.Shift &&

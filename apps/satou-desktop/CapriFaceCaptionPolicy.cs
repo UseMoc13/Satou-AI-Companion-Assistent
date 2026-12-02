@@ -121,3 +121,37 @@ internal sealed class CapriFaceCaptionPolicy
     internal static float LineX(int width,float lineWidth,string align) =>
         align == "left" ? 1 : align == "right" ? width-lineWidth-1 : (width-lineWidth)/2;
 }
+
+// Separate display lease for the exact locally requested fixed Head Pat cue.
+// ACKs can arrive before voice.phase; never show an unacknowledged request.
+internal sealed class CapriPatCaptionLease
+{
+    private string? id;
+    private string text = "";
+    private long until = -1;
+    private bool started, speaking;
+    internal void Clear() { id=null; text=""; until=-1; started=speaking=false; }
+    internal void Request(string requestId,string phrase,long now)
+    {
+        Clear();
+        if (requestId.Length!=36 || !requestId.StartsWith("pat-",StringComparison.Ordinal) ||
+            string.IsNullOrWhiteSpace(phrase) || phrase.Length>120 || now<0) return;
+        id=requestId; text=phrase; until=now+20000;
+    }
+    internal bool Ack(string requestId,string state,long now)
+    {
+        if (id==null || requestId!=id || now>=until) return false;
+        switch(state)
+        {
+            case "started": started=true; return true;
+            case "speaking":
+                if (!speaking) until=now+12000;
+                started=speaking=true; return true;
+            case "done": case "cancelled": Clear(); return true;
+            default: return false;
+        }
+    }
+    internal bool Owned(long now) => id!=null && started && now<until;
+    internal string VisibleText(long now,string phase) =>
+        Owned(now) && speaking && phase=="speaking" ? text : "";
+}

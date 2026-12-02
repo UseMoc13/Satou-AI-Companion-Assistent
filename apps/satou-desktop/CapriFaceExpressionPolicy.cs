@@ -332,4 +332,27 @@ internal static class CapriFaceExpressionPolicy
 
     internal static bool HappyPatActive(long now,long until) =>
         until >= 0 && now >= until-PatHappyHoldMs && now < until;
+
+    internal static CapriInteractionContext KeepOwnedPat(CapriInteractionContext context,
+        long now,long verifiedPress,bool moved,bool ownEscape)
+    {
+        if (context.Dragging && CapriHeadPatPolicy.PendingTap(verifiedPress,now,moved))
+            context=context with {Dragging=false};
+        if (ownEscape) context=context with {Transitioning=false};
+        return context;
+    }
+
+    internal static string LiveGuardReason(CapriInteractionContext context,string phase,bool otherVoiceWork)
+    {
+        if (!context.Enabled || !context.CapriActive) return "inactive";
+        if (context.GestureActive) return "gesture";
+        if (context.DesktopTaskActive) return "desktop-task";
+        if (context.Fullscreen) return "fullscreen";
+        if (context.FocusMode) return "focus-mode";
+        if (context.Dragging) return "drag";
+        if (context.Transitioning) return "transition";
+        if (otherVoiceWork || phase is not ("idle" or "recording" or "confirming" or "processing" or "speaking"))
+            return "voice-work";
+        return "";
+    }
 }

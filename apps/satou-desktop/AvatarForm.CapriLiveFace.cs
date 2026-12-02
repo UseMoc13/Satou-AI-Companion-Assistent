@@ -17,6 +17,25 @@ public sealed partial class AvatarForm
     private string measuredCaption = "";
     private int measuredCaptionWidth, measuredCaptionHeight;
     private long liveHappyPatUntil = -1;
+    private long livePatPressAt = -1, livePatEscapeUntil = -1;
+    private readonly CapriPatCaptionLease livePatCaption = new();
+    private string lastLiveFaceStop = "";
+    private bool liveCaptionBlocked;
+
+    private void NoteLivePatCaptionRequest(string id,string text,long now)
+    {
+        if(liveFace != null && liveCaptionOptions.Enabled) livePatCaption.Request(id,text,now);
+    }
+
+    private void NoteLivePatCaptionAck(string id,string state,long now)
+    {
+        if(liveFace == null || !livePatCaption.Ack(id,state,now)) return;
+        if(state is "done" or "cancelled")
+        {
+            liveCaption.Clear();
+            CloseLiveSubtitle();
+        }
+    }
 
     private void NoteLiveHappyPat(long now)
     {
@@ -33,31 +52,36 @@ public sealed partial class AvatarForm
     {
         if (liveFace == null || !liveCaptionOptions.Enabled ||
             voicePhase is not ("processing" or "speaking")) return;
+        if (direct && livePatCaption.Owned(Environment.TickCount64)) return;
         if (direct) liveCaption.Direct(text); else liveCaption.Note(id,text);
     }
 
     private void ClearLiveCaption()
     {
         liveCaption.Clear();
+        livePatCaption.Clear();
+        liveCaptionBlocked=false;
         measuredCaption = ""; measuredCaptionWidth = measuredCaptionHeight = 0;
         CloseLiveSubtitle();
     }
 
     private void TickLiveSubtitle()
     {
+        string captionText=livePatCaption.VisibleText(Environment.TickCount64,voicePhase);
+        if (captionText.Length==0) captionText=liveCaption.Text;
         if (liveFace == null || voicePhase != "speaking" || !liveCaptionOptions.Enabled ||
-            string.IsNullOrWhiteSpace(liveCaption.Text))
-        { CloseLiveSubtitle(); return; }
+            string.IsNullOrWhiteSpace(captionText))
+        { liveCaptionBlocked=false; CloseLiveSubtitle(); return; }
         // Re-evaluate available space even if caption text is unchanged.
         var work = Screen.FromControl(this).WorkingArea;
         int availableWidth = Math.Min(liveCaptionOptions.Width,work.Width-16);
         if (availableWidth < 80) { CloseLiveSubtitle(); return; }
-        if (measuredCaption != liveCaption.Text || measuredCaptionWidth != availableWidth)
+        if (measuredCaption != captionText || measuredCaptionWidth != availableWidth)
         {
             try
             {
-                measuredCaptionHeight = CapriLiveSubtitleOverlay.MeasureHeight(liveCaption.Text,liveCaptionOptions,availableWidth);
-                measuredCaption = liveCaption.Text; measuredCaptionWidth = availableWidth;
+                measuredCaptionHeight = CapriLiveSubtitleOverlay.MeasureHeight(captionText,liveCaptionOptions,availableWidth);
+                measuredCaption = captionText; measuredCaptionWidth = availableWidth;
             }
             catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
                 System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
@@ -66,24 +90,28 @@ public sealed partial class AvatarForm
         int height = measuredCaptionHeight;
         if (!CapriFaceCaptionPolicy.TryBounds(work,liveFace.Bounds,liveCaptionOptions,height,
             Bounds,dock is { Visible: true } ? dock.Bounds : Rectangle.Empty,out var target))
-        { CloseLiveSubtitle(); return; }
+        {
+            if(!liveCaptionBlocked) Program.LogDesktopLifecycle("aie-face-subtitle-no-space");
+            liveCaptionBlocked=true; CloseLiveSubtitle(); return;
+        }
+        liveCaptionBlocked=false;
         if (liveSubtitle != null && liveSubtitle.Bounds == target &&
-            shownCaption == liveCaption.Text && liveSubtitle.TopMost == TopMost) return;
+            shownCaption == captionText && liveSubtitle.TopMost == TopMost) return;
         CapriLiveSubtitleOverlay? candidate = null;
         try
         {
             if (liveSubtitle != null && liveSubtitle.Bounds == target && liveSubtitle.TopMost == TopMost)
             {
-                if (!liveSubtitle.Present(liveCaption.Text,liveCaptionOptions)) CloseLiveSubtitle();
-                else shownCaption = liveCaption.Text;
+                if (!liveSubtitle.Present(captionText,liveCaptionOptions)) CloseLiveSubtitle();
+                else shownCaption = captionText;
                 return;
             }
             candidate = new CapriLiveSubtitleOverlay(target,TopMost);
-            if (!candidate.Present(liveCaption.Text,liveCaptionOptions)) { CloseLiveSubtitle(); return; }
+            if (!candidate.Present(captionText,liveCaptionOptions)) { CloseLiveSubtitle(); return; }
             candidate.Show(this);
             CloseLiveSubtitle();
             liveSubtitle = candidate; candidate = null;
-            shownCaption = liveCaption.Text;
+            shownCaption = captionText;
         }
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
             System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
@@ -91,28 +119,39 @@ public sealed partial class AvatarForm
         finally { candidate?.Dispose(); }
     }
 
-    private bool CanShowLiveFace(bool running = false)
+    private CapriInteractionContext LiveFaceContext(bool running)
     {
-        if (WindowState == FormWindowState.Minimized) return false;
-        var context = AieLocalContext() with {
-            Fullscreen = CompanionWindowSurfaces.ForegroundIsFullscreen()
-        };
-        // A verified stationary head tap is not a drag. Preserve the
-        // diagnostic only through the existing bounded press window.
-        if (running && CapriHeadPatPolicy.PendingTap(headPatPressAt,Environment.TickCount64,dragMoved))
-            context = context with { Dragging = false };
-        return running
-            ? CapriFaceExpressionPolicy.CanKeepLive(context, voicePhase,
-                pendingStudioRequest != null || pendingGroqRequestId != null ||
-                pendingPlannerRequestId != null || gestureMicListening)
-            : CapriFaceExpressionPolicy.CanShowLive(context);
+        var context=AieLocalContext() with {Fullscreen=CompanionWindowSurfaces.ForegroundIsFullscreen()};
+        if (!running) return context;
+        long now=Environment.TickCount64;
+        // Keep only the verified bounded head/recovery press and the
+        // owned Head Pat scene teleport. Never exempt walk/dock transit.
+        bool ownEscape=patEscape && sceneTeleportStartedAt>=0 &&
+            !transit.Active && !dockExit.Active && !walk.Active;
+        return CapriFaceExpressionPolicy.KeepOwnedPat(context,now,
+            Math.Max(headPatPressAt,livePatPressAt),dragMoved,ownEscape);
     }
 
-    private void StopLiveFace()
+    private bool CanShowLiveFace() =>
+        WindowState != FormWindowState.Minimized &&
+        CapriFaceExpressionPolicy.CanShowLive(LiveFaceContext(false));
+
+    private string RunningLiveFaceGuard() =>
+        WindowState == FormWindowState.Minimized ? "minimized" :
+        CapriFaceExpressionPolicy.LiveGuardReason(LiveFaceContext(true),voicePhase,
+            pendingStudioRequest != null || pendingGroqRequestId != null ||
+            pendingPlannerRequestId != null || gestureMicListening);
+
+    private void StopLiveFace(string reason = "manual")
     {
+        if(liveFace != null || liveFaceTimer != null)
+        {
+            lastLiveFaceStop=reason;
+            Program.LogDesktopLifecycle("aie-face-stop-"+reason);
+        }
         ClearLiveCaption();
         liveCaptionOptions = default;
-        liveHappyPatUntil = -1;
+        liveHappyPatUntil = livePatPressAt = livePatEscapeUntil = -1;
         var timer = liveFaceTimer; liveFaceTimer = null;
         if (timer != null) { timer.Stop(); timer.Dispose(); }
         var overlay = liveFace; liveFace = null;
@@ -124,7 +163,8 @@ public sealed partial class AvatarForm
 
     private string LiveFaceStatus()
     {
-        if (liveFace == null || liveFace.IsDisposed) return "OFF · tidak ada wajah digital aktif.";
+        if (liveFace == null || liveFace.IsDisposed) return "OFF · tidak ada wajah digital aktif." +
+            (lastLiveFaceStop.Length==0 ? "" : " Alasan terakhir: "+lastLiveFaceStop);
         return "ON · sisa " + Math.Max(0, (liveFaceUntil - Environment.TickCount64 + 999) / 1000) +
             " detik · klik menembus overlay.";
     }
@@ -157,7 +197,8 @@ public sealed partial class AvatarForm
                 // flash a blank/opaque surface if native rendering fails.
                 if (!next.Present(frame, mouthFrame)) return "Renderer desktop tidak tersedia.";
                 next.Show(this);
-                StopLiveFace();
+                StopLiveFace("updated");
+                lastLiveFaceStop="";
                 liveFace = next;
                 next = null;
                 liveEyeFrames = frames;
@@ -181,17 +222,37 @@ public sealed partial class AvatarForm
                     Interval = tracking || blinking || mouthMode != "off" || captionOptions.AutoExpression ? 50 : 250
                 };
                 liveFaceTimer.Tick += (_, _) => {
+                    try
+                    {
                     long now = Environment.TickCount64;
-                    if (liveFace == null || liveFace.IsDisposed || now >= liveFaceUntil)
-                    { StopLiveFace(); return; }
+                    if (liveFace == null || liveFace.IsDisposed)
+                    { StopLiveFace("surface-lost"); return; }
+                    if (now >= liveFaceUntil) { StopLiveFace("timeout"); return; }
                     if (now >= nextGuard)
                     {
                         nextGuard = now + 250;
-                        if (!CanShowLiveFace(running: true) ||
-                            !Screen.FromControl(this).WorkingArea.Contains(liveFace.Bounds) ||
-                            liveFace.Bounds.IntersectsWith(Bounds) ||
-                            (dock is { Visible: true } && liveFace.Bounds.IntersectsWith(dock.Bounds)))
-                        { StopLiveFace(); return; }
+                        string guard=RunningLiveFaceGuard();
+                        if (guard.Length!=0) { StopLiveFace(guard); return; }
+                        var currentWork=Screen.FromControl(this).WorkingArea;
+                        var currentDock=dock is {Visible:true} ? dock.Bounds : Rectangle.Empty;
+                        if (!currentWork.Contains(liveFace.Bounds)) { StopLiveFace("screen-changed"); return; }
+                        if (liveFace.Bounds.IntersectsWith(currentDock)) { StopLiveFace("dock-overlap"); return; }
+                        if (liveFace.Bounds.IntersectsWith(Bounds))
+                        {
+                            // During/just after an owned rejection teleport, find
+                            // a different safe anchor for the existing face.
+                            // Preserve lifetime, options and caption ownership.
+                            if (!(patEscape || now<livePatEscapeUntil) ||
+                                !CapriFaceExpressionPolicy.TryLiveBounds(currentWork,width,corner,
+                                    Bounds,currentDock,out var relocated))
+                            { StopLiveFace("avatar-overlap"); return; }
+                            var oldEye=liveEyeFrames?.Get(currentEye);
+                            var oldMouth=liveEyeFrames?.GetMouth(currentMouth);
+                            liveFace.Bounds=relocated;
+                            if(oldEye==null || oldMouth==null || !liveFace.Present(oldEye,oldMouth))
+                            { StopLiveFace("relocate-render"); return; }
+                            Program.LogDesktopLifecycle("aie-face-relocated-headpat");
+                        }
                         if (liveFace.TopMost != TopMost) liveFace.TopMost = TopMost;
                     }
                     TickLiveSubtitle();
@@ -233,9 +294,13 @@ public sealed partial class AvatarForm
                     var image = liveEyeFrames?.Get(desired);
                     var lips = liveEyeFrames?.GetMouth(desiredMouth);
                     if (image == null || lips == null || !liveFace.Present(image, lips))
-                    { StopLiveFace(); return; }
+                    { StopLiveFace("frame-render"); return; }
                     currentEye = desired;
                     currentMouth = desiredMouth;
+                    }
+                    catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+                        System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
+                    { StopLiveFace("render-exception"); }
                 };
                 liveFaceTimer.Start();
                 return LiveFaceStatus();
@@ -244,7 +309,7 @@ public sealed partial class AvatarForm
                 System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or
                 OutOfMemoryException)
             {
-                StopLiveFace();
+                StopLiveFace("start-render");
                 return "Wajah digital tidak dapat ditampilkan.";
             }
             finally { next?.Dispose(); frames?.Dispose(); }
