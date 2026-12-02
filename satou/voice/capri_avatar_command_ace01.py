@@ -454,12 +454,30 @@ def window_app(name: str) -> str:
     return normalize_possession({"notpad": "notepad", "noteped": "notepad", "fire fox": "firefox"}.get(name.strip().lower(), name))
 
 
+_GEOMETRY = {
+    "geser jendela ke kiri": "move-left", "geser ke kiri": "move-left",
+    "geser jendela ke kanan": "move-right", "geser ke kanan": "move-right",
+    "geser jendela ke atas": "move-up", "geser ke atas": "move-up",
+    "geser jendela ke bawah": "move-down", "geser ke bawah": "move-down",
+    "snap kiri": "snap-left", "snap jendela ke kiri": "snap-left",
+    "snap kanan": "snap-right", "snap jendela ke kanan": "snap-right",
+    "tengahkan jendela": "center", "pusatkan jendela": "center",
+}
+
+
+def valid_geometry(action: str) -> bool:
+    if action in _GEOMETRY.values():
+        return True
+    m = re.fullmatch(r"resize-([1-9][0-9]{2,3})x([1-9][0-9]{2,3})", action)
+    return bool(m and 320 <= int(m[1]) <= 3840 and 240 <= int(m[2]) <= 2160)
+
+
 def valid_window_action(wire: str) -> bool:
     if not isinstance(wire, str) or len(wire) > 80:
         return False
     parts = wire.split(":")
     return (len(parts) == 3 and parts[0] == "window" and
-            parts[1] in ("maximize", "minimize", "restore", "close") and
+            (parts[1] in ("maximize", "minimize", "restore", "close") or valid_geometry(parts[1])) and
             (parts[2] == "current" or bool(parts[2]) and window_app(parts[2]) == parts[2]))
 
 
@@ -487,6 +505,14 @@ def recognize_window_action(text: str, *, explicit_voice: bool = False) -> str |
         if value.endswith(suffix):
             value = value[:-len(suffix)].strip()
             break
+    geometry = _GEOMETRY.get(value)
+    if not geometry:
+        size = re.fullmatch(r"(?:ubah ukuran jendela|resize jendela) (?:jadi |ke )?([0-9]{3,4}) *x *([0-9]{3,4})", value)
+        if size:
+            geometry = "resize-" + size[1] + "x" + size[2]
+    if geometry:
+        wire = "window:" + geometry + ":current"
+        return wire if valid_window_action(wire) else None
     match = re.fullmatch(r"(kembalikan ukuran|ukuran normal|perbesar|besarkan|maximize|maksimalkan|kecilkan|perkecil|minimize|minimalkan|restore|tutup|close)(?: (.+))?", value)
     if not match:
         return None

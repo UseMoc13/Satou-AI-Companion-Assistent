@@ -4,12 +4,12 @@ namespace Satou.Desktop;
 
 internal static class CapriAceActionVoicePolicy
 {
-    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked"};
+    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry"};
     internal static bool Valid(string cue)=>Array.IndexOf(Cues,cue)>=0;
     internal static string Window(string status,string action)
     {
         if(status.StartsWith("PENDING",StringComparison.Ordinal))return "";
-        if(status.StartsWith("VERIFIED",StringComparison.Ordinal))return action is "maximize" or "minimize" or "restore" or "close"?action:"unverified";
+        if(status.StartsWith("VERIFIED",StringComparison.Ordinal))return action is "maximize" or "minimize" or "restore" or "close"?action:CapriAceWindowControlPolicy.IsGeometry(action)?"geometry":"unverified";
         if(status.StartsWith("ALREADY",StringComparison.Ordinal))return "already";
         if(status.Contains("NO_POSSESSION"))return "no-target";
         if(status.Contains("TARGET_MISMATCH"))return "mismatch";

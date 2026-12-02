@@ -1,5 +1,6 @@
 using System;
 using System.Windows.Forms;
+using System.Drawing;
 
 namespace Satou.Desktop;
 
@@ -15,7 +16,7 @@ public sealed partial class AvatarForm
             payload=new {cue}
         }),512);
     }
-    private (CapriAceWindow Target,string Action,long Deadline,string? Receipt)? aceWindowOperation;
+    private (CapriAceWindow Target,string Action,long Deadline,string? Receipt,Rectangle? ExpectedBounds)? aceWindowOperation;
     private string aceWindowStatus="IDLE";
     private int aceWindowReplyVariant;
     private bool AceWindowGuard()
@@ -54,6 +55,17 @@ public sealed partial class AvatarForm
         if(CapriAceWindowControlPolicy.Satisfied(action,initial))
             return Finish("ALREADY · "+initial,"Jendela "+target.App+" sudah dalam keadaan yang kamu minta.");
         if(initial is not ("normal" or "maximized"))return Finish("BLOCKED · TARGET_CHANGED","Jendelanya tidak lagi tersedia.");
+        Rectangle? expectedBounds=null;
+        if(CapriAceWindowControlPolicy.IsGeometry(action))
+        {
+            if(initial!="normal")return Finish("BLOCKED · NORMAL_REQUIRED","Kembalikan ukuran jendela ke normal dulu, ya.");
+            if(!CompanionWindowSurfaces.TryAceGeometry(target,out var raw) ||
+                !CapriAceWindowControlPolicy.TryGeometry(action,raw,Screen.FromHandle(target.Handle).WorkingArea,out var planned))
+                return Finish("BLOCKED · GEOMETRY_UNAVAILABLE","Ukuran atau posisi itu tidak muat di area kerja monitor.");
+            if(CapriAceWindowControlPolicy.GeometryMatches(raw,planned))
+                return Finish("ALREADY · geometry","Jendelanya sudah pada posisi atau ukuran itu.");
+            expectedBounds=planned;
+        }
         if(action=="close")
         {
             // A close is potentially destructive; explicit confirmation of the
@@ -65,11 +77,12 @@ public sealed partial class AvatarForm
         // Re-check after modal confirmation, never replace target with foreground.
         if(!AceWindowGuard() || !CurrentAceWindow(out var current) || !CapriAcePossessionPolicy.Same(target,current))
             return Finish("BLOCKED · TARGET_CHANGED","Targetnya berubah sebelum aksi dijalankan. Aku batalkan.");
-        if(!CompanionWindowSurfaces.RequestAceWindowAction(target,action))
+        if(!(expectedBounds.HasValue ? CompanionWindowSurfaces.RequestAceGeometry(target,expectedBounds.Value) :
+                CompanionWindowSurfaces.RequestAceWindowAction(target,action)))
             return Finish("NOT_STARTED","Windows belum menerima permintaanku untuk "+target.App+".");
-        string verb=action switch {"maximize"=>"memperbesar","minimize"=>"meminimalkan","restore"=>"mengembalikan ukuran","close"=>"menutup",_=>"mengubah"};
+        string verb=action switch {"maximize"=>"memperbesar","minimize"=>"meminimalkan","restore"=>"mengembalikan ukuran","close"=>"menutup",_=>"mengatur posisi atau ukuran"};
         string receipt=(aceWindowReplyVariant++%2==0?"Oke, aku coba ":"Baik, aku akan ")+verb+" jendela "+target.App+".";
-        aceWindowOperation=(target,action,Environment.TickCount64+CapriAceWindowControlPolicy.TimeoutMs,AceConversation(source)?receipt:null);
+        aceWindowOperation=(target,action,Environment.TickCount64+CapriAceWindowControlPolicy.TimeoutMs,AceConversation(source)?receipt:null,expectedBounds);
         acePriorityUntil=Environment.TickCount64+1000;
         return Finish("PENDING · "+action+" · "+target.App,receipt);
     }
@@ -88,7 +101,10 @@ public sealed partial class AvatarForm
         {CancelAceWindowObservation("SESSION_OR_PERMISSION");return;}
         var op=aceWindowOperation.Value;
         string observed=CompanionWindowSurfaces.AceWindowState(op.Target);
-        bool success=CapriAceWindowControlPolicy.Satisfied(op.Action,observed);
+        bool success=op.ExpectedBounds.HasValue
+            ? observed=="normal" && CompanionWindowSurfaces.TryAceGeometry(op.Target,out var actual) &&
+                CapriAceWindowControlPolicy.GeometryMatches(actual,op.ExpectedBounds.Value)
+            : CapriAceWindowControlPolicy.Satisfied(op.Action,observed);
         if(!success && observed!="changed" && observed!="closed" && Environment.TickCount64<op.Deadline)return;
         aceWindowOperation=null;
         aceWindowStatus=(success?"VERIFIED":"NOT_VERIFIED")+" · "+op.Action+" · "+observed;
@@ -99,7 +115,7 @@ public sealed partial class AvatarForm
             "minimize"=>"Sudah, jendela "+op.Target.App+" diminimalkan.",
             "restore"=>"Sudah, ukuran jendela "+op.Target.App+" kembali normal.",
             "close"=>"Jendela "+op.Target.App+" sudah tertutup.",
-            _=>"Aksi selesai."
+            _=>"Sudah, posisi atau ukuran jendela "+op.Target.App+" sesuai permintaan."
         }:op.Action=="close"?"Jendelanya belum terverifikasi tertutup. Jika ada dialog penyimpanan, selesaikan sendiri, ya.":"Aku belum bisa memastikan perubahan jendela "+op.Target.App+".";
         if(op.Receipt!=null)
         {

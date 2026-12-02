@@ -2222,7 +2222,7 @@ finally {if(System.IO.Directory.Exists(ace04a2Root))System.IO.Directory.Delete(a
 Console.WriteLine($"ACE-04A2 contextual possessed window control policy: {passed}/{passed} PASS");
 
 
-Check(CapriAceActionVoicePolicy.Cues.Length==19,"ACE04A3 finite bank");
+Check(CapriAceActionVoicePolicy.Cues.Length==20,"ACE04A3 finite bank");
 Check(!CapriAceActionVoicePolicy.Valid("arbitrary text"),"ACE04A3 reject arbitrary speech");
 Check(CapriAceActionVoicePolicy.Window("PENDING · maximize","maximize")=="","ACE04A3 no pending success audio");
 Check(CapriAceActionVoicePolicy.Window("VERIFIED · maximize","maximize")=="maximize","ACE04A3 verified maximize");
@@ -2255,3 +2255,22 @@ Check(!CapriAcePossessionPolicy.TryParse("Capri, pindah ke body",out _),"ACE04B 
 Check(!CapriAcePossessionPolicy.TryParse("Capri, jangan pindah ke firefox",out _),"ACE04B negation");
 Check(!CapriAcePossessionPolicy.TryParse("Capri, pindah ke firefox?",out _),"ACE04B question");
 Console.WriteLine($"ACE-04B direct possession transfer intent policy: {passed}/{passed} PASS");
+
+Check(CapriAceWindowControlPolicy.TryParse("geser jendela ke kiri",out var ace04cWire) && ace04cWire=="window:move-left:current","ACE04C move");
+Check(CapriAceWindowControlPolicy.TryParse("Capri, snap kanan",out ace04cWire) && ace04cWire=="window:snap-right:current","ACE04C snap");
+Check(CapriAceWindowControlPolicy.TryParse("Capri, ubah ukuran jendela jadi 800 x 600",out ace04cWire) && ace04cWire=="window:resize-800x600:current","ACE04C resize");
+Check(!CapriAceWindowControlPolicy.TryWire("window:resize-9999x600:current",out _,out _),"ACE04C bound resize");
+Check(!CapriAceWindowControlPolicy.TryParse("jangan geser jendela ke kiri",out _),"ACE04C negation");
+Check(!CapriAceWindowControlPolicy.TryParse("geser jendela ke kiri?",out _),"ACE04C question");
+var ace04cWork=new System.Drawing.Rectangle(-1920,0,1920,1040);
+var ace04cStart=new System.Drawing.Rectangle(-1000,100,800,600);
+Check(CapriAceWindowControlPolicy.TryGeometry("move-left",ace04cStart,ace04cWork,out var ace04cDest) && ace04cDest.X==-1100,"ACE04C move negative monitor");
+Check(CapriAceWindowControlPolicy.TryGeometry("snap-right",ace04cStart,ace04cWork,out ace04cDest) && ace04cDest==new System.Drawing.Rectangle(-960,0,960,1040),"ACE04C right half");
+Check(CapriAceWindowControlPolicy.TryGeometry("center",ace04cStart,ace04cWork,out ace04cDest) && ace04cDest.X==-1360 && ace04cDest.Y==220,"ACE04C center");
+Check(CapriAceWindowControlPolicy.TryGeometry("resize-800x600",ace04cStart,ace04cWork,out ace04cDest) && ace04cDest==ace04cStart,"ACE04C resize");
+Check(!CapriAceWindowControlPolicy.TryGeometry("resize-3840x2160",ace04cStart,ace04cWork,out _),"ACE04C oversize denied");
+Check(CapriAceWindowControlPolicy.GeometryMatches(ace04cStart,new System.Drawing.Rectangle(-998,100,800,600)),"ACE04C tolerance");
+Check(!CapriAceWindowControlPolicy.GeometryMatches(ace04cStart,new System.Drawing.Rectangle(-980,100,800,600)),"ACE04C wrong position");
+Check(CapriAceActionVoicePolicy.Window("VERIFIED · snap-right","snap-right")=="geometry","ACE04C verified voice");
+Check(CapriAceActionVoicePolicy.Window("PENDING · snap-right","snap-right")=="","ACE04C pending silent");
+Console.WriteLine($"ACE-04C1 scoped window geometry policy: {passed}/{passed} PASS");

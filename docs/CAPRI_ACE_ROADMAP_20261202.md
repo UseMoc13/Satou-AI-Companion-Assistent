@@ -67,3 +67,7 @@ Owner log at a8667abe: 2648/2648 managed, 34/34 Python, Windows build/startup PA
 
 ## ACE-04B1 compile hotfix
 Owner log at 1d741c4f: Python 37/37 PASS; .NET smoke and desktop build blocked by CS0136 in TryParse (duplicate local app), startup not launched. Renamed transfer-block local to transferApp; no semantic change. Existing CS0649 warning unchanged. Native rebuild and manual QA pending; targets 2660 managed and 37 Python remain unchanged.
+
+
+## ACE-04B1 build PASS / ACE-04C1 geometry candidate — 2026-12-02
+Owner log at a7efa892: 2660/2660 managed, 37/37 Python, Windows build/startup PASS. Cached attached and close speech observed, transfer and Audio Bank manual checklist not complete. Owner requested continuation. ACE-04C1 extends existing separately approved local possessed-window path, not CIAE authority: bounded move 100 px, geometric half-screen snap, center, size 320–3840 by 240–2160 within current work area; normal windows only, no foreground activation, raw bounds verification, generic cached success cue. No automatic restore, monitor transfer or shared CIAE input-lock integration yet. Next ACE-04C2 after review. Target 2675 managed/41 Python, unexecuted. See CAPRI_ACE_04C1_20261202.md.

@@ -233,6 +233,34 @@ internal static class CompanionWindowSurfaces
             System.ComponentModel.Win32Exception or NotSupportedException or OverflowException or
             DllNotFoundException or EntryPointNotFoundException){return "unknown";}
     }
+    [DllImport("user32.dll",SetLastError=true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int cx,int cy,uint flags);
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowEnabled(IntPtr hwnd);
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsHungAppWindow(IntPtr hwnd);
+
+    // Raw Win32 bounds are used for both request and observation; DWM
+    // visible frame coordinates are not interchangeable with resize borders.
+    internal static bool TryAceGeometry(CapriAceWindow expected,out Rectangle raw)
+    {
+        raw=Rectangle.Empty;
+        if(!TryAceWindow(expected.Handle,out var current) || !CapriAcePossessionPolicy.Same(expected,current) ||
+            AceWindowState(expected)!="normal" || !GetWindowRect(expected.Handle,out var rect))return false;
+        raw=rect.Bounds;
+        return raw.Width>0 && raw.Height>0;
+    }
+    internal static bool RequestAceGeometry(CapriAceWindow expected,Rectangle destination)
+    {
+        if(!TryAceGeometry(expected,out _) || !IsWindowEnabled(expected.Handle) ||
+            IsHungAppWindow(expected.Handle) || !Screen.FromHandle(expected.Handle).WorkingArea.Contains(destination))return false;
+        // SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS.
+        return SetWindowPos(expected.Handle,IntPtr.Zero,destination.X,destination.Y,destination.Width,destination.Height,0x4014);
+    }
+
     internal static bool RequestAceWindowAction(CapriAceWindow expected,string action)
     {
         if(!TryAceWindow(expected.Handle,out var current) || !CapriAcePossessionPolicy.Same(expected,current))return false;

@@ -24,7 +24,8 @@ PHRASES = {
     "close": "Sudah, jendelanya tertutup.",
     "already": "Jendelanya sudah dalam keadaan yang kamu minta.",
     "foreground": "Pilih jendela yang ingin kurasuki.",
-    "transfer-blocked": "Aku masih merasuki jendela ini. Minta aku keluar dulu."
+    "transfer-blocked": "Aku masih merasuki jendela ini. Minta aku keluar dulu.",
+    "geometry": "Sudah, jendelanya kuatur sesuai permintaan."
 }
 _ID = re.compile(r"acevoice-[a-f0-9]{32}")
 

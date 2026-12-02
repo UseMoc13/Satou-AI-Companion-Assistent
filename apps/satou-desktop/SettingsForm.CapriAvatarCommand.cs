@@ -23,7 +23,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("ON · izinkan kontrol jendela Possessed",(_,_)=>Status("ace-window-enable")));
         panel.Controls.Add(MakeButton("OFF · cabut izin kontrol jendela",(_,_)=>Status("ace-window-disable")));
         var windowResult=TextLine("Pilih aksi pada target Possessed aktif.",110);
-        foreach(string op in new[]{"maximize","minimize","restore","close"})
+        foreach(string op in new[]{"maximize","minimize","restore","close","move-left","move-right","move-up","move-down","snap-left","snap-right","center","resize-800x600","resize-1024x768"})
             panel.Controls.Add(MakeButton("Jalankan · "+op,(_,_)=>{windowResult.Text=aieProbeCommand?.Invoke("ace-preview:window:"+op+":current") ?? "UNAVAILABLE";Status();}));
         panel.Controls.Add(windowResult);
         panel.Controls.Add(TextLine("POSSESSED · TARGET SELECTION",38,true));
