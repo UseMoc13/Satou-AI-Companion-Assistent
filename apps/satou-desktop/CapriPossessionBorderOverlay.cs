@@ -31,7 +31,7 @@ internal sealed class CapriPossessionBorderOverlay : Form
     }
     protected override void OnPaintBackground(PaintEventArgs e) { }
     protected override void OnPaint(PaintEventArgs e) { }
-    internal bool Present(long elapsed,int detail,Rectangle[] fragments)
+    internal bool Present(long elapsed,int detail,Rectangle[] fragments,CapriBorderTuning tuning)
     {
         return surface.Render(this,g=>{
             using var clip=new Region();
@@ -42,14 +42,14 @@ internal sealed class CapriPossessionBorderOverlay : Form
             {
                 g.SetClip(clip,CombineMode.Intersect);
                 g.SmoothingMode=SmoothingMode.None;
-                using var green=new SolidBrush(Color.FromArgb(2,250,149));
-                using var pink=new SolidBrush(Color.FromArgb(255,35,106));
-                var segments=CapriPossessionPolicy.BorderSegments(Size,elapsed,detail);
+                using var primary=new SolidBrush(Color.FromArgb(unchecked((int)0xFF000000)|tuning.PrimaryRgb));
+                using var secondary=new SolidBrush(Color.FromArgb(unchecked((int)0xFF000000)|tuning.SecondaryRgb));
+                var segments=CapriPossessionPolicy.BorderSegments(Size,elapsed,detail,tuning.DurationMs);
                 for(int i=0;i<segments.Length;i++)
-                    g.FillRectangle(i%2==0?green:pink,segments[i]);
+                    g.FillRectangle(i%2==0?primary:secondary,segments[i]);
             }
             finally { g.Restore(saved); }
-        },CapriPossessionPolicy.BorderAlpha(elapsed));
+        },CapriPossessionPolicy.BorderAlpha(elapsed,tuning));
     }
     protected override void Dispose(bool disposing)
     {
