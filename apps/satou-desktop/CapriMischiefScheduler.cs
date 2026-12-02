@@ -217,7 +217,7 @@ internal static class CapriMischiefLandingPolicy
     {
         result=System.Drawing.Point.Empty;
         if(size.Width<=0 || size.Height<=0 || size.Width>work.Width || size.Height>work.Height ||
-            !work.Contains(pointer)) return false;
+            !work.Contains(pointer) || settings.Contains(pointer)) return false;
         var avoid=new System.Drawing.Rectangle(pointer.X-PointerGap,pointer.Y-PointerGap,PointerGap*2+1,PointerGap*2+1);
         var candidates=new[]{
             new System.Drawing.Point(pointer.X+PointerGap+1,pointer.Y-size.Height/2),
