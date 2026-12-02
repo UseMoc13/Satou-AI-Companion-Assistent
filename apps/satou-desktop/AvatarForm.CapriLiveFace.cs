@@ -105,7 +105,8 @@ public sealed partial class AvatarForm
         if(!possessionTravelVisibleFrame && progress>0f)
         {
             possessionTravelVisibleFrame=true;
-            PossessionTravelLog("frame-submitted",possessionTravelIsExit);
+            PossessionTravelLog(possessionFxExit ? "gather-frame-submitted" : "arrival-frame-submitted",
+                possessionTravelIsExit);
         }
     }
 
@@ -209,7 +210,10 @@ public sealed partial class AvatarForm
         string? exitEffect=possessionFxExit ? possessionFxEffect : null;
         bool keepTravel=reason=="manual" && possessionFxExit && !possessionEntering &&
             possessionTravel!=null && original==possessionTravelDestination;
+        if(reason=="manual")
+            PossessionTravelLog(keepTravel ? "handoff-route-kept" : "handoff-no-route",true);
         ResetPossession(keepTravel);
+        if(keepTravel) possessionTravelVisibleFrame=false;
         possessionFallback=true;
         possessionNotice=reason=="manual" ? "" : "Target dilepas; kembali ke Floating Face.";
         liveFace.Hide();
@@ -291,7 +295,7 @@ public sealed partial class AvatarForm
             // app, keep the floating mode alive but do not overlay that app.
             if(possessionFallback && CompanionWindowSurfaces.ForegroundIsFullscreen())
             {
-                ClosePossessionTravel();
+                ClosePossessionTravel("fullscreen-fallback");
                 if(liveFace.Visible) liveFace.Hide();
                 CloseLiveSubtitle();
                 possessionRedraw=true;
