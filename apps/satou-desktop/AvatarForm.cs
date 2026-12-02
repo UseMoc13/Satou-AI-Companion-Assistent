@@ -1911,9 +1911,8 @@ public sealed partial class AvatarForm : Form
         RefreshDock();
     }
 
-    // Right-click uses the *same recall-out FX* as ordinary recall but
-    // finishes hidden at dock home rather than showing RecallIn again.
-    // The dock remains present and voice/AI are entirely unaffected.
+    // Short right click switches Capri presentation mode. Shift preserves
+    // the previous quick-hide action; long press stays in CompanionDock.
     private void DockRightRecall()
     {
         if(closing) return;
@@ -1932,6 +1931,7 @@ public sealed partial class AvatarForm : Form
         ShowSurfaceHint(status);
     }
 
+    // Original recall-out hide path, also used by non-Capri characters.
     private void QuickRecallHide()
     {
         if (closing) return;
@@ -6074,7 +6074,9 @@ public sealed partial class AvatarForm : Form
                                 // or audio bytes are stored by the lip timer.
                                 lipSync.NotePlaybackPartial(response.Length,
                                     Environment.TickCount64);
-                                speechAccent.Note(requestId,response,Environment.TickCount64);
+                                if(liveFace!=null && packId=="capri-desktop" &&
+                                    characterName=="Capri" && pendingCharacterSwitch==null)
+                                    speechAccent.Note(requestId,response,Environment.TickCount64);
                                 NoteLiveCaption(requestId, response);
                                 if (packId == "capri-desktop") Invalidate();
                             }
