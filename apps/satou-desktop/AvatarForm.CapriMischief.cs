@@ -18,13 +18,13 @@ public sealed partial class AvatarForm
 
     // Read only elapsed time since the last input, not keys, pointer coordinates,
     // app content or interaction history. Native failure blocks the shadow lease.
-    private static bool MischiefQuietDesktop()
+    private bool MischiefQuietDesktop()
     {
         try
         {
             var info=new MischiefLastInput {Size=(uint)Marshal.SizeOf<MischiefLastInput>()};
             return CapriMischiefScheduler.InputQuiet(MischiefGetLastInput(ref info),
-                unchecked((uint)Environment.TickCount),info.Tick) &&
+                unchecked((uint)Environment.TickCount),info.Tick,mischief.Tuning.IdleSeconds*1000) &&
                 !CompanionWindowSurfaces.ForegroundIsFullscreen();
         }
         catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException
@@ -36,6 +36,21 @@ public sealed partial class AvatarForm
     {
         long now=Environment.TickCount64;
         if(!MoodSessionActive) mischief.SetEnabled(false,now);
+        if(command=="mischief-tuning") return mischief.Tuning.Format();
+        if(command.StartsWith("mischief-tuning-save:",StringComparison.Ordinal))
+        {
+            if(!MoodSessionActive || pendingCharacterSwitch!=null) return "BUSY";
+            if(!CapriMischiefTuning.TryParse(command["mischief-tuning-save:".Length..],out var tuning)) return "INVALID";
+            return mischief.SaveConfiguration(FindProjectRoot(),tuning,now);
+        }
+        if(command.StartsWith("mischief-preview:",StringComparison.Ordinal))
+        {
+            if(!MoodSessionActive || pendingCharacterSwitch!=null) return "BUSY";
+            string[] fields=command["mischief-preview:".Length..].Split(':');
+            if(fields.Length!=2 || !Enum.TryParse<CapriMischiefMode>(fields[0],out var mode) ||
+                !Enum.TryParse<CapriMischiefEvent>(fields[1],out var kind)) return "INVALID";
+            return CapriMischiefScheduler.Preview(mischief.Tuning,mode,kind);
+        }
         switch(command)
         {
             case "mischief-enable":
@@ -80,7 +95,7 @@ public sealed partial class AvatarForm
         // Existing scene/possession schedulers remain the sole visual owners.
         // This local adapter is not authoritative CIAE admission for real actions.
         mischief.Tick(now,current,eligible,
-            mischiefRandom.Next(CapriMischiefScheduler.WaitMaxMs-CapriMischiefScheduler.WaitMinMs+1),
+            mischiefRandom.Next((mischief.Tuning.MaxSeconds-mischief.Tuning.MinSeconds)*1000+1),
             mischiefRandom.Next(12));
     }
 }
