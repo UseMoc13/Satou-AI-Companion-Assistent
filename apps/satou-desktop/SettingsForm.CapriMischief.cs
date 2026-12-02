@@ -9,7 +9,21 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Mischief & Random Interaction");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06C · Peek & Hide",38,true));
+        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06D · Digital Illusions",38,true));
+        panel.Controls.Add(TextLine("DIGITAL ILLUSION PREVIEW · Body / Face",36,true));
+        panel.Controls.Add(TextLine("Efek 2,2 detik. Avatar utama tidak berpindah. Untuk Fake Cursor, arahkan mouse ke luar Settings dalam 1,5 detik. Pastikan avatar tidak tertutup Settings.",76));
+        var illusionStatus=TextLine("Belum ada preview ilusi.",64);
+        void Illusion(string command)
+        {
+            string result=aieProbeCommand?.Invoke(command) ?? "UNAVAILABLE";
+            illusionStatus.Text=result=="QUEUED" ? "QUEUED · mulai dalam 1,5 detik." : "BLOCKED · "+result;
+        }
+        panel.Controls.Add(MakeButton("▶ Fake Cursor · visual CAPRI",(_,_)=>Illusion("mischief-fake-cursor")));
+        panel.Controls.Add(MakeButton("▶ Avatar Clone · maksimal 2",(_,_)=>Illusion("mischief-clone")));
+        panel.Controls.Add(MakeButton("▶ Digital Glitch · soft bands",(_,_)=>Illusion("mischief-glitch")));
+        panel.Controls.Add(MakeButton("Baca hasil Digital Illusion",(_,_)=>illusionStatus.Text=aieProbeCommand?.Invoke("mischief-actual-status") ?? "UNAVAILABLE"));
+        panel.Controls.Add(MakeButton("■ Stop Digital Illusion",(_,_)=>illusionStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
+        panel.Controls.Add(illusionStatus);
         panel.Controls.Add(TextLine("PEEK & HIDE PREVIEW · mode aktif",36,true));
         panel.Controls.Add(TextLine("Body dan Face tetap di posisi awal. Screen/Window Peek memakai proyeksi terpotong; Hide & Reappear menyembunyikan tampilan utama selama animasi 2,4 detik. Master boleh OFF.",72));
         var peekStatus=TextLine("Belum ada preview Peek & Hide.",60);
@@ -101,9 +115,9 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(SettingRow("Idle threshold (s)","5–30 detik sejak input terakhir; guard aktivitas tetap wajib.",idle,92));
         panel.Controls.Add(TextLine("KANDIDAT INTERAKSI · visual / shadow",44,true));
         var kinds=new[]{CapriMischiefEvent.CursorTeleport,CapriMischiefEvent.CursorChase,CapriMischiefEvent.Peek,
-            CapriMischiefEvent.FakeCursor,CapriMischiefEvent.Hop,CapriMischiefEvent.Pose};
+            CapriMischiefEvent.FakeCursor,CapriMischiefEvent.Hop,CapriMischiefEvent.Pose,CapriMischiefEvent.Clone,CapriMischiefEvent.Glitch};
         var labels=new[]{"Cursor Teleport (Body/Face)","Cursor Chase (Body)","Peek & Hide (Body/Face)",
-            "Fake Cursor (Face)","Random Hop (Body)","Random Pose (Body)"};
+            "Fake Cursor (Body/Face)","Random Hop (Body)","Random Pose (Body)","Avatar Clone (Body/Face)","Digital Glitch (Body/Face)"};
         var switches=new CheckBox[kinds.Length];
         for(int i=0;i<kinds.Length;i++)
         {
@@ -164,7 +178,7 @@ internal sealed partial class SettingsForm
             previewStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE";
         }));
         panel.Controls.Add(previewStatus);
-        panel.Controls.Add(TextLine("AIE-06C: Peek & Hide otomatis memakai toggle Peek dan master Mischief, tanpa izin gerakan asli. Body dan Face tidak berpindah saat Peek. Cursor interaction lama tetap tersedia; kandidat lain shadow.",104));
+        panel.Controls.Add(TextLine("AIE-06D: Fake Cursor, Clone, Glitch dan Peek otomatis hanya efek visual; master ON dan toggle tersimpan diperlukan. Clone/Glitch default OFF. Hop/Pose masih shadow. Fixed Face Anchor tetap berlaku.",104));
         return page;
     }
 }
