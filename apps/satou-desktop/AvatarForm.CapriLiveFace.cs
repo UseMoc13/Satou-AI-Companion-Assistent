@@ -1041,6 +1041,7 @@ public sealed partial class AvatarForm
                     {
                     long now = Environment.TickCount64;
                     TickMood(now); // body animation tick skips TickAieProbe in exclusive face mode
+                    TickMischief(now);
                     if (liveFace == null || liveFace.IsDisposed)
                     { StopLiveFace("surface-lost"); return; }
                     if (now >= nextGuard)
