@@ -2104,7 +2104,11 @@ public sealed partial class AvatarForm : Form
         void Pose(string group, string title, string detail,
                   string command, Func<bool>? allowed = null)
         {
-            if (!avatarPoseEventsEnabled && command != "idle")
+            string aceId=command==CompanionBehavior.CapriPlayfulEvent?"hop":
+                command=="idle_blink_glitch"?"glitch":command;
+            if(aceEnabled && CapriAvatarCommandPolicy.TryId(aceId,out _))
+                Add(group,title,detail,()=>ShowSurfaceHint(ExecuteAvatarCommand(aceId,"radial")),allowed);
+            else if (!avatarPoseEventsEnabled && command != "idle")
                 Disabled(group, title, detail + " (sementara OFF)");
             else Add(group, title, detail,
                 () => RunEmoteAction(command), allowed);
