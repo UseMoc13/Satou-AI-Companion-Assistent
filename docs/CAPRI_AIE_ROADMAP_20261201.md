@@ -137,3 +137,7 @@ B5 accepted at e1a7b84c (1713/1713 managed PASS, 8/8 manual PASS, Windows build 
 ## AIE-05B1 candidate — 2026-12-02
 
 05B owner accepted at a2d7f81b (1786/1786 managed, 6/6 manual, Windows build PASS), checkpoint/aie-05b-1786-owner-pass-20261202. Owner requests calm animated base instead of sustained idle mood expressions, contextual speech accents and dock Recall short right-click mode switching. B1 implements neutral auto base, bounded local playback phrase accents with existing lip-sync, and short right-click Body/Face using saved settings; Shift+right hide, long hold emote retained. Expected 1814 checks pending Windows QA. See CAPRI_AIE_05B1_20261202.md. Next 05C; canonical sequence unchanged.
+
+## AIE-05C candidate — 2026-12-02
+
+05B1 accepted at 7c426205 (1814/1814 managed, 6/6 manual, Windows build PASS), checkpoint/aie-05b1-1814-owner-pass-20261202. 05C adds bounded admitted local Head Pat/Rub and validated recording/processing phase events, read-only local counters, retains calm idle and contextual speech expression. Expected 1839 managed checks pending Windows QA. See CAPRI_AIE_05C_20261202.md. Benign teasing refusal and response verbosity tracked for later personality/natural dialogue work. Next 05D. Canonical milestone order unchanged.
