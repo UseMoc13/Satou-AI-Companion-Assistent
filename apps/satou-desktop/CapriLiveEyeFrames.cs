@@ -34,7 +34,7 @@ internal sealed class CapriLiveEyeFrames : IDisposable
     }
 
     internal static CapriLiveEyeFrames? TryCreate(string? root, int eye, int mouth,
-        int offset, bool flip, bool panel, bool gaze, bool blink, string mode, Size size, bool autoExpression = false)
+        int offset, bool flip, bool panel, bool gaze, bool blink, string mode, Size size, bool autoExpression = false, bool exact = false)
     {
         var cache = new CapriLiveEyeFrames();
         bool complete = false;
@@ -46,7 +46,7 @@ internal sealed class CapriLiveEyeFrames : IDisposable
                 !CapriFaceExpressionPolicy.ValidMouthMode(mode)) return null;
             using var blankMouth = new Bitmap(1024,339,PixelFormat.Format32bppPArgb);
             using var blankEyes = new Bitmap(1024,342,PixelFormat.Format32bppPArgb);
-            foreach (int index in CapriFaceExpressionPolicy.PresentationEyes(eye,mouth,gaze,blink,autoExpression,mood:true))
+            foreach (int index in exact ? new[]{eye} : CapriFaceExpressionPolicy.PresentationEyes(eye,mouth,gaze,blink,autoExpression,mood:true))
             {
                 if (!CapriFacePreviewAssets.TryLoadPair(root, index, mouth, out var layer, out var unused))
                     return null;
@@ -59,7 +59,7 @@ internal sealed class CapriLiveEyeFrames : IDisposable
                     AddLayer(cache.eyes, index, composite, size);
                 }
             }
-            foreach (int index in CapriFaceExpressionPolicy.PresentationMouths(eye,mouth,mode,autoExpression,mood:true))
+            foreach (int index in exact ? new[]{mouth} : CapriFaceExpressionPolicy.PresentationMouths(eye,mouth,mode,autoExpression,mood:true))
             {
                 if (!CapriFacePreviewAssets.TryLoadPair(root, eye, index, out var unused, out var layer))
                     return null;
