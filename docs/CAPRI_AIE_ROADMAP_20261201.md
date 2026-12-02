@@ -188,3 +188,8 @@ Owner requests continuation after AIE-06 scope discussion. Local default-OFF ses
 ## AIE-06B1.1 accepted / AIE-06B2A candidate — 2026-12-02
 
 06B1.1 owner accepted quick visual preview at 0173cff7 (2067/2067 managed, M01–M04 PASS, native build/startup PASS), checkpoint/aie-06b1-1-2067-owner-pass-20261202. 06B2A adds explicit actual avatar teleport preview, safe cursor-adjacent landing and existing Body native teleport, standalone Face relocation, cancellation and diagnostics. Expected 2079 checks pending Windows QA. Actual chase and automatic avatar movement remain deferred to subsequent 06B batch; canonical sequence unchanged. See CAPRI_AIE_06B2A_20261202.md.
+
+
+## AIE-06B2A accepted / AIE-06B full candidate — 2026-12-02
+
+06B2A owner accepted at 0dcf60ab (2079/2079 managed, M01–M05 PASS, native build/startup PASS), checkpoint/aie-06b2a-2079-owner-pass-20261202. Owner requests complete milestone updates. Remaining 06B delivered together: actual Body cursor chase, standalone Face fade teleport, session-only actual automatic movement opt-in, scheduler/lifecycle guards, consolidated settings and native QA. Expected 2104 managed checks pending Windows retest. See CAPRI_AIE_06B_20261202.md. 06B acceptance pending; next 06C Peek & Hide after owner QA. 06D–H and canonical roadmap unchanged.
