@@ -39,3 +39,7 @@ All six UI retests PASS at a176610e, exact checkpoint checkpoint/ace-01a-ui-owne
 
 ## ACE-02 accepted / ACE-03 candidate — 2026-12-02
 ACE-02 full owner acceptance: 2465/2465 managed, Python 9/9, M01–M08 PASS, Windows build/startup PASS at 8406b739; checkpoint/ace-02-2465-owner-pass-20261202. Combined ACE-01 runtime acceptance complete. ACE-03 adds 27 standalone Face actions/42 aliases, local chat/slash/reviewed voice and Settings preview, timed exact layer cache, expression/gaze/blink/wink, multi eye, scan/fragment/dissolve/echo/morph/expansion and contextual symbols, fixed anchor and base restoration. 56 managed checks target 2521 and 13 combined Python test methods pending owner native QA. No new custom preset persistence, arbitrary duration, detached clone command, or Possessed window control in this milestone. See CAPRI_ACE_03_20261202.md. Next ACE-04A.
+
+
+## ACE-03 accepted / ACE-04A candidate — 2026-12-02
+ACE-03 full owner acceptance 2521/2521 managed, Python 13/13, M01–M08 PASS, Windows build/startup PASS at 99653836; checkpoint/ace-03-2521-owner-pass-20261202. ACE-04A implements named process/numbered snapshot target resolution from Body or Face, existing foreground picker, guarded pending transform and attach, local chat/slash/reviewed voice/Settings, ambiguity and identity revalidation. 34 managed checks target 2555 and 17 combined Python methods pending native QA. No title/content reading or app activation, no direct attached transfer, physical window mutation or mass control. See CAPRI_ACE_04A_20261202.md. Next ACE-04B.
