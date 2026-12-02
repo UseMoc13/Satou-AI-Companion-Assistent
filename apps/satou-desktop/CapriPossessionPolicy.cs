@@ -15,7 +15,9 @@ internal static class CapriPossessionPolicy
     internal static bool ExitRouteSafe(bool foregroundFullscreen,bool foregroundIsTarget) =>
         !foregroundFullscreen || foregroundIsTarget;
     internal static float RecoveryProgress(long elapsed,int phaseMs) =>
-        TravelProgress(elapsed,phaseMs);
+        Math.Clamp(elapsed/(float)(2*(phaseMs is 300 or 450 or 600 ? phaseMs : 300)),0f,1f);
+    internal static bool RevealFinished(long elapsed,int phaseMs,bool recovery) =>
+        recovery ? RecoveryProgress(elapsed,phaseMs)>=1f : EffectFrame(elapsed,phaseMs,false).Finished;
     internal static byte RevealAtProgress(float progress)
     {
         double t=Math.Clamp((progress-.68f)/.32f,0f,1f);
