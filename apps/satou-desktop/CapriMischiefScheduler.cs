@@ -213,7 +213,7 @@ internal static class CapriMischiefLandingPolicy
     internal const int PointerGap=32;
     internal static bool TryLanding(System.Drawing.Rectangle work,System.Drawing.Size size,
         System.Drawing.Point pointer,System.Drawing.Rectangle dock,System.Drawing.Rectangle settings,
-        out System.Drawing.Point result)
+        out System.Drawing.Point result,System.Drawing.Rectangle anchor=default)
     {
         result=System.Drawing.Point.Empty;
         if(size.Width<=0 || size.Height<=0 || size.Width>work.Width || size.Height>work.Height ||
@@ -230,7 +230,7 @@ internal static class CapriMischiefLandingPolicy
                 Math.Clamp(p.Y,work.Top,work.Bottom-size.Height));
             var rect=new System.Drawing.Rectangle(at,size);
             if(work.Contains(rect) && !rect.IntersectsWith(avoid) &&
-                !rect.IntersectsWith(dock) && !rect.IntersectsWith(settings))
+                !rect.IntersectsWith(dock) && !rect.IntersectsWith(settings) && !rect.IntersectsWith(anchor))
             {result=at;return true;}
         }
         return false;
