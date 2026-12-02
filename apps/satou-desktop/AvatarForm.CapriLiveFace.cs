@@ -1117,8 +1117,7 @@ public sealed partial class AvatarForm
                         if(!possessionFxExit && CapriPossessionPolicy.RevealFinished(
                             now-possessionFxStarted,modeOptions.PhaseMs,possessionRecoveryTravel)) possessionFxStarted=-1;
                     }
-                    renderAlpha=ActualMischiefFaceAlpha(now,renderAlpha);
-                    alphaChanged |= possessionPaintAlpha!=renderAlpha;
+                    // Projection is rendered with the same cached expression layers below.
                     TickPossessionAmbient(now);
                     TickLiveSubtitle();
                     if (tracking && gazeMode == "occasional" && now >= gazeEnd)
@@ -1159,10 +1158,13 @@ public sealed partial class AvatarForm
                     // No independent audio pipeline or microphone observation.
                     int desiredMouth = CapriFaceExpressionPolicy.ResolveMouth(active.Mouth,
                         mouthMode, voicePhase, lipSync.MouthFrame(mouthMode, now));
-                    if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged && !possessionRedraw) return;
                     var image = liveEyeFrames?.Get(desired);
                     var lips = liveEyeFrames?.GetMouth(desiredMouth);
-                    if (image == null || lips == null || !liveFace.Present(image, lips,renderAlpha,renderEffect,modeOptions.Intensity,possessionFragments,possessionAmbientKind,possessionPeekStep))
+                    if(image==null || lips==null) { StopLiveFace("frame-render"); return; }
+                    renderAlpha=ActualMischiefFaceAlpha(now,renderAlpha,image,lips);
+                    alphaChanged |= possessionPaintAlpha!=renderAlpha;
+                    if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged && !possessionRedraw) return;
+                    if (!liveFace.Present(image, lips,renderAlpha,renderEffect,modeOptions.Intensity,possessionFragments,possessionAmbientKind,possessionPeekStep))
                     { StopLiveFace("frame-render"); return; }
                     possessionPaintAlpha=renderAlpha;
                     possessionRedraw=false;
