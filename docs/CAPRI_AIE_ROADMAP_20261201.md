@@ -101,3 +101,7 @@ B3B owner QA 1528/1528 managed, 8/10 manual PASS, M02/M03 FAIL; entry/timing pas
 ## AIE-04B3D candidate — 2026-12-02
 
 B3C owner QA 1548/1548 managed, 4/6 manual PASS, M01/M05 PARTIAL; release/minimize return route not visible. checkpoint/aie-04b3c-1548-owner-partial-20261202. B3D removes ordinary focus/source-occlusion veto on explicit exit, adds detached recall fallback and confirmed-minimize recall from last valid anchor. Entry unchanged; unrelated fullscreen and priority guards retained. Expected 1578 checks pending Windows QA. Owner runtime diagnostic log still needed for exact cause; see CAPRI_AIE_04B3D_20261202.md. B4 remains planned; main roadmap unchanged.
+
+## AIE-04B3D accepted / B4A candidate — 2026-12-02
+
+B3D owner 1578/1578 managed PASS, M01–M05 PASS, Windows build PASS, manual release and minimize teleport visible. checkpoint/aie-04b3d-1578-owner-pass-20261202. B3 transformation complete; earlier partial batches superseded. B4A reuses caption pipeline with target-bounded subtitle placement, whole-caption occlusion protection, existing preferences and surface lifecycle. Expected 1590 managed checks pending Windows QA. See CAPRI_AIE_04B4A_20261202.md. B4B multi-eye/peek, B4C border glitch and B5 finalization remain planned. Main roadmap unchanged.
