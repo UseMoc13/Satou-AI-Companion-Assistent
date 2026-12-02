@@ -26,7 +26,14 @@ internal static class CapriPossessionPolicy
     internal static int AmbientCount(bool multi,bool peek,bool border) =>
         (multi?1:0)+(peek?1:0)+(border?1:0);
     internal const int BorderHoldMs=1000, BorderThickness=8, BorderMaxLength=8192;
-    internal static int AmbientDuration(int kind) => kind==3 ? BorderHoldMs : AmbientHoldMs;
+    internal static int AmbientDuration(int kind) => AmbientDuration(kind,CapriBorderTuning.Default);
+    internal static int AmbientDuration(int kind,CapriBorderTuning tuning) =>
+        kind==3 ? tuning.DurationMs : AmbientHoldMs;
+    internal static int AmbientDelay(CapriBorderTuning tuning,int roll)
+    {
+        int min=tuning.MinSeconds*1000,max=tuning.MaxSeconds*1000;
+        return min+Math.Clamp(roll,0,max-min);
+    }
     internal static Rectangle[] BorderStrips(Rectangle window,Rectangle work)
     {
         if(window.Width<32 || window.Height<32 || work.Width<=0 || work.Height<=0)
@@ -44,12 +51,13 @@ internal static class CapriPossessionPolicy
         }
         return result.ToArray();
     }
-    internal static byte BorderAlpha(long elapsed)
+    internal static byte BorderAlpha(long elapsed) => BorderAlpha(elapsed,CapriBorderTuning.Default);
+    internal static byte BorderAlpha(long elapsed,CapriBorderTuning tuning)
     {
-        double t=Math.Clamp(elapsed/(double)BorderHoldMs,0,1);
-        return (byte)Math.Round(180*Math.Sin(Math.PI*t));
+        double t=Math.Clamp(elapsed/(double)tuning.DurationMs,0,1);
+        return (byte)Math.Round(tuning.PeakAlpha*Math.Sin(Math.PI*t));
     }
-    internal static Rectangle[] BorderSegments(Size size,long elapsed,int detail)
+    internal static Rectangle[] BorderSegments(Size size,long elapsed,int detail,int durationMs=BorderHoldMs)
     {
         bool horizontal=size.Width>=size.Height;
         int length=horizontal?size.Width:size.Height;
@@ -57,7 +65,7 @@ internal static class CapriPossessionPolicy
         if(length<1 || depth<1 || length>BorderMaxLength) return Array.Empty<Rectangle>();
         int count=Math.Clamp(detail,1,3)+2;
         int segment=Math.Min(length,Math.Clamp(length/(count*3),12,100));
-        double progress=Math.Clamp(elapsed/(double)BorderHoldMs,0,1);
+        double progress=Math.Clamp(elapsed/(double)Math.Max(1,durationMs),0,1);
         var result=new System.Collections.Generic.List<Rectangle>(count);
         for(int i=0;i<count;i++)
         {
