@@ -168,6 +168,7 @@ internal sealed partial class SettingsForm
         var faceParts = savedFace.Payload.Split(',');
         if (faceParts.Length==17) faceParts=faceParts.Concat(new[]{"0","center","0"}).ToArray();
         if(faceParts.Length==20) faceParts=faceParts.Concat(new[]{"fade","300","1"}).ToArray();
+        if(faceParts.Length==23) faceParts=faceParts.Concat(new[]{"50"}).ToArray();
         int FaceNumber(int i) => int.Parse(faceParts[i],System.Globalization.CultureInfo.InvariantCulture);
         Action? persistFace = null;
         var choice = MakeChoice(CapriFaceExpressionPolicy.Presets.Select(p => p.Label).Concat(new[] {"Custom"}).ToArray(), savedFace.Preset);
@@ -275,6 +276,8 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(SettingRow("Transformation Effect","Efek wajah saat masuk/keluar; tubuh memakai sprite teleport jika tersedia. Jalur mengikuti efek teleport Capri.",transformEffect,104));
         panel.Controls.Add(SettingRow("Transition Duration","Durasi total dua tahap berurutan.",transformTime,84));
         panel.Controls.Add(SettingRow("Effect Detail","Jumlah segmen/pixel; tidak mengubah intensitas cahaya.",transformLevel,96));
+        var perchChance=Number(0,100,5,FaceNumber(23));
+        panel.Controls.Add(SettingRow("Return Perch Chance (%)","Peluang duduk pada dock saat kembali dari wajah; 0 = idle, 100 = perch jika aman.",perchChance,104));
         var liveWidth = Number(120, 480, 20, FaceNumber(5));
         var liveCorner = MakeChoice(new[] {"Kanan atas", "Kiri atas", "Kanan bawah", "Kiri bawah", "Tengah kanan", "Tengah kiri"}, FaceNumber(6));
         string[] gazeModes = {"off","occasional","continuous"};
@@ -327,7 +330,7 @@ internal sealed partial class SettingsForm
         }));
         var liveStatus = TextLine(aieProbeCommand?.Invoke("face-live-status") ?? "Tidak tersedia.", 76);
         var saveFaceStatus = TextLine("Preferensi wajah lokal · tersimpan otomatis ketika diubah.",64);
-        string FacePayload() => FormattableString.Invariant($"{eyeChoice.SelectedIndex},{mouthChoice.SelectedIndex},{(int)mouthOffset.Value},{(faceFlip.Checked ? 1 : 0)},{(greenEyePanel.Checked ? 1 : 0)},{(int)liveWidth.Value},{liveCorner.SelectedIndex},{(liveGaze.SelectedIndex > 0 ? 1 : 0)},{(liveBlink.Checked ? 1 : 0)},{liveMouthModes[Math.Max(0, liveMouthMode.SelectedIndex)]},{gazeModes[Math.Max(0,liveGaze.SelectedIndex)]},{subtitleStyles[Math.Max(0,subtitleStyle.SelectedIndex)]},{subtitlePositions[Math.Max(0,subtitlePosition.SelectedIndex)]},{(int)subtitleWidth.Value},{(int)subtitleFont.Value},{(int)subtitleGap.Value},{(int)subtitleX.Value},{(int)subtitleY.Value},{subtitleAligns[Math.Max(0,subtitleAlign.SelectedIndex)]},{(autoExpression.Checked ? 1 : 0)},{transformEffects[Math.Max(0,transformEffect.SelectedIndex)]},{transformTimes[Math.Max(0,transformTime.SelectedIndex)]},{Math.Max(0,transformLevel.SelectedIndex)+1}");
+        string FacePayload() => FormattableString.Invariant($"{eyeChoice.SelectedIndex},{mouthChoice.SelectedIndex},{(int)mouthOffset.Value},{(faceFlip.Checked ? 1 : 0)},{(greenEyePanel.Checked ? 1 : 0)},{(int)liveWidth.Value},{liveCorner.SelectedIndex},{(liveGaze.SelectedIndex > 0 ? 1 : 0)},{(liveBlink.Checked ? 1 : 0)},{liveMouthModes[Math.Max(0, liveMouthMode.SelectedIndex)]},{gazeModes[Math.Max(0,liveGaze.SelectedIndex)]},{subtitleStyles[Math.Max(0,subtitleStyle.SelectedIndex)]},{subtitlePositions[Math.Max(0,subtitlePosition.SelectedIndex)]},{(int)subtitleWidth.Value},{(int)subtitleFont.Value},{(int)subtitleGap.Value},{(int)subtitleX.Value},{(int)subtitleY.Value},{subtitleAligns[Math.Max(0,subtitleAlign.SelectedIndex)]},{(autoExpression.Checked ? 1 : 0)},{transformEffects[Math.Max(0,transformEffect.SelectedIndex)]},{transformTimes[Math.Max(0,transformTime.SelectedIndex)]},{Math.Max(0,transformLevel.SelectedIndex)+1},{(int)perchChance.Value}");
         CapriFaceCaptionOptions CurrentCaption() => new(
             subtitleStyles[Math.Max(0,subtitleStyle.SelectedIndex)],
             subtitlePositions[Math.Max(0,subtitlePosition.SelectedIndex)],
@@ -368,7 +371,7 @@ internal sealed partial class SettingsForm
                 : "Gagal menyimpan preferensi wajah. Periksa izin folder lokal.";
         }
         persistFace = SaveFace;
-        foreach (var n in new[] {mouthOffset,liveWidth,subtitleWidth,subtitleFont,subtitleGap,subtitleX,subtitleY})
+        foreach (var n in new[] {mouthOffset,liveWidth,subtitleWidth,subtitleFont,subtitleGap,subtitleX,subtitleY,perchChance})
             n.ValueChanged += (_,_) => SaveFace();
         foreach (var c in new[] {choice,eyeChoice,mouthChoice,liveCorner,liveGaze,liveMouthMode,subtitleStyle,subtitlePosition,subtitleAlign,transformEffect,transformTime,transformLevel})
             c.SelectedIndexChanged += (_,_) => SaveFace();
