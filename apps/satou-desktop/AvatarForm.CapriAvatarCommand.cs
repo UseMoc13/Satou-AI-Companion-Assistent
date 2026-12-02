@@ -256,6 +256,7 @@ public sealed partial class AvatarForm
             if(aceStepState=="hop")
             {
                 if(behavior.IsCapriPlayfulActive(now))return;
+                if(now<aceHoldUntil){CancelAcePlan("HOP_INTERRUPTED",true);return;}
                 AceStepDone();return;
             }
             if(aceStepState=="walk")
@@ -293,7 +294,7 @@ public sealed partial class AvatarForm
         string result=ExecuteAvatarCommand(step.Id,"sequence");
         if(!(result.StartsWith("STARTED",StringComparison.Ordinal)||result.StartsWith("VERIFIED",StringComparison.Ordinal)))
         {CancelAcePlan(result,true);return;}
-        if(step.Id=="hop"){aceStepState="hop";return;}
+        if(step.Id=="hop"){aceStepState="hop";aceHoldUntil=reactionStartedAt+CompanionBehavior.CapriPlayfulDurationMs;return;}
         if(step.Id is "up" or "down"){aceStepState="walk";return;}
         if(sceneTeleportStartedAt>=0){aceRouteToken=sceneTeleportStartedAt;aceStepState="route";return;}
         if(CapriBodySequencePolicy.Timed(step.Id))
