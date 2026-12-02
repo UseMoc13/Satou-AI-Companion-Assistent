@@ -38,7 +38,7 @@ public sealed partial class AvatarForm
         old?.Dispose();
     }
 
-    private void BeginPossessionTravel(Rectangle from,Rectangle to,long now,bool sourceVisible,bool exposed,bool safe)
+    private void BeginPossessionTravel(Rectangle from,Rectangle to,bool sourceVisible,bool exposed,bool safe)
     {
         ClosePossessionTravel();
         if(motionMode=="static" || !CapriPossessionPolicy.CanTravel(sourceVisible,exposed,safe,from,to)) return;
@@ -142,7 +142,7 @@ public sealed partial class AvatarForm
         StartPossessionEffect(now,true);
         // Settings may hide the face itself; it must not veto an explicit
         // release route. Clip the route against our own UI instead.
-        BeginPossessionTravel(departure,destination,now,exposed,true,
+        BeginPossessionTravel(departure,destination,exposed,true,
             !CompanionWindowSurfaces.ForegroundIsFullscreen());
         return LiveFaceStatus();
     }
@@ -213,7 +213,7 @@ public sealed partial class AvatarForm
                 possessionNotice="";
                 possessionEntering=true;
                 StartPossessionEffect(now,true);
-                BeginPossessionTravel(liveFace.Bounds,destination,now,liveFace.Visible,true,
+                BeginPossessionTravel(liveFace.Bounds,destination,liveFace.Visible,true,
                     CompanionWindowSurfaces.ForegroundHandle()==candidate);
                 CloseLiveSubtitle();
                 Program.LogDesktopLifecycle("aie-possession-attach");
