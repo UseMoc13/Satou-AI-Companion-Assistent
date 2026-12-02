@@ -155,6 +155,7 @@ public sealed partial class AvatarForm
     private long acePlanDeadline,aceStepDeadline,aceHoldUntil,aceRouteToken=-1,aceRouteCompleted=-1,acePoseToken=-1;
     private string acePlanStatus="IDLE",aceStepState="";
     private System.Drawing.Point aceStepOrigin;
+    private bool aceWalkCompleted;
     private IntPtr aceTarget;
     private uint aceTargetPid,aceTargetThread;
     private System.Drawing.Rectangle aceTargetBounds;
@@ -189,7 +190,7 @@ public sealed partial class AvatarForm
             if(aceStepState=="route" && aceRouteToken>=0 && sceneTeleportStartedAt==aceRouteToken) CancelSceneTeleport();
             if(aceStepState=="walk" && walk.Active) StopWalk();
             if(aceStepState=="hop") behavior.ClearReaction();
-            if(aceStepState=="hold" && scenePoseStartedAt==acePoseToken) StopScene(false);
+            if((aceStepState=="hold" || aceStepState=="transient") && scenePoseStartedAt==acePoseToken) StopScene(false);
         }
         aceBodyPlan=null;aceStepState="";aceTarget=IntPtr.Zero;
         aceRouteToken=aceRouteCompleted=acePoseToken=-1;
@@ -226,6 +227,17 @@ public sealed partial class AvatarForm
         if(aceStepState.Length>0)
         {
             if(now>=aceStepDeadline) {CancelAcePlan("STEP_TIMEOUT",true);return;}
+            if(aceStepState=="cursor-select")
+            {
+                if(now<aceHoldUntil)return;
+                var pointer=System.Windows.Forms.Control.MousePosition;
+                var work=System.Windows.Forms.Screen.FromPoint(pointer).WorkingArea;
+                if(stayTeleport || !CapriMischiefLandingPolicy.TryLanding(work,Size,pointer,ActualDockBounds(),ActualSettingsBounds(),out var at))
+                {CancelAcePlan("NO_SAFE_CURSOR_LANDING",false);return;}
+                BeginRandomSceneTeleport(ambient:false,fixedDestination:at,fixedPose:"floating");
+                if(sceneTeleportStartedAt<0){CancelAcePlan("ROUTE_NOT_STARTED",false);return;}
+                aceRouteToken=sceneTeleportStartedAt;aceStepState="route";return;
+            }
             if(aceStepState=="select")
             {
                 if(now<aceHoldUntil)return;
@@ -267,7 +279,13 @@ public sealed partial class AvatarForm
             if(aceStepState=="walk")
             {
                 if(walk.Active)return;
-                if(Location==aceStepOrigin){CancelAcePlan("MOVE_NOT_OBSERVED",true);return;}
+                if(!aceWalkCompleted || Location==aceStepOrigin){CancelAcePlan("MOVE_NOT_VERIFIED",true);return;}
+                AceStepDone();return;
+            }
+            if(aceStepState=="transient")
+            {
+                if(now<aceHoldUntil && scenePoseStartedAt!=acePoseToken){CancelAcePlan("POSE_INTERRUPTED",true);return;}
+                if(scenePoseStartedAt==acePoseToken && scenePose==step.Id)return;
                 AceStepDone();return;
             }
             if(aceStepState=="hold")
@@ -288,20 +306,20 @@ public sealed partial class AvatarForm
         }
         if(step.Id=="cursor")
         {
-            var pointer=System.Windows.Forms.Control.MousePosition;
-            var work=System.Windows.Forms.Screen.FromPoint(pointer).WorkingArea;
-            if(stayTeleport || !CapriMischiefLandingPolicy.TryLanding(work,Size,pointer,ActualDockBounds(),ActualSettingsBounds(),out var at))
-            {CancelAcePlan("NO_SAFE_CURSOR_LANDING",false);return;}
-            BeginRandomSceneTeleport(ambient:false,fixedDestination:at,fixedPose:"floating");
-            if(sceneTeleportStartedAt<0){CancelAcePlan("ROUTE_NOT_STARTED",false);return;}
-            aceRouteToken=sceneTeleportStartedAt;aceStepState="route";return;
+            aceStepState="cursor-select";aceHoldUntil=now+1500;
+            ShowSurfaceHint("Arahkan mouse ke area aman dalam 1,5 detik.");return;
         }
         string result=ExecuteAvatarCommand(step.Id,"sequence");
         if(!(result.StartsWith("STARTED",StringComparison.Ordinal)||result.StartsWith("VERIFIED",StringComparison.Ordinal)))
         {CancelAcePlan(result,true);return;}
         if(step.Id=="hop"){aceStepState="hop";aceHoldUntil=reactionStartedAt+CompanionBehavior.CapriPlayfulDurationMs;return;}
-        if(step.Id is "up" or "down"){aceStepState="walk";return;}
+        if(step.Id is "up" or "down"){aceWalkCompleted=false;aceStepState="walk";return;}
         if(sceneTeleportStartedAt>=0){aceRouteToken=sceneTeleportStartedAt;aceStepState="route";return;}
+        if(step.Id is "wake" or "glitch")
+        {
+            acePoseToken=scenePoseStartedAt;aceHoldUntil=scenePoseStartedAt+(step.Id=="wake"?867:667);
+            aceStepState="transient";return;
+        }
         if(CapriBodySequencePolicy.Timed(step.Id))
         {
             int seconds=step.Seconds>0?step.Seconds:3;
