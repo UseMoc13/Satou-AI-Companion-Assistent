@@ -95,7 +95,7 @@ internal sealed partial class SettingsForm
         void RefreshMood(string command="mischief-mood-status")
         { moodStatus.Text=aieProbeCommand?.Invoke(command) ?? "UNAVAILABLE"; }
         panel.Controls.Add(MakeButton("ON · gunakan mood untuk Mischief",(_,_)=>RefreshMood("mischief-mood-on")));
-        panel.Controls.Add(MakeButton("OFF · pemilihan uniform",(_,_)=>RefreshMood("mischief-mood-off")));
+        panel.Controls.Add(MakeButton("OFF · gunakan bobot dasar",(_,_)=>RefreshMood("mischief-mood-off")));
         panel.Controls.Add(MakeButton("Baca mood & pilihan terakhir",(_,_)=>RefreshMood()));
         panel.Controls.Add(moodStatus);
         var moodMode=MakeChoice(new[]{"Body","Face"},0);
@@ -285,6 +285,7 @@ internal sealed partial class SettingsForm
             previewStatus.Text=result switch {
                 "PREVIEW_OK"=>$"PASS · {kind} / {mode} dipilih oleh scheduler simulasi. Belum ada animasi.",
                 "DISABLED"=>"BLOCKED · kandidat OFF pada konfigurasi tersimpan.",
+                "PROFILE_DISABLED"=>"BLOCKED · bobot profil mode ini 0.",
                 "UNSUPPORTED"=>"BLOCKED · kandidat tidak mendukung mode tersebut.",
                 _=>"BLOCKED · "+result
             };
