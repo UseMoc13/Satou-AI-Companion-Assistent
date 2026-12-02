@@ -1243,6 +1243,11 @@ def main():
                             ("gui_chat", (request_id, question, feed))
                         )
                     )
+                    feed.bind_ace_action_voice_callback(
+                        lambda ident, cue, timestamp: engine.events.put(
+                            ("gui_ace_action_voice", (ident, cue, timestamp, feed))
+                        )
+                    )
                     feed.bind_headpat_voice_callback(
                         lambda ident, cue, timestamp: engine.events.put(
                             ("gui_headpat_voice", (ident, cue, timestamp, feed))
