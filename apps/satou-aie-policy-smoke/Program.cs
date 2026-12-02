@@ -927,3 +927,25 @@ Check(CapriPossessionPolicy.ManualTravelSource(fxFrom.Size,Array.Empty<System.Dr
 Check(CapriPossessionPolicy.ManualTravelSource(fxFrom.Size,new[]{new System.Drawing.Rectangle(0,0,80,90)}),"partially exposed manual source");
 Check(!CapriPossessionPolicy.ManualTravelSource(fxFrom.Size,new[]{new System.Drawing.Rectangle(System.Drawing.Point.Empty,fxFrom.Size)}),"externally covered manual source skip");
 Console.WriteLine($"AIE-04B3B synchronized possession teleport: {passed}/{passed} PASS");
+
+Check(!CapriPossessionPolicy.ReleaseReady(-1,1000),"no deferred release");
+Check(!CapriPossessionPolicy.ReleaseReady(1000,999),"settle waits");
+Check(CapriPossessionPolicy.ReleaseReady(1000,1000),"settle deadline");
+Check(CapriPossessionPolicy.ReleaseReady(1000,1050),"settle late tick");
+Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",true,true,true,fxFrom,fxTo,true)=="","manual reverse route");
+Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",true,true,true,fxFrom,fxFrom,true)=="","local ribbons exit");
+Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",true,true,true,fxFrom,fxFrom,false)=="same-anchor","entry same anchor unchanged");
+Check(CapriPossessionPolicy.TravelEligibility(false,"electric",true,true,true,fxFrom,fxFrom,true)=="same-anchor","electric requires displacement");
+Check(CapriPossessionPolicy.TravelEligibility(true,"capri-ribbons",true,true,true,fxFrom,fxTo,true)=="static-motion","static motion skip");
+Check(CapriPossessionPolicy.TravelEligibility(false,"off",true,true,true,fxFrom,fxTo,true)=="style-off","off skip");
+Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",false,true,true,fxFrom,fxTo,true)=="source-covered","external source cover skip");
+Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",true,false,true,fxFrom,fxTo,true)=="destination-covered","destination cover skip");
+Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",true,true,false,fxFrom,fxTo,true)=="foreground-unsafe","unsafe foreground skip");
+Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",true,true,true,System.Drawing.Rectangle.Empty,fxTo,true)=="invalid-bounds","invalid geometry skip");
+Check(CapriPossessionPolicy.TravelCancellation(true,true,true,true,false)=="","continue route");
+Check(CapriPossessionPolicy.TravelCancellation(true,true,true,true,true)=="complete","route complete");
+Check(CapriPossessionPolicy.TravelCancellation(false,true,true,true,false)=="covered","covered cancellation");
+Check(CapriPossessionPolicy.TravelCancellation(true,false,true,true,false)=="destination-moved","destination cancellation");
+Check(CapriPossessionPolicy.TravelCancellation(true,true,false,true,false)=="source-moved","source cancellation");
+Check(CapriPossessionPolicy.TravelCancellation(true,true,true,false,false)=="focus-changed","focus cancellation");
+Console.WriteLine($"AIE-04B3C exit teleport recovery: {passed}/{passed} PASS");
