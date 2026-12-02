@@ -84,7 +84,7 @@ _COUNTS = {"satu": 1, "dua": 2, "tiga": 3, "empat": 4, "lima": 5}
 def valid_action(action: str) -> bool:
     if not isinstance(action, str):
         return False
-    if action in ACTIONS:
+    if action in ACTIONS or action in FACE_ACTIONS:
         return True
     if not action.startswith("plan:") or len(action) > 256:
         return False
@@ -146,3 +146,61 @@ def recognize_plan(text: str) -> str | None:
             return None
         steps.extend([f"{name},{seconds}"] * repeat)
     return "plan:" + ";".join(steps) if advanced and steps else None
+
+
+FACE_ALIASES = {
+    "senyum": "face-smile",
+    "senyum dong": "face-smile",
+    "coba marah": "face-angry",
+    "wajah marah": "face-angry",
+    "tertawa": "face-laugh",
+    "coba tertawa": "face-laugh",
+    "wajah sedih": "face-sad",
+    "coba sedih": "face-sad",
+    "wajah jahil": "face-smug",
+    "wajah terkejut": "face-surprised",
+    "wajah bingung": "face-confused",
+    "wajah mengantuk": "face-sleepy",
+    "tutup mata": "face-sleepy",
+    "wajah semangat": "face-excited",
+    "wajah takut": "face-scared",
+    "mata hati": "face-heart",
+    "julurkan lidah": "face-tongue",
+    "cemberut": "face-pout",
+    "lihat ke kiri": "face-look-left",
+    "lihat ke kanan": "face-look-right",
+    "lihat ke atas": "face-look-up",
+    "lihat ke bawah": "face-look-down",
+    "kedipkan mata": "face-blink",
+    "kedip": "face-blink",
+    "kedipkan satu mata": "face-wink",
+    "wink": "face-wink",
+    "besarkan mata": "face-expand",
+    "buat matamu lebih besar": "face-expand",
+    "munculkan banyak mata": "face-multi-eye",
+    "multi eye": "face-multi-eye",
+    "scan wajah": "face-scan",
+    "pindai wajah": "face-scan",
+    "pecahkan wajah": "face-fragment",
+    "digital fragment": "face-fragment",
+    "menghilang sebentar": "face-dissolve",
+    "pixel dissolve": "face-dissolve",
+    "echo wajah": "face-echo",
+    "bayangan wajah": "face-echo",
+    "ubah ekspresi": "face-morph",
+    "expression morph": "face-morph",
+    "wajah normal": "face-reset",
+    "reset wajah": "face-reset",
+}
+FACE_ACTIONS = frozenset(FACE_ALIASES.values())
+
+
+def recognize_face(text: str) -> str | None:
+    if not isinstance(text, str) or not text.strip() or len(text) > 160:
+        return None
+    if any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in text):
+        return None
+    value = text.strip().lower()
+    if not (value.startswith('capri,') or value.startswith('capri ')):
+        return None
+    return FACE_ALIASES.get(value[6:].strip().rstrip('.').strip())
