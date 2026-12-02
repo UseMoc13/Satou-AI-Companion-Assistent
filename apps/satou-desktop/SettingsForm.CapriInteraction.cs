@@ -518,7 +518,21 @@ internal sealed partial class SettingsForm
             if (!page.Visible) { Clear(); if (!status.IsDisposed) status.Text = "Preview belum dimuat."; }
         };
         page.Disposed += (_, _) => Clear();
-        panel.Controls.Add(TextLine("Possessed Mode · visual-only, mengikuti target walau bukan foreground. Mischief, Mood, Music dan Task Reaction belum aktif.", 68));
+        panel.Controls.Add(TextLine("Possessed Mode · visual-only, mengikuti target walau bukan foreground. Mischief, Music dan Task Reaction belum aktif; mood hanya simulasi diagnostik.", 68));
+        panel.Controls.Add(TextLine("DYNAMIC MOOD · Foundation Preview",40,true));
+        panel.Controls.Add(TextLine("Simulasi lokal sesi ini. Tombol hanya menguji bobot dan decay; tidak mengubah wajah, suara, izin tool atau percakapan.",88));
+        var moodStatus=TextLine("OFF · simulasi mood sesi.",100);
+        void MoodCommand(string action) => moodStatus.Text=aieProbeCommand?.Invoke(action) ?? "Tidak tersedia.";
+        panel.Controls.Add(MakeButton("Aktifkan simulasi mood",(_,_)=>MoodCommand("mood-enable")));
+        panel.Controls.Add(MakeButton("OFF / bersihkan mood",(_,_)=>MoodCommand("mood-disable")));
+        foreach(var sample in new[]{"happy","playful","curious","focused","sleepy"})
+        {
+            string eventName=sample;
+            panel.Controls.Add(MakeButton("Uji sintetis: "+eventName,(_,_)=>MoodCommand("mood-"+eventName)));
+        }
+        panel.Controls.Add(MakeButton("Baca bobot mood",(_,_)=>MoodCommand("mood-status")));
+        panel.Controls.Add(MakeButton("Reset ke Calm",(_,_)=>MoodCommand("mood-reset")));
+        panel.Controls.Add(moodStatus);
         panel.Controls.Add(TextLine("RUNTIME DIAGNOSTIC", 36, true));
         panel.Controls.Add(TextLine("Uji lifecycle sesi ini saja, tanpa animasi, kontrol desktop, atau model. OFF saat Settings ditutup.", 76));
         var probeStatus = TextLine("OFF · diagnostik sesi.", 52);
