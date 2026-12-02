@@ -63,10 +63,11 @@ public sealed partial class AvatarForm
             now-modeStartedAt<modeOptions.TotalMs || possessionSelectAt>=0 ||
             possessionReleaseAt>=0 || possessionFxStartedAt>=0 || modeTravel!=null ||
             possessionTravel!=null);
-        var local=AieLocalContext() with {
+        var local=AieLocalContext();
+        local=local with {
             CapriActive=MoodSessionActive && pendingCharacterSwitch==null &&
                 current!=CapriMischiefMode.None,
-            Transitioning=AieLocalContext().Transitioning || faceBusy
+            Transitioning=local.Transitioning || faceBusy
         };
         bool eligible=CapriInteractionPolicy.CanPresent(CapriInteractionEvent.VisualMischief,local) &&
             settingsPanel?.Visible!=true && chatPanel?.Visible!=true &&
