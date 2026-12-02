@@ -143,7 +143,7 @@ internal static class CapriAceNaturalPolicy
             if(value.StartsWith(prefix,StringComparison.Ordinal)){value=value[prefix.Length..].Trim();polite=true;break;}
         // Bare possession verbs and an explicit polite request are admitted;
         // ordinary unaddressed conversation remains untouched.
-        if(!addressed&&!polite&&!Regex.IsMatch(value,@"^(rasuki|possess|masuk ke jendela|pindah ke mode|ubah ke mode|ganti ke mode|ganti mode ke|pilih nomor) "))return text;
+        if(!addressed&&!polite&&!Regex.IsMatch(value,@"^(rasuki|possess|masuk ke|pindah ke mode|ubah ke mode|ganti ke mode|ganti mode ke|pilih nomor) "))return text;
         if(value.EndsWith("?",StringComparison.Ordinal)&&!polite)return text;
         value=value.TrimEnd('.','!','?').Trim();
         value=Regex.Replace(value,@" +"," ");
@@ -152,7 +152,7 @@ internal static class CapriAceNaturalPolicy
         if(Aliases.TryGetValue(value,out string? alias))value=alias;
         else
         {
-            foreach(string prefix in new[]{"rasuki aplikasi ","rasuki jendela ","possess aplikasi ","possess jendela ","possess ","masuk ke aplikasi ","masuk ke jendela ","masuk ke window ","rasuk ke ","rasuki window "})
+            foreach(string prefix in new[]{"rasuki aplikasi ","rasuki jendela ","possess aplikasi ","possess jendela ","possess ","masuk ke aplikasi ","masuk ke jendela ","masuk ke window ","rasuk ke ","rasuki window ","masuk ke "})
             {
                 if(!value.StartsWith(prefix,StringComparison.Ordinal))continue;
                 string target=value[prefix.Length..].Trim();
