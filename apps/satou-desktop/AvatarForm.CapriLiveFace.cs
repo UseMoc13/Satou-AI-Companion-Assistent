@@ -223,7 +223,11 @@ public sealed partial class AvatarForm
         { ReleasePossessionToFace("target-lost"); return false; }
         if(possessionEntering)
         {
-            if(!CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,modeOptions.PhaseMs,true).Finished)
+            var sourceWork=Screen.FromRectangle(liveFace.Bounds).WorkingArea;
+            bool sourceSafe=sourceWork.Contains(liveFace.Bounds) &&
+                !(dock is {Visible:true} && liveFace.Bounds.IntersectsWith(dock.Bounds));
+            if(!sourceSafe) liveFace.Hide();
+            if(sourceSafe && !CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,modeOptions.PhaseMs,true).Finished)
                 return true; // source remains a single floating face during dissolve
             var departure=liveFace.Bounds;
             bool sourceVisible=liveFace.Visible;
