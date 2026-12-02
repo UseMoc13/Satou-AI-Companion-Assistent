@@ -49,7 +49,7 @@ public sealed partial class AvatarForm
             (exclusiveFace && (modeReturning || !modeBodyCleared || possessionSelectAt>=0 ||
                 possessionReleaseAt>=0 || possessionFxStarted>=0 || possessionTravel!=null ||
                 Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)) ||
-            (!exclusiveFace && (sceneTeleportStartedAt>=0 || walk.Active));
+            (!exclusiveFace && ((sceneTeleportStartedAt>=0 && actualMischiefBodyRoute!=sceneTeleportStartedAt) || walk.Active));
     }
     private string ExecuteAvatarCommand(string id,string source)
     {
@@ -68,7 +68,7 @@ public sealed partial class AvatarForm
             mischief.Cancel(Environment.TickCount64,"avatar-command-stop");StopMischiefCue();
             possessionSelectAt=-1;
             if(!exclusiveFace && !dragging && !transit.Active && !dockExit.Active)
-            {StopWalk();CancelSceneTeleport();StopScene(false);}
+            {StopWalk();CancelSceneTeleport();StopScene(false);behavior.ClearReaction();}
             return Finish("STOP_REQUESTED · aksi avatar lokal dihentikan; tugas CIAE tidak diubah.");
         }
         if(id=="body" && mode==CapriAvatarCommandMode.Body) return Finish("ALREADY · Body");
@@ -124,6 +124,7 @@ public sealed partial class AvatarForm
     }
     private void TickAceVoice()
     {
+        if(!MoodSessionActive) {aceEnabled=false;aceVoicePending=null;acePriorityUntil=-1;return;}
         if(!aceVoicePending.HasValue) return;
         var p=aceVoicePending.Value;
         if(!MoodSessionActive || pendingCharacterSwitch!=null || closing)
