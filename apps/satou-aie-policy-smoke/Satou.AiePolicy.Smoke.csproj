@@ -15,5 +15,6 @@
     <Compile Include="../satou-desktop/CapriFaceCaptionPolicy.cs" Link="CapriFaceCaptionPolicy.cs" />
     <Compile Include="../satou-desktop/CapriFacePreferences.cs" Link="CapriFacePreferences.cs" />
     <Compile Include="../satou-desktop/CapriBodyCalibrationPolicy.cs" Link="CapriBodyCalibrationPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriAvatarModePolicy.cs" Link="CapriAvatarModePolicy.cs" />
   </ItemGroup>
 </Project>

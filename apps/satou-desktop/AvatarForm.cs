@@ -41,6 +41,7 @@ public sealed partial class AvatarForm : Form
             ? requestedTopmost
             : CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
         if (!closing && TopMost != effective) TopMost = effective;
+        if(exclusiveFace) return;
         // G21.1: native ComboBox and mapping ToolStrip popups are separate
         // HWNDs. Reasserting Capri's topmost z-order while one is open can
         // make the list vanish or lose focus on the first click. Suspend
@@ -563,7 +564,7 @@ public sealed partial class AvatarForm : Form
             OpenHoldMenu(rightPressScreen);
         };
         windowFollowTimer.Tick += (_, _) => {
-            if (!CapriPhysicsActive || !WindowRest || dragging || closing || !Visible)
+            if (exclusiveFace || !CapriPhysicsActive || !WindowRest || dragging || closing || !Visible)
                 return;
             long now = Environment.TickCount64;
             if (CapriSeatStabilityPolicy.ReleaseOnMinimize(
@@ -577,6 +578,7 @@ public sealed partial class AvatarForm : Form
         };
         animation.Tick += (_, _) => {
             var now = Environment.TickCount64;
+            if(exclusiveFace) { EnsureTopmost(); return; }
             TickScene(now);
             TickCapriGravity(now);
             TickAieProbe(now);
@@ -746,6 +748,7 @@ public sealed partial class AvatarForm : Form
 
     private Rectangle HoverVisualBounds()
     {
+        if(exclusiveFace && liveFace is {Visible:true,IsDisposed:false}) return liveFace.Bounds;
         // Sprite bounds differ substantially: idle 116x384, perch 196x384,
         // laydown 372x250. The full avatar HWND reserves room for the
         // biggest pose, so placing controls from Bounds causes huge gaps.
@@ -780,7 +783,7 @@ public sealed partial class AvatarForm : Form
             capriComposer is { Visible: true });
 
     private bool CanShowPassiveCapriAnswer() =>
-        CapriUiOverlayPolicy.CanShowPassiveAnswer(
+        !exclusiveFace && CapriUiOverlayPolicy.CanShowPassiveAnswer(
             packId == "capri-desktop", Visible, dragging,
             sceneTeleportStartedAt >= 0, transit.Active, dockExit.Active,
             chatPanel?.Visible == true, settingsPanel?.Visible == true,
@@ -788,7 +791,7 @@ public sealed partial class AvatarForm : Form
             categoryMenu?.Visible == true || emoteMenu?.Visible == true);
 
     private bool CanKeepCapriQuickInput() =>
-        CapriUiOverlayPolicy.CanKeepQuickInput(
+        !exclusiveFace && CapriUiOverlayPolicy.CanKeepQuickInput(
             packId == "capri-desktop", Visible, dragging,
             sceneTeleportStartedAt >= 0, transit.Active, dockExit.Active,
             chatPanel?.Visible == true, settingsPanel?.Visible == true,
@@ -1024,7 +1027,7 @@ public sealed partial class AvatarForm : Form
 
     private void ShowCapriReviewBubble(string message)
     {
-        if (closing || IsDisposed || !Visible || packId != "capri-desktop" ||
+        if (exclusiveFace || closing || IsDisposed || !Visible || packId != "capri-desktop" ||
             chatPanel == null) return;
         capriReviewBubbleActive = true;
         if (capriAnswerBox == null || capriAnswerBox.IsDisposed)
@@ -1154,6 +1157,11 @@ public sealed partial class AvatarForm : Form
             guiMicBubblePending = false;
         }
         if (closing || IsDisposed || !IsHandleCreated) return;
+        if(exclusiveFace)
+        {
+            capriHoverBar?.Hide(); capriComposer?.Hide(); capriAnswerBox?.Hide();
+            FollowCapriVoiceConfirmation(); return;
+        }
         // Update answer position AFTER visibility changes below, not before.
         // The composer and hover bar alternate; a hidden bar must never
         // reserve phantom space and keep the bubble too high.
@@ -1433,7 +1441,7 @@ public sealed partial class AvatarForm : Form
     {
         var expression = behavior.Snapshot(Environment.TickCount64,
             behaviorPreferences, motionMode).Expression;
-        dock?.UpdateStatus(packId == "default" ? "Satou" : packId == "capri-desktop" ? "Capri Desktop" :
+        dock?.UpdateStatus(packId == "default" ? "Satou" : packId == "capri-desktop" ? (exclusiveFace ? "Capri Face" : "Capri Desktop") :
                 packId == "capri-core" ? "CapriCore" : packId,
             voicePhase, Visible, expression);
     }
@@ -1885,6 +1893,7 @@ public sealed partial class AvatarForm : Form
 
     private void RecallAvatar()
     {
+        if(exclusiveFace) StopLiveFace("recall");
         StopScene();
         CancelDockHide();
         bool wasVisible = Visible;
@@ -1908,6 +1917,8 @@ public sealed partial class AvatarForm : Form
     private void QuickRecallHide()
     {
         if (closing) return;
+        if(exclusiveFace)
+        { StopLiveFace("dock-hide"); Hide(); StopScene(false); RefreshDock(); return; }
         // Preserve perch artwork until the dock exit completes.
         CancelDockHide();
         if (!Visible)
@@ -2352,6 +2363,7 @@ public sealed partial class AvatarForm : Form
     private void RunEmoteAction(string action, bool calibrationPreview = false)
     {
         if (closing) return;
+        if(exclusiveFace) { if(action=="hide") QuickRecallHide(); return; }
         if (!calibrationPreview && !avatarPoseEventsEnabled &&
             action is not ("idle" or "hide" or "face-left" or "face-right"))
         {
@@ -2571,7 +2583,7 @@ public sealed partial class AvatarForm : Form
         IntPtr window = default, Point? target = null,
         bool ambient = false, bool onTaskbar = false, bool onDock = false)
     {
-        if (closing || motionMode == "static" ||
+        if (exclusiveFace || closing || motionMode == "static" ||
             packId != "capri-desktop" || desktopAnimations == null)
             return;
         CancelHoldRest();
@@ -2850,7 +2862,7 @@ public sealed partial class AvatarForm : Form
         Point? fixedDestination = null, string fixedPose = "idle",
         IntPtr fixedWindow = default, bool fixedTaskbar = false, bool headPatEscape = false)
     {
-        if (stayTeleport || closing || !Visible || (voicePhase != "idle" && !(headPatEscape && PatOwnVoice)) ||
+        if (exclusiveFace || stayTeleport || closing || !Visible || (voicePhase != "idle" && !(headPatEscape && PatOwnVoice)) ||
             motionMode == "static" || transit.Active || dragging ||
             sceneTeleportStartedAt >= 0 ||
             packId != "capri-desktop" || desktopAnimations == null)
@@ -3464,7 +3476,7 @@ public sealed partial class AvatarForm : Form
 
     private bool FollowDockSeat()
     {
-        if (!CapriPhysicsActive || !sceneSeated || !sceneOnDock ||
+        if (exclusiveFace || !CapriPhysicsActive || !sceneSeated || !sceneOnDock ||
             dragging || closing || dock is not { Visible: true, IsDisposed: false })
             return false;
         Rectangle support = dock.Bounds;
@@ -4089,6 +4101,7 @@ public sealed partial class AvatarForm : Form
     private void SummonAvatar()
     {
         if (closing) return;
+        if(exclusiveFace) { RequestBodyMode(); return; }
         if (restVisualSuppressed)
         {
             RecallAvatar();
@@ -4120,6 +4133,7 @@ public sealed partial class AvatarForm : Form
 
     private void BeginDockHide(bool recall = false)
     {
+        if(exclusiveFace) { StopLiveFace("dock-hide"); Hide(); StopScene(false); RefreshDock(); return; }
         // Capture native surface departure BEFORE StopScene clears the pose.
         // This also handles recall from a window or taskbar seat.
         string leavingPose = sceneSeated && scenePose is ("perch" or "laydown")
@@ -4853,6 +4867,7 @@ public sealed partial class AvatarForm : Form
         var nextName = character == "capri" ? "Capri" : "Satou";
         if (nextName != characterName)
         {
+            if(exclusiveFace) StopLiveFace("character-switch");
             try
             {
                 if (nextName != "Capri")
@@ -5315,6 +5330,7 @@ public sealed partial class AvatarForm : Form
     {
         StopWalk();
         if (!AnimationPolicy.IsValid(value) || motionMode == value) return;
+        if(exclusiveFace && value=="static") StopLiveFace("focus-mode");
         // Switch the render policy BEFORE ending an exit; RecallOut can
         // immediately start a return entrance and must see Static already.
         motionMode = value;
@@ -5462,6 +5478,7 @@ public sealed partial class AvatarForm : Form
 
     private void ResetPositionToPrimary()
     {
+        if(exclusiveFace) StopLiveFace("body-position");
         if (sceneWindow != IntPtr.Zero) StopScene();
         StopWalk();
         var area = Screen.PrimaryScreen?.WorkingArea
@@ -5475,6 +5492,7 @@ public sealed partial class AvatarForm : Form
 
     private void SetAnchor(string value)
     {
+        if(exclusiveFace) StopLiveFace("body-anchor");
         StopWalk();
         if (value != "left" && value != "right") return;
         if (sceneWindow != IntPtr.Zero) StopScene();
@@ -5488,6 +5506,7 @@ public sealed partial class AvatarForm : Form
 
     private void SetHeight(int proposed)
     {
+        if(exclusiveFace) StopLiveFace("body-resize");
         StopScene(true);
         StopWalk();
         // User resize/pose changes invalidate screen-to-dock FX anchors.
@@ -6507,6 +6526,7 @@ public sealed partial class AvatarForm : Form
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
+        if(exclusiveFace) return;
         long patNow = Environment.TickCount64;
         livePatPressAt = -1;
         // A second left click during a running escape is consumed, never
@@ -6801,6 +6821,7 @@ public sealed partial class AvatarForm : Form
         var visual = behavior.Snapshot(now, behaviorPreferences, motionMode);
         var g = e.Graphics;
         g.Clear(TransparentColor);
+        if(exclusiveFace && !modePaintBody) return;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         var size = avatarHeight / 200f;

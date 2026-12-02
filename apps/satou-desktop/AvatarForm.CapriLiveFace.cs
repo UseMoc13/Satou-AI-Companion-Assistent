@@ -8,7 +8,28 @@ public sealed partial class AvatarForm
 {
     private CapriLiveFaceOverlay? liveFace;
     private System.Windows.Forms.Timer? liveFaceTimer;
-    private long liveFaceUntil;
+    private bool exclusiveFace, modeReturning, modeBodyCleared, modePaintBody=true;
+    private long modeStartedAt;
+    private byte modeFaceAlpha;
+
+    private void PrepareBodyReturn()
+    {
+        if(!modeBodyCleared) return;
+        Location=HomeLocation();
+        if(CapriPhysicsActive) capriGravity.LockFloating();
+    }
+
+    private string RequestBodyMode()
+    {
+        if(!exclusiveFace) { StopLiveFace(); return LiveFaceStatus(); }
+        if(modeReturning) return LiveFaceStatus();
+        if(Environment.TickCount64-modeStartedAt<CapriAvatarModePolicy.TotalMs)
+        { StopLiveFace("switch-cancelled"); return LiveFaceStatus(); }
+        modeReturning=true;
+        modeStartedAt=Environment.TickCount64;
+        CloseLiveSubtitle();
+        return LiveFaceStatus();
+    }
     private CapriLiveEyeFrames? liveEyeFrames;
     private CapriLiveSubtitleOverlay? liveSubtitle;
     private CapriFaceCaptionOptions liveCaptionOptions;
@@ -69,11 +90,12 @@ public sealed partial class AvatarForm
     {
         string captionText=livePatCaption.VisibleText(Environment.TickCount64,voicePhase);
         if (captionText.Length==0) captionText=liveCaption.Text;
-        if (liveFace == null || voicePhase != "speaking" || !liveCaptionOptions.Enabled ||
+        if (liveFace == null || (exclusiveFace && (modeReturning || modeFaceAlpha<255)) ||
+            voicePhase != "speaking" || !liveCaptionOptions.Enabled ||
             string.IsNullOrWhiteSpace(captionText))
         { liveCaptionBlocked=false; CloseLiveSubtitle(); return; }
         // Re-evaluate available space even if caption text is unchanged.
-        var work = Screen.FromControl(this).WorkingArea;
+        var work = Screen.FromRectangle(liveFace.Bounds).WorkingArea;
         int availableWidth = Math.Min(liveCaptionOptions.Width,work.Width-16);
         if (availableWidth < 80) { CloseLiveSubtitle(); return; }
         if (measuredCaption != captionText || measuredCaptionWidth != availableWidth)
@@ -89,7 +111,7 @@ public sealed partial class AvatarForm
         }
         int height = measuredCaptionHeight;
         if (!CapriFaceCaptionPolicy.TryBounds(work,liveFace.Bounds,liveCaptionOptions,height,
-            Bounds,dock is { Visible: true } ? dock.Bounds : Rectangle.Empty,out var target))
+            exclusiveFace ? Rectangle.Empty : Bounds,dock is { Visible: true } ? dock.Bounds : Rectangle.Empty,out var target))
         {
             if(!liveCaptionBlocked) Program.LogDesktopLifecycle("aie-face-subtitle-no-space");
             liveCaptionBlocked=true; CloseLiveSubtitle(); return;
@@ -134,7 +156,7 @@ public sealed partial class AvatarForm
 
     private bool CanShowLiveFace() =>
         WindowState != FormWindowState.Minimized &&
-        CapriFaceExpressionPolicy.CanShowLive(LiveFaceContext(false));
+        CapriAvatarModePolicy.CanStart(LiveFaceContext(false),restVisualSuppressed,Opacity,exclusiveFace);
 
     private string RunningLiveFaceGuard() =>
         WindowState == FormWindowState.Minimized ? "minimized" :
@@ -149,24 +171,37 @@ public sealed partial class AvatarForm
             lastLiveFaceStop=reason;
             Program.LogDesktopLifecycle("aie-face-stop-"+reason);
         }
+        bool restoreBody=exclusiveFace;
+        if(restoreBody && Visible && !closing && reason!="avatar-closing" && reason!="avatar-hidden")
+            PrepareBodyReturn();
+        exclusiveFace=modeReturning=modeBodyCleared=false;
+        modePaintBody=true;
+        modeFaceAlpha=0;
         ClearLiveCaption();
         liveCaptionOptions = default;
         liveHappyPatUntil = livePatPressAt = livePatEscapeUntil = -1;
         var timer = liveFaceTimer; liveFaceTimer = null;
         if (timer != null) { timer.Stop(); timer.Dispose(); }
         var overlay = liveFace; liveFace = null;
-        liveFaceUntil = 0;
         if (overlay != null) overlay.Dispose();
         liveEyeFrames?.Dispose();
         liveEyeFrames = null;
+        if(restoreBody && !IsDisposed)
+        {
+            Opacity=1;
+            if(Visible && !closing && reason!="avatar-closing")
+            { RefreshDock(); UpdateAnimationCadence(); Invalidate(); }
+        }
     }
 
     private string LiveFaceStatus()
     {
-        if (liveFace == null || liveFace.IsDisposed) return "OFF · tidak ada wajah digital aktif." +
-            (lastLiveFaceStop.Length==0 ? "" : " Alasan terakhir: "+lastLiveFaceStop);
-        return "ON · sisa " + Math.Max(0, (liveFaceUntil - Environment.TickCount64 + 999) / 1000) +
-            " detik · klik menembus overlay.";
+        if (liveFace == null || liveFace.IsDisposed) return "BODY MODE" +
+            (lastLiveFaceStop.Length==0 ? "" : " · alasan terakhir: "+lastLiveFaceStop);
+        if(modeReturning) return "TRANSITION · kembali ke Body Mode.";
+        if(Environment.TickCount64-modeStartedAt<CapriAvatarModePolicy.TotalMs)
+            return "TRANSITION · menuju Floating Face.";
+        return "FLOATING FACE · aktif sampai dikembalikan · click-through.";
     }
 
     private string ShowLiveFace(string payload)
@@ -180,7 +215,7 @@ public sealed partial class AvatarForm
         var work = Screen.FromControl(this).WorkingArea;
         var dockBounds = dock is { Visible: true } ? dock.Bounds : Rectangle.Empty;
         if (!CapriFaceExpressionPolicy.TryLiveBounds(work, width, corner,
-            Bounds, dockBounds, out var bounds)) return "Tidak ada ruang aman; kecilkan ukuran.";
+            Rectangle.Empty, dockBounds, out var bounds)) return "Tidak ada ruang aman; kecilkan ukuran.";
         CapriLiveEyeFrames? frames = CapriLiveEyeFrames.TryCreate(FindProjectRoot(),
             eye, mouth, offset, flip, panel, gaze, blink, mouthMode, bounds.Size, captionOptions.AutoExpression);
         if (frames == null) return "Aset wajah/animasi tidak tersedia atau tidak valid.";
@@ -195,8 +230,7 @@ public sealed partial class AvatarForm
                 next = new CapriLiveFaceOverlay(bounds, TopMost);
                 // Initialize alpha surface before showing. Skip rather than
                 // flash a blank/opaque surface if native rendering fails.
-                if (!next.Present(frame, mouthFrame)) return "Renderer desktop tidak tersedia.";
-                next.Show(this);
+                if (!next.Present(frame, mouthFrame,0)) return "Renderer desktop tidak tersedia.";
                 StopLiveFace("updated");
                 lastLiveFaceStop="";
                 liveFace = next;
@@ -205,7 +239,24 @@ public sealed partial class AvatarForm
                 frames = null;
                 liveCaptionOptions = captionOptions;
                 long started = Environment.TickCount64;
-                liveFaceUntil = started + CapriFaceExpressionPolicy.LiveDurationMs;
+                exclusiveFace=true;
+                modeReturning=modeBodyCleared=false;
+                modePaintBody=true;
+                modeFaceAlpha=0;
+                modeStartedAt=started;
+                CancelHeadPat();
+                ClearPatReaction();
+                capriHoverBar?.Hide();
+                capriComposer?.Hide();
+                capriAnswerBox?.Hide();
+                capriReviewBubbleActive=false;
+                radialMenu?.Cancel();
+                categoryMenu?.Close();
+                cascadeMenu?.Close();
+                emoteMenu?.Close();
+                surfaceHint.Hide(this);
+                RefreshDock();
+                Program.LogDesktopLifecycle("aie-mode-floating-start");
                 bool tracking = gaze && CapriFaceExpressionPolicy.CanTrack(eye);
                 bool blinking = blink && CapriFaceExpressionPolicy.CanBlink(eye);
                 long nextBlink = started + sceneRandom.Next(CapriFaceExpressionPolicy.MinBlinkIntervalMs,
@@ -219,7 +270,7 @@ public sealed partial class AvatarForm
                 string observedPhase = voicePhase;
                 long phaseSince = started;
                 liveFaceTimer = new System.Windows.Forms.Timer {
-                    Interval = tracking || blinking || mouthMode != "off" || captionOptions.AutoExpression ? 50 : 250
+                    Interval = 50
                 };
                 liveFaceTimer.Tick += (_, _) => {
                     try
@@ -227,36 +278,43 @@ public sealed partial class AvatarForm
                     long now = Environment.TickCount64;
                     if (liveFace == null || liveFace.IsDisposed)
                     { StopLiveFace("surface-lost"); return; }
-                    if (now >= liveFaceUntil) { StopLiveFace("timeout"); return; }
                     if (now >= nextGuard)
                     {
                         nextGuard = now + 250;
                         string guard=RunningLiveFaceGuard();
                         if (guard.Length!=0) { StopLiveFace(guard); return; }
-                        var currentWork=Screen.FromControl(this).WorkingArea;
+                        var currentWork=Screen.FromRectangle(liveFace.Bounds).WorkingArea;
                         var currentDock=dock is {Visible:true} ? dock.Bounds : Rectangle.Empty;
                         if (!currentWork.Contains(liveFace.Bounds)) { StopLiveFace("screen-changed"); return; }
                         if (liveFace.Bounds.IntersectsWith(currentDock)) { StopLiveFace("dock-overlap"); return; }
-                        if (liveFace.Bounds.IntersectsWith(Bounds))
-                        {
-                            // During/just after an owned rejection teleport, find
-                            // a different safe anchor for the existing face.
-                            // Preserve lifetime, options and caption ownership.
-                            if (!(patEscape || now<livePatEscapeUntil) ||
-                                !CapriFaceExpressionPolicy.TryLiveBounds(currentWork,width,corner,
-                                    Bounds,currentDock,out var relocated))
-                            { StopLiveFace("avatar-overlap"); return; }
-                            var oldEye=liveEyeFrames?.Get(currentEye);
-                            var oldMouth=liveEyeFrames?.GetMouth(currentMouth);
-                            liveFace.Bounds=relocated;
-                            if(oldEye==null || oldMouth==null || !liveFace.Present(oldEye,oldMouth))
-                            { StopLiveFace("relocate-render"); return; }
-                            Program.LogDesktopLifecycle("aie-face-relocated-headpat");
-                        }
                         if (liveFace.TopMost != TopMost) liveFace.TopMost = TopMost;
                     }
+                    var transitionFrame=CapriAvatarModePolicy.Sample(now-modeStartedAt,modeReturning);
+                    if (!modeReturning && !modeBodyCleared && transitionFrame.FaceVisible)
+                    {
+                        Opacity=0;
+                        modePaintBody=false;
+                        modeBodyCleared=true;
+                        StopScene(false);
+                        Opacity=0;
+                        Invalidate();
+                    }
+                    if(modeReturning && !transitionFrame.FaceVisible && liveFace.Visible)
+                    {
+                        liveFace.Hide();
+                        PrepareBodyReturn();
+                        modePaintBody=true;
+                        Invalidate();
+                    }
+                    if(modeReturning && transitionFrame.Finished)
+                    { StopLiveFace("body-return"); return; }
+                    modePaintBody=transitionFrame.BodyAlpha>0;
+                    if(Math.Abs(Opacity-transitionFrame.BodyAlpha)>.001) Opacity=transitionFrame.BodyAlpha;
+                    if(!transitionFrame.FaceVisible) return;
+                    if(!liveFace.Visible) liveFace.Show(this);
+                    bool alphaChanged=modeFaceAlpha!=transitionFrame.FaceAlpha;
+                    modeFaceAlpha=transitionFrame.FaceAlpha;
                     TickLiveSubtitle();
-                    if (!tracking && !blinking && mouthMode == "off" && !captionOptions.AutoExpression) return;
                     if (tracking && gazeMode == "occasional" && now >= gazeEnd)
                     {
                         gazeStart = now + sceneRandom.Next(CapriFaceExpressionPolicy.GazeWaitMinMs,
@@ -290,10 +348,10 @@ public sealed partial class AvatarForm
                     // No independent audio pipeline or microphone observation.
                     int desiredMouth = CapriFaceExpressionPolicy.ResolveMouth(active.Mouth,
                         mouthMode, voicePhase, lipSync.MouthFrame(mouthMode, now));
-                    if (desired == currentEye && desiredMouth == currentMouth) return;
+                    if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged) return;
                     var image = liveEyeFrames?.Get(desired);
                     var lips = liveEyeFrames?.GetMouth(desiredMouth);
-                    if (image == null || lips == null || !liveFace.Present(image, lips))
+                    if (image == null || lips == null || !liveFace.Present(image, lips,modeFaceAlpha))
                     { StopLiveFace("frame-render"); return; }
                     currentEye = desired;
                     currentMouth = desiredMouth;

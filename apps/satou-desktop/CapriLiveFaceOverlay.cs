@@ -38,7 +38,7 @@ internal sealed class CapriLiveFaceOverlay : Form
     protected override void OnPaintBackground(PaintEventArgs e) { }
     protected override void OnPaint(PaintEventArgs e) { }
 
-    internal bool Present(Bitmap frame, Bitmap mouth)
+    internal bool Present(Bitmap frame, Bitmap mouth, byte opacity = 255)
     {
         return surface.Render(this, g => {
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -47,7 +47,7 @@ internal sealed class CapriLiveFaceOverlay : Form
                 new Rectangle(0, 0, frame.Width, frame.Height), GraphicsUnit.Pixel);
             g.DrawImage(mouth, new Rectangle(0, 0, Width, Height),
                 new Rectangle(0, 0, mouth.Width, mouth.Height), GraphicsUnit.Pixel);
-        });
+        },opacity);
     }
 
     protected override void Dispose(bool disposing)

@@ -119,7 +119,7 @@ internal sealed class RadialLayeredSurface : IDisposable
     }
 
     /// <summary>Call on the UI thread *before Show* and again after hover changes.</summary>
-    internal bool Render(Form owner, Action<Graphics> draw)
+    internal bool Render(Form owner, Action<Graphics> draw, byte opacity = 255)
     {
         if (!Initialize(owner.Size) || painter == null || failed) return false;
         try
@@ -136,7 +136,7 @@ internal sealed class RadialLayeredSurface : IDisposable
             var dimensions = new NativeSize(owner.Width, owner.Height);
             var origin = new NativePoint(0, 0);
             var blend = new BlendFunction {
-                BlendOp = 0, BlendFlags = 0, SourceConstantAlpha = 255,
+                BlendOp = 0, BlendFlags = 0, SourceConstantAlpha = opacity,
                 AlphaFormat = AcSrcAlpha
             };
             bool result = UpdateLayeredWindow(owner.Handle, IntPtr.Zero,

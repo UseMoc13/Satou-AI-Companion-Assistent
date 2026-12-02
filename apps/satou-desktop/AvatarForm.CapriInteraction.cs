@@ -35,7 +35,7 @@ public sealed partial class AvatarForm
         switch (command)
         {
             case "face-live-status": return LiveFaceStatus();
-            case "face-live-stop": StopLiveFace(); return LiveFaceStatus();
+            case "face-live-stop": return RequestBodyMode();
             case "headpat-status": return headPatEnabled ? "ON" : "OFF";
             case "headpat-tuning": return CapriHeadPatPreferences.FormatTuning(headPatTuning);
             case "headpat-tolerance": return CapriHeadPatPreferences.FormatTolerance(headPatToleranceSettings);

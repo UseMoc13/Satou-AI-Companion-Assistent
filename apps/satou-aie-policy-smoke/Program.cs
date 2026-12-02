@@ -708,3 +708,29 @@ Check(CapriBodyCalibrationPolicy.ValidPlacement(bodyCalCell,bodyCalRect,bodyCalR
 Check(!CapriBodyCalibrationPolicy.ValidPlacement(bodyCalCell,bodyCalRect,bodyCalRect,101),"opacity overflow");
 Check(!CapriBodyCalibrationPolicy.ValidPlacement(bodyCalCell,bodyCalRect,bodyCalRect,-1),"negative opacity");
 Console.WriteLine($"AIE-03F body calibration geometry: {passed}/{passed} PASS");
+
+foreach(bool returnToBody in new[]{false,true})
+{
+    for(int modeTime=0;modeTime<=600;modeTime+=25)
+    {
+        var modeSample=CapriAvatarModePolicy.Sample(modeTime,returnToBody);
+        Check(modeSample.BodyAlpha>=0 && modeSample.BodyAlpha<=1 &&
+            !(modeSample.BodyAlpha>0 && modeSample.FaceAlpha>0),"exclusive transition frame");
+    }
+}
+Check(CapriAvatarModePolicy.Sample(0,false)==new CapriModeFrame(1,0,false,false),"entry body start");
+Check(CapriAvatarModePolicy.Sample(300,false)==new CapriModeFrame(0,0,true,false),"entry midpoint");
+Check(CapriAvatarModePolicy.Sample(600,false)==new CapriModeFrame(0,255,true,true),"entry face complete");
+Check(CapriAvatarModePolicy.Sample(0,true)==new CapriModeFrame(0,255,true,false),"return face start");
+Check(CapriAvatarModePolicy.Sample(300,true)==new CapriModeFrame(0,0,false,false),"return midpoint");
+Check(CapriAvatarModePolicy.Sample(600,true)==new CapriModeFrame(1,0,false,true),"return body complete");
+Check(CapriAvatarModePolicy.Sample(-100,false)==CapriAvatarModePolicy.Sample(0,false),"negative elapsed");
+Check(CapriAvatarModePolicy.Sample(long.MaxValue,false)==CapriAvatarModePolicy.Sample(600,false),"unbounded face duration");
+Check(CapriAvatarModePolicy.CanStart(ready,false,1,false),"idle body can switch");
+Check(!CapriAvatarModePolicy.CanStart(ready,true,1,false),"occluded body denied");
+Check(!CapriAvatarModePolicy.CanStart(ready,false,.5,false),"body fade conflict");
+Check(!CapriAvatarModePolicy.CanStart(ready with {Falling=true},false,1,false),"falling denied");
+Check(!CapriAvatarModePolicy.CanStart(ready with {VoiceBusy=true},false,1,false),"voice busy denied");
+Check(!CapriAvatarModePolicy.CanStart(ready with {GestureActive=true},false,1,false),"gesture denied");
+Check(CapriAvatarModePolicy.CanStart(ready,false,0,true),"active face update");
+Console.WriteLine($"AIE-04A1 exclusive avatar mode transition: {passed}/{passed} PASS");
