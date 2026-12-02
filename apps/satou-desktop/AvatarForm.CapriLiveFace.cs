@@ -11,6 +11,8 @@ public sealed partial class AvatarForm
     private bool exclusiveFace, modeReturning, modeBodyCleared, modePaintBody=true;
     private long modeStartedAt;
     private byte modeFaceAlpha;
+    private CapriTransformOptions modeOptions=CapriTransformOptions.Default;
+    private string modeEffect="fade";
 
     private void PrepareBodyReturn()
     {
@@ -24,9 +26,10 @@ public sealed partial class AvatarForm
     {
         if(!exclusiveFace) { StopLiveFace(); return LiveFaceStatus(); }
         if(modeReturning) return LiveFaceStatus();
-        if(Environment.TickCount64-modeStartedAt<CapriAvatarModePolicy.TotalMs)
+        if(Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)
         { StopLiveFace("switch-cancelled"); return LiveFaceStatus(); }
         modeReturning=true;
+        modeEffect=CapriAvatarModePolicy.ResolveEffect(modeOptions.Effect,sceneRandom.Next(3));
         modeStartedAt=Environment.TickCount64;
         CloseLiveSubtitle();
         return LiveFaceStatus();
@@ -203,7 +206,7 @@ public sealed partial class AvatarForm
         if (liveFace == null || liveFace.IsDisposed) return "BODY MODE" +
             (lastLiveFaceStop.Length==0 ? "" : " · alasan terakhir: "+lastLiveFaceStop);
         if(modeReturning) return "TRANSITION · kembali ke Body Mode.";
-        if(Environment.TickCount64-modeStartedAt<CapriAvatarModePolicy.TotalMs)
+        if(Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)
             return "TRANSITION · menuju Floating Face.";
         return "FLOATING FACE · aktif sampai dikembalikan · click-through.";
     }
@@ -215,10 +218,12 @@ public sealed partial class AvatarForm
             out int offset, out bool flip, out bool panel, out int width, out int corner,
             out bool gaze, out bool blink, out string mouthMode))
             return "Pengaturan wajah tidak valid.";
+        if(!CapriAvatarModePolicy.TryOptions(payload.Split(','),out var transformOptions))
+            return "Pengaturan efek transformasi tidak valid.";
         bool refreshing=exclusiveFace;
         if (refreshing && !CapriAvatarModePolicy.CanRefresh(
             Environment.TickCount64-modeStartedAt,modeReturning,modeFaceAlpha,
-            liveFace is { Visible: true, IsDisposed: false }))
+            liveFace is { Visible: true, IsDisposed: false },modeOptions.PhaseMs))
             return "Transisi mode belum selesai. Coba perbarui setelah transisi.";
         if (!CanShowLiveFace()) return "Capri sibuk atau mode fullscreen/fokus. Coba saat idle.";
         var work = refreshing && liveFace != null ? Screen.FromRectangle(liveFace.Bounds).WorkingArea : Screen.FromControl(this).WorkingArea;
@@ -258,7 +263,9 @@ public sealed partial class AvatarForm
                 modeBodyCleared=refreshing;
                 modePaintBody=!refreshing;
                 modeFaceAlpha=refreshing ? (byte)255 : (byte)0;
-                modeStartedAt=refreshing ? started-CapriAvatarModePolicy.TotalMs : started;
+                modeOptions=transformOptions;
+                modeEffect=CapriAvatarModePolicy.ResolveEffect(modeOptions.Effect,sceneRandom.Next(3));
+                modeStartedAt=refreshing ? started-modeOptions.TotalMs : started;
                 if(refreshing) liveFace.Show(this);
                 CancelHeadPat();
                 ClearPatReaction();
@@ -309,7 +316,7 @@ public sealed partial class AvatarForm
                         if (liveFace.Bounds.IntersectsWith(currentDock)) { StopLiveFace("dock-overlap"); return; }
                         if (liveFace.TopMost != TopMost) liveFace.TopMost = TopMost;
                     }
-                    var transitionFrame=CapriAvatarModePolicy.Sample(now-modeStartedAt,modeReturning);
+                    var transitionFrame=CapriAvatarModePolicy.Sample(now-modeStartedAt,modeReturning,modeOptions.PhaseMs);
                     if (!modeReturning && !modeBodyCleared && transitionFrame.FaceVisible)
                     {
                         Opacity=0;
@@ -375,7 +382,7 @@ public sealed partial class AvatarForm
                     if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged) return;
                     var image = liveEyeFrames?.Get(desired);
                     var lips = liveEyeFrames?.GetMouth(desiredMouth);
-                    if (image == null || lips == null || !liveFace.Present(image, lips,modeFaceAlpha))
+                    if (image == null || lips == null || !liveFace.Present(image, lips,modeFaceAlpha,modeEffect,modeOptions.Intensity))
                     { StopLiveFace("frame-render"); return; }
                     currentEye = desired;
                     currentMouth = desiredMouth;
