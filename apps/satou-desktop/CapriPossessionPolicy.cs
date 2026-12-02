@@ -22,6 +22,21 @@ internal static class CapriPossessionPolicy
         Rectangle from,Rectangle to) =>
         sourceVisible && destinationExposed && safeForeground && from.Width>0 && from.Height>0 &&
         to.Width>0 && to.Height>0 && Center(from)!=Center(to);
+    // The existing ribbons gather until .27 and reform from .78.
+    // Start FX before dissolve; reach the moving stage at the handoff.
+    internal static float SynchronizedProgress(long elapsed,int phaseMs,bool departing)
+    {
+        float t=TravelProgress(elapsed,phaseMs);
+        return departing ? .30f*t : .30f+.70f*t;
+    }
+    internal static byte SynchronizedReveal(long elapsed,int phaseMs)
+    {
+        float progress=SynchronizedProgress(elapsed,phaseMs,false);
+        double t=Math.Clamp((progress-.68f)/.32f,0f,1f);
+        return (byte)Math.Round(255*t*t*(3-2*t));
+    }
+    internal static bool ManualTravelSource(Size size,Rectangle[] externalCovers) =>
+        VisibleFragments(size,externalCovers).Length>0;
     internal static Point Center(Rectangle r)=>new(r.Left+r.Width/2,r.Top+r.Height/2);
     internal static float TravelProgress(long elapsed,int phaseMs) =>
         Math.Clamp(elapsed/(float)(phaseMs is 300 or 450 or 600 ? phaseMs : 300),0f,1f);
