@@ -190,7 +190,8 @@ public sealed partial class AvatarForm
         if(!CompanionWindowSurfaces.TryPossessionTarget(possessionTarget,out uint pid,out uint thread,out var window) ||
             !CapriPossessionPolicy.SameTarget(possessionPid,possessionThread,pid,thread) ||
             !PossessionBounds(window,out var departure))
-            return ReleasePossessionToFace("target-lost");
+            return ReleasePossessionToFace(CompanionWindowSurfaces.AttachedWindowMinimized(possessionTarget)
+                ? "target-minimized" : "target-lost");
         if(!TryPossessionReturnBounds(out var destination))
             return ReleasePossessionToFace("manual");
         bool exposed=CapriPossessionPolicy.ManualTravelSource(departure.Size,
@@ -220,7 +221,7 @@ public sealed partial class AvatarForm
         string? exitEffect=possessionFxExit ? possessionFxEffect : null;
         bool animateMinimize=reason=="target-minimized" &&
             CapriPossessionPolicy.AnimateTargetLoss(true,possessionEntering,possessionFxExit);
-        var recoverySource=possessionLastAnchor;
+        var recoverySource=possessionEntering ? Rectangle.Empty : possessionLastAnchor;
         bool keepTravel=(reason=="manual" || reason=="target-minimized") && possessionFxExit && !possessionEntering &&
             possessionTravel!=null && original==possessionTravelDestination;
         if(reason=="manual" || reason=="target-minimized")
@@ -306,7 +307,7 @@ public sealed partial class AvatarForm
             }
         }
         if(possessionFxStarted>=0 && !possessionFxExit &&
-            CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,modeOptions.PhaseMs,false).Finished)
+            CapriPossessionPolicy.RevealFinished(now-possessionFxStarted,modeOptions.PhaseMs,possessionRecoveryTravel))
         {
             // Time keeps advancing even while the surface is covered.
             // On exposure restore the full face without replaying the reveal.
@@ -917,7 +918,8 @@ public sealed partial class AvatarForm
                                 : CapriPossessionPolicy.SynchronizedReveal(now-possessionFxStarted,modeOptions.PhaseMs)
                             : fx.Alpha;
                         renderEffect=possessionFxEffect;
-                        if(fx.Finished && !possessionFxExit) possessionFxStarted=-1;
+                        if(!possessionFxExit && CapriPossessionPolicy.RevealFinished(
+                            now-possessionFxStarted,modeOptions.PhaseMs,possessionRecoveryTravel)) possessionFxStarted=-1;
                     }
                     alphaChanged |= possessionPaintAlpha!=renderAlpha;
                     TickLiveSubtitle();
