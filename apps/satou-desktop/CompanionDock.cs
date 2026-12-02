@@ -118,7 +118,7 @@ internal sealed class CompanionDock : Form
                  ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 
         menu.AccessibleName = "Menu: klik kiri settings; klik kanan chat";
-        summon.AccessibleName = "Klik kiri: panggil/recall; klik kanan: tarik dan sembunyikan; tahan kanan: emote";
+        summon.AccessibleName = "Klik kiri: panggil/recall; klik kanan Capri: Body/Face; Shift+klik kanan: hide; tahan kanan: emote";
         collapse.AccessibleName = "Ciutkan atau tampilkan dock";
         menu.Click += (_, _) => settings();
         menu.MouseUp += (_, e) => { if (e.Button == MouseButtons.Right) chat(); };
@@ -172,7 +172,7 @@ internal sealed class CompanionDock : Form
             if (e.Button == MouseButtons.Right) ChangeCompact();
         };
         tips.SetToolTip(menu, "Klik kiri: Settings · klik kanan: Chat");
-        tips.SetToolTip(summon, "Klik kiri: panggil/recall · klik kanan: langsung hide · tahan kanan: emote");
+        tips.SetToolTip(summon, "Klik kiri: panggil/recall · klik kanan Capri: Body/Face · Shift+kanan: hide · tahan kanan: emote");
         tips.SetToolTip(grip, "Klik kiri: geser dock · klik kanan: redup/normal");
         grip.MouseUp += (_, e) =>
         {
