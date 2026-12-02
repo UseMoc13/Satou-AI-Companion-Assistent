@@ -547,6 +547,7 @@ public sealed partial class AvatarForm : Form
             TickCapriHover();
             TickAceVoice();
             TickAcePlan();
+            TickAcePossession();
             FollowCapriGuidedChoices();
         };
         capriHoverTimer.Start();
@@ -4906,7 +4907,7 @@ public sealed partial class AvatarForm : Form
         if (nextName != characterName)
         {
             moodEngine.SetEnabled(false,Environment.TickCount64);
-            mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); ClearAceFace("SESSION_CHANGED");CancelAcePlan("SESSION_CHANGED",false); aceVoicePending=null; acePriorityUntil=-1;
+            mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); CancelAcePossession("SESSION_CHANGED");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_CHANGED");CancelAcePlan("SESSION_CHANGED",false); aceVoicePending=null; acePriorityUntil=-1;
             if(exclusiveFace) StopLiveFace("character-switch");
             try
             {
@@ -5332,7 +5333,7 @@ public sealed partial class AvatarForm : Form
             if (characterName != previewCharacter)
             {
                 moodEngine.SetEnabled(false,Environment.TickCount64);
-                mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); ClearAceFace("SESSION_CHANGED");CancelAcePlan("SESSION_CHANGED",false); aceVoicePending=null; acePriorityUntil=-1;
+                mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); CancelAcePossession("SESSION_CHANGED");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_CHANGED");CancelAcePlan("SESSION_CHANGED",false); aceVoicePending=null; acePriorityUntil=-1;
                 characterName = previewCharacter;
                 chatPanel?.SwitchCharacter(previewCharacter);
                 chatPanel?.ApplyCapriNightCityTheme(dockPrefs.Theme);
@@ -5976,7 +5977,7 @@ public sealed partial class AvatarForm : Form
                     if(!root.TryGetProperty("request_id",out var commandId) || commandId.ValueKind!=JsonValueKind.String ||
                        !payload.TryGetProperty("action",out var commandAction) || commandAction.ValueKind!=JsonValueKind.String) continue;
                     string reviewedId=commandId.GetString() ?? "", reviewedAction=commandAction.GetString() ?? "";
-                    if(!CapriAvatarCommandPolicy.VoiceId(reviewedId) || !(CapriAvatarCommandPolicy.TryId(reviewedAction,out _) || CapriAceFacePolicy.TryId(reviewedAction,out _) || CapriBodySequencePolicy.TryWire(reviewedAction,out _))) continue;
+                    if(!CapriAvatarCommandPolicy.VoiceId(reviewedId) || !(CapriAvatarCommandPolicy.TryId(reviewedAction,out _) || CapriAceFacePolicy.TryId(reviewedAction,out _) || CapriAcePossessionPolicy.TryWire(reviewedAction) || CapriBodySequencePolicy.TryWire(reviewedAction,out _))) continue;
                     if(!closing && !IsDisposed && IsHandleCreated)
                         BeginInvoke((Action)(()=>QueueAceVoice(reviewedId,reviewedAction)));
                     continue;
@@ -6559,7 +6560,7 @@ public sealed partial class AvatarForm : Form
         if (closing) return;
         closing = true;
         moodEngine.SetEnabled(false,Environment.TickCount64);
-        mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); ClearAceFace("SESSION_CHANGED");CancelAcePlan("SESSION_CHANGED",false); aceVoicePending=null; acePriorityUntil=-1;
+        mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); CancelAcePossession("SESSION_CHANGED");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_CHANGED");CancelAcePlan("SESSION_CHANGED",false); aceVoicePending=null; acePriorityUntil=-1;
         animation.Stop();
         if (bridge == null) return;
         try
