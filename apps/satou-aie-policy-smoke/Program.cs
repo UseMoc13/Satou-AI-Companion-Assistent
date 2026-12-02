@@ -2220,3 +2220,24 @@ try
 }
 finally {if(System.IO.Directory.Exists(ace04a2Root))System.IO.Directory.Delete(ace04a2Root,true);}
 Console.WriteLine($"ACE-04A2 contextual possessed window control policy: {passed}/{passed} PASS");
+
+
+Check(CapriAceActionVoicePolicy.Cues.Length==19,"ACE04A3 finite bank");
+Check(!CapriAceActionVoicePolicy.Valid("arbitrary text"),"ACE04A3 reject arbitrary speech");
+Check(CapriAceActionVoicePolicy.Window("PENDING · maximize","maximize")=="","ACE04A3 no pending success audio");
+Check(CapriAceActionVoicePolicy.Window("VERIFIED · maximize","maximize")=="maximize","ACE04A3 verified maximize");
+Check(CapriAceActionVoicePolicy.Window("VERIFIED · minimize","minimize")=="minimize","ACE04A3 verified minimize");
+Check(CapriAceActionVoicePolicy.Window("VERIFIED · restore","restore")=="restore","ACE04A3 verified restore");
+Check(CapriAceActionVoicePolicy.Window("VERIFIED · close","close")=="close","ACE04A3 verified close");
+Check(CapriAceActionVoicePolicy.Window("NOT_VERIFIED · close","close")=="close-unverified","ACE04A3 close timeout");
+Check(CapriAceActionVoicePolicy.Window("BLOCKED · TARGET_MISMATCH","maximize")=="mismatch","ACE04A3 mismatch");
+Check(CapriAceActionVoicePolicy.Window("BLOCKED · CONTROL_OFF","maximize")=="permission","ACE04A3 permission");
+Check(CapriAceActionVoicePolicy.Window("CANCELLED","close")=="cancelled","ACE04A3 close cancellation");
+Check(CapriAceActionVoicePolicy.Window("ALREADY · maximized","maximize")=="already","ACE04A3 already");
+Check(CapriAceActionVoicePolicy.Possession("PENDING · firefox")=="","ACE04A3 no pending attachment audio");
+Check(CapriAceActionVoicePolicy.Possession("ATTACHED · firefox")=="attached","ACE04A3 verified attachment");
+Check(CapriAceActionVoicePolicy.Possession("AMBIGUOUS")=="choose","ACE04A3 selection");
+Check(CapriAceActionVoicePolicy.Possession("NOT_FOUND")=="missing","ACE04A3 missing");
+Check(CapriAceActionVoicePolicy.Possession("BLOCKED · TARGET_CHANGED")=="changed","ACE04A3 identity change");
+Check(CapriAceActionVoicePolicy.Possession("ALREADY · notepad")=="already-attached","ACE04A3 same target");
+Console.WriteLine($"ACE-04A3 cached action voice feedback policy: {passed}/{passed} PASS");
