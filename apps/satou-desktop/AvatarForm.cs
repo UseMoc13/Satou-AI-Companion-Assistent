@@ -596,7 +596,7 @@ public sealed partial class AvatarForm : Form
                 else
                 {
                     Location = walk.Position(now);
-                    if (walk.Finished(now)) FinishWalkNaturally(now);
+                    if (walk.Finished(now)) {if(aceBodyPlan!=null && aceStepState=="walk") aceWalkCompleted=true; FinishWalkNaturally(now);}
                 }
             }
             if (walkSettleStartedAt >= 0 &&
