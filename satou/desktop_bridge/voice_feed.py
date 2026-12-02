@@ -1292,10 +1292,10 @@ class VisualVoiceFeed:
 
     def publish_reviewed_avatar_command(self, request_id: str, action: str) -> None:
         """Fixed action enum from the reviewed VoiceEngine path, never model text."""
-        from satou.voice.capri_avatar_command_ace01 import ACTIONS
+        from satou.voice.capri_avatar_command_ace01 import valid_action
         if (type(request_id) is not str or
                 re.fullmatch(r"ace-[a-f0-9]{32}", request_id) is None or
-                type(action) is not str or action not in ACTIONS):
+                type(action) is not str or not valid_action(action)):
             return
         self._enqueue(_VoiceToolChoice(json.dumps({
             "version": 1, "type": "avatar.command.reviewed",
