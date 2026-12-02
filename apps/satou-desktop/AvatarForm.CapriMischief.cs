@@ -61,7 +61,7 @@ public sealed partial class AvatarForm
             (Visible && !restVisualSuppressed ? CapriMischiefMode.Body : CapriMischiefMode.None);
         bool faceBusy=exclusiveFace && (modeReturning || !modeBodyCleared ||
             now-modeStartedAt<modeOptions.TotalMs || possessionSelectAt>=0 ||
-            possessionReleaseAt>=0 || possessionFxStartedAt>=0 || modeTravel!=null ||
+            possessionReleaseAt>=0 || possessionFxStarted>=0 || modeTravel!=null ||
             possessionTravel!=null);
         var local=AieLocalContext();
         local=local with {
