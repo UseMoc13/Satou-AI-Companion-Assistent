@@ -9,15 +9,23 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Avatar Control");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Avatar Control // ACE-04A1 · Natural Avatar Intent",40,true));
+        panel.Controls.Add(TextLine("Avatar Control // ACE-04A2 · Context-Aware Window Control",40,true));
         panel.Controls.Add(TextLine("Izin lokal tersimpan hingga dinonaktifkan. Default ON sesuai preferensi pengguna; OFF tersimpan. Mengaktifkan pose manual melalui ACE; tidak mengaktifkan event otomatis, akses file, tool CIAE atau izin Groq.",100));
-        var status=TextLine("Membaca status...",185);
+        var status=TextLine("Membaca status...",220);
         void Status(string command="ace-status")
         {status.Text=aieProbeCommand?.Invoke(command) ?? "UNAVAILABLE";}
         panel.Controls.Add(MakeButton("ON · simpan izin Avatar Control",(_,_)=>Status("ace-enable")));
         panel.Controls.Add(MakeButton("OFF · cabut izin Avatar Control",(_,_)=>Status("ace-disable")));
         panel.Controls.Add(MakeButton("Baca status / hasil terakhir",(_,_)=>Status()));
         panel.Controls.Add(status);
+        panel.Controls.Add(TextLine("POSSESSED · WINDOW CONTROL",38,true));
+        panel.Controls.Add(TextLine("Izin terpisah untuk memperbesar, minimize, restore dan tutup jendela yang sedang dirasuki. Default OFF; pengaturan tersimpan. Tutup memerlukan konfirmasi, tidak force kill.",125));
+        panel.Controls.Add(MakeButton("ON · izinkan kontrol jendela Possessed",(_,_)=>Status("ace-window-enable")));
+        panel.Controls.Add(MakeButton("OFF · cabut izin kontrol jendela",(_,_)=>Status("ace-window-disable")));
+        var windowResult=TextLine("Pilih aksi pada target Possessed aktif.",110);
+        foreach(string op in new[]{"maximize","minimize","restore","close"})
+            panel.Controls.Add(MakeButton("Jalankan · "+op,(_,_)=>{windowResult.Text=aieProbeCommand?.Invoke("ace-preview:window:"+op+":current") ?? "UNAVAILABLE";Status();}));
+        panel.Controls.Add(windowResult);
         panel.Controls.Add(TextLine("POSSESSED · TARGET SELECTION",38,true));
         panel.Controls.Add(TextLine("Chat: tolong masuk ke aplikasi Firefox; Capri, jadi possessed; balas angka saat daftar ditawarkan. Voice: pilih nomor dua setelah review F8. Status teknis tetap di Settings.",105));
         var targetInput=new TextBox {Text="firefox",Width=240,MaxLength=48};
