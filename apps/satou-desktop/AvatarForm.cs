@@ -645,7 +645,7 @@ public sealed partial class AvatarForm : Form
         };
         Shown += (_, _) => {
             dock = new CompanionDock(dockPrefs, OpenSettingsPanel, OpenDockChat,
-                SummonAvatar, QuickRecallHide, OpenRadialMenu,
+                SummonAvatar, DockRightRecall, OpenRadialMenu,
                 ApplyDockPreferences);
             // Dock may briefly enter above Capri inside the topmost band
             // when focused. Restore avatar without changing foreground focus.
@@ -1914,6 +1914,24 @@ public sealed partial class AvatarForm : Form
     // Right-click uses the *same recall-out FX* as ordinary recall but
     // finishes hidden at dock home rather than showing RecallIn again.
     // The dock remains present and voice/AI are entirely unaffected.
+    private void DockRightRecall()
+    {
+        if(closing) return;
+        if(packId!="capri-desktop" || characterName!="Capri" ||
+            (Control.ModifierKeys & Keys.Shift)!=0)
+        { QuickRecallHide(); return; }
+        if(exclusiveFace) { RequestBodyMode(); return; }
+        if(!Visible)
+        {
+            RecallAvatar();
+            ShowSurfaceHint("Capri dipanggil. Klik kanan Recall lagi setelah transisi untuk Floating Face.");
+            return;
+        }
+        var saved=CapriFacePreferences.Load(FindProjectRoot());
+        string status=ShowLiveFace(saved.Payload);
+        ShowSurfaceHint(status);
+    }
+
     private void QuickRecallHide()
     {
         if (closing) return;
@@ -6056,6 +6074,7 @@ public sealed partial class AvatarForm : Form
                                 // or audio bytes are stored by the lip timer.
                                 lipSync.NotePlaybackPartial(response.Length,
                                     Environment.TickCount64);
+                                speechAccent.Note(requestId,response,Environment.TickCount64);
                                 NoteLiveCaption(requestId, response);
                                 if (packId == "capri-desktop") Invalidate();
                             }
@@ -6271,6 +6290,7 @@ public sealed partial class AvatarForm : Form
                             StopScene(true);
                     }
                     lipSync.SetPhase(value, Environment.TickCount64);
+                    speechAccent.SetPhase(value);
                     if (voicePhase != value)
                         pendingMicRequestId = null;
                     voicePhase = value;
