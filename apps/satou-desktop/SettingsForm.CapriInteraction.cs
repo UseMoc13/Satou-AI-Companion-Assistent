@@ -353,8 +353,8 @@ internal sealed partial class SettingsForm
         var ambientMin=Number(4,60,1,FaceNumber(39));
         var ambientMax=Number(4,60,1,FaceNumber(40));
         int borderPrimary=Convert.ToInt32(faceParts[41],16),borderSecondary=Convert.ToInt32(faceParts[42],16);
-        var borderPrimaryButton=MakeButton("#"+borderPrimary.ToString("X6"),(_,_)=>PickBorderColor(true));
-        var borderSecondaryButton=MakeButton("#"+borderSecondary.ToString("X6"),(_,_)=>PickBorderColor(false));
+        var borderPrimaryButton=MakeButton("#"+borderPrimary.ToString("X6"),(_,_)=>{});
+        var borderSecondaryButton=MakeButton("#"+borderSecondary.ToString("X6"),(_,_)=>{});
         void PickBorderColor(bool primary)
         {
             using var picker=new ColorDialog {FullOpen=true,Color=Color.FromArgb(unchecked((int)0xFF000000)|(primary?borderPrimary:borderSecondary))};
@@ -427,6 +427,8 @@ internal sealed partial class SettingsForm
                 : "Gagal menyimpan preferensi wajah. Periksa izin folder lokal.";
         }
         persistFace = SaveFace;
+        borderPrimaryButton.Click += (_,_)=>PickBorderColor(true);
+        borderSecondaryButton.Click += (_,_)=>PickBorderColor(false);
         foreach (var n in new[] {mouthOffset,liveWidth,subtitleWidth,subtitleFont,subtitleGap,subtitleX,subtitleY,perchChance,possessedWidth,possessedFont,possessedGap,possessedX,possessedY,borderDuration,borderOpacity})
             n.ValueChanged += (_,_) => SaveFace();
         foreach (var c in new[] {choice,eyeChoice,mouthChoice,liveCorner,liveGaze,liveMouthMode,subtitleStyle,subtitlePosition,subtitleAlign,transformEffect,transformTime,transformLevel,possessedCaptionPlacement,possessedStyle,possessedPosition,possessedAlign,borderDetailChoice})
