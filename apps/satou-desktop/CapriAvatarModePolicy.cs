@@ -1,7 +1,7 @@
 using System;
 namespace Satou.Desktop;
 internal readonly record struct CapriModeFrame(double BodyAlpha,byte FaceAlpha,bool FaceVisible,bool Finished);
-internal readonly record struct CapriTransformOptions(string Effect,int PhaseMs,int Intensity,int PerchChance=50,string PossessedCaptionPlacement="screen",CapriFaceCaptionOptions? PossessedCaption=null,bool MultiEye=false,bool Peek=false)
+internal readonly record struct CapriTransformOptions(string Effect,int PhaseMs,int Intensity,int PerchChance=50,string PossessedCaptionPlacement="screen",CapriFaceCaptionOptions? PossessedCaption=null,bool MultiEye=false,bool Peek=false,bool BorderGlitch=false)
 {
     internal static CapriTransformOptions Default => new("fade",300,1);
     internal int TotalMs => PhaseMs*2;
@@ -29,7 +29,7 @@ internal static class CapriAvatarModePolicy
     {
         options=CapriTransformOptions.Default;
         if(parts.Length is 17 or 20) return true;
-        if(parts.Length is not (23 or 24 or 25 or 35) || parts[20] is not ("fade" or "scanline" or "glitch" or "pixel" or "random") ||
+        if(parts.Length is not (23 or 24 or 25 or 35 or 36) || parts[20] is not ("fade" or "scanline" or "glitch" or "pixel" or "random") ||
             !int.TryParse(parts[21],out int phase) || !ValidPhase(phase) ||
             !int.TryParse(parts[22],out int level) || level is <1 or >3) return false;
         int chance=50;
@@ -37,8 +37,8 @@ internal static class CapriAvatarModePolicy
         string placement=parts.Length>=25 ? parts[24] : "screen";
         if(placement is not ("screen" or "inherit" or "window")) return false;
         CapriFaceCaptionOptions? caption=null;
-        bool multi=false,peek=false;
-        if(parts.Length==35)
+        bool multi=false,peek=false,border=false;
+        if(parts.Length>=35)
         {
             if(parts[25] is not ("off" or "text" or "square" or "round" or "video") ||
                 parts[26] is not ("below" or "above" or "left" or "right" or "bottom-center" or "top-center" or "free") ||
@@ -51,8 +51,13 @@ internal static class CapriAvatarModePolicy
                 parts[33] is not ("0" or "1") || parts[34] is not ("0" or "1")) return false;
             caption=new(parts[25],parts[26],width,font,gap,x,y,parts[32]);
             multi=parts[33]=="1"; peek=parts[34]=="1";
+            if(parts.Length==36)
+            {
+                if(parts[35] is not ("0" or "1")) return false;
+                border=parts[35]=="1";
+            }
         }
-        options=new(parts[20],phase,level,chance,placement,caption,multi,peek);
+        options=new(parts[20],phase,level,chance,placement,caption,multi,peek,border);
         return true;
     }
     internal static string ResolveEffect(string effect,int pick) => effect=="random" ?
