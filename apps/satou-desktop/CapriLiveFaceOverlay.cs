@@ -38,7 +38,7 @@ internal sealed class CapriLiveFaceOverlay : Form
     protected override void OnPaintBackground(PaintEventArgs e) { }
     protected override void OnPaint(PaintEventArgs e) { }
 
-    internal bool Present(Bitmap frame, Bitmap mouth, byte opacity = 255, string effect = "fade", int intensity = 1)
+    internal bool Present(Bitmap frame, Bitmap mouth, byte opacity = 255, string effect = "fade", int intensity = 1, Rectangle[]? visibleFragments = null)
     {
         return surface.Render(this, g => {
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -46,6 +46,13 @@ internal sealed class CapriLiveFaceOverlay : Form
             var state=g.Save();
             try
             {
+            if(visibleFragments!=null)
+            {
+                using var visible=new Region();
+                visible.MakeEmpty();
+                foreach(var fragment in visibleFragments) visible.Union(fragment);
+                g.SetClip(visible,CombineMode.Intersect);
+            }
             if(opacity is >0 and <255 && effect is ("scanline" or "glitch" or "pixel"))
             {
                 var (cols,rows)=CapriAvatarModePolicy.MaskGrid(effect,intensity);
