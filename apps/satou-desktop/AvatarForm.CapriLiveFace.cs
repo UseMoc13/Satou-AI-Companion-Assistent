@@ -165,14 +165,14 @@ public sealed partial class AvatarForm
             pendingStudioRequest != null || pendingGroqRequestId != null ||
             pendingPlannerRequestId != null || gestureMicListening);
 
-    private void StopLiveFace(string reason = "manual")
+    private void StopLiveFace(string reason = "manual", bool preserveBodyHidden = false)
     {
         if(liveFace != null || liveFaceTimer != null)
         {
             lastLiveFaceStop=reason;
             Program.LogDesktopLifecycle("aie-face-stop-"+reason);
         }
-        bool restoreBody=exclusiveFace;
+        bool restoreBody=exclusiveFace && !preserveBodyHidden;
         if(restoreBody && Visible && !closing && reason!="avatar-closing" && reason!="avatar-hidden")
             PrepareBodyReturn();
         exclusiveFace=modeReturning=modeBodyCleared=false;
@@ -212,8 +212,13 @@ public sealed partial class AvatarForm
             out int offset, out bool flip, out bool panel, out int width, out int corner,
             out bool gaze, out bool blink, out string mouthMode))
             return "Pengaturan wajah tidak valid.";
+        bool refreshing=exclusiveFace;
+        if (refreshing && !CapriAvatarModePolicy.CanRefresh(
+            Environment.TickCount64-modeStartedAt,modeReturning,modeFaceAlpha,
+            liveFace is { Visible: true, IsDisposed: false }))
+            return "Transisi mode belum selesai. Coba perbarui setelah transisi.";
         if (!CanShowLiveFace()) return "Capri sibuk atau mode fullscreen/fokus. Coba saat idle.";
-        var work = Screen.FromControl(this).WorkingArea;
+        var work = refreshing && liveFace != null ? Screen.FromRectangle(liveFace.Bounds).WorkingArea : Screen.FromControl(this).WorkingArea;
         var dockBounds = dock is { Visible: true } ? dock.Bounds : Rectangle.Empty;
         if (!CapriFaceExpressionPolicy.TryLiveBounds(work, width, corner,
             Rectangle.Empty, dockBounds, out var bounds)) return "Tidak ada ruang aman; kecilkan ukuran.";
@@ -231,8 +236,11 @@ public sealed partial class AvatarForm
                 next = new CapriLiveFaceOverlay(bounds, TopMost);
                 // Initialize alpha surface before showing. Skip rather than
                 // flash a blank/opaque surface if native rendering fails.
-                if (!next.Present(frame, mouthFrame,0)) return "Renderer desktop tidak tersedia.";
-                StopLiveFace("updated");
+                if (!next.Present(frame, mouthFrame,refreshing ? (byte)255 : (byte)0))
+                    return "Renderer desktop tidak tersedia.";
+                // Preflight succeeded: replace only the face. Do not restore
+                // the owner body, home location, or scene during refresh.
+                StopLiveFace("updated",preserveBodyHidden:refreshing);
                 lastLiveFaceStop="";
                 liveFace = next;
                 next = null;
@@ -241,10 +249,12 @@ public sealed partial class AvatarForm
                 liveCaptionOptions = captionOptions;
                 long started = Environment.TickCount64;
                 exclusiveFace=true;
-                modeReturning=modeBodyCleared=false;
-                modePaintBody=true;
-                modeFaceAlpha=0;
-                modeStartedAt=started;
+                modeReturning=false;
+                modeBodyCleared=refreshing;
+                modePaintBody=!refreshing;
+                modeFaceAlpha=refreshing ? (byte)255 : (byte)0;
+                modeStartedAt=refreshing ? started-CapriAvatarModePolicy.TotalMs : started;
+                if(refreshing) liveFace.Show(this);
                 CancelHeadPat();
                 ClearPatReaction();
                 rightHold.Stop();
@@ -261,7 +271,7 @@ public sealed partial class AvatarForm
                 emoteMenu?.Close();
                 surfaceHint.Hide(this);
                 RefreshDock();
-                Program.LogDesktopLifecycle("aie-mode-floating-start");
+                Program.LogDesktopLifecycle(refreshing ? "aie-mode-floating-refresh" : "aie-mode-floating-start");
                 bool tracking = gaze && CapriFaceExpressionPolicy.CanTrack(eye);
                 bool blinking = blink && CapriFaceExpressionPolicy.CanBlink(eye);
                 long nextBlink = started + sceneRandom.Next(CapriFaceExpressionPolicy.MinBlinkIntervalMs,
