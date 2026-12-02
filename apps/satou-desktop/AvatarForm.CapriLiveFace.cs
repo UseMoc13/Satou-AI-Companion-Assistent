@@ -402,6 +402,24 @@ public sealed partial class AvatarForm
         CapriPossessionPolicy.TryBounds(target,Screen.FromRectangle(target).WorkingArea,
             liveFace!.Size,dock is {Visible:true} ? dock.Bounds : Rectangle.Empty,out bounds);
 
+    private void AttachPossession(IntPtr candidate,uint pid,uint thread,Rectangle destination,long now)
+    {
+        ClearAceFace("POSSESSION_START");
+        StopMischiefCue();
+        possessionOriginalBounds=liveFace!.Bounds;
+        possessionLastAnchor=destination;
+        possessionTarget=candidate;
+        possessionFallback=false;
+        possessionPid=pid; possessionThread=thread;
+        possessionNotice="";
+        possessionEntering=true;
+        StartPossessionEffect(now,true);
+        BeginPossessionTravel(liveFace.Bounds,destination,liveFace.Visible,true,
+            CompanionWindowSurfaces.ForegroundHandle()==candidate);
+        CloseLiveSubtitle();
+        Program.LogDesktopLifecycle("aie-possession-attach");
+    }
+
     private bool TickPossession(long now)
     {
         if(liveFace==null) return false;
@@ -424,18 +442,7 @@ public sealed partial class AvatarForm
                 possessionNotice="Target ditolak: pilih jendela normal yang cukup besar dan tidak tertutup.";
             else
             {
-                possessionOriginalBounds=liveFace.Bounds;
-                possessionLastAnchor=destination;
-                possessionTarget=candidate;
-                possessionFallback=false;
-                possessionPid=pid; possessionThread=thread;
-                possessionNotice="";
-                possessionEntering=true;
-                StartPossessionEffect(now,true);
-                BeginPossessionTravel(liveFace.Bounds,destination,liveFace.Visible,true,
-                    CompanionWindowSurfaces.ForegroundHandle()==candidate);
-                CloseLiveSubtitle();
-                Program.LogDesktopLifecycle("aie-possession-attach");
+                AttachPossession(candidate,pid,thread,destination,now);
             }
         }
         if(possessionFxStarted>=0 && !possessionFxExit &&
@@ -850,6 +857,7 @@ public sealed partial class AvatarForm
 
     private void StopLiveFace(string reason = "manual", bool preserveBodyHidden = false)
     {
+        CancelAcePossession("SURFACE_STOP");
         ClearAceFace("surface-stop");
         StopMischiefCue();
         if(liveFace != null || liveFaceTimer != null)
