@@ -3058,7 +3058,7 @@ public sealed partial class AvatarForm : Form
     // path. No app focus/keyboard/tool/voice actions are ever dispatched.
     private bool CanStartAmbient()
     {
-        return actualMotionStarted<0 && actualMischiefBodyRoute<0 && companionEnabled &&
+        return MischiefOwners()==0 && companionEnabled &&
             behaviorPreferences.SceneRandomEvents &&
             packId == "capri-desktop" && desktopAnimations != null &&
             Visible && !closing && voicePhase == "idle" &&
@@ -3072,7 +3072,7 @@ public sealed partial class AvatarForm : Form
     // A perched/lying Capri can hop to another valid surface on the next
     // ambient tick without unlocking manual walking or unrelated emotes.
     private bool CanStartAmbientTeleport() =>
-        actualMotionStarted<0 && actualMischiefBodyRoute<0 && companionEnabled && behaviorPreferences.SceneRandomEvents &&
+        MischiefOwners()==0 && companionEnabled && behaviorPreferences.SceneRandomEvents &&
         packId == "capri-desktop" && desktopAnimations != null &&
         Visible && !closing && voicePhase == "idle" &&
         !walk.Active && !dragging && motionMode != "static" &&
@@ -4896,7 +4896,7 @@ public sealed partial class AvatarForm : Form
         if (nextName != characterName)
         {
             moodEngine.SetEnabled(false,Environment.TickCount64);
-            mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefAvatarTeleport();
+            mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue();
             if(exclusiveFace) StopLiveFace("character-switch");
             try
             {
@@ -5322,7 +5322,7 @@ public sealed partial class AvatarForm : Form
             if (characterName != previewCharacter)
             {
                 moodEngine.SetEnabled(false,Environment.TickCount64);
-                mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefAvatarTeleport();
+                mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue();
                 characterName = previewCharacter;
                 chatPanel?.SwitchCharacter(previewCharacter);
                 chatPanel?.ApplyCapriNightCityTheme(dockPrefs.Theme);
@@ -5362,7 +5362,7 @@ public sealed partial class AvatarForm : Form
     {
         StopWalk();
         if (!AnimationPolicy.IsValid(value) || motionMode == value) return;
-        StopMischiefAvatarTeleport();
+        StopMischiefCue();
         if(exclusiveFace && value=="static") StopLiveFace("focus-mode");
         // Switch the render policy BEFORE ending an exit; RecallOut can
         // immediately start a return entrance and must see Static already.
@@ -6539,7 +6539,7 @@ public sealed partial class AvatarForm : Form
         if (closing) return;
         closing = true;
         moodEngine.SetEnabled(false,Environment.TickCount64);
-        mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefAvatarTeleport();
+        mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue();
         animation.Stop();
         if (bridge == null) return;
         try
