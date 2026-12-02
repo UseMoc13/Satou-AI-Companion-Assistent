@@ -35,6 +35,7 @@ public sealed partial class AvatarForm
     private bool possessionTravelVisibleFrame;
     private bool possessionRecoveryTravel;
     private Rectangle possessionLastAnchor;
+    private Rectangle possessionCaptionArea;
 
     private void PossessionTravelLog(string code,bool exiting)
     {
@@ -136,6 +137,7 @@ public sealed partial class AvatarForm
         possessionReleaseAt=-1;
         possessionOriginalBounds=Rectangle.Empty;
         possessionLastAnchor=Rectangle.Empty;
+        possessionCaptionArea=Rectangle.Empty;
         possessionRedraw=false;
         possessionNotice="";
         possessionFragments=null;
@@ -172,6 +174,7 @@ public sealed partial class AvatarForm
         {
             possessionReleaseAt=Environment.TickCount64+CapriPossessionPolicy.ReleaseSettleMs;
             settingsPanel.Hide();
+            CloseLiveSubtitle();
             PossessionTravelLog("settings-hidden-release-queued",true);
             return LiveFaceStatus();
         }
@@ -339,6 +342,7 @@ public sealed partial class AvatarForm
             return false;
         }
         possessionLastAnchor=bounds;
+        possessionCaptionArea=CapriPossessionPolicy.CaptionArea(window,Screen.FromRectangle(window).WorkingArea);
         if(possessionEntering)
         {
             var sourceWork=Screen.FromRectangle(liveFace.Bounds).WorkingArea;
@@ -604,12 +608,16 @@ public sealed partial class AvatarForm
     {
         string captionText=livePatCaption.VisibleText(Environment.TickCount64,voicePhase);
         if (captionText.Length==0) captionText=liveCaption.Text;
-        if (liveFace == null || possessionTarget!=IntPtr.Zero || possessionFxStarted>=0 || (exclusiveFace && (modeReturning || modeFaceAlpha<255)) ||
+        bool possessed=possessionTarget!=IntPtr.Zero;
+        if (liveFace == null || !liveFace.Visible || possessionReleaseAt>=0 ||
+            possessionFxStarted>=0 || (exclusiveFace && (modeReturning || modeFaceAlpha<255)) ||
+            (possessed && (possessionEntering || possessionFragments is not {Length:>0})) ||
             voicePhase != "speaking" || !liveCaptionOptions.Enabled ||
             string.IsNullOrWhiteSpace(captionText))
         { liveCaptionBlocked=false; CloseLiveSubtitle(); return; }
         // Re-evaluate available space even if caption text is unchanged.
-        var work = Screen.FromRectangle(liveFace.Bounds).WorkingArea;
+        var work = possessed ? possessionCaptionArea : Screen.FromRectangle(liveFace.Bounds).WorkingArea;
+        bool captionTopMost=possessed || TopMost;
         int availableWidth = Math.Min(liveCaptionOptions.Width,work.Width-16);
         if (availableWidth < 80) { CloseLiveSubtitle(); return; }
         if (measuredCaption != captionText || measuredCaptionWidth != availableWidth)
@@ -630,19 +638,35 @@ public sealed partial class AvatarForm
             if(!liveCaptionBlocked) Program.LogDesktopLifecycle("aie-face-subtitle-no-space");
             liveCaptionBlocked=true; CloseLiveSubtitle(); return;
         }
+        if(possessed && !CapriPossessionPolicy.CaptionExposed(target,work,
+            CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,target),PossessionTravelUiCovers()))
+        { CloseLiveSubtitle(); return; }
         liveCaptionBlocked=false;
         if (liveSubtitle != null && liveSubtitle.Bounds == target &&
-            shownCaption == captionText && liveSubtitle.TopMost == TopMost) return;
+            shownCaption == captionText && liveSubtitle.TopMost == captionTopMost) return;
         CapriLiveSubtitleOverlay? candidate = null;
         try
         {
-            if (liveSubtitle != null && liveSubtitle.Bounds == target && liveSubtitle.TopMost == TopMost)
+            // Reuse the existing layered surface when the window moves and
+            // caption dimensions stay the same. Repaint at the new location.
+            if (liveSubtitle != null && liveSubtitle.Size == target.Size &&
+                liveSubtitle.TopMost == captionTopMost &&
+                (possessed || liveSubtitle.Bounds==target))
             {
+                if(liveSubtitle.Bounds!=target)
+                {
+                    liveSubtitle.Hide();
+                    liveSubtitle.Location=target.Location;
+                }
                 if (!liveSubtitle.Present(captionText,liveCaptionOptions)) CloseLiveSubtitle();
-                else shownCaption = captionText;
+                else
+                {
+                    if(!liveSubtitle.Visible) liveSubtitle.Show(this);
+                    shownCaption = captionText;
+                }
                 return;
             }
-            candidate = new CapriLiveSubtitleOverlay(target,TopMost);
+            candidate = new CapriLiveSubtitleOverlay(target,captionTopMost);
             if (!candidate.Present(captionText,liveCaptionOptions)) { CloseLiveSubtitle(); return; }
             candidate.Show(this);
             CloseLiveSubtitle();
