@@ -1,10 +1,26 @@
 using System;
 namespace Satou.Desktop;
 internal readonly record struct CapriModeFrame(double BodyAlpha,byte FaceAlpha,bool FaceVisible,bool Finished);
-internal readonly record struct CapriTransformOptions(string Effect,int PhaseMs,int Intensity,int PerchChance=50,string PossessedCaptionPlacement="screen",CapriFaceCaptionOptions? PossessedCaption=null,bool MultiEye=false,bool Peek=false,bool BorderGlitch=false)
+internal readonly record struct CapriBorderTuning(int DurationMs,int Detail,int PeakAlpha,int MinSeconds,int MaxSeconds,int PrimaryRgb,int SecondaryRgb)
+{
+    internal static CapriBorderTuning Default => new(1000,0,180,8,16,0x02FA95,0xFF236A);
+    internal int EffectiveDetail(int inherited) => Detail==0 ? Math.Clamp(inherited,1,3) : Detail;
+    internal bool Valid => DurationMs is >=500 and <=2500 && Detail is >=0 and <=3 &&
+        PeakAlpha is >=30 and <=220 && MinSeconds is >=4 and <=60 &&
+        MaxSeconds>=MinSeconds && MaxSeconds<=60 &&
+        PrimaryRgb is >=0 and <=0xFFFFFF && SecondaryRgb is >=0 and <=0xFFFFFF;
+    internal static bool TryRgb(string value,out int rgb)
+    {
+        rgb=0;
+        return value.Length==6 && int.TryParse(value,System.Globalization.NumberStyles.AllowHexSpecifier,
+            System.Globalization.CultureInfo.InvariantCulture,out rgb);
+    }
+}
+internal readonly record struct CapriTransformOptions(string Effect,int PhaseMs,int Intensity,int PerchChance=50,string PossessedCaptionPlacement="screen",CapriFaceCaptionOptions? PossessedCaption=null,bool MultiEye=false,bool Peek=false,bool BorderGlitch=false,CapriBorderTuning? BorderTuning=null)
 {
     internal static CapriTransformOptions Default => new("fade",300,1);
     internal int TotalMs => PhaseMs*2;
+    internal CapriBorderTuning EffectiveBorder => BorderTuning ?? CapriBorderTuning.Default;
 }
 internal static class CapriAvatarModePolicy
 {
@@ -29,7 +45,7 @@ internal static class CapriAvatarModePolicy
     {
         options=CapriTransformOptions.Default;
         if(parts.Length is 17 or 20) return true;
-        if(parts.Length is not (23 or 24 or 25 or 35 or 36) || parts[20] is not ("fade" or "scanline" or "glitch" or "pixel" or "random") ||
+        if(parts.Length is not (23 or 24 or 25 or 35 or 36 or 43) || parts[20] is not ("fade" or "scanline" or "glitch" or "pixel" or "random") ||
             !int.TryParse(parts[21],out int phase) || !ValidPhase(phase) ||
             !int.TryParse(parts[22],out int level) || level is <1 or >3) return false;
         int chance=50;
@@ -51,13 +67,24 @@ internal static class CapriAvatarModePolicy
                 parts[33] is not ("0" or "1") || parts[34] is not ("0" or "1")) return false;
             caption=new(parts[25],parts[26],width,font,gap,x,y,parts[32]);
             multi=parts[33]=="1"; peek=parts[34]=="1";
-            if(parts.Length==36)
+            if(parts.Length>=36)
             {
                 if(parts[35] is not ("0" or "1")) return false;
                 border=parts[35]=="1";
             }
         }
-        options=new(parts[20],phase,level,chance,placement,caption,multi,peek,border);
+        CapriBorderTuning? tuning=null;
+        if(parts.Length==43)
+        {
+            if(!int.TryParse(parts[36],out int duration) || !int.TryParse(parts[37],out int detail) ||
+                !int.TryParse(parts[38],out int opacity) || !int.TryParse(parts[39],out int minimum) ||
+                !int.TryParse(parts[40],out int maximum) || !CapriBorderTuning.TryRgb(parts[41],out int primary) ||
+                !CapriBorderTuning.TryRgb(parts[42],out int secondary)) return false;
+            var next=new CapriBorderTuning(duration,detail,opacity,minimum,maximum,primary,secondary);
+            if(!next.Valid) return false;
+            tuning=next;
+        }
+        options=new(parts[20],phase,level,chance,placement,caption,multi,peek,border,tuning);
         return true;
     }
     internal static string ResolveEffect(string effect,int pick) => effect=="random" ?
