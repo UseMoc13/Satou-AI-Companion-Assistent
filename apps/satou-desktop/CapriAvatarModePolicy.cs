@@ -1,7 +1,7 @@
 using System;
 namespace Satou.Desktop;
 internal readonly record struct CapriModeFrame(double BodyAlpha,byte FaceAlpha,bool FaceVisible,bool Finished);
-internal readonly record struct CapriTransformOptions(string Effect,int PhaseMs,int Intensity,int PerchChance=50,string PossessedCaptionPlacement="screen")
+internal readonly record struct CapriTransformOptions(string Effect,int PhaseMs,int Intensity,int PerchChance=50,string PossessedCaptionPlacement="screen",CapriFaceCaptionOptions? PossessedCaption=null,bool MultiEye=false,bool Peek=false)
 {
     internal static CapriTransformOptions Default => new("fade",300,1);
     internal int TotalMs => PhaseMs*2;
@@ -29,14 +29,30 @@ internal static class CapriAvatarModePolicy
     {
         options=CapriTransformOptions.Default;
         if(parts.Length is 17 or 20) return true;
-        if(parts.Length is not (23 or 24 or 25) || parts[20] is not ("fade" or "scanline" or "glitch" or "pixel" or "random") ||
+        if(parts.Length is not (23 or 24 or 25 or 35) || parts[20] is not ("fade" or "scanline" or "glitch" or "pixel" or "random") ||
             !int.TryParse(parts[21],out int phase) || !ValidPhase(phase) ||
             !int.TryParse(parts[22],out int level) || level is <1 or >3) return false;
         int chance=50;
         if(parts.Length>=24 && (!int.TryParse(parts[23],out chance) || chance is <0 or >100)) return false;
-        string placement=parts.Length==25 ? parts[24] : "screen";
+        string placement=parts.Length>=25 ? parts[24] : "screen";
         if(placement is not ("screen" or "inherit" or "window")) return false;
-        options=new(parts[20],phase,level,chance,placement);
+        CapriFaceCaptionOptions? caption=null;
+        bool multi=false,peek=false;
+        if(parts.Length==35)
+        {
+            if(parts[25] is not ("off" or "text" or "square" or "round" or "video") ||
+                parts[26] is not ("below" or "above" or "left" or "right" or "bottom-center" or "top-center" or "free") ||
+                !int.TryParse(parts[27],out int width) || width is <220 or >640 ||
+                !int.TryParse(parts[28],out int font) || font is <12 or >28 ||
+                !int.TryParse(parts[29],out int gap) || gap is <0 or >40 ||
+                !int.TryParse(parts[30],out int x) || x is <-4000 or >4000 ||
+                !int.TryParse(parts[31],out int y) || y is <-4000 or >4000 ||
+                parts[32] is not ("left" or "center" or "right") ||
+                parts[33] is not ("0" or "1") || parts[34] is not ("0" or "1")) return false;
+            caption=new(parts[25],parts[26],width,font,gap,x,y,parts[32]);
+            multi=parts[33]=="1"; peek=parts[34]=="1";
+        }
+        options=new(parts[20],phase,level,chance,placement,caption,multi,peek);
         return true;
     }
     internal static string ResolveEffect(string effect,int pick) => effect=="random" ?
