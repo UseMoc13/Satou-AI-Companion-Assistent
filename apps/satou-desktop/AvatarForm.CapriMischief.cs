@@ -86,7 +86,7 @@ public sealed partial class AvatarForm
             case "mischief-status": break;
             default: return "Perintah mischief tidak dikenal.";
         }
-        return mischief.Snapshot().Replace("Mischief shadow:","Mischief:").Replace("tanpa efek / aksi desktop","cursor AIE-06B2; kandidat lain shadow; tanpa aksi desktop")+"\r\nActual="+actualMischiefStatus+" · auto movement="+(actualMischiefAuto?"ON":"OFF")+"\r\nVisual="+mischiefCueStatus+(settingsPanel?.Visible==true?" · otomatis dijeda selama Settings terbuka":"");
+        return mischief.Snapshot().Replace("Mischief shadow:","Mischief:").Replace("tanpa efek / aksi desktop","cursor AIE-06B fixed face anchor; kandidat lain shadow; tanpa aksi desktop")+"\r\nActual="+actualMischiefStatus+" · auto movement="+(actualMischiefAuto?"ON":"OFF")+"\r\nVisual="+mischiefCueStatus+(settingsPanel?.Visible==true?" · otomatis dijeda selama Settings terbuka":"");
     }
     private void TickMischief(long now)
     {
@@ -284,7 +284,7 @@ public sealed partial class AvatarForm
             Point pointer=Cursor.Position;
             var work=Screen.FromPoint(pointer).WorkingArea;
             var size=expected==CapriMischiefMode.Face ? liveFace!.Size : Size;
-            if(!CapriMischiefLandingPolicy.TryLanding(work,size,pointer,ActualDockBounds(),ActualSettingsBounds(),out var at))
+            if(!CapriMischiefLandingPolicy.TryLanding(work,size,pointer,ActualDockBounds(),ActualSettingsBounds(),out var at,expected==CapriMischiefMode.Face ? liveFace!.Bounds : Rectangle.Empty))
             { actualMischiefStatus="blocked · NO_SAFE_LANDING"; return; }
             if(kind==CapriMischiefEvent.CursorChase)
             {
