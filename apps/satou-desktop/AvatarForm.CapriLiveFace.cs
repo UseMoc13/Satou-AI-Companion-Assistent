@@ -850,6 +850,7 @@ public sealed partial class AvatarForm
 
     private void StopLiveFace(string reason = "manual", bool preserveBodyHidden = false)
     {
+        ClearAceFace("surface-stop");
         StopMischiefCue();
         if(liveFace != null || liveFaceTimer != null)
         {
@@ -996,6 +997,7 @@ public sealed partial class AvatarForm
                 liveEyeFrames = frames;
                 frames = null;
                 liveCaptionOptions = captionOptions;
+                aceFaceOffset=offset; aceFaceFlip=flip; aceFacePanel=panel; aceFaceBaseEye=eye; aceFaceBaseMouth=mouth;
                 long started = Environment.TickCount64;
                 exclusiveFace=true;
                 modeReturning=false;
@@ -1044,6 +1046,7 @@ public sealed partial class AvatarForm
                     {
                     long now = Environment.TickCount64;
                     TickMood(now); // body animation tick skips TickAieProbe in exclusive face mode
+                    TickAceFace(now);
                     TickMischief(now);
                     if (liveFace == null || liveFace.IsDisposed)
                     { StopLiveFace("surface-lost"); return; }
@@ -1161,11 +1164,20 @@ public sealed partial class AvatarForm
                     var image = liveEyeFrames?.Get(desired);
                     var lips = liveEyeFrames?.GetMouth(desiredMouth);
                     if(image==null || lips==null) { StopLiveFace("frame-render"); return; }
+                    bool aceVisual=aceFaceCache!=null;
+                    var aceFrame=AceFaceFrame(now);
+                    if(aceVisual)
+                    {
+                        image=aceFaceCache!.Get(aceFaceEye) ?? image;
+                        lips=aceFaceCache.GetMouth(aceFaceMouth) ?? lips;
+                    }
                     renderAlpha=ActualMischiefFaceAlpha(now,renderAlpha,image,lips);
                     alphaChanged |= possessionPaintAlpha!=renderAlpha;
-                    if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged && !possessionRedraw) return;
-                    if (!liveFace.Present(image, lips,renderAlpha,renderEffect,modeOptions.Intensity,possessionFragments,possessionAmbientKind,possessionPeekStep))
+                    if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged && !possessionRedraw && !aceVisual && !aceFaceDirty) return;
+                    if (!liveFace.Present(image, lips,renderAlpha,renderEffect,modeOptions.Intensity,possessionFragments,possessionAmbientKind,possessionPeekStep,aceFrame,aceFaceWink?.Get(CapriFaceExpressionPolicy.BlinkEye)))
                     { StopLiveFace("frame-render"); return; }
+                    if(aceVisual && !aceFacePresented) {aceFacePresented=true;aceLastResult=aceFaceId+" · PRESENTED";}
+                    aceFaceDirty=false;
                     possessionPaintAlpha=renderAlpha;
                     possessionRedraw=false;
                     if(deferredShow) liveFace.Show(this);
