@@ -38,16 +38,6 @@ internal sealed partial class SettingsForm
         }));
         panel.Controls.Add(MakeButton("Baca progress sequence",(_,_)=>Status()));
         panel.Controls.Add(MakeButton("■ Batalkan sequence",(_,_)=>{result.Text=aieProbeCommand?.Invoke("ace-preview:stop") ?? "UNAVAILABLE";Status();}));
-        panel.Controls.Add(TextLine("FLOATING FACE · EXPRESSION & DIGITAL EFFECTS",38,true));
-        var faceItems=CapriAceFacePolicy.Catalog;
-        var faceChoice=MakeChoice(Array.ConvertAll(faceItems,x=>x.Label+" · "+x.Duration+"ms"),0);
-        var faceResult=TextLine("Aktifkan Floating Face dahulu.",100);
-        panel.Controls.Add(SettingRow("Face Action","Aksi sementara; kembali ke ekspresi asli, anchor tidak bergerak.",faceChoice,88));
-        panel.Controls.Add(MakeButton("▶ Preview Face action",(_,_)=>{
-            if(faceChoice.SelectedIndex>=0) faceResult.Text=aieProbeCommand?.Invoke("ace-preview:"+faceItems[faceChoice.SelectedIndex].Id) ?? "UNAVAILABLE";
-        }));
-        panel.Controls.Add(MakeButton("Reset ekspresi wajah",(_,_)=>faceResult.Text=aieProbeCommand?.Invoke("ace-preview:face-reset") ?? "UNAVAILABLE"));
-        panel.Controls.Add(faceResult);
         panel.Controls.Add(TextLine("CHAT / VOICE / SLASH",38,true));
         panel.Controls.Add(TextLine("Chat: Capri, menari. Voice: F9, ucapkan perintah yang sama, review dan F8. Slash di full Chat: /avatar dance. /avatar menampilkan katalog. ACE-02: hop 1–5 kali, dance/sleep 1–15 detik, maksimal 8 langkah dengan kata lalu. Perintah bebas, negasi, dan target nama aplikasi belum didukung.",112));
         panel.Controls.Add(TextLine(CapriAvatarCommandPolicy.Help(),520));
