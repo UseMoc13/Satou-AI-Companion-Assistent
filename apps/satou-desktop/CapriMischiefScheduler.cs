@@ -103,32 +103,32 @@ internal sealed class CapriMischiefScheduler
     internal static bool Supports(CapriMischiefMode mode,CapriMischiefEvent kind) =>
         Array.IndexOf(Choices(mode),kind)>=0;
     // Weight only already enabled, representation-compatible events.
-    internal static int MoodTotal(CapriMischiefMode mode,CapriMischiefTuning tuning,CapriMood? mood)
+    internal static int MoodTotal(CapriMischiefMode mode,CapriMischiefTuning tuning,CapriMood? mood,CapriMischiefProfiles? profiles=null)
     {
         if(!tuning.Valid) return 0;
         int total=0;
         foreach(var kind in Choices(mode))
-            if(tuning.Allows(kind)) total+=CapriMischiefMoodPolicy.Weight(mood,kind);
+            if(tuning.Allows(kind)) total+=CapriMischiefProfiles.SelectionWeight(profiles,mode,kind,mood);
         return total;
     }
-    internal static CapriMischiefEvent ChooseMood(CapriMischiefMode mode,int roll,CapriMischiefTuning tuning,CapriMood? mood)
+    internal static CapriMischiefEvent ChooseMood(CapriMischiefMode mode,int roll,CapriMischiefTuning tuning,CapriMood? mood,CapriMischiefProfiles? profiles=null)
     {
-        if(!mood.HasValue || !Enum.IsDefined(mood.Value)) return Choose(mode,roll,tuning);
-        int total=MoodTotal(mode,tuning,mood);
+        if(profiles==null && (!mood.HasValue || !Enum.IsDefined(mood.Value))) return Choose(mode,roll,tuning);
+        int total=MoodTotal(mode,tuning,mood,profiles);
         if(total<=0) return CapriMischiefEvent.None;
         int index=Math.Max(0,roll)%total;
         foreach(var kind in Choices(mode))
         {
             if(!tuning.Allows(kind)) continue;
-            int weight=CapriMischiefMoodPolicy.Weight(mood,kind);
+            int weight=CapriMischiefProfiles.SelectionWeight(profiles,mode,kind,mood);
             if(index<weight) return kind;
             index-=weight;
         }
         return CapriMischiefEvent.None;
     }
-    internal static string MoodProfile(CapriMischiefMode mode,CapriMischiefTuning tuning,CapriMood? mood)
+    internal static string MoodProfile(CapriMischiefMode mode,CapriMischiefTuning tuning,CapriMood? mood,CapriMischiefProfiles? profiles=null)
     {
-        int total=MoodTotal(mode,tuning,mood);
+        int total=MoodTotal(mode,tuning,mood,profiles);
         if(total==0) return "Tidak ada kandidat aktif untuk mode ini.";
         var result=new StringBuilder();
         result.AppendLine($"Mode={mode} · Profil={mood?.ToString() ?? "Uniform"}");
@@ -136,7 +136,7 @@ internal sealed class CapriMischiefScheduler
         foreach(var kind in Choices(mode))
         {
             if(!tuning.Allows(kind)) continue;
-            int weight=CapriMischiefMoodPolicy.Weight(mood,kind);
+            int weight=CapriMischiefProfiles.SelectionWeight(profiles,mode,kind,mood);
             result.AppendLine(FormattableString.Invariant($"{kind}: {weight}/{total} ({100.0*weight/total:0.0}%)"));
         }
         int min=tuning.MinSeconds*1000,span=(tuning.MaxSeconds-tuning.MinSeconds)*1000;
@@ -193,7 +193,7 @@ internal sealed class CapriMischiefScheduler
         CooldownUntil=Math.Max(CooldownUntil,Add(now,Tuning.CooldownSeconds*1000));
         Reason=reason;
     }
-    internal void Tick(long now,CapriMischiefMode current,bool eligible,int waitRoll,int eventRoll,CapriMood? mood=null)
+    internal void Tick(long now,CapriMischiefMode current,bool eligible,int waitRoll,int eventRoll,CapriMood? mood=null,CapriMischiefProfiles? profiles=null)
     {
         if(!Enabled || now<0 || now<lastTick) return;
         lastTick=now;
@@ -202,7 +202,7 @@ internal sealed class CapriMischiefScheduler
             if(Active!=CapriMischiefEvent.None) Cancel(now,"mode-change");
             DueAt=-1; mode=current;
         }
-        if(!eligible || Choose(current,0,Tuning)==CapriMischiefEvent.None)
+        if(!eligible || MoodTotal(current,Tuning,mood,profiles)==0)
         {
             if(Active!=CapriMischiefEvent.None) Cancel(now,"blocked");
             DueAt=-1; Reason="blocked"; return;
@@ -219,7 +219,7 @@ internal sealed class CapriMischiefScheduler
             Reason="waiting"; return;
         }
         if(now<DueAt) return;
-        Active=LastChoice=ChooseMood(current,eventRoll,Tuning,mood);
+        Active=LastChoice=ChooseMood(current,eventRoll,Tuning,mood,profiles);
         LastSelectionMood=mood.HasValue && Enum.IsDefined(mood.Value)?mood:null;
         ActiveUntil=Add(now,LeaseMs); DueAt=-1;
         if(Selections<int.MaxValue) Selections++;
@@ -392,10 +392,10 @@ internal static class CapriMischiefIllusionPolicy
     }
     internal static System.Drawing.Rectangle[] CloneTargets(System.Drawing.Rectangle work,
         System.Drawing.Rectangle home,System.Drawing.Rectangle dock,System.Drawing.Rectangle settings,
-        System.Drawing.Point pointer,int roll)
+        System.Drawing.Point pointer,int roll,int limit=MaxClones)
     {
         var result=new System.Collections.Generic.List<System.Drawing.Rectangle>();
-        for(int i=0;i<4 && result.Count<MaxClones;i++)
+        for(int i=0;i<4 && result.Count<Math.Clamp(limit,1,MaxClones);i++)
         {
             if(!CapriMischiefPeekPolicy.TryTarget(work,work,home.Size,home,dock,settings,pointer,
                 (Math.Max(0,roll)%4+i)%4,out var target,out _)) continue;
@@ -424,10 +424,10 @@ internal static class CapriMischiefExplorePolicy
         mode==CapriMischiefMode.Face && kind==CapriMischiefEvent.Explore;
     internal static bool NeedsMovement(CapriMischiefMode mode,CapriMischiefEvent kind) =>
         mode==CapriMischiefMode.Body && kind is (CapriMischiefEvent.Hop or CapriMischiefEvent.Explore);
-    internal static System.Drawing.Point Hop(System.Drawing.Point origin,long elapsed)
+    internal static System.Drawing.Point Hop(System.Drawing.Point origin,long elapsed,int height=HopHeight)
     {
         double t=Math.Clamp(elapsed/(double)HopMs,0,1);
-        return new(origin.X,origin.Y-(int)Math.Round(HopHeight*4*t*(1-t)));
+        return new(origin.X,origin.Y-(int)Math.Round(Math.Clamp(height,1,HopHeight)*4*t*(1-t)));
     }
     internal static System.Drawing.Point Travel(System.Drawing.Point origin,System.Drawing.Point target,long elapsed)
     {
@@ -439,10 +439,11 @@ internal static class CapriMischiefExplorePolicy
         System.Drawing.Point pointer,System.Drawing.Rectangle dock,System.Drawing.Rectangle settings) =>
         from.Size==to.Size && CapriMischiefMotionPolicy.Safe(work,System.Drawing.Rectangle.Union(from,to),pointer,dock,settings);
     internal static bool TryTravel(System.Drawing.Rectangle work,System.Drawing.Rectangle home,
-        System.Drawing.Point pointer,System.Drawing.Rectangle dock,System.Drawing.Rectangle settings,int roll,out System.Drawing.Point target)
+        System.Drawing.Point pointer,System.Drawing.Rectangle dock,System.Drawing.Rectangle settings,int roll,out System.Drawing.Point target,int distance=MoveDistance)
     {
         target=home.Location;
-        var offsets=new System.Drawing.Point[]{new(MoveDistance,0),new(-MoveDistance,0),new(0,-MoveDistance),new(0,MoveDistance)};
+        int d=Math.Clamp(distance,1,MoveDistance);
+        var offsets=new System.Drawing.Point[]{new(d,0),new(-d,0),new(0,-d),new(0,d)};
         for(int i=0;i<4;i++)
         {
             var delta=offsets[(Math.Max(0,roll)%4+i)%4];
@@ -495,5 +496,93 @@ internal static class CapriMischiefMoodPolicy
             CapriMood.Sleepy => max-max/4+value/4,
             _ => value
         };
+    }
+}
+
+
+// Independent profiles, versioned separately from the legacy event mask.
+internal readonly record struct CapriMischiefEffectProfile(int Weight,int Duration,int Strength,int ChaseSpeed,int Count,int Accent,int Mood)
+{
+    internal static CapriMischiefEffectProfile Default=>new(100,100,100,100,2,0,100);
+    internal bool Valid=>Weight is >=0 and <=200 && Duration is >=50 and <=120 &&
+        Strength is >=25 and <=100 && ChaseSpeed is >=50 and <=150 && Count is >=1 and <=2 &&
+        Accent is >=0 and <=2 && Mood is >=0 and <=100;
+    internal string Format()=>FormattableString.Invariant($"{Weight},{Duration},{Strength},{ChaseSpeed},{Count},{Accent},{Mood}");
+    internal static bool TryParse(string value,out CapriMischiefEffectProfile profile)
+    {
+        profile=Default;
+        if(value.Length>64) return false;
+        var parts=value.Split(',');
+        if(parts.Length!=7) return false;
+        var n=new int[7];
+        for(int i=0;i<n.Length;i++)
+            if(!int.TryParse(parts[i],NumberStyles.None,CultureInfo.InvariantCulture,out n[i])) return false;
+        var candidate=new CapriMischiefEffectProfile(n[0],n[1],n[2],n[3],n[4],n[5],n[6]);
+        if(!candidate.Valid) return false;
+        profile=candidate; return true;
+    }
+    internal long Elapsed(long actual)=> (long)(Math.Clamp(actual,0,100000)*100.0/Duration);
+    internal int Scale(int value)=>Math.Max(1,(int)Math.Round(value*Strength/100.0));
+    internal byte Alpha(byte value)=>(byte)Math.Round(value*Strength/100.0);
+    internal int Step=>Math.Clamp((12*ChaseSpeed+50)/100,6,18);
+    internal int DurationMs(int baseline)=>(baseline*Duration+99)/100;
+}
+internal sealed class CapriMischiefProfiles
+{
+    private const int Slots=18;
+    private readonly CapriMischiefEffectProfile[] values;
+    private CapriMischiefProfiles(CapriMischiefEffectProfile[] values) { this.values=values; }
+    internal static CapriMischiefProfiles Default
+    {
+        get { var values=new CapriMischiefEffectProfile[Slots]; Array.Fill(values,CapriMischiefEffectProfile.Default); return new(values); }
+    }
+    private static int Index(CapriMischiefMode mode,CapriMischiefEvent kind)=>
+        CapriMischiefScheduler.Supports(mode,kind) ? (mode==CapriMischiefMode.Body?0:9)+(int)kind-1 : -1;
+    internal CapriMischiefEffectProfile Get(CapriMischiefMode mode,CapriMischiefEvent kind)
+    {
+        int i=Index(mode,kind); return i<0?CapriMischiefEffectProfile.Default:values[i];
+    }
+    internal CapriMischiefProfiles With(CapriMischiefMode mode,CapriMischiefEvent kind,CapriMischiefEffectProfile profile)
+    {
+        int i=Index(mode,kind);
+        if(i<0 || !profile.Valid) return this;
+        var copy=(CapriMischiefEffectProfile[])values.Clone(); copy[i]=profile; return new(copy);
+    }
+    internal string Format()=>string.Join(";",Array.ConvertAll(values,v=>v.Format()));
+    internal static bool TryParse(string text,out CapriMischiefProfiles profiles)
+    {
+        profiles=Default;
+        if(text.Length is <1 or >2048) return false;
+        var parts=text.Split(';');
+        if(parts.Length!=Slots) return false;
+        var parsed=new CapriMischiefEffectProfile[Slots];
+        for(int i=0;i<Slots;i++)
+            if(!CapriMischiefEffectProfile.TryParse(parts[i],out parsed[i])) return false;
+        profiles=new(parsed); return true;
+    }
+    internal static string PathFor(string root)=>Path.Combine(root,"workspace","avatar","capri-mischief-profiles-v1.txt");
+    internal static CapriMischiefProfiles Load(string? root)
+    {
+        if(string.IsNullOrWhiteSpace(root)) return Default;
+        try
+        {
+            string path=PathFor(root);
+            if(!CapriHeadPatPreferences.SafePath(path)) return Default;
+            using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+            if(stream.Length is <1 or >2048) return Default;
+            var bytes=new byte[(int)stream.Length]; stream.ReadExactly(bytes);
+            return TryParse(Encoding.ASCII.GetString(bytes),out var parsed)?parsed:Default;
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        { return Default; }
+    }
+    internal bool Save(string? root)=>!string.IsNullOrWhiteSpace(root) && CapriHeadPatPreferences.SaveText(PathFor(root),Format());
+    internal static int SelectionWeight(CapriMischiefProfiles? profiles,CapriMischiefMode mode,CapriMischiefEvent kind,CapriMood? mood)
+    {
+        if(!CapriMischiefScheduler.Supports(mode,kind)) return 0;
+        int basis=CapriMischiefMoodPolicy.Weight(mood,kind);
+        if(profiles==null) return basis;
+        var profile=profiles.Get(mode,kind);
+        return (profile.Weight*(100+(basis-1)*profile.Mood)+50)/100;
     }
 }
