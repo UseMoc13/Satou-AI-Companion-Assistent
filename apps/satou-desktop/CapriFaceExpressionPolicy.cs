@@ -235,7 +235,7 @@ internal static class CapriFaceExpressionPolicy
         speechPayload = ""; gazeMode = "off"; captions = default;
         if (payload.Length > 128) return false;
         var parts = payload.Split(',');
-        if (parts.Length is not (17 or 20) || parts[10] is not ("off" or "occasional" or "continuous") ||
+        if (!CapriAvatarModePolicy.TryOptions(parts,out _) || parts[10] is not ("off" or "occasional" or "continuous") ||
             parts[11] is not ("off" or "text" or "square" or "round" or "video") ||
             parts[12] is not ("below" or "above" or "left" or "right" or "bottom-center" or "top-center" or "free") ||
             !int.TryParse(parts[13], out int w) || w is < 220 or > 640 ||
