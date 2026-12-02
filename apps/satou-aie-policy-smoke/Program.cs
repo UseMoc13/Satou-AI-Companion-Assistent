@@ -1523,7 +1523,7 @@ Check(CapriMischiefTuning.TryParse(mischiefTune06A2.Format(),out var parsedMisch
 var customMischief06A2=new CapriMischiefTuning(5,5,5,10,1);
 Check(CapriMischiefTuning.TryParse(customMischief06A2.Format(),out parsedMischief06A2) && parsedMischief06A2==customMischief06A2,"custom roundtrip");
 foreach(string invalidMischief06A2 in new[]{"","4,5,5,5,63","5,4,5,5,63","5,121,5,5,63","5,5,4,5,63","5,5,121,5,63",
-    "5,5,5,4,63","5,5,5,31,63","5,5,5,5,64","5,5,5,5,-1","5,5,5,5","5,5,5,5,63,1"})
+    "5,5,5,4,63","5,5,5,31,63","5,5,5,5,256","5,5,5,5,-1","5,5,5,5","5,5,5,5,63,1"})
     Check(!CapriMischiefTuning.TryParse(invalidMischief06A2,out var badMischief06A2) && badMischief06A2==mischiefTune06A2,"invalid tuning");
 Check(CapriMischiefScheduler.Choose(CapriMischiefMode.Body,11,customMischief06A2)==CapriMischiefEvent.CursorTeleport,"body mask");
 Check(CapriMischiefScheduler.Choose(CapriMischiefMode.Face,11,customMischief06A2)==CapriMischiefEvent.CursorTeleport,"face mask");
@@ -1555,7 +1555,7 @@ try
     Check(tuneEngine06A2.SaveConfiguration(mischiefRoot06A2,customMischief06A2,10002)=="SAVED","save");
     Check(CapriMischiefTuning.Load(mischiefRoot06A2)==tuneEngine06A2.Tuning,"disk runtime agreement");
     Check(System.IO.File.ReadAllText(CapriMischiefTuning.PathFor(mischiefRoot06A2))==customMischief06A2.Format(),"preferences only");
-    Check(tuneEngine06A2.SaveConfiguration(mischiefRoot06A2,customMischief06A2 with {Mask=64},10003)=="INVALID","invalid save");
+    Check(tuneEngine06A2.SaveConfiguration(mischiefRoot06A2,customMischief06A2 with {Mask=256},10003)=="INVALID","invalid save");
     Check(CapriMischiefTuning.Load(mischiefRoot06A2)==customMischief06A2,"invalid save preserves");
     System.IO.File.WriteAllText(CapriMischiefTuning.PathFor(mischiefRoot06A2),new string('0',49));
     Check(CapriMischiefTuning.Load(mischiefRoot06A2)==mischiefTune06A2,"oversize fallback");
@@ -1700,3 +1700,40 @@ Check(CapriMischiefPeekPolicy.TryTarget(peekWork06C,peekWork06C,peekSize06C,peek
     peekEdge06C==CapriPeekEdge.Right,"blocked edge fallback");
 Check(CapriMischiefPeekPolicy.DurationMs<CapriMischiefScheduler.LeaseMs,"bounded peek lease");
 Console.WriteLine($"AIE-06C peek hide and fixed anchor policy: {passed}/{passed} PASS");
+
+
+Check(CapriMischiefTuning.Default.Mask==63,"legacy defaults retained");
+Check(CapriMischiefTuning.TryParse("5,5,5,5,255",out var tune06D) && tune06D.Mask==255,"expanded mask roundtrip");
+Check(CapriMischiefTuning.TryParse("5,5,5,5,64",out var cloneTune06D) && cloneTune06D.Allows(CapriMischiefEvent.Clone),"clone bit");
+Check(CapriMischiefTuning.TryParse("5,5,5,5,128",out var glitchTune06D) && glitchTune06D.Allows(CapriMischiefEvent.Glitch),"glitch bit");
+Check(!CapriMischiefTuning.TryParse("5,5,5,5,256",out _),"upper mask bound");
+Check(!CapriMischiefTuning.Default.Allows(CapriMischiefEvent.Clone) && !CapriMischiefTuning.Default.Allows(CapriMischiefEvent.Glitch),"new clone and glitch opt in");
+foreach(var mode06D in new[]{CapriMischiefMode.Body,CapriMischiefMode.Face})
+{
+    Check(CapriMischiefIllusionPolicy.Supports(mode06D,CapriMischiefEvent.FakeCursor),"fake cursor mode");
+    Check(CapriMischiefScheduler.Preview(tune06D with {Mask=8},mode06D,CapriMischiefEvent.FakeCursor)=="PREVIEW_OK","fake cursor dispatch");
+    Check(CapriMischiefScheduler.Preview(cloneTune06D,mode06D,CapriMischiefEvent.Clone)=="PREVIEW_OK","clone dispatch");
+    Check(CapriMischiefScheduler.Preview(glitchTune06D,mode06D,CapriMischiefEvent.Glitch)=="PREVIEW_OK","glitch dispatch");
+}
+Check(!CapriMischiefIllusionPolicy.Supports(CapriMischiefMode.None,CapriMischiefEvent.Clone),"hidden mode blocked");
+Check(!CapriMischiefIllusionPolicy.IsIllusion(CapriMischiefEvent.CursorTeleport),"teleport retains prior policy");
+Check(CapriMischiefIllusionPolicy.Alpha(-1)==0 && CapriMischiefIllusionPolicy.Alpha(0)==0,"initial alpha");
+Check(CapriMischiefIllusionPolicy.Alpha(175)==128,"fade in");
+Check(CapriMischiefIllusionPolicy.Alpha(350)==255 && CapriMischiefIllusionPolicy.Alpha(1100)==255,"hold alpha");
+Check(CapriMischiefIllusionPolicy.Alpha(2025)==128,"fade out");
+Check(CapriMischiefIllusionPolicy.Alpha(2200)==0 && CapriMischiefIllusionPolicy.Alpha(5000)==0,"expiry alpha");
+Check(CapriMischiefIllusionPolicy.FakeOffset(0)==new System.Drawing.Point(8,20),"fake cursor start");
+Check(CapriMischiefIllusionPolicy.FakeOffset(2200)==new System.Drawing.Point(72,20),"fake cursor end");
+Check(CapriMischiefIllusionPolicy.FakeOffset(-1)==CapriMischiefIllusionPolicy.FakeOffset(0),"fake cursor clamps");
+var cloneTargets06D=CapriMischiefIllusionPolicy.CloneTargets(peekWork06C,peekHome06C,empty06B2,empty06B2,peekCursor06C,0);
+Check(cloneTargets06D.Length==2,"two safe clones");
+Check(!cloneTargets06D[0].IntersectsWith(cloneTargets06D[1]),"no clone overlap");
+Check(Array.TrueForAll(cloneTargets06D,t=>!t.IntersectsWith(peekHome06C) && peekWork06C.Contains(t)),"clone anchors remain separate");
+Check(CapriMischiefIllusionPolicy.CloneTargets(peekWork06C,peekHome06C,peekWork06C,empty06B2,peekCursor06C,0).Length==0,"obstructed clone blocked");
+Check(CapriMischiefIllusionPolicy.SafeTarget(CapriMischiefEvent.Glitch,peekWork06C,peekHome06C,peekHome06C,peekCursor06C,empty06B2,empty06B2),"local glitch allowed");
+Check(!CapriMischiefIllusionPolicy.SafeTarget(CapriMischiefEvent.Clone,peekWork06C,peekHome06C,peekHome06C,peekCursor06C,empty06B2,empty06B2),"clone cannot occupy home");
+Check(!CapriMischiefIllusionPolicy.SafeTarget(CapriMischiefEvent.Glitch,peekWork06C,peekHome06C,cloneTargets06D[0],peekCursor06C,empty06B2,empty06B2),"glitch must be local");
+Check(!CapriMischiefIllusionPolicy.SafeTarget(CapriMischiefEvent.FakeCursor,peekWork06C,peekHome06C,cloneTargets06D[0],cloneTargets06D[0].Location,empty06B2,empty06B2),"pointer clearance");
+Check(Math.Abs(CapriMischiefIllusionPolicy.BandOffset(1,1200))<=5,"bounded band displacement");
+Check(CapriMischiefIllusionPolicy.DurationMs<CapriMischiefScheduler.LeaseMs,"bounded visual lease");
+Console.WriteLine($"AIE-06D fake cursor clone glitch policy: {passed}/{passed} PASS");
