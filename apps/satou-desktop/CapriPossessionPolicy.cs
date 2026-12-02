@@ -15,14 +15,22 @@ internal static class CapriPossessionPolicy
         attached && settled && idle && exposed && !staticMotion;
     internal static int ChooseAmbient(bool multi,bool peek,int roll) =>
         multi && peek ? (roll%2==0 ? 1 : 2) : multi ? 1 : peek ? 2 : 0;
-    internal static Rectangle AmbientMain(Size size,int kind)
+    internal static int PeekStep(long elapsed,int direction)
     {
-        if(kind==1) return new(size.Width/8,0,size.Width*3/4,size.Height*3/4);
-        if(kind==2) return new(size.Width/4,0,size.Width,size.Height);
+        double t=Math.Clamp(elapsed/(double)AmbientHoldMs,0,1);
+        double ramp=Math.Min(1,Math.Min(t,1-t)*4);
+        return Math.Clamp(direction,-1,1)*(int)Math.Round(4*ramp*ramp*(3-2*ramp));
+    }
+    internal static Rectangle AmbientMain(Size size,int kind,int peekStep=4)
+    {
+        if(kind==1) return new(size.Width/6,0,size.Width*2/3,size.Height*2/3);
+        if(kind==2) return new(size.Width*Math.Clamp(peekStep,-4,4)/16,0,size.Width,size.Height);
         return new(Point.Empty,size);
     }
     internal static Rectangle AmbientEyes(Size size) =>
-        new(size.Width/3,size.Height/2,size.Width/3,size.Height/3);
+        new(size.Width/4,size.Height*3/4,size.Width/2,Math.Max(1,size.Height/5));
+    internal static Rectangle AmbientEyeSource(Size size) =>
+        Rectangle.FromLTRB(0,size.Height*80/920,size.Width,(size.Height*422+919)/920);
     internal const int ReleaseSettleMs=250;
     internal static bool ReleaseReady(long deadline,long now) => deadline>=0 && now>=deadline;
     // Exit is a local desktop recall, not a live attachment. Ordinary
