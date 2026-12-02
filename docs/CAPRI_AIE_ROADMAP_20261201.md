@@ -109,3 +109,7 @@ B3D owner 1578/1578 managed PASS, M01–M05 PASS, Windows build PASS, manual rel
 ## AIE-04B4A1 candidate — 2026-12-02
 
 B4A owner 1590/1590 managed, 6/7 manual PASS, M04 PARTIAL; build PASS. checkpoint/aie-04b4a-1590-owner-partial-20261202. B4A1 adds Screen Bottom default, Inherit Floating Face, and Follow Window, retaining other subtitle preferences and teleport lifecycle. Expected 1607 checks pending Windows QA. See CAPRI_AIE_04B4A1_20261202.md. B4B next after acceptance. Voice routing/latency and STT detection observations tracked separately; roadmap sequence unchanged.
+
+## AIE-04B4A2 + B4B candidate — 2026-12-02
+
+B4A1 accepted at 9dab0464 (1607/1607 managed, 6/6 manual, build PASS), checkpoint/aie-04b4a1-1607-owner-pass-20261202. Owner requests independent customizable subtitle settings alongside next features. Combined candidate adds separate possessed caption profile and opt-in bounded idle Multi-eye/Peek using existing face renderer. Expected 1636 checks pending Windows QA. See CAPRI_AIE_04B4B_20261202.md. Next B4C border glitch, B5 finalization, AIE-05. Canonical sequence unchanged.
