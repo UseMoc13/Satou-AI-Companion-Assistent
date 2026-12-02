@@ -238,6 +238,21 @@ internal static class CompanionWindowSurfaces
         { return false; }
     }
 
+    // A recycled HWND must not trigger animated recall as if it were
+    // the previously selected window. Keep the original seat helper intact.
+    internal static bool PossessionTargetMinimized(IntPtr handle,uint expectedPid,uint expectedThread)
+    {
+        if(handle==IntPtr.Zero) return false;
+        try
+        {
+            if(!IsWindow(handle)) return false;
+            uint thread=GetWindowThreadProcessId(handle,out uint pid);
+            return CapriPossessionPolicy.SameTarget(expectedPid,expectedThread,pid,thread) && IsIconic(handle);
+        }
+        catch(Exception e) when(e is DllNotFoundException or EntryPointNotFoundException)
+        { return false; }
+    }
+
     // Only inspect the foreground HWND and rectangle, not its title,
     // content or application identity. Never activate or modify it.
     internal static bool ForegroundCoversRest(IntPtr supportingWindow, Screen screen, Rectangle actor)
