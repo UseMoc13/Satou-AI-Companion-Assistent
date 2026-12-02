@@ -201,3 +201,7 @@ Owner 2104/2104 managed, build/startup PASS at 2527f0b4; manual full acceptance 
 
 ## AIE-06B accepted / AIE-06C full candidate — 2026-12-02
 06B accepted at e85169bc (2121/2121 managed, M01–M06 PASS, Windows build/startup PASS), checkpoint/aie-06b-2121-owner-pass-20261202. 06C consolidated candidate: Body/Face screen and window edge clipped projections, local Hide & Reappear, direct previews, automatic Peek selection for both modes, fixed anchor, geometry/activity and lifecycle guards. Remote effects are visual illusions, not window manipulation or Body locomotion. 26 new checks target 2147 pending Windows QA. See CAPRI_AIE_06C_20261202.md. Next 06D Fake Cursor, Clone & Glitch after acceptance. 06E–H unchanged.
+
+
+## AIE-06C accepted / AIE-06D full candidate — 2026-12-02
+06C accepted at 7f13aba0 (2147/2147 managed, M01–M07 PASS, Windows build/startup PASS), checkpoint/aie-06c-2147-owner-pass-20261202. Full 06D candidate: labeled Fake Cursor, up to two detached native Avatar Clones, subtle local Digital Glitch for Body/Face, independent toggles, preview and automatic guarded visual scheduler. Face fixed anchor retained; Body/Face primary position unchanged by these effects. Mask extends to 255 preserving old format; clone/glitch default OFF. 34 added checks target 2181 pending Windows QA. See CAPRI_AIE_06D_20261202.md. Next 06E after acceptance, then 06F–H unchanged.
