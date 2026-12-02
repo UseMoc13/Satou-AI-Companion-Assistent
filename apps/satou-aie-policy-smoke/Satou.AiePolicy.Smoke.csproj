@@ -24,5 +24,6 @@
     <Compile Include="../satou-desktop/CapriAceFacePolicy.cs" Link="CapriAceFacePolicy.cs" />
     <Compile Include="../satou-desktop/CapriAcePossessionPolicy.cs" Link="CapriAcePossessionPolicy.cs" />
     <Compile Include="../satou-desktop/CapriAceNaturalPolicy.cs" Link="CapriAceNaturalPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriAceWindowControlPolicy.cs" Link="CapriAceWindowControlPolicy.cs" />
   </ItemGroup>
 </Project>
