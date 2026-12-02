@@ -1523,7 +1523,7 @@ Check(CapriMischiefTuning.TryParse(mischiefTune06A2.Format(),out var parsedMisch
 var customMischief06A2=new CapriMischiefTuning(5,5,5,10,1);
 Check(CapriMischiefTuning.TryParse(customMischief06A2.Format(),out parsedMischief06A2) && parsedMischief06A2==customMischief06A2,"custom roundtrip");
 foreach(string invalidMischief06A2 in new[]{"","4,5,5,5,63","5,4,5,5,63","5,121,5,5,63","5,5,4,5,63","5,5,121,5,63",
-    "5,5,5,4,63","5,5,5,31,63","5,5,5,5,256","5,5,5,5,-1","5,5,5,5","5,5,5,5,63,1"})
+    "5,5,5,4,63","5,5,5,31,63","5,5,5,5,512","5,5,5,5,-1","5,5,5,5","5,5,5,5,63,1"})
     Check(!CapriMischiefTuning.TryParse(invalidMischief06A2,out var badMischief06A2) && badMischief06A2==mischiefTune06A2,"invalid tuning");
 Check(CapriMischiefScheduler.Choose(CapriMischiefMode.Body,11,customMischief06A2)==CapriMischiefEvent.CursorTeleport,"body mask");
 Check(CapriMischiefScheduler.Choose(CapriMischiefMode.Face,11,customMischief06A2)==CapriMischiefEvent.CursorTeleport,"face mask");
@@ -1555,7 +1555,7 @@ try
     Check(tuneEngine06A2.SaveConfiguration(mischiefRoot06A2,customMischief06A2,10002)=="SAVED","save");
     Check(CapriMischiefTuning.Load(mischiefRoot06A2)==tuneEngine06A2.Tuning,"disk runtime agreement");
     Check(System.IO.File.ReadAllText(CapriMischiefTuning.PathFor(mischiefRoot06A2))==customMischief06A2.Format(),"preferences only");
-    Check(tuneEngine06A2.SaveConfiguration(mischiefRoot06A2,customMischief06A2 with {Mask=256},10003)=="INVALID","invalid save");
+    Check(tuneEngine06A2.SaveConfiguration(mischiefRoot06A2,customMischief06A2 with {Mask=512},10003)=="INVALID","invalid save");
     Check(CapriMischiefTuning.Load(mischiefRoot06A2)==customMischief06A2,"invalid save preserves");
     System.IO.File.WriteAllText(CapriMischiefTuning.PathFor(mischiefRoot06A2),new string('0',49));
     Check(CapriMischiefTuning.Load(mischiefRoot06A2)==mischiefTune06A2,"oversize fallback");
@@ -1706,7 +1706,7 @@ Check(CapriMischiefTuning.Default.Mask==63,"legacy defaults retained");
 Check(CapriMischiefTuning.TryParse("5,5,5,5,255",out var tune06D) && tune06D.Mask==255,"expanded mask roundtrip");
 Check(CapriMischiefTuning.TryParse("5,5,5,5,64",out var cloneTune06D) && cloneTune06D.Allows(CapriMischiefEvent.Clone),"clone bit");
 Check(CapriMischiefTuning.TryParse("5,5,5,5,128",out var glitchTune06D) && glitchTune06D.Allows(CapriMischiefEvent.Glitch),"glitch bit");
-Check(!CapriMischiefTuning.TryParse("5,5,5,5,256",out _),"upper mask bound");
+Check(!CapriMischiefTuning.TryParse("5,5,5,5,512",out _),"upper mask bound");
 Check(!CapriMischiefTuning.Default.Allows(CapriMischiefEvent.Clone) && !CapriMischiefTuning.Default.Allows(CapriMischiefEvent.Glitch),"new clone and glitch opt in");
 foreach(var mode06D in new[]{CapriMischiefMode.Body,CapriMischiefMode.Face})
 {
@@ -1737,3 +1737,49 @@ Check(!CapriMischiefIllusionPolicy.SafeTarget(CapriMischiefEvent.FakeCursor,peek
 Check(Math.Abs(CapriMischiefIllusionPolicy.BandOffset(1,1200))<=5,"bounded band displacement");
 Check(CapriMischiefIllusionPolicy.DurationMs<CapriMischiefScheduler.LeaseMs,"bounded visual lease");
 Console.WriteLine($"AIE-06D fake cursor clone glitch policy: {passed}/{passed} PASS");
+
+
+Check(CapriMischiefTuning.TryParse("5,5,5,5,511",out var tune06E) && tune06E.Mask==511,"expanded exploration mask");
+Check(CapriMischiefTuning.TryParse("5,5,5,5,256",out var exploreTune06E) && exploreTune06E.Allows(CapriMischiefEvent.Explore),"exploration bit");
+Check(!CapriMischiefTuning.Default.Allows(CapriMischiefEvent.Explore),"exploration default off");
+Check(!CapriMischiefTuning.TryParse("5,5,5,5,512",out _),"mask upper bound");
+Check(CapriMischiefScheduler.Preview(exploreTune06E,CapriMischiefMode.Body,CapriMischiefEvent.Explore)=="PREVIEW_OK","body exploration scheduler");
+Check(CapriMischiefScheduler.Preview(exploreTune06E,CapriMischiefMode.Face,CapriMischiefEvent.Explore)=="PREVIEW_OK","face exploration scheduler");
+Check(CapriMischiefExplorePolicy.Supports(CapriMischiefMode.Body,CapriMischiefEvent.Hop),"body hop");
+Check(CapriMischiefExplorePolicy.Supports(CapriMischiefMode.Body,CapriMischiefEvent.Pose),"body pose");
+Check(!CapriMischiefExplorePolicy.Supports(CapriMischiefMode.Face,CapriMischiefEvent.Hop),"face hop excluded");
+Check(!CapriMischiefExplorePolicy.Supports(CapriMischiefMode.Face,CapriMischiefEvent.Pose),"face pose excluded");
+Check(!CapriMischiefExplorePolicy.Supports(CapriMischiefMode.None,CapriMischiefEvent.Explore),"hidden excluded");
+Check(CapriMischiefExplorePolicy.NeedsMovement(CapriMischiefMode.Body,CapriMischiefEvent.Hop),"hop movement permission");
+Check(CapriMischiefExplorePolicy.NeedsMovement(CapriMischiefMode.Body,CapriMischiefEvent.Explore),"explore movement permission");
+Check(!CapriMischiefExplorePolicy.NeedsMovement(CapriMischiefMode.Body,CapriMischiefEvent.Pose),"pose visual only");
+Check(!CapriMischiefExplorePolicy.NeedsMovement(CapriMischiefMode.Face,CapriMischiefEvent.Explore),"face projection visual only");
+var hopOrigin06E=peekHome06C.Location;
+Check(CapriMischiefExplorePolicy.Hop(hopOrigin06E,-1)==hopOrigin06E,"hop before start");
+Check(CapriMischiefExplorePolicy.Hop(hopOrigin06E,0)==hopOrigin06E,"hop start");
+Check(CapriMischiefExplorePolicy.Hop(hopOrigin06E,450)==new System.Drawing.Point(hopOrigin06E.X,hopOrigin06E.Y-42),"hop peak");
+Check(CapriMischiefExplorePolicy.Hop(hopOrigin06E,900)==hopOrigin06E,"hop returns");
+Check(CapriMischiefExplorePolicy.Hop(hopOrigin06E,9999)==hopOrigin06E,"hop expiry");
+var exploreEnd06E=new System.Drawing.Point(hopOrigin06E.X+96,hopOrigin06E.Y);
+Check(CapriMischiefExplorePolicy.Travel(hopOrigin06E,exploreEnd06E,0)==hopOrigin06E,"travel start");
+Check(CapriMischiefExplorePolicy.Travel(hopOrigin06E,exploreEnd06E,900)==new System.Drawing.Point(hopOrigin06E.X+48,hopOrigin06E.Y),"travel midpoint");
+Check(CapriMischiefExplorePolicy.Travel(hopOrigin06E,exploreEnd06E,1800)==exploreEnd06E,"travel complete");
+Check(CapriMischiefExplorePolicy.Travel(hopOrigin06E,exploreEnd06E,99999)==exploreEnd06E,"travel no overshoot");
+var exploreRect06E=new System.Drawing.Rectangle(exploreEnd06E,peekHome06C.Size);
+Check(CapriMischiefExplorePolicy.PathSafe(peekWork06C,peekHome06C,exploreRect06E,peekCursor06C,empty06B2,empty06B2),"safe swept path");
+Check(!CapriMischiefExplorePolicy.PathSafe(peekWork06C,peekHome06C,exploreRect06E,peekCursor06C,new System.Drawing.Rectangle(540,350,20,100),empty06B2),"path obstruction");
+Check(!CapriMischiefExplorePolicy.PathSafe(peekWork06C,peekHome06C,exploreRect06E,new System.Drawing.Point(550,400),empty06B2,empty06B2),"pointer path obstruction");
+Check(!CapriMischiefExplorePolicy.PathSafe(peekWork06C,peekHome06C,new System.Drawing.Rectangle(-1,0,100,100),peekCursor06C,empty06B2,empty06B2),"offscreen path");
+Check(CapriMischiefExplorePolicy.TryTravel(peekWork06C,peekHome06C,peekCursor06C,empty06B2,empty06B2,0,out var travel06E) && travel06E==exploreEnd06E,"travel target");
+Check(CapriMischiefExplorePolicy.TryTravel(peekWork06C,peekHome06C,peekCursor06C,new System.Drawing.Rectangle(550,350,100,100),empty06B2,0,out travel06E) && travel06E.X==hopOrigin06E.X-96,"alternative path");
+Check(!CapriMischiefExplorePolicy.TryTravel(peekWork06C,peekHome06C,peekCursor06C,peekWork06C,empty06B2,0,out _),"blocked exploration");
+Check(CapriMischiefExplorePolicy.EchoAlpha(0,0,2)==0,"echo start");
+Check(CapriMischiefExplorePolicy.EchoAlpha(250,0,2)==210,"first echo");
+Check(CapriMischiefExplorePolicy.EchoAlpha(250,1,2)==0,"second echo waits");
+Check(CapriMischiefExplorePolicy.EchoAlpha(1200,0,2)==0 && CapriMischiefExplorePolicy.EchoAlpha(1200,1,2)==0,"safe sequential transition");
+Check(CapriMischiefExplorePolicy.EchoAlpha(1500,1,2)==210,"second echo visible");
+Check(CapriMischiefExplorePolicy.EchoAlpha(2400,1,2)==0,"echo expiry");
+Check(CapriMischiefExplorePolicy.EchoAlpha(1000,0,1)==210,"single safe echo fallback");
+Check(CapriMischiefExplorePolicy.EchoAlpha(1000,2,2)==0 && CapriMischiefExplorePolicy.EchoAlpha(1000,0,0)==0,"invalid echo index/count");
+Check(CapriMischiefExplorePolicy.EchoMs<CapriMischiefScheduler.LeaseMs && CapriMischiefExplorePolicy.MoveMs<CapriMischiefScheduler.LeaseMs && CapriMischiefExplorePolicy.HopMs<CapriMischiefScheduler.LeaseMs && CapriMischiefExplorePolicy.PoseMs<CapriMischiefScheduler.LeaseMs,"bounded exploration leases");
+Console.WriteLine($"AIE-06E movement and fixed anchor exploration policy: {passed}/{passed} PASS");
