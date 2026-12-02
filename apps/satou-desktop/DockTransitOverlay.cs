@@ -206,7 +206,7 @@ internal sealed class DockTransitOverlay : Form
     // Called on the GUI thread BEFORE Form.Show() to guarantee an initialized,
     // fully transparent window, then by the existing animation timer.
     // A false result means fail closed; never display an uninitialized window.
-    internal bool SetProgress(float value)
+    internal bool SetProgress(float value, Rectangle[]? excludedScreenBounds = null)
     {
         if (!InitializeSurface() || painter == null || failed) return false;
         try
@@ -214,8 +214,20 @@ internal sealed class DockTransitOverlay : Form
             painter.CompositingMode = CompositingMode.SourceCopy;
             painter.Clear(Color.Transparent);
             painter.CompositingMode = CompositingMode.SourceOver;
-            DockTransitFx.Draw(painter, start, end, Math.Clamp(value, 0f, 1f),
-                style, preferences, primary, secondary);
+            var saved=painter.Save();
+            try
+            {
+                if(excludedScreenBounds!=null)
+                    foreach(var screenRect in excludedScreenBounds)
+                    {
+                        var local=screenRect;
+                        local.Offset(-Left,-Top);
+                        painter.ExcludeClip(local);
+                    }
+                DockTransitFx.Draw(painter, start, end, Math.Clamp(value, 0f, 1f),
+                    style, preferences, primary, secondary);
+            }
+            finally { painter.Restore(saved); }
             painter.Flush(FlushIntention.Sync);
 
             var position = new NativePoint(Left, Top);
