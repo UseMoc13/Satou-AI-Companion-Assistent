@@ -139,7 +139,11 @@ internal sealed class CapriMischiefScheduler
             int weight=CapriMischiefMoodPolicy.Weight(mood,kind);
             result.AppendLine(FormattableString.Invariant($"{kind}: {weight}/{total} ({100.0*weight/total:0.0}%)"));
         }
-        result.Append("Interval tetap dalam batas pengaturan; izin dan guard tidak berubah.");
+        int min=tuning.MinSeconds*1000,span=(tuning.MaxSeconds-tuning.MinSeconds)*1000;
+        double low=(min+CapriMischiefMoodPolicy.WaitOffset(mood,0,span))/1000.0;
+        double high=(min+CapriMischiefMoodPolicy.WaitOffset(mood,span,span))/1000.0;
+        result.AppendLine(FormattableString.Invariant($"Jeda profil: {low:0.##}–{high:0.##} detik (di luar idle/cooldown)."));
+        result.Append("Izin dan guard tetap berlaku.");
         return result.ToString();
     }
     // Preview is intentionally isolated from live scheduler and native effects.
