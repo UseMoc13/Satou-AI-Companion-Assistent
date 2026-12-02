@@ -191,6 +191,12 @@ internal static class CapriMischiefCursorPolicy
     internal static bool Supports(CapriMischiefMode mode, CapriMischiefEvent kind) =>
         (kind == CapriMischiefEvent.CursorTeleport || kind == CapriMischiefEvent.CursorChase) &&
         CapriMischiefScheduler.Supports(mode, kind);
+    // Explicit preview is an isolated visual demo, not an automatic scene.
+    internal static string PreviewBlock(bool session, bool settingsOpen, bool voiceBusy,
+        bool gestureActive, bool desktopTaskActive, bool dragging) =>
+        !session ? "CAPRI_INACTIVE" : !settingsOpen ? "SETTINGS_CLOSED" :
+        voiceBusy ? "VOICE_BUSY" : gestureActive ? "GESTURE_ACTIVE" :
+        desktopTaskActive ? "DESKTOP_TASK_ACTIVE" : dragging ? "DRAGGING" : "";
     internal static bool WithinLease(long elapsed) => elapsed >= 0 && elapsed < DurationMs;
     internal static int ClampOrigin(int coordinate, int start, int end, int size) =>
         Math.Clamp(coordinate, start, Math.Max(start, end-size));
