@@ -13,8 +13,62 @@ internal static class CapriPossessionPolicy
         CapriFaceCaptionOptions? separate) => possessed && separate.HasValue ? separate.Value : floating;
     internal static bool AmbientAllowed(bool attached,bool settled,bool idle,bool exposed,bool staticMotion) =>
         attached && settled && idle && exposed && !staticMotion;
-    internal static int ChooseAmbient(bool multi,bool peek,int roll) =>
-        multi && peek ? (roll%2==0 ? 1 : 2) : multi ? 1 : peek ? 2 : 0;
+    internal static int ChooseAmbient(bool multi,bool peek,int roll) => ChooseAmbient(multi,peek,false,roll);
+    internal static int ChooseAmbient(bool multi,bool peek,bool border,int roll)
+    {
+        int count=(multi?1:0)+(peek?1:0)+(border?1:0);
+        if(count==0) return 0;
+        int pick=Math.Clamp(roll,0,int.MaxValue)%count;
+        if(multi && pick--==0) return 1;
+        if(peek && pick--==0) return 2;
+        return border ? 3 : 0;
+    }
+    internal static int AmbientCount(bool multi,bool peek,bool border) =>
+        (multi?1:0)+(peek?1:0)+(border?1:0);
+    internal const int BorderHoldMs=1000, BorderThickness=8, BorderMaxLength=8192;
+    internal static int AmbientDuration(int kind) => kind==3 ? BorderHoldMs : AmbientHoldMs;
+    internal static Rectangle[] BorderStrips(Rectangle window,Rectangle work)
+    {
+        if(window.Width<32 || window.Height<32 || work.Width<=0 || work.Height<=0)
+            return Array.Empty<Rectangle>();
+        int d=BorderThickness;
+        var result=new System.Collections.Generic.List<Rectangle>(4);
+        foreach(var edge in new[]{new Rectangle(window.Left,window.Top,window.Width,d),
+            new Rectangle(window.Left,window.Bottom-d,window.Width,d),
+            new Rectangle(window.Left,window.Top+d,d,window.Height-2*d),
+            new Rectangle(window.Right-d,window.Top+d,d,window.Height-2*d)})
+        {
+            var visible=Rectangle.Intersect(edge,work);
+            if(visible.Width>0 && visible.Height>0 && Math.Max(visible.Width,visible.Height)<=BorderMaxLength)
+                result.Add(visible);
+        }
+        return result.ToArray();
+    }
+    internal static byte BorderAlpha(long elapsed)
+    {
+        double t=Math.Clamp(elapsed/(double)BorderHoldMs,0,1);
+        return (byte)Math.Round(180*Math.Sin(Math.PI*t));
+    }
+    internal static Rectangle[] BorderSegments(Size size,long elapsed,int detail)
+    {
+        bool horizontal=size.Width>=size.Height;
+        int length=horizontal?size.Width:size.Height;
+        int depth=horizontal?size.Height:size.Width;
+        if(length<1 || depth<1 || length>BorderMaxLength) return Array.Empty<Rectangle>();
+        int count=Math.Clamp(detail,1,3)+2;
+        int segment=Math.Min(length,Math.Clamp(length/(count*3),12,100));
+        double progress=Math.Clamp(elapsed/(double)BorderHoldMs,0,1);
+        var result=new System.Collections.Generic.List<Rectangle>(count);
+        for(int i=0;i<count;i++)
+        {
+            int at=(int)Math.Round((length-segment)*(i+.35*progress)/count);
+            int thickness=Math.Min(depth, i%2==0?3:2);
+            int cross=(depth-thickness)/2;
+            result.Add(horizontal?new Rectangle(at,cross,segment,thickness):
+                new Rectangle(cross,at,thickness,segment));
+        }
+        return result.ToArray();
+    }
     internal static int PeekStep(long elapsed,int direction)
     {
         double t=Math.Clamp(elapsed/(double)AmbientHoldMs,0,1);
