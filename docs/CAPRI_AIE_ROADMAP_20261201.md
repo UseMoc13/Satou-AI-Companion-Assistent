@@ -113,3 +113,7 @@ B4A owner 1590/1590 managed, 6/7 manual PASS, M04 PARTIAL; build PASS. checkpoin
 ## AIE-04B4A2 + B4B candidate — 2026-12-02
 
 B4A1 accepted at 9dab0464 (1607/1607 managed, 6/6 manual, build PASS), checkpoint/aie-04b4a1-1607-owner-pass-20261202. Owner requests independent customizable subtitle settings alongside next features. Combined candidate adds separate possessed caption profile and opt-in bounded idle Multi-eye/Peek using existing face renderer. Expected 1636 checks pending Windows QA. See CAPRI_AIE_04B4B_20261202.md. Next B4C border glitch, B5 finalization, AIE-05. Canonical sequence unchanged.
+
+## AIE-04B4C candidate — 2026-12-02
+
+B4A2/B4B accepted at 0a962546 (1636/1636 managed, 9/9 manual, Windows build PASS), checkpoint/aie-04b4b-1636-owner-pass-20261202. B4C adds opt-in idle Window Border Glitch with four bounded edge strips, geometry clipping, smooth pulse and deterministic cleanup; shared ambient scheduler with Multi-eye/Peek. Expected 1667 managed checks pending Windows QA. See CAPRI_AIE_04B4C_20261202.md. Next B5 consolidated possession QA, then AIE-05. Canonical milestone order unchanged.
