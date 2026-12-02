@@ -38,7 +38,7 @@ internal sealed class CapriLiveFaceOverlay : Form
     protected override void OnPaintBackground(PaintEventArgs e) { }
     protected override void OnPaint(PaintEventArgs e) { }
 
-    internal bool Present(Bitmap frame, Bitmap mouth, byte opacity = 255, string effect = "fade", int intensity = 1, Rectangle[]? visibleFragments = null, int ambientKind = 0)
+    internal bool Present(Bitmap frame, Bitmap mouth, byte opacity = 255, string effect = "fade", int intensity = 1, Rectangle[]? visibleFragments = null, int ambientKind = 0, int peekStep = 0)
     {
         return surface.Render(this, g => {
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -65,12 +65,12 @@ internal sealed class CapriLiveFaceOverlay : Form
                                 (x+1)*Width/cols,(y+1)*Height/rows));
                 g.SetClip(mask,CombineMode.Intersect);
             }
-            var main=CapriPossessionPolicy.AmbientMain(Size,ambientKind);
+            var main=CapriPossessionPolicy.AmbientMain(Size,ambientKind,peekStep);
             g.DrawImage(frame, main,new Rectangle(0,0,frame.Width,frame.Height),GraphicsUnit.Pixel);
             g.DrawImage(mouth, main,new Rectangle(0,0,mouth.Width,mouth.Height),GraphicsUnit.Pixel);
             if(ambientKind==1)
                 g.DrawImage(frame,CapriPossessionPolicy.AmbientEyes(Size),
-                    new Rectangle(0,0,frame.Width,frame.Height),GraphicsUnit.Pixel);
+                    CapriPossessionPolicy.AmbientEyeSource(frame.Size),GraphicsUnit.Pixel);
             }
             finally { g.Restore(state); }
         },opacity);
