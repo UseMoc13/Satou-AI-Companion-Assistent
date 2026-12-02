@@ -225,6 +225,15 @@ internal sealed class CapriMischiefScheduler
         if(Selections<int.MaxValue) Selections++;
         Reason="shadow-selected";
     }
+    internal string LifecycleIssue()
+    {
+        if(!Tuning.Valid) return "invalid-tuning";
+        if(!Enabled && (Active!=CapriMischiefEvent.None || DueAt!=-1 || ActiveUntil!=-1 || CooldownUntil!=-1)) return "disabled-scheduler-state";
+        if((Active==CapriMischiefEvent.None)!=(ActiveUntil<0)) return "lease-state";
+        if(Active!=CapriMischiefEvent.None && (!Supports(mode,Active) || !Tuning.Allows(Active) || DueAt>=0)) return "invalid-active-candidate";
+        if(Selections<0) return "selection-count";
+        return "";
+    }
     internal string Snapshot() => $"Mischief shadow: {(Enabled?"ON":"OFF")} · {Reason}\r\n"+
         $"Mode={mode} · Kandidat={Active} · Terakhir={LastChoice}\r\n"+
         $"Jumlah pilihan={Selections} · tanpa efek / aksi desktop\r\n"+
@@ -584,5 +593,36 @@ internal sealed class CapriMischiefProfiles
         if(profiles==null) return basis;
         var profile=profiles.Get(mode,kind);
         return (profile.Weight*(100+(basis-1)*profile.Mood)+50)/100;
+    }
+}
+
+
+// AIE-06H: resource ownership and monotonic watchdog policy, independent of HWNDs.
+internal static class CapriMischiefLifecyclePolicy
+{
+    internal const int WatchIntervalMs=100, PendingLimitMs=2500, ManualMotionLimitMs=3500;
+    internal static int Owners(bool cue,bool pending,bool motion,bool route)=>
+        (cue?1:0)+(pending?1:0)+(motion?1:0)+(route?1:0);
+    internal static string ResourceIssue(bool cue,bool pending,bool motion,bool route,int surfaces,bool watchdog)
+    {
+        int owners=Owners(cue,pending,motion,route);
+        if(owners>1) return "multiple-owners";
+        if(surfaces<0 || surfaces>CapriMischiefIllusionPolicy.MaxClones) return "surface-limit";
+        if(surfaces>0 && !motion) return "orphan-surface";
+        if(owners==0 && watchdog) return "orphan-watchdog";
+        if(owners>0 && !watchdog) return "missing-watchdog";
+        return "";
+    }
+    internal static string WatchBlock(long now,long started,bool session,bool manual,bool settingsOpen,
+        bool modeMatches,bool activitySafe,bool leaseMatches,bool pending)
+    {
+        if(!session) return "SESSION_INACTIVE";
+        if(!modeMatches) return "MODE_CHANGED_OR_HIDDEN";
+        if(!activitySafe) return "ACTIVITY_CHANGED";
+        if(manual!=settingsOpen) return "SETTINGS_CONTEXT_CHANGED";
+        if(!manual && !leaseMatches) return "LEASE_EXPIRED";
+        if(started<0 || now<started) return "INVALID_CLOCK";
+        if(now-started>=(pending?PendingLimitMs:ManualMotionLimitMs)) return "WATCHDOG_TIMEOUT";
+        return "";
     }
 }
