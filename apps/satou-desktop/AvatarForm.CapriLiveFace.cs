@@ -287,7 +287,7 @@ public sealed partial class AvatarForm
         if(!exclusiveFace) { StopLiveFace(); return LiveFaceStatus(); }
         if(modeReturning) return LiveFaceStatus();
         possessionSelectAt=-1;
-        if(possessionTarget!=IntPtr.Zero)
+        if(possessionTarget!=IntPtr.Zero || possessionFallback)
         { StopLiveFace("possession-body-return"); return LiveFaceStatus(); }
         if(Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)
         { StopLiveFace("switch-cancelled"); return LiveFaceStatus(); }
