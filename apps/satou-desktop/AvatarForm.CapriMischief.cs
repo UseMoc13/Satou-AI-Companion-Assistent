@@ -20,8 +20,8 @@ public sealed partial class AvatarForm
         CapriMischiefMoodPolicy.Resolve(MoodSessionActive,mischiefMoodBias,moodEngine.AmbientInfluence,moodEngine.Dominant);
     private string MischiefMoodStatus() =>
         $"Mood engine={(moodEngine.Enabled?"ON":"OFF")} · Ambient={(moodEngine.AmbientInfluence?"ON":"OFF")}\r\n"+
-        $"Mischief mood bias={(mischiefMoodBias?"ON":"OFF")} · Profil efektif={EffectiveMischiefMood()?.ToString() ?? "Uniform"}\r\n"+
-        $"Profil pilihan terakhir={mischief.LastSelectionMood?.ToString() ?? "Uniform / none"} · Kandidat={mischief.LastChoice}";
+        $"Mischief mood bias={(mischiefMoodBias?"ON":"OFF")} · Profil efektif={EffectiveMischiefMood()?.ToString() ?? "Base weights (no mood)"}\r\n"+
+        $"Profil pilihan terakhir={mischief.LastSelectionMood?.ToString() ?? "Base / none"} · Kandidat={mischief.LastChoice}";
     private long nextMischiefSample=-1;
     private CapriMischiefCursorCue? mischiefCue;
     private string mischiefCueStatus="idle";
@@ -113,6 +113,7 @@ public sealed partial class AvatarForm
             string[] fields=command["mischief-preview:".Length..].Split(':');
             if(fields.Length!=2 || !Enum.TryParse<CapriMischiefMode>(fields[0],out var mode) ||
                 !Enum.TryParse<CapriMischiefEvent>(fields[1],out var kind)) return "INVALID";
+            if(CapriMischiefScheduler.Supports(mode,kind) && mischief.Tuning.Allows(kind) && MischiefProfiles.Get(mode,kind).Weight==0) return "PROFILE_DISABLED";
             return CapriMischiefScheduler.Preview(mischief.Tuning,mode,kind);
         }
         if(command.StartsWith("mischief-visual:",StringComparison.Ordinal))
