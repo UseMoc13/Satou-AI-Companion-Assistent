@@ -15,13 +15,13 @@ public sealed partial class AvatarForm
         bool active=MoodSessionActive;
         moodEngine.ReconcileSession(active,now);
         if(command=="mood-tuning") return moodEngine.Tuning.Format();
+        if(command=="mood-health") return moodEngine.HealthSnapshot(active);
         if(!active) return "OFF · Capri tidak aktif.";
         if(command.StartsWith("mood-tuning-save:",StringComparison.Ordinal))
         {
             if(pendingCharacterSwitch!=null) return "BUSY";
             if(!CapriMoodTuning.TryParse(command["mood-tuning-save:".Length..],out var tuning)) return "INVALID";
-            if(!CapriMoodTuning.Save(FindProjectRoot(),tuning)) return "SAVE_FAILED";
-            return moodEngine.Configure(tuning,now) ? "SAVED" : "INVALID";
+            return moodEngine.SaveConfiguration(FindProjectRoot(),tuning,now);
         }
         // Read/disable remains available during a pending switch. A rejected
         // switch must not discard an otherwise active Capri session.
