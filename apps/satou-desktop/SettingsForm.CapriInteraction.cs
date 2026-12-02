@@ -167,6 +167,7 @@ internal sealed partial class SettingsForm
         var savedFace = CapriFacePreferences.Load(projectRoot);
         var faceParts = savedFace.Payload.Split(',');
         if (faceParts.Length==17) faceParts=faceParts.Concat(new[]{"0","center","0"}).ToArray();
+        if(faceParts.Length==20) faceParts=faceParts.Concat(new[]{"fade","300","1"}).ToArray();
         int FaceNumber(int i) => int.Parse(faceParts[i],System.Globalization.CultureInfo.InvariantCulture);
         Action? persistFace = null;
         var choice = MakeChoice(CapriFaceExpressionPolicy.Presets.Select(p => p.Label).Concat(new[] {"Custom"}).ToArray(), savedFace.Preset);
@@ -266,6 +267,14 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(mouth);
         panel.Controls.Add(TextLine("FLOATING FACE MODE", 36, true));
         panel.Controls.Add(TextLine("Mode wajah tanpa timeout. Tubuh fade-out, wajah fade-in. Perbarui wajah saat idle tanpa kembali ke tubuh. Summon dock atau Body Mode untuk kembali. Konflik prioritas mengembalikan tubuh.", 112));
+        string[] transformEffects={"fade","scanline","glitch","pixel","random"};
+        int[] transformTimes={300,450,600};
+        var transformEffect=MakeChoice(new[]{"OFF · fade standar","Scanline","Segmented glitch","Pixel dissolve","Random"},Array.IndexOf(transformEffects,faceParts[20]));
+        var transformTime=MakeChoice(new[]{"0,6 detik","0,9 detik","1,2 detik"},Array.IndexOf(transformTimes,FaceNumber(21)));
+        var transformLevel=MakeChoice(new[]{"Rendah","Sedang","Tinggi"},FaceNumber(22)-1);
+        panel.Controls.Add(SettingRow("Transformation Effect","Efek visual wajah saat masuk/keluar; tubuh tetap fade. Tidak ada efek kedip cepat.",transformEffect,104));
+        panel.Controls.Add(SettingRow("Transition Duration","Durasi total dua tahap berurutan.",transformTime,84));
+        panel.Controls.Add(SettingRow("Effect Detail","Jumlah segmen/pixel; tidak mengubah intensitas cahaya.",transformLevel,96));
         var liveWidth = Number(120, 480, 20, FaceNumber(5));
         var liveCorner = MakeChoice(new[] {"Kanan atas", "Kiri atas", "Kanan bawah", "Kiri bawah", "Tengah kanan", "Tengah kiri"}, FaceNumber(6));
         string[] gazeModes = {"off","occasional","continuous"};
@@ -318,7 +327,7 @@ internal sealed partial class SettingsForm
         }));
         var liveStatus = TextLine(aieProbeCommand?.Invoke("face-live-status") ?? "Tidak tersedia.", 76);
         var saveFaceStatus = TextLine("Preferensi wajah lokal · tersimpan otomatis ketika diubah.",64);
-        string FacePayload() => FormattableString.Invariant($"{eyeChoice.SelectedIndex},{mouthChoice.SelectedIndex},{(int)mouthOffset.Value},{(faceFlip.Checked ? 1 : 0)},{(greenEyePanel.Checked ? 1 : 0)},{(int)liveWidth.Value},{liveCorner.SelectedIndex},{(liveGaze.SelectedIndex > 0 ? 1 : 0)},{(liveBlink.Checked ? 1 : 0)},{liveMouthModes[Math.Max(0, liveMouthMode.SelectedIndex)]},{gazeModes[Math.Max(0,liveGaze.SelectedIndex)]},{subtitleStyles[Math.Max(0,subtitleStyle.SelectedIndex)]},{subtitlePositions[Math.Max(0,subtitlePosition.SelectedIndex)]},{(int)subtitleWidth.Value},{(int)subtitleFont.Value},{(int)subtitleGap.Value},{(int)subtitleX.Value},{(int)subtitleY.Value},{subtitleAligns[Math.Max(0,subtitleAlign.SelectedIndex)]},{(autoExpression.Checked ? 1 : 0)}");
+        string FacePayload() => FormattableString.Invariant($"{eyeChoice.SelectedIndex},{mouthChoice.SelectedIndex},{(int)mouthOffset.Value},{(faceFlip.Checked ? 1 : 0)},{(greenEyePanel.Checked ? 1 : 0)},{(int)liveWidth.Value},{liveCorner.SelectedIndex},{(liveGaze.SelectedIndex > 0 ? 1 : 0)},{(liveBlink.Checked ? 1 : 0)},{liveMouthModes[Math.Max(0, liveMouthMode.SelectedIndex)]},{gazeModes[Math.Max(0,liveGaze.SelectedIndex)]},{subtitleStyles[Math.Max(0,subtitleStyle.SelectedIndex)]},{subtitlePositions[Math.Max(0,subtitlePosition.SelectedIndex)]},{(int)subtitleWidth.Value},{(int)subtitleFont.Value},{(int)subtitleGap.Value},{(int)subtitleX.Value},{(int)subtitleY.Value},{subtitleAligns[Math.Max(0,subtitleAlign.SelectedIndex)]},{(autoExpression.Checked ? 1 : 0)},{transformEffects[Math.Max(0,transformEffect.SelectedIndex)]},{transformTimes[Math.Max(0,transformTime.SelectedIndex)]},{Math.Max(0,transformLevel.SelectedIndex)+1}");
         CapriFaceCaptionOptions CurrentCaption() => new(
             subtitleStyles[Math.Max(0,subtitleStyle.SelectedIndex)],
             subtitlePositions[Math.Max(0,subtitlePosition.SelectedIndex)],
@@ -361,7 +370,7 @@ internal sealed partial class SettingsForm
         persistFace = SaveFace;
         foreach (var n in new[] {mouthOffset,liveWidth,subtitleWidth,subtitleFont,subtitleGap,subtitleX,subtitleY})
             n.ValueChanged += (_,_) => SaveFace();
-        foreach (var c in new[] {choice,eyeChoice,mouthChoice,liveCorner,liveGaze,liveMouthMode,subtitleStyle,subtitlePosition,subtitleAlign})
+        foreach (var c in new[] {choice,eyeChoice,mouthChoice,liveCorner,liveGaze,liveMouthMode,subtitleStyle,subtitlePosition,subtitleAlign,transformEffect,transformTime,transformLevel})
             c.SelectedIndexChanged += (_,_) => SaveFace();
         foreach (var c in new[] {faceFlip,greenEyePanel,liveBlink,autoExpression})
             c.CheckedChanged += (_,_) => SaveFace();
