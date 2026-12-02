@@ -10,6 +10,10 @@ internal sealed partial class SettingsForm
         var page=NewPage("Mischief & Random Interaction");
         var panel=Stack(page);
         panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06G · Advanced Customization",38,true));
+        var sections=new System.Collections.Generic.List<int>();
+        var sectionChoice=MakeChoice(new[]{"All sections","Effect Profiles","Dynamic Mood","Movement & Exploration","Digital Illusions","Peek & Hide","Cursor Interaction","Quick Visual Preview","Scheduler & Permissions","Scheduler Settings","Preview Lab"},1);
+        panel.Controls.Add(SettingRow("Kategori Mischief","Pilih kelompok pengaturan atau preview.",sectionChoice,84));
+        sections.Add(panel.Controls.Count);
         panel.Controls.Add(TextLine("ADVANCED EFFECT PROFILES · Body / Face",38,true));
         panel.Controls.Add(TextLine("Profil terpisah per mode dan efek. Simpan sebelum preview. Weight 0 mematikan pemilihan otomatis untuk mode itu; preview manual tetap tersedia. Master, izin dan guard tetap berlaku.",100));
         var customMode=MakeChoice(new[]{"Body","Face"},0);
@@ -84,6 +88,7 @@ internal sealed partial class SettingsForm
         customMode.SelectedIndexChanged+=(_,_)=>RefreshKinds();
         customKind.SelectedIndexChanged+=(_,_)=>LoadProfile();
         RefreshKinds();
+        sections.Add(panel.Controls.Count);
         panel.Controls.Add(TextLine("DYNAMIC MOOD INTEGRATION",36,true));
         panel.Controls.Add(TextLine("Mood engine AIE-05 dan Ambient Influence harus ON. Bias sesi default ON; Mischief master tetap OFF saat startup. Mood hanya mengubah bobot dan jeda, bukan izin.",84));
         var moodStatus=TextLine("Membaca mood...",96);
@@ -106,6 +111,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(moodPreview);
         page.VisibleChanged+=(_,_)=>{if(page.Visible) RefreshMood();};
         RefreshMood();
+        sections.Add(panel.Controls.Count);
         panel.Controls.Add(TextLine("MOVEMENT & EXPLORATION PREVIEW",36,true));
         panel.Controls.Add(TextLine("Body: hop, pose native, eksplorasi floating. Face: eksplorasi proyeksi tanpa pindah anchor. Gunakan mode idle; arahkan mouse jauh dari avatar.",72));
         var exploreStatus=TextLine("Belum ada preview eksplorasi.",64);
@@ -120,8 +126,9 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Baca hasil Movement & Exploration",(_,_)=>exploreStatus.Text=aieProbeCommand?.Invoke("mischief-actual-status") ?? "UNAVAILABLE"));
         panel.Controls.Add(MakeButton("■ Stop Movement & Exploration",(_,_)=>exploreStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
         panel.Controls.Add(exploreStatus);
+        sections.Add(panel.Controls.Count);
         panel.Controls.Add(TextLine("DIGITAL ILLUSION PREVIEW · Body / Face",36,true));
-        panel.Controls.Add(TextLine("Efek 2,2 detik. Avatar utama tidak berpindah. Untuk Fake Cursor, arahkan mouse ke luar Settings dalam 1,5 detik. Pastikan avatar tidak tertutup Settings.",76));
+        panel.Controls.Add(TextLine("Durasi dasar 2,2 detik, mengikuti profil efek. Avatar utama tidak berpindah. Untuk Fake Cursor, arahkan mouse ke luar Settings dalam 1,5 detik. Pastikan avatar tidak tertutup Settings.",76));
         var illusionStatus=TextLine("Belum ada preview ilusi.",64);
         void Illusion(string command)
         {
@@ -134,8 +141,9 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Baca hasil Digital Illusion",(_,_)=>illusionStatus.Text=aieProbeCommand?.Invoke("mischief-actual-status") ?? "UNAVAILABLE"));
         panel.Controls.Add(MakeButton("■ Stop Digital Illusion",(_,_)=>illusionStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
         panel.Controls.Add(illusionStatus);
+        sections.Add(panel.Controls.Count);
         panel.Controls.Add(TextLine("PEEK & HIDE PREVIEW · mode aktif",36,true));
-        panel.Controls.Add(TextLine("Body dan Face tetap di posisi awal. Screen/Window Peek memakai proyeksi terpotong; Hide & Reappear menyembunyikan tampilan utama selama animasi 2,4 detik. Master boleh OFF.",72));
+        panel.Controls.Add(TextLine("Body dan Face tetap di posisi awal. Screen/Window Peek memakai proyeksi terpotong; Hide & Reappear menyembunyikan tampilan utama selama animasi dasar 2,4 detik (mengikuti profil). Master boleh OFF.",72));
         var peekStatus=TextLine("Belum ada preview Peek & Hide.",60);
         void Peek(string command)
         {
@@ -148,6 +156,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Baca hasil Peek & Hide",(_,_)=>peekStatus.Text=aieProbeCommand?.Invoke("mischief-actual-status") ?? "UNAVAILABLE"));
         panel.Controls.Add(MakeButton("■ Stop Peek & Hide",(_,_)=>peekStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
         panel.Controls.Add(peekStatus);
+        sections.Add(panel.Controls.Count);
         panel.Controls.Add(TextLine("AVATAR INTERACTION PREVIEW · Body / Face",32,true));
         panel.Controls.Add(TextLine("Body dapat berpindah. Face tetap pada posisi Settings; teleport hanya proyeksi sementara yang kembali. Klik preview, arahkan mouse ke luar Settings dalam 1,5 detik. Jangan tutup Settings.",74));
         var actualStatus=TextLine("Belum ada preview avatar.",58);
@@ -162,8 +171,9 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Baca hasil interaksi avatar",(_,_)=>actualStatus.Text=aieProbeCommand?.Invoke("mischief-actual-status") ?? "UNAVAILABLE"));
         panel.Controls.Add(MakeButton("■ Batalkan teleport / preview",(_,_)=>actualStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
         panel.Controls.Add(actualStatus);
+        sections.Add(panel.Controls.Count);
         panel.Controls.Add(TextLine("QUICK VISUAL PREVIEW · tes langsung",32,true));
-        panel.Controls.Add(TextLine("Tidak perlu mengaktifkan Mischief, menunggu idle, mengubah pose, atau menyimpan kandidat. Efek muncul di dekat mouse selama 1,8 detik.",60));
+        panel.Controls.Add(TextLine("Tidak perlu mengaktifkan Mischief, menunggu idle, mengubah pose, atau menyimpan kandidat. Efek muncul di dekat mouse selama durasi dasar 1,8 detik (mengikuti profil).",60));
         var quickStatus=TextLine("Pilih salah satu efek untuk diuji.",64);
         void QuickPreview(string mode,string kind)
         {
@@ -176,6 +186,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("■ Hentikan preview",(_,_)=>quickStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
         panel.Controls.Add(quickStatus);
         panel.Controls.Add(MakeButton("Baca hasil render preview",(_,_)=>quickStatus.Text=aieProbeCommand?.Invoke("mischief-visual-status") ?? "UNAVAILABLE"));
+        sections.Add(panel.Controls.Count);
         panel.Controls.Add(TextLine("SCHEDULER OTOMATIS · dijeda selama Settings terbuka",40,true));
         var status=TextLine("Membaca status scheduler...",230);
         void Command(string command)
@@ -205,6 +216,7 @@ internal sealed partial class SettingsForm
         page.Disposed+=(_,_)=>Activated-=refresh;
         Command("mischief-status");
 
+        sections.Add(panel.Controls.Count);
         panel.Controls.Add(TextLine("SCHEDULER SETTINGS",40,true));
         CapriMischiefTuning.TryParse(aieProbeCommand?.Invoke("mischief-tuning") ?? "",out var saved);
         NumericUpDown Number(int min,int max,int value)
@@ -223,7 +235,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(SettingRow("Maximum interval (s)","5–120 detik; minimum dan maksimum saling menyesuaikan.",maxWait,92));
         panel.Controls.Add(SettingRow("Cooldown (s)","5–120 detik setelah lease selesai/dibatalkan.",cooldown,92));
         panel.Controls.Add(SettingRow("Idle threshold (s)","5–30 detik sejak input terakhir; guard aktivitas tetap wajib.",idle,92));
-        panel.Controls.Add(TextLine("KANDIDAT INTERAKSI · visual / shadow",44,true));
+        panel.Controls.Add(TextLine("KANDIDAT INTERAKSI · global mask",44,true));
         var kinds=new[]{CapriMischiefEvent.CursorTeleport,CapriMischiefEvent.CursorChase,CapriMischiefEvent.Peek,
             CapriMischiefEvent.FakeCursor,CapriMischiefEvent.Hop,CapriMischiefEvent.Pose,CapriMischiefEvent.Clone,CapriMischiefEvent.Glitch,CapriMischiefEvent.Explore};
         var labels=new[]{"Cursor Teleport (Body/Face)","Cursor Chase (Body)","Peek & Hide (Body/Face)",
@@ -257,6 +269,7 @@ internal sealed partial class SettingsForm
         }));
         panel.Controls.Add(saveStatus);
 
+        sections.Add(panel.Controls.Count);
         panel.Controls.Add(TextLine("PREVIEW LAB · tes kandidat langsung",44,true));
         panel.Controls.Add(TextLine("Simulasi kandidat menggunakan konfigurasi tersimpan. Preview visual terpisah menguji renderer tanpa bergantung pada toggle, pose, atau scheduler.",104));
         var previewMode=MakeChoice(new[]{"Body","Face"},0);
@@ -288,7 +301,23 @@ internal sealed partial class SettingsForm
             previewStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE";
         }));
         panel.Controls.Add(previewStatus);
-        panel.Controls.Add(TextLine("AIE-06E: Hop dan eksplorasi Body asli perlu izin Actual Movement untuk otomatis. Pose dan eksplorasi Face visual-only. Exploration default OFF; Fixed Face Anchor tetap berlaku.",104));
+        panel.Controls.Add(TextLine("AIE-06G: Hop dan eksplorasi Body asli perlu izin Actual Movement untuk otomatis. Pose dan eksplorasi Face visual-only. Exploration default OFF; Fixed Face Anchor tetap berlaku.",104));
+        void FilterSections()
+        {
+            int selected=sectionChoice.SelectedIndex;
+            panel.SuspendLayout();
+            try
+            {
+                for(int i=0;i<sections.Count;i++)
+                {
+                    int end=i+1<sections.Count?sections[i+1]:panel.Controls.Count;
+                    for(int j=sections[i];j<end;j++) panel.Controls[j].Visible=selected<=0 || selected==i+1;
+                }
+            }
+            finally {panel.ResumeLayout(true);}
+        }
+        sectionChoice.SelectedIndexChanged+=(_,_)=>FilterSections();
+        FilterSections();
         return page;
     }
 }
