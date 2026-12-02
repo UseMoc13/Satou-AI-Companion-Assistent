@@ -9,7 +9,7 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Mischief & Random Interaction");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06B2A",38,true));
+        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06B2",38,true));
         panel.Controls.Add(TextLine("ACTUAL AVATAR PREVIEW · tes avatar asli",32,true));
         panel.Controls.Add(TextLine("Gunakan Body atau Floating Face yang sedang aktif. Klik preview, lalu arahkan mouse ke area desktop di luar Settings dalam 1,5 detik. Jangan tutup Settings. Tidak menggerakkan mouse.",74));
         var actualStatus=TextLine("Belum ada preview avatar.",58);
@@ -17,7 +17,11 @@ internal sealed partial class SettingsForm
             string result=aieProbeCommand?.Invoke("mischief-actual-teleport") ?? "UNAVAILABLE";
             actualStatus.Text=result=="QUEUED" ? "QUEUED · arahkan mouse ke luar Settings sekarang." : "BLOCKED · "+result;
         }));
-        panel.Controls.Add(MakeButton("Baca hasil teleport avatar",(_,_)=>actualStatus.Text=aieProbeCommand?.Invoke("mischief-actual-status") ?? "UNAVAILABLE"));
+        panel.Controls.Add(MakeButton("▶ Preview Cursor Chase · Body asli",(_,_)=>{
+            string result=aieProbeCommand?.Invoke("mischief-actual-chase") ?? "UNAVAILABLE";
+            actualStatus.Text=result=="QUEUED" ? "QUEUED · gerakkan mouse di luar Settings; Body mengikuti jika jalur aman." : "BLOCKED · "+result;
+        }));
+        panel.Controls.Add(MakeButton("Baca hasil interaksi avatar",(_,_)=>actualStatus.Text=aieProbeCommand?.Invoke("mischief-actual-status") ?? "UNAVAILABLE"));
         panel.Controls.Add(MakeButton("■ Batalkan teleport / preview",(_,_)=>actualStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
         panel.Controls.Add(actualStatus);
         panel.Controls.Add(TextLine("QUICK VISUAL PREVIEW · tes langsung",32,true));
@@ -45,6 +49,18 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Batalkan kandidat / cooldown",(_,_)=>Command("mischief-cancel")));
         panel.Controls.Add(MakeButton("Baca diagnostik Mischief",(_,_)=>Command("mischief-status")));
         panel.Controls.Add(status);
+        panel.Controls.Add(TextLine("ACTUAL MOVEMENT OTOMATIS · izin sesi, default OFF",36,true));
+        var actualAutoStatus=TextLine("OFF",45);
+        void ActualAuto(string command)
+        {
+            actualAutoStatus.Text=aieProbeCommand?.Invoke(command) ?? "UNAVAILABLE";
+        }
+        panel.Controls.Add(MakeButton("Izinkan avatar asli bergerak otomatis (sesi ini)",(_,_)=>ActualAuto("mischief-actual-auto-on")));
+        panel.Controls.Add(MakeButton("OFF · kembali ke cue visual otomatis",(_,_)=>ActualAuto("mischief-actual-auto-off")));
+        panel.Controls.Add(actualAutoStatus);
+        panel.Controls.Add(TextLine("Perlu master Mischief ON dan kandidat tersimpan. Gerakan otomatis berhenti saat input terdeteksi; preview manual tetap bisa mengikuti mouse.",68));
+        page.VisibleChanged+=(_,_)=>{if(page.Visible) ActualAuto("mischief-actual-auto-status");};
+        ActualAuto("mischief-actual-auto-status");
         page.VisibleChanged += (_,_)=> {if(page.Visible) Command("mischief-status"); else aieProbeCommand?.Invoke("mischief-visual-stop");};
         EventHandler refresh=(_,_)=>{if(!page.IsDisposed && page.Visible) Command("mischief-status");};
         Activated+=refresh;
@@ -134,7 +150,7 @@ internal sealed partial class SettingsForm
             previewStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE";
         }));
         panel.Controls.Add(previewStatus);
-        panel.Controls.Add(TextLine("AIE-06B1.1: cue Body/Face Cursor Teleport dan Body Cursor Chase. Perpindahan avatar asli belum diimplementasikan. Startup tetap OFF; hanya konfigurasi scheduler tersimpan.",104));
+        panel.Controls.Add(TextLine("AIE-06B2: Body/Face teleport dan Body chase asli tersedia. Kandidat lain masih shadow. Master dan izin actual movement tetap OFF saat startup.",104));
         return page;
     }
 }
