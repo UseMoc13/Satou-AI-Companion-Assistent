@@ -42,7 +42,7 @@ public sealed partial class AvatarForm
         if(command=="ace-disable")
         {
             if(!CapriAvatarControlPreferences.Save(FindProjectRoot(),false)) return "SAVE_FAILED · izin tidak berubah.";
-            AbortAcePossession("CONTROL_OFF");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;
+            AbortAcePossession("CONTROL_OFF");possessionSelectAt=-1;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;
             ClearAceFace("CONTROL_OFF");CancelAcePlan("CONTROL_OFF",true);aceEnabled=false;aceVoicePending=null;acePriorityUntil=-1;return AceStatus();
         }
         if(command=="ace-possession-list") return ExecuteAcePossession("possess-list","settings");
