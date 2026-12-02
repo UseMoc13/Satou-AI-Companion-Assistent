@@ -1,7 +1,7 @@
 using System;
 namespace Satou.Desktop;
 internal readonly record struct CapriModeFrame(double BodyAlpha,byte FaceAlpha,bool FaceVisible,bool Finished);
-internal readonly record struct CapriTransformOptions(string Effect,int PhaseMs,int Intensity)
+internal readonly record struct CapriTransformOptions(string Effect,int PhaseMs,int Intensity,int PerchChance=50)
 {
     internal static CapriTransformOptions Default => new("fade",300,1);
     internal int TotalMs => PhaseMs*2;
@@ -29,10 +29,12 @@ internal static class CapriAvatarModePolicy
     {
         options=CapriTransformOptions.Default;
         if(parts.Length is 17 or 20) return true;
-        if(parts.Length!=23 || parts[20] is not ("fade" or "scanline" or "glitch" or "pixel" or "random") ||
+        if(parts.Length is not (23 or 24) || parts[20] is not ("fade" or "scanline" or "glitch" or "pixel" or "random") ||
             !int.TryParse(parts[21],out int phase) || !ValidPhase(phase) ||
             !int.TryParse(parts[22],out int level) || level is <1 or >3) return false;
-        options=new(parts[20],phase,level);
+        int chance=50;
+        if(parts.Length==24 && (!int.TryParse(parts[23],out chance) || chance is <0 or >100)) return false;
+        options=new(parts[20],phase,level,chance);
         return true;
     }
     internal static string ResolveEffect(string effect,int pick) => effect=="random" ?
@@ -58,7 +60,11 @@ internal static class CapriAvatarModePolicy
     // The native strip occupies only the body half, never the face half.
     internal static string BodyTransitionClip(bool returning,string pose,Func<string,bool> available)
     {
-        if(returning) return available("arrive") ? "arrive" : "";
+        if(returning)
+        {
+            string arrival=pose=="perch" ? "perch_arrive" : "arrive";
+            return available(arrival) ? arrival : "";
+        }
         string surface=pose switch {
             "perch"=>"perch_leave", "laydown"=>"laydown_leave", _=>"leave"
         };
@@ -70,6 +76,8 @@ internal static class CapriAvatarModePolicy
         double progress=Math.Clamp((elapsed-(returning ? (double)phaseMs : 0))/Math.Max(1,phaseMs),0,1);
         return Math.Min(frames-1,(int)(progress*frames));
     }
+    internal static bool ChoosePerch(int chance,int roll,bool eligible) =>
+        eligible && chance is >=0 and <=100 && roll is >=0 and <100 && roll<chance;
     internal static bool TravelStyle(string style) => style is
         "electric" or "glitch" or "electric-glitch" or "capri-glitch" or "capri-ribbons";
     internal static bool CanStart(CapriInteractionContext context,bool occluded,double opacity,bool updating) =>
