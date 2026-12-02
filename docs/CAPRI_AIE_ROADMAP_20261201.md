@@ -77,3 +77,7 @@ AIE-04A2C accepted at c2eca691 (1399/1399 managed, 10/10 manual, build PASS); ch
 ## AIE-04A2 closed / AIE-04B1 candidate — 2026-12-02
 
 AIE-04A2D accepted (1419/1419 managed, 10/10 manual, Windows build PASS), checkpoint/aie-04a2d-1419-owner-pass-20261202. All transformation sub-batches complete. AIE-04B1 visual-only possession foundation candidate: explicit foreground HWND selection, fixed-size face anchor, follow, conservative foreground/occlusion hide, release and target-loss recovery. 1436 expected managed checks pending Windows QA. See CAPRI_AIE_04B1_20261202.md. Further possession polish before AIE-05. Roadmap sequence unchanged; Body Integration stays superseded. CIAE browser unverified and slow audio noted separately, not a new AIE failure.
+
+## AIE-04B2 candidate — 2026-12-02
+
+B1 owner QA: 1436/1436 managed, 11/12 manual PASS, M05 PARTIAL, native build PASS. checkpoint/aie-04b1-1436-owner-partial-20261202. Owner requests persistent possession across focus/maximize/fullscreen, minimize fallback to Floating Face, and possession effects later. B2 changes foreground-only contract to geometry-based clipped overlay; target loss restores Floating Face if safe. Expected 1448 managed checks pending Windows QA. See CAPRI_AIE_04B2_20261202.md. Next possession-specific transformation effects after B2 acceptance. Main roadmap unchanged.
