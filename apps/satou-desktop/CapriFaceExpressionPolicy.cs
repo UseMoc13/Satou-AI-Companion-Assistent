@@ -306,9 +306,23 @@ internal static class CapriFaceExpressionPolicy
         return "base";
     }
 
+    // Mood is an idle-only fallback, never an activity or authorization cue.
+    internal static string MoodCue(string existing,bool auto,bool enabled,bool settled,string phase,CapriMood mood)
+    {
+        if(existing!="base" || !auto || !enabled || !settled || phase!="idle") return existing;
+        return mood switch {
+            CapriMood.Happy=>"mood-happy", CapriMood.Playful=>"mood-playful",
+            CapriMood.Curious=>"mood-curious", CapriMood.Focused=>"mood-focused",
+            CapriMood.Sleepy=>"mood-sleepy", _=>existing
+        };
+    }
     internal static (int Eye,int Mouth) PresentationFace(int eye,int mouth,string cue) =>
         cue switch {
-            "pat-happy" => (Array.IndexOf(Eyes,"eyes_happy.png"),Array.IndexOf(Mouths,"mouth_smile.png")),
+            "pat-happy" or "mood-happy" => (Array.IndexOf(Eyes,"eyes_happy.png"),Array.IndexOf(Mouths,"mouth_smile.png")),
+            "mood-playful" => (Array.IndexOf(Eyes,"eyes_smug.png"),Array.IndexOf(Mouths,"mouth_grin.png")),
+            "mood-curious" => (Array.IndexOf(Eyes,"eyes_surprised.png"),Array.IndexOf(Mouths,"mouth_round.png")),
+            "mood-focused" => (Array.IndexOf(Eyes,"eyes_squint.png"),Array.IndexOf(Mouths,"mouth_half.png")),
+            "mood-sleepy" => (Array.IndexOf(Eyes,"eyes_sleepy.png"),Array.IndexOf(Mouths,"mouth_closed.png")),
             "pat-warning" => (Array.IndexOf(Eyes,"eyes_warning.png"),Array.IndexOf(Mouths,"mouth_frown.png")),
             "pat-reject" => (Array.IndexOf(Eyes,"eyes_angry.png"),Array.IndexOf(Mouths,"mouth_frown.png")),
             "thinking-long" => (Array.IndexOf(Eyes,"eyes_squint.png"),Array.IndexOf(Mouths,"mouth_half.png")),
@@ -317,16 +331,20 @@ internal static class CapriFaceExpressionPolicy
 
     private static readonly string[] ExtraCues = {"pat-happy","pat-warning","pat-reject","thinking-long"};
 
-    internal static int[] PresentationEyes(int eye,int mouth,bool gaze,bool blink,bool auto)
+    private static readonly string[] MoodCues={"mood-happy","mood-playful","mood-curious","mood-focused","mood-sleepy"};
+
+    internal static int[] PresentationEyes(int eye,int mouth,bool gaze,bool blink,bool auto,bool mood=false)
     {
         var set=new System.Collections.Generic.HashSet<int>(ActivityEyes(eye,mouth,gaze,blink,auto));
         if(auto) foreach(string cue in ExtraCues) set.Add(PresentationFace(eye,mouth,cue).Eye);
+        if(auto && mood) foreach(string cue in MoodCues) set.Add(PresentationFace(eye,mouth,cue).Eye);
         var result=new int[set.Count]; set.CopyTo(result); return result;
     }
-    internal static int[] PresentationMouths(int eye,int mouth,string mode,bool auto)
+    internal static int[] PresentationMouths(int eye,int mouth,string mode,bool auto,bool mood=false)
     {
         var set=new System.Collections.Generic.HashSet<int>(ActivityMouths(eye,mouth,mode,auto));
         if(auto) foreach(string cue in ExtraCues) set.Add(PresentationFace(eye,mouth,cue).Mouth);
+        if(auto && mood) foreach(string cue in MoodCues) set.Add(PresentationFace(eye,mouth,cue).Mouth);
         var result=new int[set.Count]; set.CopyTo(result); return result;
     }
 
