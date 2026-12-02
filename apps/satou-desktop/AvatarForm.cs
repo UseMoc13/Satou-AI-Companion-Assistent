@@ -4885,6 +4885,7 @@ public sealed partial class AvatarForm : Form
         var nextName = character == "capri" ? "Capri" : "Satou";
         if (nextName != characterName)
         {
+            moodEngine.SetEnabled(false,Environment.TickCount64);
             if(exclusiveFace) StopLiveFace("character-switch");
             try
             {
@@ -5309,6 +5310,7 @@ public sealed partial class AvatarForm : Form
                 CapriPreviewIdentityPolicy.CharacterForPack(packId);
             if (characterName != previewCharacter)
             {
+                moodEngine.SetEnabled(false,Environment.TickCount64);
                 characterName = previewCharacter;
                 chatPanel?.SwitchCharacter(previewCharacter);
                 chatPanel?.ApplyCapriNightCityTheme(dockPrefs.Theme);
