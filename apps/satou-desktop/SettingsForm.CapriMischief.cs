@@ -9,7 +9,17 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Mischief & Random Interaction");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06B1.1",38,true));
+        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06B2A",38,true));
+        panel.Controls.Add(TextLine("ACTUAL AVATAR PREVIEW · tes avatar asli",32,true));
+        panel.Controls.Add(TextLine("Gunakan Body atau Floating Face yang sedang aktif. Klik preview, lalu arahkan mouse ke area desktop di luar Settings dalam 1,5 detik. Jangan tutup Settings. Tidak menggerakkan mouse.",74));
+        var actualStatus=TextLine("Belum ada preview avatar.",58);
+        panel.Controls.Add(MakeButton("▶ Preview teleport avatar asli",(_,_)=>{
+            string result=aieProbeCommand?.Invoke("mischief-actual-teleport") ?? "UNAVAILABLE";
+            actualStatus.Text=result=="QUEUED" ? "QUEUED · arahkan mouse ke luar Settings sekarang." : "BLOCKED · "+result;
+        }));
+        panel.Controls.Add(MakeButton("Baca hasil teleport avatar",(_,_)=>actualStatus.Text=aieProbeCommand?.Invoke("mischief-actual-status") ?? "UNAVAILABLE"));
+        panel.Controls.Add(MakeButton("■ Batalkan teleport / preview",(_,_)=>actualStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
+        panel.Controls.Add(actualStatus);
         panel.Controls.Add(TextLine("QUICK VISUAL PREVIEW · tes langsung",32,true));
         panel.Controls.Add(TextLine("Tidak perlu mengaktifkan Mischief, menunggu idle, mengubah pose, atau menyimpan kandidat. Efek muncul di dekat mouse selama 1,8 detik.",60));
         var quickStatus=TextLine("Pilih salah satu efek untuk diuji.",64);
