@@ -1,0 +1,105 @@
+using System;
+using System.Windows.Forms;
+
+namespace Satou.Desktop;
+
+internal sealed partial class SettingsForm
+{
+    private Panel BuildCapriMischief()
+    {
+        var page=NewPage("Mischief & Random Interaction");
+        var panel=Stack(page);
+        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06A2",52,true));
+        panel.Controls.Add(TextLine("Shadow Mode: scheduler memilih kandidat, belum menggerakkan avatar. Preview lokal tidak menunggu idle, tidak mengubah scheduler aktif, dan tidak menjalankan efek desktop. Possessed menggunakan efek ambient lama.",112));
+        var status=TextLine("Membaca status scheduler...",136);
+        void Command(string command)
+        {
+            if(!status.IsDisposed) status.Text=aieProbeCommand?.Invoke(command) ?? "Tidak tersedia.";
+        }
+        panel.Controls.Add(MakeButton("Aktifkan shadow Mischief",(_,_)=>Command("mischief-enable")));
+        panel.Controls.Add(MakeButton("OFF / hentikan Mischief",(_,_)=>Command("mischief-disable")));
+        panel.Controls.Add(MakeButton("Batalkan kandidat / cooldown",(_,_)=>Command("mischief-cancel")));
+        panel.Controls.Add(MakeButton("Baca diagnostik Mischief",(_,_)=>Command("mischief-status")));
+        panel.Controls.Add(status);
+        page.VisibleChanged += (_,_)=> {if(page.Visible) Command("mischief-status");};
+        EventHandler refresh=(_,_)=>{if(!page.IsDisposed && page.Visible) Command("mischief-status");};
+        Activated+=refresh;
+        page.Disposed+=(_,_)=>Activated-=refresh;
+        Command("mischief-status");
+
+        panel.Controls.Add(TextLine("SCHEDULER SETTINGS",40,true));
+        CapriMischiefTuning.TryParse(aieProbeCommand?.Invoke("mischief-tuning") ?? "",out var saved);
+        NumericUpDown Number(int min,int max,int value)
+        {
+            var n=new NumericUpDown {Minimum=min,Maximum=max,Increment=1,Value=value,
+                Width=118,Height=30,BackColor=Surface,ForeColor=Foreground,TextAlign=HorizontalAlignment.Center};
+            DarkNative(n);return n;
+        }
+        var minWait=Number(5,120,saved.MinSeconds);
+        var maxWait=Number(5,120,saved.MaxSeconds);
+        var cooldown=Number(5,120,saved.CooldownSeconds);
+        var idle=Number(5,30,saved.IdleSeconds);
+        minWait.ValueChanged+=(_,_)=>{if(maxWait.Value<minWait.Value) maxWait.Value=minWait.Value;};
+        maxWait.ValueChanged+=(_,_)=>{if(minWait.Value>maxWait.Value) minWait.Value=maxWait.Value;};
+        panel.Controls.Add(SettingRow("Minimum interval (s)","5–120 detik, dihitung setelah idle memenuhi syarat.",minWait,92));
+        panel.Controls.Add(SettingRow("Maximum interval (s)","5–120 detik; minimum dan maksimum saling menyesuaikan.",maxWait,92));
+        panel.Controls.Add(SettingRow("Cooldown (s)","5–120 detik setelah lease selesai/dibatalkan.",cooldown,92));
+        panel.Controls.Add(SettingRow("Idle threshold (s)","5–30 detik sejak input terakhir; guard aktivitas tetap wajib.",idle,92));
+        panel.Controls.Add(TextLine("KANDIDAT INTERAKSI · shadow",44,true));
+        var kinds=new[]{CapriMischiefEvent.CursorTeleport,CapriMischiefEvent.CursorChase,CapriMischiefEvent.Peek,
+            CapriMischiefEvent.FakeCursor,CapriMischiefEvent.Hop,CapriMischiefEvent.Pose};
+        var labels=new[]{"Cursor Teleport (Body/Face)","Cursor Chase (Body)","Peek (Face)",
+            "Fake Cursor (Face)","Random Hop (Body)","Random Pose (Body)"};
+        var switches=new CheckBox[kinds.Length];
+        for(int i=0;i<kinds.Length;i++)
+        {
+            switches[i]=new CheckBox {Text=labels[i],Checked=saved.Allows(kinds[i]),AutoSize=true,
+                BackColor=Surface,ForeColor=Foreground};
+            panel.Controls.Add(switches[i]);
+        }
+        var saveStatus=TextLine("Perubahan berlaku setelah Simpan.",72);
+        CapriMischiefTuning Read()
+        {
+            int mask=0;
+            for(int i=0;i<switches.Length;i++) if(switches[i].Checked) mask|=1<<((int)kinds[i]-1);
+            return new((int)minWait.Value,(int)maxWait.Value,(int)cooldown.Value,(int)idle.Value,mask);
+        }
+        void Save()
+        {
+            string result=aieProbeCommand?.Invoke("mischief-tuning-save:"+Read().Format()) ?? "SAVE_FAILED";
+            saveStatus.Text=result=="SAVED" ? "Tersimpan lokal. Jadwal aktif disusun ulang bila nilai berubah." : "Gagal menyimpan: "+result;
+            if(result=="SAVED") Command("mischief-status");
+        }
+        panel.Controls.Add(MakeButton("Simpan pengaturan Mischief",(_,_)=>Save()));
+        panel.Controls.Add(MakeButton("Reset pengaturan ke default",(_,_)=>{
+            var d=CapriMischiefTuning.Default;
+            minWait.Value=d.MinSeconds;maxWait.Value=d.MaxSeconds;cooldown.Value=d.CooldownSeconds;idle.Value=d.IdleSeconds;
+            for(int i=0;i<switches.Length;i++) switches[i].Checked=d.Allows(kinds[i]);
+            Save();
+        }));
+        panel.Controls.Add(saveStatus);
+
+        panel.Controls.Add(TextLine("PREVIEW LAB · tes kandidat langsung",44,true));
+        panel.Controls.Add(TextLine("Preview menggunakan konfigurasi tersimpan. Pilih mode simulasi dan kandidat. Tidak harus mengaktifkan shadow, tidak mengubah mode avatar, bobot mood, atau jumlah pilihan otomatis.",104));
+        var previewMode=MakeChoice(new[]{"Body","Face"},0);
+        var previewKind=MakeChoice(labels,0);
+        var previewStatus=TextLine("Belum ada preview.",96);
+        panel.Controls.Add(SettingRow("Mode simulasi","Body atau Floating Face",previewMode,84));
+        panel.Controls.Add(SettingRow("Kandidat","Pilih efek yang ingin diuji.",previewKind,84));
+        panel.Controls.Add(MakeButton("Preview kandidat sekarang",(_,_)=>{
+            if(previewKind.SelectedIndex<0 || previewKind.SelectedIndex>=kinds.Length || previewMode.SelectedIndex<0) return;
+            string mode=previewMode.SelectedIndex==0?"Body":"Face";
+            var kind=kinds[previewKind.SelectedIndex];
+            string result=aieProbeCommand?.Invoke("mischief-preview:"+mode+":"+kind) ?? "UNAVAILABLE";
+            previewStatus.Text=result switch {
+                "PREVIEW_OK"=>$"PASS · {kind} / {mode} dipilih oleh scheduler simulasi. Belum ada animasi.",
+                "DISABLED"=>"BLOCKED · kandidat OFF pada konfigurasi tersimpan.",
+                "UNSUPPORTED"=>"BLOCKED · kandidat tidak mendukung mode tersebut.",
+                _=>"BLOCKED · "+result
+            };
+        }));
+        panel.Controls.Add(previewStatus);
+        panel.Controls.Add(TextLine("Preview visual native akan ditambahkan bersama implementasi masing-masing efek (AIE-06B–E). Startup Mischief tetap OFF; hanya konfigurasi scheduler tersimpan.",104));
+        return page;
+    }
+}
