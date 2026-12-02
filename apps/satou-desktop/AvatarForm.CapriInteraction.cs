@@ -78,6 +78,7 @@ public sealed partial class AvatarForm
     private string AieProbeCommand(string command)
     {
         if(command.StartsWith("mood-",StringComparison.Ordinal)) return MoodPreviewCommand(command);
+        if(command.StartsWith("mischief-",StringComparison.Ordinal)) return MischiefCommand(command);
         switch (command)
         {
             case "face-live-status": return LiveFaceStatus();
@@ -149,6 +150,7 @@ public sealed partial class AvatarForm
     {
         if (aieProbe.Active) aieProbe.Tick(now, AieLocalContext());
         TickMood(now);
+        TickMischief(now);
     }
 
     private void NoteLocalMood(CapriMoodEvent kind,long now)
