@@ -2174,3 +2174,49 @@ Check(CapriAcePossessionPolicy.Resolution(false,1)=="INCOMPLETE","ACE04A1 incomp
 Check(CapriAcePossessionPolicy.Resolution(false,0)=="INCOMPLETE","ACE04A1 incomplete zero not missing");
 Check(CapriAcePossessionPolicy.Resolution(true,0)=="MISSING","ACE04A1 complete no matches");
 Console.WriteLine($"ACE-04A1 natural avatar intent and contextual dialogue policy: {passed}/{passed} PASS");
+
+
+Check(CapriAceNaturalPolicy.Normalize("tolong masuk ke firefox")=="Capri, rasuki firefox","ACE04A2 concise possession");
+Check(CapriAceNaturalPolicy.Normalize("masuk ke firefox")=="Capri, rasuki firefox","ACE04A2 bare possession");
+Check(CapriAceWindowControlPolicy.TryParse("perbesar",out var ace04a2Max) && ace04a2Max=="window:maximize:current","ACE04A2 contextual maximize");
+Check(CapriAceWindowControlPolicy.TryParse("kecilkan jendelanya",out var ace04a2Min) && ace04a2Min=="window:minimize:current","ACE04A2 contextual minimize");
+Check(CapriAceWindowControlPolicy.TryParse("kembalikan ukuran",out var ace04a2Restore) && ace04a2Restore=="window:restore:current","ACE04A2 restore");
+Check(CapriAceWindowControlPolicy.TryParse("tutup",out var ace04a2Close) && ace04a2Close=="window:close:current","ACE04A2 contextual close");
+Check(CapriAceWindowControlPolicy.TryParse("perbesar notepad",out var ace04a2Note) && ace04a2Note=="window:maximize:notepad","ACE04A2 named target");
+Check(CapriAceWindowControlPolicy.TryParse("tutup notpad",out var ace04a2Typo) && ace04a2Typo=="window:close:notepad","ACE04A2 bounded known typo");
+Check(CapriAceWindowControlPolicy.TryParse("Capri, tolong kecilkan jendelanya dong.",out var ace04a2Polite) && ace04a2Polite=="window:minimize:current","ACE04A2 polite request");
+Check(CapriAceWindowControlPolicy.TryParse("tutup jendela yang kamu rasuki",out var ace04a2Explicit) && ace04a2Explicit=="window:close:current","ACE04A2 explicit possessed reference");
+Check(CapriAceWindowControlPolicy.TryParse("/avatar window:restore:current",out var ace04a2Slash) && ace04a2Slash=="window:restore:current","ACE04A2 slash");
+Check(!CapriAceWindowControlPolicy.TryParse("jangan tutup",out _),"ACE04A2 negation rejected");
+Check(!CapriAceWindowControlPolicy.TryParse("perbesar?",out _),"ACE04A2 question rejected");
+Check(!CapriAceWindowControlPolicy.TryParse("perbesar teks di notepad",out _),"ACE04A2 no content zoom");
+Check(!CapriAceWindowControlPolicy.TryParse("tutup semua jendela",out _),"ACE04A2 no mass close");
+Check(!CapriAceWindowControlPolicy.TryParse("tutup semua",out _),"ACE04A2 no all");
+Check(!CapriAceWindowControlPolicy.TryParse("tutup notepad lalu firefox",out _),"ACE04A2 no sequence");
+Check(!CapriAceWindowControlPolicy.TryWire("window:kill:current",out _,out _),"ACE04A2 no force kill");
+Check(!CapriAceWindowControlPolicy.TryWire("window:close:../notepad",out _,out _),"ACE04A2 no path");
+Check(!CapriAceWindowControlPolicy.TryWire("window:close:taskmgr",out _,out _),"ACE04A2 protected app");
+Check(!CapriAceWindowControlPolicy.TryWire("window:close:notpad",out _,out _),"ACE04A2 canonical typo wire only");
+Check(CapriAceWindowControlPolicy.Matches("current","firefox"),"ACE04A2 current target");
+Check(CapriAceWindowControlPolicy.Matches("notepad","notepad"),"ACE04A2 same app");
+Check(!CapriAceWindowControlPolicy.Matches("notepad","firefox"),"ACE04A2 mismatch blocks");
+Check(CapriAceWindowControlPolicy.Satisfied("maximize","maximized"),"ACE04A2 observe maximize");
+Check(CapriAceWindowControlPolicy.Satisfied("minimize","minimized"),"ACE04A2 observe minimize");
+Check(CapriAceWindowControlPolicy.Satisfied("restore","normal"),"ACE04A2 observe restore");
+Check(CapriAceWindowControlPolicy.Satisfied("close","closed"),"ACE04A2 observe close");
+Check(!CapriAceWindowControlPolicy.Satisfied("close","changed"),"ACE04A2 reused identity not success");
+Check(!CapriAceWindowControlPolicy.Satisfied("close","hidden"),"ACE04A2 hidden not closed");
+Check(!CapriAceWindowControlPolicy.Satisfied("maximize","normal"),"ACE04A2 request not success");
+string ace04a2Root=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"capri-ace04a2-"+Guid.NewGuid().ToString("N"));
+try
+{
+    Check(!CapriAceWindowControlPolicy.Load(ace04a2Root),"ACE04A2 separate permission default OFF");
+    Check(CapriAceWindowControlPolicy.Save(ace04a2Root,true),"ACE04A2 save ON");
+    Check(CapriAceWindowControlPolicy.Load(ace04a2Root),"ACE04A2 persisted ON");
+    Check(CapriAceWindowControlPolicy.Save(ace04a2Root,false),"ACE04A2 save OFF");
+    Check(!CapriAceWindowControlPolicy.Load(ace04a2Root),"ACE04A2 persisted OFF");
+    System.IO.File.WriteAllText(CapriAceWindowControlPolicy.PathFor(ace04a2Root),"invalid");
+    Check(!CapriAceWindowControlPolicy.Load(ace04a2Root),"ACE04A2 malformed denied");
+}
+finally {if(System.IO.Directory.Exists(ace04a2Root))System.IO.Directory.Delete(ace04a2Root,true);}
+Console.WriteLine($"ACE-04A2 contextual possessed window control policy: {passed}/{passed} PASS");
