@@ -840,7 +840,26 @@ Check(!CapriPossessionPolicy.SameTarget(10,20,11,20),"different process");
 Check(!CapriPossessionPolicy.SameTarget(10,20,10,21),"different thread");
 Check(!CapriPossessionPolicy.SameTarget(0,0,0,0),"unknown identity");
 Check(CapriPossessionPolicy.MayDisplay(true,false),"foreground visible");
-Check(!CapriPossessionPolicy.MayDisplay(false,false),"background hidden");
+Check(CapriPossessionPolicy.MayDisplay(false,false),"background visible when uncovered");
 Check(!CapriPossessionPolicy.MayDisplay(true,true),"occlusion hidden");
 Check(!CapriPossessionPolicy.MayDisplay(false,true),"background occluded hidden");
 Console.WriteLine($"AIE-04B1 possession foundation: {passed}/{passed} PASS");
+
+var clipSize=new System.Drawing.Size(240,216);
+var wholeFace=new System.Drawing.Rectangle(System.Drawing.Point.Empty,clipSize);
+int FragmentArea(System.Drawing.Rectangle[] rs)=>rs.Sum(r=>r.Width*r.Height);
+Check(CapriPossessionPolicy.VisibleFragments(clipSize,Array.Empty<System.Drawing.Rectangle>()).SequenceEqual(new[]{wholeFace}),"uncovered face");
+Check(CapriPossessionPolicy.VisibleFragments(clipSize,new[]{new System.Drawing.Rectangle(300,10,20,20)}).SequenceEqual(new[]{wholeFace}),"nonoverlapping foreground");
+Check(CapriPossessionPolicy.VisibleFragments(clipSize,new[]{wholeFace}).Length==0,"full cover");
+Check(FragmentArea(CapriPossessionPolicy.VisibleFragments(clipSize,new[]{new System.Drawing.Rectangle(0,0,120,216)}))==120*216,"half cover");
+Check(FragmentArea(CapriPossessionPolicy.VisibleFragments(clipSize,new[]{new System.Drawing.Rectangle(20,20,40,40)}))==240*216-1600,"interior cover");
+Check(FragmentArea(CapriPossessionPolicy.VisibleFragments(clipSize,new[]{new System.Drawing.Rectangle(0,0,100,216),new System.Drawing.Rectangle(50,0,100,216)}))==90*216,"overlapping cover union");
+Check(CapriPossessionPolicy.VisibleFragments(clipSize,new[]{new System.Drawing.Rectangle(0,0,120,216),new System.Drawing.Rectangle(120,0,120,216)}).Length==0,"combined full cover");
+Check(FragmentArea(CapriPossessionPolicy.VisibleFragments(clipSize,new[]{new System.Drawing.Rectangle(-10,-10,20,20)}))==240*216-100,"partial outside cover");
+Check(CapriPossessionPolicy.VisibleFragments(new(0,216),Array.Empty<System.Drawing.Rectangle>()).Length==0,"invalid clip size");
+Check(CapriPossessionPolicy.VisibleFragments(clipSize,Enumerable.Repeat(wholeFace,257).ToArray()).Length==0,"bounded cover count");
+Check(CapriPossessionPolicy.TryBounds(new(0,0,1920,1080),possessionWork,clipSize,System.Drawing.Rectangle.Empty,out var fullscreenAnchor) &&
+    possessionWork.Contains(fullscreenAnchor),"fullscreen geometry anchor");
+Check(CapriPossessionPolicy.TryBounds(possessionWork,possessionWork,clipSize,System.Drawing.Rectangle.Empty,out var maximizedAnchor) &&
+    possessionWork.Contains(maximizedAnchor),"maximized geometry anchor");
+Console.WriteLine($"AIE-04B2 persistent possession: {passed}/{passed} PASS");
