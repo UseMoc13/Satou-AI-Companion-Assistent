@@ -178,3 +178,8 @@ Owner requests continuation after AIE-06 scope discussion. Local default-OFF ses
 ## AIE-06A2 accepted / AIE-06B1 candidate — 2026-12-02
 
 06A2 accepted at d5c9be31 (2041/2041 managed, M01–M06 PASS, Windows build PASS), checkpoint/aie-06a2-2041-owner-pass-20261202. 06B1 initial native cursor cue and isolated visual preview: Body/Face teleport cue, Body chase cue, bounded click-through overlay and cancellation, no actual avatar/pointer relocation. Expected 2060 checks pending Windows build and native QA. See CAPRI_AIE_06B1_20261202.md. AIE-06B remains in progress; 06C–H and canonical sequence unchanged.
+
+
+## AIE-06B1.1 corrective candidate — 2026-12-02
+
+06B1 owner: 2060/2060 managed PASS, Windows build/startup PASS, visual testing blocked; checkpoint/aie-06b1-2060-owner-partial-20261202. Move quick native preview to top, isolate manual demo from automatic pose/idle/mask, add owner z-order and paint callback diagnostics; keep automatic guards and safety limits. Expected 2067 checks pending Windows retest. 06B2 deferred until visual acceptance. See CAPRI_AIE_06B1_20261202.md.
