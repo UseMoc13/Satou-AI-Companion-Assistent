@@ -43,6 +43,9 @@ internal sealed class CapriLiveFaceOverlay : Form
         return surface.Render(this, g => {
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            var state=g.Save();
+            try
+            {
             if(opacity is >0 and <255 && effect is ("scanline" or "glitch" or "pixel"))
             {
                 var (cols,rows)=CapriAvatarModePolicy.MaskGrid(effect,intensity);
@@ -59,6 +62,8 @@ internal sealed class CapriLiveFaceOverlay : Form
                 new Rectangle(0, 0, frame.Width, frame.Height), GraphicsUnit.Pixel);
             g.DrawImage(mouth, new Rectangle(0, 0, Width, Height),
                 new Rectangle(0, 0, mouth.Width, mouth.Height), GraphicsUnit.Pixel);
+            }
+            finally { g.Restore(state); }
         },opacity);
     }
 
