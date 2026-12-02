@@ -36,6 +36,29 @@ public sealed partial class AvatarForm
     private bool possessionRecoveryTravel;
     private Rectangle possessionLastAnchor;
     private Rectangle possessionCaptionArea;
+    private long possessionAmbientNext=-1,possessionAmbientUntil=-1;
+    private int possessionAmbientKind;
+    private CapriFaceCaptionOptions measuredCaptionOptions;
+    private CapriFaceCaptionOptions ActiveLiveCaption => CapriPossessionPolicy.ActiveCaption(possessionTarget!=IntPtr.Zero,liveCaptionOptions,modeOptions.PossessedCaption);
+
+    private void TickPossessionAmbient(long now)
+    {
+        bool allowed=CapriPossessionPolicy.AmbientAllowed(possessionTarget!=IntPtr.Zero,
+            !possessionEntering && possessionFxStarted<0 && possessionReleaseAt<0,
+            voicePhase=="idle",liveFace!=null && CapriPossessionPolicy.FullyExposed(liveFace.Size,possessionFragments),motionMode=="static");
+        int next=possessionAmbientKind;
+        if(!allowed || (!modeOptions.MultiEye && !modeOptions.Peek))
+        { next=0; possessionAmbientNext=possessionAmbientUntil=-1; }
+        else if(next!=0 && now>=possessionAmbientUntil)
+        { next=0; possessionAmbientNext=-1; }
+        else if(next==0)
+        {
+            if(possessionAmbientNext<0) possessionAmbientNext=now+sceneRandom.Next(CapriPossessionPolicy.AmbientWaitMinMs,CapriPossessionPolicy.AmbientWaitMaxMs+1);
+            else if(now>=possessionAmbientNext)
+            { next=CapriPossessionPolicy.ChooseAmbient(modeOptions.MultiEye,modeOptions.Peek,sceneRandom.Next(2)); possessionAmbientUntil=now+CapriPossessionPolicy.AmbientHoldMs; }
+        }
+        if(next!=possessionAmbientKind) { possessionAmbientKind=next; possessionRedraw=true; }
+    }
 
     private void PossessionTravelLog(string code,bool exiting)
     {
@@ -138,6 +161,8 @@ public sealed partial class AvatarForm
         possessionOriginalBounds=Rectangle.Empty;
         possessionLastAnchor=Rectangle.Empty;
         possessionCaptionArea=Rectangle.Empty;
+        possessionAmbientNext=possessionAmbientUntil=-1;
+        possessionAmbientKind=0;
         possessionRedraw=false;
         possessionNotice="";
         possessionFragments=null;
@@ -589,7 +614,7 @@ public sealed partial class AvatarForm
 
     private void NoteLiveCaption(string id, string text, bool direct = false)
     {
-        if (liveFace == null || !liveCaptionOptions.Enabled ||
+        if (liveFace == null || !ActiveLiveCaption.Enabled ||
             voicePhase is not ("processing" or "speaking")) return;
         if (direct && livePatCaption.Owned(Environment.TickCount64)) return;
         if (direct) liveCaption.Direct(text); else liveCaption.Note(id,text);
@@ -609,10 +634,11 @@ public sealed partial class AvatarForm
         string captionText=livePatCaption.VisibleText(Environment.TickCount64,voicePhase);
         if (captionText.Length==0) captionText=liveCaption.Text;
         bool possessed=possessionTarget!=IntPtr.Zero;
+        var activeCaption=ActiveLiveCaption;
         if (liveFace == null || !liveFace.Visible || possessionReleaseAt>=0 ||
             possessionFxStarted>=0 || (exclusiveFace && (modeReturning || modeFaceAlpha<255)) ||
             (possessed && (possessionEntering || possessionFragments is not {Length:>0})) ||
-            voicePhase != "speaking" || !liveCaptionOptions.Enabled ||
+            voicePhase != "speaking" || !activeCaption.Enabled ||
             string.IsNullOrWhiteSpace(captionText))
         { liveCaptionBlocked=false; CloseLiveSubtitle(); return; }
         // Re-evaluate available space even if caption text is unchanged.
@@ -626,21 +652,21 @@ public sealed partial class AvatarForm
             CompanionWindowSurfaces.ForegroundHandle()!=possessionTarget)
         { CloseLiveSubtitle(); return; }
         bool captionTopMost=possessed || TopMost;
-        int availableWidth = Math.Min(liveCaptionOptions.Width,work.Width-16);
+        int availableWidth = Math.Min(activeCaption.Width,work.Width-16);
         if (availableWidth < 80) { CloseLiveSubtitle(); return; }
-        if (measuredCaption != captionText || measuredCaptionWidth != availableWidth)
+        if (measuredCaption != captionText || measuredCaptionWidth != availableWidth || measuredCaptionOptions!=activeCaption)
         {
             try
             {
-                measuredCaptionHeight = CapriLiveSubtitleOverlay.MeasureHeight(captionText,liveCaptionOptions,availableWidth);
-                measuredCaption = captionText; measuredCaptionWidth = availableWidth;
+                measuredCaptionHeight = CapriLiveSubtitleOverlay.MeasureHeight(captionText,activeCaption,availableWidth);
+                measuredCaption = captionText; measuredCaptionWidth = availableWidth; measuredCaptionOptions=activeCaption;
             }
             catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
                 System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
             { CloseLiveSubtitle(); return; }
         }
         int height = measuredCaptionHeight;
-        if (!CapriPossessionPolicy.TryCaptionBounds(placement,work,anchor,liveFace.Bounds,liveCaptionOptions,height,
+        if (!CapriPossessionPolicy.TryCaptionBounds(placement,work,anchor,liveFace.Bounds,activeCaption,height,
             exclusiveFace ? Rectangle.Empty : Bounds,dock is { Visible: true } ? dock.Bounds : Rectangle.Empty,out var target))
         {
             if(!liveCaptionBlocked) Program.LogDesktopLifecycle("aie-face-subtitle-no-space");
@@ -667,7 +693,7 @@ public sealed partial class AvatarForm
                     liveSubtitle.Hide();
                     liveSubtitle.Location=target.Location;
                 }
-                if (!liveSubtitle.Present(captionText,liveCaptionOptions)) CloseLiveSubtitle();
+                if (!liveSubtitle.Present(captionText,activeCaption)) CloseLiveSubtitle();
                 else
                 {
                     if(!liveSubtitle.Visible) liveSubtitle.Show(this);
@@ -676,7 +702,7 @@ public sealed partial class AvatarForm
                 return;
             }
             candidate = new CapriLiveSubtitleOverlay(target,captionTopMost);
-            if (!candidate.Present(captionText,liveCaptionOptions)) { CloseLiveSubtitle(); return; }
+            if (!candidate.Present(captionText,activeCaption)) { CloseLiveSubtitle(); return; }
             candidate.Show(this);
             CloseLiveSubtitle();
             liveSubtitle = candidate; candidate = null;
@@ -955,6 +981,7 @@ public sealed partial class AvatarForm
                             now-possessionFxStarted,modeOptions.PhaseMs,possessionRecoveryTravel)) possessionFxStarted=-1;
                     }
                     alphaChanged |= possessionPaintAlpha!=renderAlpha;
+                    TickPossessionAmbient(now);
                     TickLiveSubtitle();
                     if (tracking && gazeMode == "occasional" && now >= gazeEnd)
                     {
@@ -992,7 +1019,7 @@ public sealed partial class AvatarForm
                     if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged && !possessionRedraw) return;
                     var image = liveEyeFrames?.Get(desired);
                     var lips = liveEyeFrames?.GetMouth(desiredMouth);
-                    if (image == null || lips == null || !liveFace.Present(image, lips,renderAlpha,renderEffect,modeOptions.Intensity,possessionFragments))
+                    if (image == null || lips == null || !liveFace.Present(image, lips,renderAlpha,renderEffect,modeOptions.Intensity,possessionFragments,possessionAmbientKind))
                     { StopLiveFace("frame-render"); return; }
                     possessionPaintAlpha=renderAlpha;
                     possessionRedraw=false;
