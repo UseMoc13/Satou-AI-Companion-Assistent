@@ -41,7 +41,7 @@ public sealed partial class AvatarForm
     private int possessionLastAmbientDelay,possessedAmbientChoices,possessionLastAmbientChoice;
     private CapriMood possessionDelayMood=CapriMood.Calm,possessionChoiceMood=CapriMood.Calm;
     private CapriMood CurrentAmbientMood => CapriPossessionPolicy.AmbientMood(
-        moodEngine.Enabled && MoodSessionActive && pendingCharacterSwitch==null,moodEngine.Dominant);
+        moodEngine.AmbientInfluence && MoodSessionActive && pendingCharacterSwitch==null,moodEngine.Dominant);
     private Rectangle possessionBorderWindow;
     private Rectangle[]? possessionBorderEdges;
     private readonly System.Collections.Generic.Dictionary<Rectangle,CapriPossessionBorderOverlay> possessionBorderSurfaces=new();
