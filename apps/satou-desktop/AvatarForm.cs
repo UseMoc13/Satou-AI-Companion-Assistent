@@ -3058,7 +3058,7 @@ public sealed partial class AvatarForm : Form
     // path. No app focus/keyboard/tool/voice actions are ever dispatched.
     private bool CanStartAmbient()
     {
-        return companionEnabled &&
+        return actualMotionStarted<0 && actualMischiefBodyRoute<0 && companionEnabled &&
             behaviorPreferences.SceneRandomEvents &&
             packId == "capri-desktop" && desktopAnimations != null &&
             Visible && !closing && voicePhase == "idle" &&
@@ -3072,7 +3072,7 @@ public sealed partial class AvatarForm : Form
     // A perched/lying Capri can hop to another valid surface on the next
     // ambient tick without unlocking manual walking or unrelated emotes.
     private bool CanStartAmbientTeleport() =>
-        companionEnabled && behaviorPreferences.SceneRandomEvents &&
+        actualMotionStarted<0 && actualMischiefBodyRoute<0 && companionEnabled && behaviorPreferences.SceneRandomEvents &&
         packId == "capri-desktop" && desktopAnimations != null &&
         Visible && !closing && voicePhase == "idle" &&
         !walk.Active && !dragging && motionMode != "static" &&
@@ -4895,7 +4895,7 @@ public sealed partial class AvatarForm : Form
         if (nextName != characterName)
         {
             moodEngine.SetEnabled(false,Environment.TickCount64);
-            mischief.SetEnabled(false,Environment.TickCount64);
+            mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefAvatarTeleport();
             if(exclusiveFace) StopLiveFace("character-switch");
             try
             {
