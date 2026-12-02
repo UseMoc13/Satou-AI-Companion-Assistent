@@ -25,6 +25,15 @@ public sealed partial class AvatarForm
         if(acePossessionPending.HasValue || acePossessionAttaching.HasValue) acePriorityUntil=-1;
         acePossessionPending=acePossessionAttaching=null;acePossessionDeadline=-1;
     }
+    private void AbortAcePossession(string reason)
+    {
+        var owned=acePossessionAttaching;
+        CancelAcePossession(reason);
+        if(owned.HasValue && possessionTarget==owned.Value.Handle &&
+            possessionPid==owned.Value.Pid && possessionThread==owned.Value.Thread &&
+            possessionEntering && liveFace is {IsDisposed:false})
+            ReleasePossessionToFace("entry-cancelled");
+    }
     private string ExecuteAcePossession(string wire,string source)
     {
         string Finish(string result){aceLastResult=wire+" · "+source+" · "+result;return result;}
