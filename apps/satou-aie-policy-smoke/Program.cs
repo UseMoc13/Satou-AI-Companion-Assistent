@@ -801,3 +801,20 @@ foreach(string travelKind in new[]{"electric","glitch","electric-glitch","capri-
 foreach(string travelKind in new[]{"off","fade","unknown"})
     Check(!CapriAvatarModePolicy.TravelStyle(travelKind),"no travel style");
 Console.WriteLine($"AIE-04A2C native recall transformation: {passed}/{passed} PASS");
+
+foreach(int chance in new[]{0,25,50,75,100})
+{
+    Check(Enumerable.Range(0,100).Count(roll=>CapriAvatarModePolicy.ChoosePerch(chance,roll,true))==chance,"exact perch chance");
+    Check(!CapriAvatarModePolicy.ChoosePerch(chance,0,false),"unsafe seat rejected");
+}
+Check(!CapriAvatarModePolicy.ChoosePerch(101,0,true),"chance overflow");
+Check(!CapriAvatarModePolicy.ChoosePerch(50,-1,true),"roll invalid");
+Check(!CapriAvatarModePolicy.ChoosePerch(50,100,true),"roll upper bound");
+Check(CapriAvatarModePolicy.BodyTransitionClip(true,"perch",_=>true)=="perch_arrive","native perch arrival");
+Check(CapriAvatarModePolicy.BodyTransitionClip(true,"perch",clip=>clip=="arrive")=="","no standing arrival for perch");
+Check(CapriAvatarModePolicy.TryOptions((transformPayload+",75").Split(','),out var perchOpts) && perchOpts.PerchChance==75,"saved perch chance");
+Check(CapriFacePreferences.TryParse("0|"+transformPayload+",75",out _),"perch settings persistence");
+Check(CapriAvatarModePolicy.TryOptions(transformPayload.Split(','),out var oldPerchOpts) && oldPerchOpts.PerchChance==50,"legacy chance default");
+Check(!CapriFaceExpressionPolicy.TryParsePresentation(transformPayload+",101",out _,out _,out _),"chance invalid payload");
+Check(!CapriFaceExpressionPolicy.TryParsePresentation(transformPayload+",-1",out _,out _,out _),"negative chance invalid payload");
+Console.WriteLine($"AIE-04A2D random body landing: {passed}/{passed} PASS");
