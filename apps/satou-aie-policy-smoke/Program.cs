@@ -972,3 +972,27 @@ Check(CapriPossessionPolicy.RevealAtProgress(.5f)==0,"travel before detached fac
 Check(CapriPossessionPolicy.RevealAtProgress(.85f)>0,"detached face reforms");
 Check(CapriPossessionPolicy.RevealAtProgress(1)==255,"detached face complete");
 Console.WriteLine($"AIE-04B3D detached exit route: {passed}/{passed} PASS");
+
+var possessedCaptionWindow=new System.Drawing.Rectangle(100,100,800,600);
+var possessedCaptionWork=new System.Drawing.Rectangle(0,0,1920,1040);
+var possessedCaptionArea=CapriPossessionPolicy.CaptionArea(possessedCaptionWindow,possessedCaptionWork);
+var possessedCaptionFace=new System.Drawing.Rectangle(644,116,240,216);
+var possessedCaptionOptions=new CapriFaceCaptionOptions("video","below",360,16,6,0);
+Check(possessedCaptionArea==possessedCaptionWindow,"caption area inside target");
+Check(CapriPossessionPolicy.CaptionArea(new(-100,20,400,500),possessedCaptionWork)==new System.Drawing.Rectangle(0,20,300,500),"caption clipped to monitor");
+Check(CapriFaceCaptionPolicy.TryBounds(possessedCaptionArea,possessedCaptionFace,possessedCaptionOptions,64,
+    System.Drawing.Rectangle.Empty,System.Drawing.Rectangle.Empty,out var possessedCaptionRect) &&
+    possessedCaptionArea.Contains(possessedCaptionRect) && !possessedCaptionRect.IntersectsWith(possessedCaptionFace),"caption follows face within target");
+Check(CapriFaceCaptionPolicy.TryBounds(possessedCaptionArea,possessedCaptionFace,possessedCaptionOptions with {Width=1000},64,
+    System.Drawing.Rectangle.Empty,System.Drawing.Rectangle.Empty,out var possessedCaptionWide) &&
+    possessedCaptionWide.Width==784,"caption width bounded");
+Check(!CapriFaceCaptionPolicy.TryBounds(new(0,0,90,300),new(0,0,10,10),possessedCaptionOptions,64,
+    System.Drawing.Rectangle.Empty,System.Drawing.Rectangle.Empty,out _),"caption narrow target hide");
+Check(CapriPossessionPolicy.CaptionExposed(possessedCaptionRect,possessedCaptionArea,Array.Empty<System.Drawing.Rectangle>(),Array.Empty<System.Drawing.Rectangle>()),"uncovered caption");
+Check(!CapriPossessionPolicy.CaptionExposed(possessedCaptionRect,possessedCaptionArea,new[]{new System.Drawing.Rectangle(1,1,3,3)},Array.Empty<System.Drawing.Rectangle>()),"partial external cover hides whole text");
+Check(!CapriPossessionPolicy.CaptionExposed(possessedCaptionRect,possessedCaptionArea,Array.Empty<System.Drawing.Rectangle>(),new[]{possessedCaptionRect}),"own UI cover hides caption");
+Check(CapriPossessionPolicy.CaptionExposed(possessedCaptionRect,possessedCaptionArea,new[]{new System.Drawing.Rectangle(-100,-100,10,10)},new[]{new System.Drawing.Rectangle(0,0,10,10)}),"nonoverlapping window leaves caption");
+Check(!CapriPossessionPolicy.CaptionExposed(new(0,0,100,50),possessedCaptionArea,Array.Empty<System.Drawing.Rectangle>(),Array.Empty<System.Drawing.Rectangle>()),"caption outside target rejected");
+Check(!CapriPossessionPolicy.CaptionExposed(System.Drawing.Rectangle.Empty,possessedCaptionArea,Array.Empty<System.Drawing.Rectangle>(),Array.Empty<System.Drawing.Rectangle>()),"empty caption rejected");
+Check(!CapriPossessionPolicy.CaptionExposed(possessedCaptionRect,possessedCaptionArea,Enumerable.Repeat(new System.Drawing.Rectangle(0,0,1,1),257).ToArray(),Array.Empty<System.Drawing.Rectangle>()),"bounded external cover count");
+Console.WriteLine($"AIE-04B4A possessed subtitle: {passed}/{passed} PASS");
