@@ -1,0 +1,93 @@
+"""ACE-04A3 finite local outcome bank; never cache user text or app names."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+PHRASES = {
+    "attached": "Aku sudah masuk ke jendelanya.",
+    "already-attached": "Aku sudah berada di jendela itu.",
+    "choose": "Pilih jendela yang kamu inginkan, ya.",
+    "missing": "Aku belum menemukan jendelanya. Tampilkan dulu, ya.",
+    "permission": "Izin kontrol jendelanya belum aktif.",
+    "mismatch": "Itu bukan jendela yang sedang kurasuki.",
+    "busy": "Aku masih sibuk. Coba lagi sebentar.",
+    "no-target": "Aku belum merasuki jendela. Pilih target dulu, ya.",
+    "changed": "Jendelanya berubah atau sudah tidak tersedia.",
+    "cancelled": "Oke, kubatalkan.",
+    "unverified": "Aku belum bisa memastikan hasil aksinya.",
+    "close-unverified": "Jendelanya belum tertutup. Periksa dialog penyimpanan, ya.",
+    "maximize": "Sudah, jendelanya sekarang maksimal.",
+    "minimize": "Sudah, jendelanya diminimalkan.",
+    "restore": "Sudah, ukuran jendelanya kembali normal.",
+    "close": "Sudah, jendelanya tertutup.",
+    "already": "Jendelanya sudah dalam keadaan yang kamu minta.",
+    "foreground": "Pilih jendela yang ingin kurasuki.",
+    "transfer-blocked": "Aku masih merasuki jendela ini. Minta aku keluar dulu."
+}
+_ID = re.compile(r"acevoice-[a-f0-9]{32}")
+
+
+def valid_id(value):
+    return type(value) is str and _ID.fullmatch(value) is not None
+
+
+def _unique(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate")
+        result[key] = value
+    return result
+
+
+def validate_packet(line):
+    if type(line) is not str or len(line) > 512:
+        return None
+    try:
+        data = json.loads(line, object_pairs_hook=_unique)
+    except (ValueError, RecursionError):
+        return None
+    if (type(data) is not dict or set(data) != {"version", "type", "request_id", "payload"}
+            or type(data["version"]) is not int or data["version"] != 1
+            or data["type"] != "avatar.action.voice" or not valid_id(data["request_id"])
+            or type(data["payload"]) is not dict or set(data["payload"]) != {"cue"}):
+        return None
+    cue = data["payload"]["cue"]
+    return (data["request_id"], cue) if type(cue) is str and cue in PHRASES else None
+
+
+def cache_path(cue, settings, *, root=None):
+    if type(cue) is not str or cue not in PHRASES:
+        return None
+    from satou.voice.confirmation_cache import cache_path_for
+    from satou.voice.runtime_style import preset_for, voice_settings
+    from satou.voice.supertonic_step_experiment_c53 import select_supertonic_steps
+    if root is None:
+        from satou.settings import ROOT
+        root = ROOT / "workspace" / "audio_cache" / "action" / "capri" / "ace-v1"
+    try:
+        steps = select_supertonic_steps(settings)
+    except ValueError:
+        return None
+    key_settings = voice_settings(settings, None, supertonic_steps=steps)
+    return cache_path_for(PHRASES[cue], key_settings, preset_for(settings, "supertonic"), root=Path(root))
+
+
+def speak_action_feedback(cue, settings, cancel, on_speaking=None):
+    if cancel.is_set() or type(cue) is not str or cue not in PHRASES:
+        return False
+    from satou.voice.audio_cache_store import valid_wav
+    from satou.voice.tts import speak
+    import time
+    path = cache_path(cue, settings)
+    started = time.perf_counter()
+    print("[ACE-AUDIO] cache=" + ("HIT" if path is not None and valid_wav(path) else "MISS") + " cue=" + cue)
+    def ready():
+        print(f"[ACE-AUDIO] first_playback_ms={(time.perf_counter()-started)*1000:.0f}")
+        if on_speaking is not None:
+            on_speaking()
+    speak(PHRASES[cue], settings, cancel, on_speaking=ready, cache_path=path)
+    print("[ACE-AUDIO] done cue=" + cue + " cancelled=" + str(cancel.is_set()))
+    return not cancel.is_set()
