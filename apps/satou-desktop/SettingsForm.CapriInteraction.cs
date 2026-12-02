@@ -502,6 +502,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(TextLine("Satu efek idle pada satu waktu. Berhenti saat bicara/transisi atau wajah tertutup. Border dibatalkan jika target bergerak. Terapkan via Aktifkan / perbarui Floating Face.",100));
         panel.Controls.Add(TextLine("Aktifkan Floating Face, lalu pilih target dan klik jendela normal dalam 3 detik. Wajah mengikuti jendela termasuk maximize; bagian yang tertutup aplikasi lain disembunyikan. Tidak mengontrol aplikasi.",112));
         panel.Controls.Add(TextLine("Efek masuk/keluar memakai Transformation Effect, Duration, Detail dan efek teleport Capri. Minimize memakai recall jika aman; close tetap pemulihan langsung.",80));
+        panel.Controls.Add(TextLine("Dock Recall: klik kanan singkat untuk Body ↔ Floating Face (Possessed kembali ke Body). Klik kiri tetap recall, Shift+klik kanan hide, tahan kanan emote. Gunakan pengaturan wajah tersimpan.",88));
         panel.Controls.Add(MakeButton("Pilih target Possessed Mode (3 detik)", (_,_) =>
             liveStatus.Text=aieProbeCommand?.Invoke("face-possession-select") ?? "Tidak tersedia."));
         panel.Controls.Add(TextLine("Lepaskan target: Settings disembunyikan saat animasi keluar agar jalur terlihat. Buka kembali lewat dock setelah selesai.",76));
@@ -518,9 +519,9 @@ internal sealed partial class SettingsForm
             if (!page.Visible) { Clear(); if (!status.IsDisposed) status.Text = "Preview belum dimuat."; }
         };
         page.Disposed += (_, _) => Clear();
-        panel.Controls.Add(TextLine("Possessed Mode · visual-only, mengikuti target walau bukan foreground. Mischief, Music dan Task Reaction belum aktif; mood dapat memengaruhi ekspresi idle wajah.", 68));
-        panel.Controls.Add(TextLine("DYNAMIC MOOD · Expression Preview",40,true));
-        panel.Controls.Add(TextLine("Simulasi lokal sesi ini. Aktifkan Auto Expression pada Floating Face untuk melihat mood saat idle (termasuk Possessed). Aktivitas dan Head Pat lebih prioritas. Tidak mengubah suara, izin tool, atau percakapan.",88));
+        panel.Controls.Add(TextLine("Possessed Mode · visual-only, mengikuti target walau bukan foreground. Mischief, Music dan Task Reaction belum aktif; mood internal tidak mengubah ekspresi idle; konteks ucapan memberi aksen sementara.", 68));
+        panel.Controls.Add(TextLine("DYNAMIC MOOD · Internal State",40,true));
+        panel.Controls.Add(TextLine("Bobot mood internal tidak mengganti wajah idle. Auto Expression memakai Calm dengan gaze/blink, serta aksen sementara berdasarkan frasa playback. Aktivitas dan Head Pat tetap lebih prioritas.",88));
         var moodStatus=TextLine("OFF · simulasi mood sesi.",100);
         void MoodCommand(string action) => moodStatus.Text=aieProbeCommand?.Invoke(action) ?? "Tidak tersedia.";
         panel.Controls.Add(MakeButton("Aktifkan simulasi mood",(_,_)=>MoodCommand("mood-enable")));
