@@ -138,6 +138,14 @@ public sealed partial class AvatarForm
         TickMood(now);
     }
 
+    private void NoteLocalMood(CapriMoodEvent kind,long now)
+    {
+        // Only existing local admitted interactions/validated voice phase edges.
+        // This never participates in permission, consent, or execution policy.
+        if(moodEngine.Enabled && AieLocalContext().CapriActive)
+            moodEngine.ApplyLocal(kind,now);
+    }
+
     private void TickMood(long now)
     {
         if(moodEngine.Enabled)
@@ -238,12 +246,16 @@ public sealed partial class AvatarForm
         CancelHeadPat();
     }
 
-    private bool TryStartHeadPat(long now)
+    private bool TryStartHeadPat(long now,bool rub=false)
     {
         if (headPatTolerance.Blocked(now, headPatToleranceSettings)) return false;
         if (!headPatPulse.TryStart(now, HeadPatContext(now), headPatTuning)) return false;
         var reaction = headPatTolerance.Admit(now, headPatToleranceSettings);
-        if (reaction == CapriHeadPatReaction.None) NoteLiveHappyPat(now);
+        if (reaction == CapriHeadPatReaction.None)
+        {
+            NoteLiveHappyPat(now);
+            NoteLocalMood(rub ? CapriMoodEvent.AcceptedRub : CapriMoodEvent.AcceptedPat,now);
+        }
         else liveHappyPatUntil = -1;
         if (reaction != CapriHeadPatReaction.None)
         {
@@ -391,7 +403,7 @@ public sealed partial class AvatarForm
         bool allowed = headPatTuning.Rub && RubModifier && !dragging && !rightPending &&
             CapriHeadPatPolicy.Eligible(HeadPatContext(now)) && HeadPatHit(screen, now);
         if (!allowed) { StopHeadRub(); return; }
-        if (headRub.Move(now, screen, true) && TryStartHeadPat(now))
+        if (headRub.Move(now, screen, true) && TryStartHeadPat(now,rub:true))
         {
             rubPulse = true;
             UpdateAnimationCadence();
