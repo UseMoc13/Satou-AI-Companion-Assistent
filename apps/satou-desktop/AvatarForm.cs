@@ -6526,6 +6526,7 @@ public sealed partial class AvatarForm : Form
     {
         if (closing) return;
         closing = true;
+        moodEngine.SetEnabled(false,Environment.TickCount64);
         animation.Stop();
         if (bridge == null) return;
         try
