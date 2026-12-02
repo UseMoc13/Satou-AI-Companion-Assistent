@@ -259,3 +259,165 @@ def recognize_possession(text: str) -> str | None:
         return wire if valid_possession(wire) else None
     name = normalize_possession(target)
     return "possess-app:" + name if name else None
+
+
+# ACE-04A1: same conservative phrase normalization as the desktop.
+_NATURAL_ALIASES = {
+    "ubah ke body": "jadi body",
+    "ubah ke mode body": "jadi body",
+    "berubah jadi body": "jadi body",
+    "ganti ke mode body": "jadi body",
+    "kembali ke body": "jadi body",
+    "jadi tubuh penuh": "jadi body",
+    "jadi avatar penuh lagi": "jadi body",
+    "kembali ke avatar penuh": "jadi body",
+    "pakai mode body": "jadi body",
+    "tampilkan tubuhmu": "jadi body",
+    "keluarkan tubuhmu": "jadi body",
+    "ubah ke face": "jadi face",
+    "ubah ke mode face": "jadi face",
+    "ubah ke floating face": "jadi face",
+    "ganti ke mode face": "jadi face",
+    "ganti ke floating face": "jadi face",
+    "jadi wajah saja": "jadi face",
+    "jadi face only": "jadi face",
+    "ubah jadi wajah": "jadi face",
+    "tampilkan wajah saja": "jadi face",
+    "mode face only": "jadi face",
+    "pakai floating face": "jadi face",
+    "jadi wajah melayang": "jadi face",
+    "joget": "menari",
+    "jogetlah": "menari",
+    "menarilah": "menari",
+    "lakukan pose dance": "menari",
+    "pose dance": "menari",
+    "dance dulu": "menari",
+    "tidurlah": "tidur",
+    "istirahat dulu": "tidur",
+    "pose tidur": "tidur",
+    "lakukan pose tidur": "tidur",
+    "bangunlah": "bangun",
+    "bangun dari tidur": "bangun",
+    "sudah bangun": "bangun",
+    "berhenti tidur": "bangun",
+    "berdirilah": "berdiri",
+    "pose idle": "berdiri",
+    "berdiri lagi": "berdiri",
+    "kembali ke idle": "berdiri",
+    "melompat": "lompat",
+    "lompatlah": "lompat",
+    "loncat": "lompat",
+    "loncatlah": "lompat",
+    "menghadap ke kiri": "hadap ke kiri",
+    "hadap kiri dong": "hadap ke kiri",
+    "putar ke kiri": "hadap ke kiri",
+    "menghadap ke kanan": "hadap ke kanan",
+    "hadap kanan dong": "hadap ke kanan",
+    "putar ke kanan": "hadap ke kanan",
+    "duduk di atas taskbar": "duduk di taskbar",
+    "duduk pada taskbar": "duduk di taskbar",
+    "duduklah di taskbar": "duduk di taskbar",
+    "rebahan di taskbar": "berbaring di taskbar",
+    "tiduran di taskbar": "berbaring di taskbar",
+    "berbaring di atas taskbar": "berbaring di taskbar",
+    "duduk di atas jendela ini": "duduk di jendela ini",
+    "duduk di atas window ini": "duduk di jendela ini",
+    "duduk di jendela aktif": "duduk di jendela ini",
+    "rebahan di jendela ini": "berbaring di jendela ini",
+    "berbaring di atas jendela ini": "berbaring di jendela ini",
+    "tiduran di jendela ini": "berbaring di jendela ini",
+    "kemari dekat mouse": "sini dekat mouse",
+    "datang ke dekat kursor": "sini dekat mouse",
+    "ke dekat kursor": "sini dekat mouse",
+    "teleport dekat mouse": "sini dekat mouse",
+    "keluar dari aplikasi": "keluar dari jendela",
+    "keluar dari mode possessed": "keluar dari jendela",
+    "lepas mode possessed": "keluar dari jendela",
+    "akhiri possession": "keluar dari jendela",
+    "kembali ke floating face dari jendela": "keluar dari jendela",
+    "berhenti merasuki jendela": "keluar dari jendela",
+    "masuk ke jendela aktif": "rasuki jendela aktif",
+    "rasuki window aktif": "rasuki jendela aktif",
+    "possess jendela aktif": "rasuki jendela aktif",
+    "masuk ke mode possessed": "rasuki jendela aktif",
+    "jadi possessed": "rasuki jendela aktif",
+    "mode possessed": "rasuki jendela aktif",
+    "ubah ke mode possessed": "rasuki jendela aktif",
+    "tampilkan daftar jendela": "daftar jendela",
+    "lihat daftar target possession": "daftar jendela",
+    "daftar aplikasi untuk dirasuki": "daftar jendela",
+    "tampilkan pilihan jendela": "daftar jendela",
+    "batalkan aksi avatar": "hentikan aksi avatar",
+    "batalkan pemilihan target": "hentikan aksi avatar",
+    "stop aksi avatar": "hentikan aksi avatar",
+    "hentikan pose": "hentikan aksi avatar",
+    "batalkan sequence": "hentikan aksi avatar",
+    "tersenyum": "senyum",
+    "tersenyumlah": "senyum",
+    "buat wajah senang": "senyum",
+    "ekspresi senang": "senyum",
+    "ekspresi marah": "coba marah",
+    "buat wajah marah": "coba marah",
+    "tertawalah": "tertawa",
+    "ekspresi tertawa": "tertawa",
+    "ekspresi sedih": "wajah sedih",
+    "buat wajah sedih": "wajah sedih",
+    "ekspresi bingung": "wajah bingung",
+    "buat wajah bingung": "wajah bingung",
+    "kembalikan ekspresi wajah": "wajah normal",
+    "ekspresi normal": "wajah normal",
+    "kedip sebelah mata": "kedipkan satu mata",
+    "kedip satu mata": "kedipkan satu mata",
+    "buat banyak mata": "munculkan banyak mata",
+    "tampilkan banyak mata": "munculkan banyak mata",
+    "lirik kiri": "lihat ke kiri",
+    "lirik ke kiri": "lihat ke kiri",
+    "lirik kanan": "lihat ke kanan",
+    "lirik ke kanan": "lihat ke kanan",
+}
+
+
+def normalize_avatar_intent(text: str) -> str:
+    if not isinstance(text, str) or not text.strip() or len(text) > 160:
+        return text
+    if any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in text):
+        return text
+    value = text.strip().lower()
+    if value.startswith("/"):
+        return text
+    addressed = value.startswith(("capri,", "capri "))
+    if addressed:
+        value = value[6:].strip()
+    polite = False
+    for prefix in ("bisa tolong ", "tolong ", "mohon ", "coba "):
+        if value.startswith(prefix):
+            value = value[len(prefix):].strip()
+            polite = True
+            break
+    if not addressed and not polite and not re.match(r"^(rasuki|possess|masuk ke jendela|pindah ke mode|ubah ke mode|ganti ke mode|pilih nomor) ", value):
+        return text
+    if value.endswith("?") and not polite:
+        return text
+    value = re.sub(r" +", " ", value.rstrip(".!?").strip())
+    for suffix in (" dong", " ya", " please"):
+        if value.endswith(suffix):
+            value = value[:-len(suffix)].strip()
+            break
+    if value in _NATURAL_ALIASES:
+        value = _NATURAL_ALIASES[value]
+    else:
+        for prefix in ("rasuki aplikasi ", "rasuki jendela ", "possess aplikasi ", "possess jendela ", "possess ", "masuk ke aplikasi ", "masuk ke jendela ", "masuk ke window ", "rasuk ke ", "rasuki window "):
+            if value.startswith(prefix):
+                target = value[len(prefix):].strip()
+                if normalize_possession(target):
+                    value = "rasuki " + target
+                break
+        if value.startswith("pilih nomor "):
+            value = "rasuki nomor " + value[12:].strip()
+        if value.startswith("loncat "):
+            value = "lompat " + value[7:]
+        if value.startswith("melompat "):
+            value = "lompat " + value[9:]
+        if value.startswith("joget "):
+            value = "menari " + value[6:]
+    return "Capri, " + value
