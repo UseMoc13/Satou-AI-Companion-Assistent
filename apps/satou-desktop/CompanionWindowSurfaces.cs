@@ -204,6 +204,51 @@ internal static class CompanionWindowSurfaces
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
             System.ComponentModel.Win32Exception or NotSupportedException or OverflowException){return false;}
     }
+    [DllImport("user32.dll",SetLastError=true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindowAsync(IntPtr hwnd,int command);
+    [DllImport("user32.dll",SetLastError=true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PostMessage(IntPtr hwnd,uint message,IntPtr wParam,IntPtr lParam);
+
+    // Separate explicit scoped window-control path. Never use foreground as
+    // a substitute for the captured possession identity.
+    internal static string AceWindowState(CapriAceWindow expected)
+    {
+        if(expected.Handle==IntPtr.Zero || expected.Pid==0 || expected.Thread==0)return "invalid";
+        try
+        {
+            if(!IsWindow(expected.Handle))return "closed";
+            uint thread=GetWindowThreadProcessId(expected.Handle,out uint pid);
+            if(pid!=expected.Pid || thread!=expected.Thread || pid==(uint)Environment.ProcessId ||
+                expected.Handle==GetShellWindow() || IsDesktopShellSurface(expected.Handle) ||
+                GetWindow(expected.Handle,4)!=IntPtr.Zero)return "changed";
+            using var process=System.Diagnostics.Process.GetProcessById(checked((int)pid));
+            if(CapriAcePossessionPolicy.Normalize(process.ProcessName)!=expected.App)return "changed";
+            if(IsIconic(expected.Handle))return "minimized";
+            if(!IsWindowVisible(expected.Handle))return "hidden";
+            return IsZoomed(expected.Handle)?"maximized":"normal";
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+            System.ComponentModel.Win32Exception or NotSupportedException or OverflowException or
+            DllNotFoundException or EntryPointNotFoundException){return "unknown";}
+    }
+    internal static bool RequestAceWindowAction(CapriAceWindow expected,string action)
+    {
+        if(!TryAceWindow(expected.Handle,out var current) || !CapriAcePossessionPolicy.Same(expected,current))return false;
+        if(AceWindowState(expected) is not ("normal" or "maximized"))return false;
+        // WM_CLOSE requests the application's normal close flow. No force
+        // termination, save-dialog automation or simulated keystrokes.
+        return action switch
+        {
+            "maximize"=>ShowWindowAsync(expected.Handle,3),
+            "minimize"=>ShowWindowAsync(expected.Handle,6),
+            "restore"=>ShowWindowAsync(expected.Handle,9),
+            "close"=>PostMessage(expected.Handle,0x0010,IntPtr.Zero,IntPtr.Zero),
+            _=>false
+        };
+    }
+
     internal static CapriAceWindow[] AceWindows(out bool complete)
     {
         var list=new List<CapriAceWindow>();
