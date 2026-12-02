@@ -5,7 +5,7 @@ namespace Satou.Desktop;
 
 public sealed partial class AvatarForm
 {
-    // Explicit local session consent, never inherited from Groq or CIAE.
+    // Standing local avatar consent, never inherited from Groq or CIAE.
     private bool aceEnabled;
     private long acePriorityUntil=-1;
     private string aceLastResult="Belum ada perintah.";
@@ -16,12 +16,14 @@ public sealed partial class AvatarForm
         exclusiveFace ? (possessionTarget!=IntPtr.Zero ? CapriAvatarCommandMode.Possessed :
             liveFace is {Visible:true,IsDisposed:false} ? CapriAvatarCommandMode.Face : CapriAvatarCommandMode.Hidden) :
         Visible && !restVisualSuppressed ? CapriAvatarCommandMode.Body : CapriAvatarCommandMode.Hidden;
-    private bool AcePriority(long now)=>now<acePriorityUntil;
+    private bool AcePriority(long now)=>aceBodyPlan!=null || now<acePriorityUntil;
     private string AceStatus()=>$"Avatar Control={(aceEnabled?"ON":"OFF")} · Mode={AceMode()} · Pose={scenePose}\r\n"+
         $"Voice pending={(aceVoicePending.HasValue?"YES":"NO")} · Manual priority={(AcePriority(Environment.TickCount64)?"ON":"OFF")}\r\n"+
+        $"Sequence: {acePlanStatus}\r\n"+
         $"Last: {aceLastResult}";
     private string? TryAvatarChat(string text)
     {
+        if(CapriBodySequencePolicy.TryParse(text,out var steps)) return StartAcePlan(steps,"chat");
         if(!CapriAvatarCommandPolicy.TryParse(text,out var command,out bool slash))
             return slash ? "Perintah avatar tidak dikenal. Ketik /avatar untuk katalog." : null;
         return ExecuteAvatarCommand(command.Id,"chat");
@@ -32,9 +34,17 @@ public sealed partial class AvatarForm
         if(command=="ace-enable")
         {
             if(!MoodSessionActive || pendingCharacterSwitch!=null) return "CAPRI_INACTIVE";
+            if(!CapriAvatarControlPreferences.Save(FindProjectRoot(),true)) return "SAVE_FAILED · izin tidak berubah.";
             aceEnabled=true;return AceStatus();
         }
-        if(command=="ace-disable") {aceEnabled=false;aceVoicePending=null;acePriorityUntil=-1;return AceStatus();}
+        if(command=="ace-disable")
+        {
+            if(!CapriAvatarControlPreferences.Save(FindProjectRoot(),false)) return "SAVE_FAILED · izin tidak berubah.";
+            CancelAcePlan("CONTROL_OFF",true);aceEnabled=false;aceVoicePending=null;acePriorityUntil=-1;return AceStatus();
+        }
+        if(command.StartsWith("ace-sequence:",StringComparison.Ordinal))
+            return CapriBodySequencePolicy.TryParse(command["ace-sequence:".Length..],out var plan) ?
+                StartAcePlan(plan,"settings"):"INVALID · sequence.";
         if(command.StartsWith("ace-preview:",StringComparison.Ordinal))
             return ExecuteAvatarCommand(command["ace-preview:".Length..],"settings");
         return "INVALID";
@@ -55,6 +65,7 @@ public sealed partial class AvatarForm
     {
         string Finish(string result) {aceLastResult=id+" · "+source+" · "+result;return result;}
         if(!CapriAvatarCommandPolicy.TryId(id,out var command)) return Finish("INVALID");
+        if(aceBodyPlan!=null && source!="sequence" && id is not ("stop" or "status" or "help")) return Finish("BLOCKED · SEQUENCE_ACTIVE");
         var mode=AceMode();
         bool session=MoodSessionActive && pendingCharacterSwitch==null && !closing;
         string block=CapriAvatarCommandPolicy.Block(command,mode,aceEnabled,session,
@@ -64,7 +75,7 @@ public sealed partial class AvatarForm
         if(id=="status") return AceStatus();
         if(id=="stop")
         {
-            aceVoicePending=null;acePriorityUntil=-1;
+            CancelAcePlan("USER_STOP",true);aceVoicePending=null;acePriorityUntil=-1;
             mischief.Cancel(Environment.TickCount64,"avatar-command-stop");StopMischiefCue();
             possessionSelectAt=-1;
             if(!exclusiveFace && !dragging && !transit.Active && !dockExit.Active)
@@ -115,7 +126,7 @@ public sealed partial class AvatarForm
     private void QueueAceVoice(string id,string action)
     {
         if(!MoodSessionActive || !voiceReady || pendingCharacterSwitch!=null ||
-            !CapriAvatarCommandPolicy.VoiceId(id) || !CapriAvatarCommandPolicy.TryId(action,out _)
+            !CapriAvatarCommandPolicy.VoiceId(id) || !(CapriAvatarCommandPolicy.TryId(action,out _) || CapriBodySequencePolicy.TryWire(action,out _))
             || !aceVoiceSeen.Add(id)) return;
         aceVoiceHistory.Enqueue(id);
         while(aceVoiceHistory.Count>64) aceVoiceSeen.Remove(aceVoiceHistory.Dequeue());
@@ -124,7 +135,7 @@ public sealed partial class AvatarForm
     }
     private void TickAceVoice()
     {
-        if(!MoodSessionActive) {aceEnabled=false;aceVoicePending=null;acePriorityUntil=-1;return;}
+        if(!MoodSessionActive) {CancelAcePlan("SESSION_INACTIVE",false);aceVoicePending=null;acePriorityUntil=-1;return;}
         if(!aceVoicePending.HasValue) return;
         var p=aceVoicePending.Value;
         if(!MoodSessionActive || pendingCharacterSwitch!=null || closing)
@@ -133,8 +144,164 @@ public sealed partial class AvatarForm
         {aceVoicePending=null;aceLastResult=p.Action+" · voice · EXPIRED";return;}
         if(voicePhase!="idle" || guiMicCaptureActive || pendingMicRequestId!=null) return;
         aceVoicePending=null;
-        string result=ExecuteAvatarCommand(p.Action,"voice");
+        string result=CapriBodySequencePolicy.TryWire(p.Action,out var steps)?StartAcePlan(steps,"voice"):ExecuteAvatarCommand(p.Action,"voice");
         chatPanel?.ShowLocalAvatarVoiceResult("/avatar "+p.Action,result);
         ShowSurfaceHint(result);
+    }
+
+    // A single local owner, with observed transitions rather than blind sleeps.
+    private CapriBodyStep[]? aceBodyPlan;
+    private int acePlanIndex;
+    private long acePlanDeadline,aceStepDeadline,aceHoldUntil,aceRouteToken=-1,aceRouteCompleted=-1,acePoseToken=-1;
+    private string acePlanStatus="IDLE",aceStepState="";
+    private System.Drawing.Point aceStepOrigin;
+    private IntPtr aceTarget;
+    private uint aceTargetPid,aceTargetThread;
+    private System.Drawing.Rectangle aceTargetBounds;
+    private bool AcePlanSafe()
+    {
+        var c=AieLocalContext();
+        return aceEnabled && MoodSessionActive && !closing && pendingCharacterSwitch==null &&
+            AceMode()==CapriAvatarCommandMode.Body && !c.VoiceBusy && !c.GestureActive &&
+            !c.DesktopTaskActive && !c.Dragging && !c.FocusMode && !transit.Active && !dockExit.Active &&
+            !headPatPulse.Active && !patEscape && !patVoiceOwned && !aieProbe.Active &&
+            !CompanionWindowSurfaces.ForegroundIsFullscreen();
+    }
+    private string StartAcePlan(CapriBodyStep[] steps,string source)
+    {
+        if(aceBodyPlan!=null) return "BLOCKED · SEQUENCE_ACTIVE";
+        if(!AcePlanSafe() || AceBusy()) return "BLOCKED · MODE_OR_ACTIVITY";
+        if(steps.Length<1 || steps.Length>CapriBodySequencePolicy.MaxSteps ||
+            !Array.TrueForAll(steps,CapriBodySequencePolicy.Valid)) return "INVALID";
+        mischief.Cancel(Environment.TickCount64,"avatar-sequence");StopMischiefCue();
+        aceBodyPlan=(CapriBodyStep[])steps.Clone();acePlanIndex=0;
+        aceStepState="";acePlanDeadline=Environment.TickCount64+CapriBodySequencePolicy.TotalTimeoutMs;
+        acePlanStatus="QUEUED · 0/"+steps.Length+" · "+source;
+        return acePlanStatus;
+    }
+    private void CancelAcePlan(string reason,bool cleanup)
+    {
+        if(aceBodyPlan==null) return;
+        int total=aceBodyPlan.Length;
+        // Only release the route or pose that belongs to this sequence.
+        if(cleanup && !exclusiveFace && !dragging && !closing && MoodSessionActive)
+        {
+            if(aceStepState=="route" && aceRouteToken>=0 && sceneTeleportStartedAt==aceRouteToken) CancelSceneTeleport();
+            if(aceStepState=="walk" && walk.Active) StopWalk();
+            if(aceStepState=="hop") behavior.ClearReaction();
+            if(aceStepState=="hold" && scenePoseStartedAt==acePoseToken) StopScene(false);
+        }
+        aceBodyPlan=null;aceStepState="";aceTarget=IntPtr.Zero;
+        aceRouteToken=aceRouteCompleted=acePoseToken=-1;
+        acePlanStatus="CANCELLED · "+acePlanIndex+"/"+total+" · "+reason;
+        aceLastResult=acePlanStatus;acePriorityUntil=Environment.TickCount64+1000;
+    }
+    private void AceStepDone()
+    {
+        if(aceBodyPlan==null)return;
+        int total=aceBodyPlan.Length;
+        acePlanIndex++;aceStepState="";aceTarget=IntPtr.Zero;
+        aceRouteToken=aceRouteCompleted=acePoseToken=-1;
+        if(acePlanIndex>=total)
+        {
+            aceBodyPlan=null;acePriorityUntil=Environment.TickCount64+1000;
+            acePlanStatus="COMPLETED · "+total+"/"+total;
+            aceLastResult=acePlanStatus;ShowSurfaceHint(acePlanStatus);
+        }
+        else acePlanStatus="RUNNING · "+acePlanIndex+"/"+total;
+    }
+    private bool AceTargetStillValid()
+    {
+        return aceTarget==IntPtr.Zero ||
+            (CompanionWindowSurfaces.TryPossessionTarget(aceTarget,out uint pid,out uint thread,out var bounds) &&
+             pid==aceTargetPid && thread==aceTargetThread && bounds==aceTargetBounds);
+    }
+    private void TickAcePlan()
+    {
+        if(aceBodyPlan==null)return;
+        long now=Environment.TickCount64;
+        if(!AcePlanSafe()) {CancelAcePlan("ACTIVITY_CHANGED",true);return;}
+        if(now>=acePlanDeadline) {CancelAcePlan("TOTAL_TIMEOUT",true);return;}
+        var step=aceBodyPlan[acePlanIndex];
+        if(aceStepState.Length>0)
+        {
+            if(now>=aceStepDeadline) {CancelAcePlan("STEP_TIMEOUT",true);return;}
+            if(aceStepState=="select")
+            {
+                if(now<aceHoldUntil)return;
+                var target=CompanionWindowSurfaces.ForegroundHandle();
+                if(stayTeleport || !CompanionWindowSurfaces.TryPossessionTarget(target,out aceTargetPid,out aceTargetThread,out aceTargetBounds))
+                {CancelAcePlan("TARGET_UNAVAILABLE",true);return;}
+                string pose=step.Id=="perch-target"?"perch":"laydown";
+                var screen=System.Windows.Forms.Screen.FromHandle(target);
+                if(!CompanionWindowSurfaces.TryDropPlacement(target,screen,Size,PoseHeight(pose),
+                    aceTargetBounds.Left+aceTargetBounds.Width/2,PoseOffset(pose,false),behaviorPreferences.WindowInset(pose),out var at))
+                {CancelAcePlan("NO_SAFE_LEDGE",true);return;}
+                aceTarget=target;
+                BeginRandomSceneTeleport(ambient:false,fixedDestination:at,fixedPose:pose,fixedWindow:target);
+                if(sceneTeleportStartedAt<0){CancelAcePlan("ROUTE_NOT_STARTED",true);return;}
+                aceRouteToken=sceneTeleportStartedAt;aceStepState="route";aceStepDeadline=now+CapriBodySequencePolicy.StepTimeoutMs;return;
+            }
+            if(aceStepState=="route")
+            {
+                if(!AceTargetStillValid()){CancelAcePlan("TARGET_CHANGED",true);return;}
+                if(sceneTeleportStartedAt==aceRouteToken)return;
+                if(aceRouteCompleted!=aceRouteToken){CancelAcePlan("ROUTE_INTERRUPTED",true);return;}
+                string expected=step.Id.StartsWith("perch-",StringComparison.Ordinal)?"perch":step.Id.StartsWith("lay-",StringComparison.Ordinal)?"laydown":"";
+                if(expected.Length>0 && (scenePose!=expected || !sceneSeated ||
+                    (aceTarget!=IntPtr.Zero && sceneWindow!=aceTarget)))
+                {CancelAcePlan("LANDING_NOT_VERIFIED",true);return;}
+                AceStepDone();return;
+            }
+            if(aceStepState=="hop")
+            {
+                if(behavior.IsCapriPlayfulActive(now))return;
+                AceStepDone();return;
+            }
+            if(aceStepState=="walk")
+            {
+                if(walk.Active)return;
+                if(Location==aceStepOrigin){CancelAcePlan("MOVE_NOT_OBSERVED",true);return;}
+                AceStepDone();return;
+            }
+            if(aceStepState=="hold")
+            {
+                if(scenePoseStartedAt!=acePoseToken || scenePose!=step.Id){CancelAcePlan("POSE_INTERRUPTED",true);return;}
+                if(now<aceHoldUntil)return;
+                StopScene(false);AceStepDone();return;
+            }
+        }
+        if(AceBusy()){CancelAcePlan("BUSY",true);return;}
+        aceStepDeadline=now+CapriBodySequencePolicy.StepTimeoutMs;
+        aceStepOrigin=Location;acePlanStatus="RUNNING · "+(acePlanIndex+1)+"/"+aceBodyPlan.Length+" · "+step.Id;
+        if(step.Id is "perch-target" or "lay-target")
+        {
+            if(stayTeleport){CancelAcePlan("TELEPORT_LOCK",false);return;}
+            aceStepState="select";aceHoldUntil=now+3000;
+            ShowSurfaceHint("Pilih jendela non-maximize dalam 3 detik.");return;
+        }
+        if(step.Id=="cursor")
+        {
+            var pointer=System.Windows.Forms.Control.MousePosition;
+            var work=System.Windows.Forms.Screen.FromPoint(pointer).WorkingArea;
+            if(stayTeleport || !CapriMischiefLandingPolicy.TryLanding(work,Size,pointer,ActualDockBounds(),ActualSettingsBounds(),out var at))
+            {CancelAcePlan("NO_SAFE_CURSOR_LANDING",false);return;}
+            BeginRandomSceneTeleport(ambient:false,fixedDestination:at,fixedPose:"floating");
+            if(sceneTeleportStartedAt<0){CancelAcePlan("ROUTE_NOT_STARTED",false);return;}
+            aceRouteToken=sceneTeleportStartedAt;aceStepState="route";return;
+        }
+        string result=ExecuteAvatarCommand(step.Id,"sequence");
+        if(!(result.StartsWith("STARTED",StringComparison.Ordinal)||result.StartsWith("VERIFIED",StringComparison.Ordinal)))
+        {CancelAcePlan(result,true);return;}
+        if(step.Id=="hop"){aceStepState="hop";return;}
+        if(step.Id is "up" or "down"){aceStepState="walk";return;}
+        if(sceneTeleportStartedAt>=0){aceRouteToken=sceneTeleportStartedAt;aceStepState="route";return;}
+        if(CapriBodySequencePolicy.Timed(step.Id))
+        {
+            int seconds=step.Seconds>0?step.Seconds:3;
+            acePoseToken=scenePoseStartedAt;scenePoseUntil=-1;aceHoldUntil=now+seconds*1000L;
+            aceStepDeadline=aceHoldUntil+2000;aceStepState="hold";return;
+        }
+        AceStepDone();
     }
 }
