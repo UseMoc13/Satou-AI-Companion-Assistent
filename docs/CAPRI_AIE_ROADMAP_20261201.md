@@ -85,3 +85,7 @@ B1 owner QA: 1436/1436 managed, 11/12 manual PASS, M05 PARTIAL, native build PAS
 ## AIE-04B3 materialization candidate — 2026-12-02
 
 B2 accepted at b637bf44 (1448/1448 managed, 12/12 manual, build PASS), checkpoint/aie-04b2-1448-owner-pass-20261202. B1 visibility/recovery issues resolved. B3 first effects batch reuses face masks and preferences: target reveal, manual dissolve and floating reveal, with immediate loss/priority fallback and B2 clipping retained. Expected 1474 managed checks pending Windows QA. Directed travel/ribbons, source dissolve on entry and additional window effects deferred; see CAPRI_AIE_04B3_20261202.md. Next possession polish before AIE-05. Canonical sequence unchanged.
+
+## AIE-04B3A candidate — 2026-12-02
+
+B3 accepted at 1487b8cb (1474/1474 managed, 12/12 manual, Windows build PASS), checkpoint/aie-04b3-1474-owner-pass-20261202. B3A adds source dissolve, optional directed existing teleport FX and destination reveal in both directions; B2 loss and clipping retained. Expected 1501 checks pending native QA. See CAPRI_AIE_04B3A_20261202.md. Next B4 multi-eye, peek and subtitle, B5 finalization; no main roadmap renumbering.
