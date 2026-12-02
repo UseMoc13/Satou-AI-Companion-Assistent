@@ -1265,3 +1265,35 @@ Check(CapriFaceExpressionPolicy.PresentationMouths(5,1,"chunk",true,true).Contai
 Check(CapriFaceExpressionPolicy.ResolveMouth(teasingPair05B1.Mouth,"chunk","speaking",2)==
     CapriFaceExpressionPolicy.ResolveMouth(1,"chunk","speaking",2),"lip sync independent of accent");
 Console.WriteLine($"AIE-05B1 contextual speech expression: {passed}/{passed} PASS");
+
+var moodLocal05C=new CapriMoodEngine();
+Check(!moodLocal05C.ApplyLocal(CapriMoodEvent.AcceptedPat,0),"real events off");
+moodLocal05C.SetEnabled(true,0);
+Check(moodLocal05C.ApplyLocal(CapriMoodEvent.AcceptedPat,0),"admitted pat");
+Check(moodLocal05C.Dominant==CapriMood.Happy && moodLocal05C.Weight(CapriMood.Happy)==40,"pat happy");
+Check(moodLocal05C.LocalEventCount==1 && moodLocal05C.LastLocalEvent==CapriMoodEvent.AcceptedPat,"pat diagnostic");
+Check(!moodLocal05C.ApplyLocal(CapriMoodEvent.AcceptedRub,2999),"local cooldown");
+Check(!moodLocal05C.Preview(CapriMood.Sleepy,2999),"preview shares cooldown");
+Check(moodLocal05C.ApplyLocal(CapriMoodEvent.AcceptedRub,3000),"rub accepted");
+Check(moodLocal05C.Dominant==CapriMood.Playful,"rub playful");
+Check(moodLocal05C.ApplyLocal(CapriMoodEvent.RecordingStarted,6000),"recording event");
+Check(moodLocal05C.Weight(CapriMood.Curious)==30,"curious recording");
+Check(moodLocal05C.ApplyLocal(CapriMoodEvent.ProcessingStarted,9000),"processing event");
+Check(moodLocal05C.Weight(CapriMood.Focused)==30,"focused processing");
+Check(!moodLocal05C.ApplyLocal((CapriMoodEvent)999,12000),"invalid local event");
+Check(moodLocal05C.LocalEventCount==4,"count only accepted local events");
+Check(CapriMoodEngine.PhaseEvent("idle","recording",false)==CapriMoodEvent.RecordingStarted,"recording edge");
+Check(CapriMoodEngine.PhaseEvent("confirming","processing",false)==CapriMoodEvent.ProcessingStarted,"processing edge");
+Check(CapriMoodEngine.PhaseEvent("processing","processing",false)==null,"duplicate phase ignored");
+Check(CapriMoodEngine.PhaseEvent("processing","speaking",false)==null,"speech not inferred happy");
+Check(CapriMoodEngine.PhaseEvent("speaking","idle",false)==null,"idle not penalized");
+Check(CapriMoodEngine.PhaseEvent("idle","processing",true)==null,"own pat voice ignored");
+Check(CapriMoodEngine.PhaseEvent("idle","invalid",false)==null,"unknown phase ignored");
+moodLocal05C.Tick(210000);
+Check(moodLocal05C.Dominant==CapriMood.Calm && moodLocal05C.Weight(CapriMood.Sleepy)==0,"idle decay only");
+moodLocal05C.Reset(210000);
+Check(moodLocal05C.LocalEventCount==0 && moodLocal05C.LastLocalEvent==null,"reset diagnostics");
+Check(moodLocal05C.ApplyLocal(CapriMoodEvent.AcceptedPat,210000),"reset cooldown");
+moodLocal05C.SetEnabled(false,210001);
+Check(moodLocal05C.LocalEventCount==0 && moodLocal05C.Dominant==CapriMood.Calm,"off clears local state");
+Console.WriteLine($"AIE-05C local interaction mood: {passed}/{passed} PASS");
