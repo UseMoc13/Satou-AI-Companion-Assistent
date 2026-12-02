@@ -319,6 +319,7 @@ internal static class CapriFaceExpressionPolicy
     internal static (int Eye,int Mouth) PresentationFace(int eye,int mouth,string cue) =>
         cue switch {
             "pat-happy" or "mood-happy" => (Array.IndexOf(Eyes,"eyes_happy.png"),Array.IndexOf(Mouths,"mouth_smile.png")),
+            "speech-teasing" => (Array.IndexOf(Eyes,"eyes_flirty.png"),Array.IndexOf(Mouths,"mouth_smirk.png")),
             "mood-playful" => (Array.IndexOf(Eyes,"eyes_smug.png"),Array.IndexOf(Mouths,"mouth_grin.png")),
             "mood-curious" => (Array.IndexOf(Eyes,"eyes_surprised.png"),Array.IndexOf(Mouths,"mouth_round.png")),
             "mood-focused" => (Array.IndexOf(Eyes,"eyes_squint.png"),Array.IndexOf(Mouths,"mouth_half.png")),
@@ -331,7 +332,10 @@ internal static class CapriFaceExpressionPolicy
 
     private static readonly string[] ExtraCues = {"pat-happy","pat-warning","pat-reject","thinking-long"};
 
-    private static readonly string[] MoodCues={"mood-happy","mood-playful","mood-curious","mood-focused","mood-sleepy"};
+    private static readonly string[] MoodCues={"mood-happy","mood-playful","mood-curious","mood-focused","mood-sleepy","speech-teasing"};
+
+    internal static (int Eye,int Mouth) AutomaticBase(int eye,int mouth,bool auto) =>
+        auto ? (NeutralEye,Array.IndexOf(Mouths,"mouth_closed.png")) : (eye,mouth);
 
     internal static int[] PresentationEyes(int eye,int mouth,bool gaze,bool blink,bool auto,bool mood=false)
     {
