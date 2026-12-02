@@ -141,3 +141,7 @@ B5 accepted at e1a7b84c (1713/1713 managed PASS, 8/8 manual PASS, Windows build 
 ## AIE-05C candidate — 2026-12-02
 
 05B1 accepted at 7c426205 (1814/1814 managed, 6/6 manual, Windows build PASS), checkpoint/aie-05b1-1814-owner-pass-20261202. 05C adds bounded admitted local Head Pat/Rub and validated recording/processing phase events, read-only local counters, retains calm idle and contextual speech expression. Expected 1839 managed checks pending Windows QA. See CAPRI_AIE_05C_20261202.md. Benign teasing refusal and response verbosity tracked for later personality/natural dialogue work. Next 05D. Canonical milestone order unchanged.
+
+## AIE-05C1 corrective candidate — 2026-12-02
+
+05C at 0cb45bfd: 1839/1839 managed PASS and Windows build PASS, M01–M06 PARTIAL (owner blocked by mood appearing OFF after Settings close). Checkpoint/aie branch: checkpoint/aie-05c-1839-owner-partial-20261202. 05C1 separates mood session identity from presentation visibility, clears on actual character change, refreshes Settings snapshot on reopen, and preserves explicit OFF/new-process OFF. Expected 1858 checks pending Windows QA. See CAPRI_AIE_05C1_20261202.md. 05D is deferred until native retest succeeds.
