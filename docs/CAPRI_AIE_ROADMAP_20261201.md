@@ -53,7 +53,7 @@ The owner restated the previously agreed roadmap after AIE-04A2 polish acceptanc
 | AIE-04A1 — Floating Face Transformation | Owner accepted, 1222/1222 managed, 16/16 manual. |
 | AIE-04A2 — Transformation Effects & Interaction | Settled refresh polish sub-batch owner accepted at fc85ab8d (1230/1230 managed, 10/10 manual, Windows build PASS). Additional transformation effects/interaction scope not yet accepted or implemented by that batch. Next: define/complete remaining scope without changing exclusive Body/Floating Face modes; suggested optional visual-only entry/exit effects and safe interaction/recall polish. |
 | AIE-04B — Possessed Mode | Owner accepted: B1–B5 complete, 1713/1713 managed and 8/8 final manual checks PASS at e1a7b84c. Visual-only window attachment, teleport, independent subtitles, ambient effects and cleanup. |
-| AIE-05 — Dynamic Mood System | In progress: 05A owner accepted; 05B owner accepted; 05B1 contextual speech expression candidate; real interaction/ambient integration and settings pending. No guilt or affection penalty, no authorization change. |
+| AIE-05 — Dynamic Mood System | In progress: 05A–05C1 owner accepted (Calm base, contextual speech, local events and session fix); 05D bounded possessed ambient bias candidate; settings and finalization pending. No guilt or affection penalty, no authorization change. |
 | AIE-06 — Mischief & Random Interaction | Planned: bounded local visual-only random scenes, teleport near cursor, fake cursor/peek/hop, per-event toggles and cooldowns; real OS window/cursor mutations separate experimental opt-ins subject to prior safety conditions. Mood is not authorization. |
 | AIE-07 — Task Reaction | Planned: trusted CIAE lifecycle/results only; distinguish pending, working, unverified, verified, failed; no new permissions or routing. |
 | AIE-08 — Music Interaction | Planned: supported local Windows media session, user-controlled transport, music perch/dance where appropriate; no microphone or lyrics extraction. |
@@ -145,3 +145,7 @@ B5 accepted at e1a7b84c (1713/1713 managed PASS, 8/8 manual PASS, Windows build 
 ## AIE-05C1 corrective candidate — 2026-12-02
 
 05C at 0cb45bfd: 1839/1839 managed PASS and Windows build PASS, M01–M06 PARTIAL (owner blocked by mood appearing OFF after Settings close). Checkpoint/aie branch: checkpoint/aie-05c-1839-owner-partial-20261202. 05C1 separates mood session identity from presentation visibility, clears on actual character change, refreshes Settings snapshot on reopen, and preserves explicit OFF/new-process OFF. Expected 1858 checks pending Windows QA. See CAPRI_AIE_05C1_20261202.md. 05D is deferred until native retest succeeds.
+
+## AIE-05D candidate — 2026-12-02
+
+05C1 accepted at 87a29ec1 (1858/1858 managed, 5/5 manual, Windows build PASS), checkpoint/aie-05c1-1858-owner-pass-20261202; prior 05C partial superseded. 05D biases existing enabled Possessed Mode Multi-eye/Peek/Border choices and wait within user bounds by simulated mood. OFF/Calm uniform, fixed interval unchanged, no new effects, permissions or expression changes; sampled diagnostics show last wait and choice. Expected 1910 checks pending Windows QA. See CAPRI_AIE_05D_20261202.md. Next 05E settings, then 05F finalization. Canonical milestone order unchanged.
