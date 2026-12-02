@@ -213,9 +213,18 @@ public sealed partial class AvatarForm
     }
     private bool AceTargetStillValid()
     {
-        return aceTarget==IntPtr.Zero ||
-            (CompanionWindowSurfaces.TryPossessionTarget(aceTarget,out uint pid,out uint thread,out var bounds) &&
-             pid==aceTargetPid && thread==aceTargetThread && bounds==aceTargetBounds);
+        if(aceTarget!=IntPtr.Zero)
+            return CompanionWindowSurfaces.TryPossessionTarget(aceTarget,out uint pid,out uint thread,out var bounds) &&
+                   pid==aceTargetPid && thread==aceTargetThread && bounds==aceTargetBounds;
+        if(aceBodyPlan!=null && aceStepState=="route" && aceBodyPlan[acePlanIndex].Id=="cursor" &&
+            sceneTeleportStartedAt==aceRouteToken)
+        {
+            var destination=new System.Drawing.Rectangle(sceneTeleportDestination,Size);
+            var work=System.Windows.Forms.Screen.FromRectangle(destination).WorkingArea;
+            return CapriMischiefMotionPolicy.Safe(work,destination,System.Windows.Forms.Control.MousePosition,
+                ActualDockBounds(),ActualSettingsBounds());
+        }
+        return true;
     }
     private void TickAcePlan()
     {
