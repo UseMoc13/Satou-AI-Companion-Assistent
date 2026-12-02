@@ -175,9 +175,12 @@ public sealed partial class AvatarForm
         bool restoreBody=exclusiveFace && !preserveBodyHidden;
         if(restoreBody && Visible && !closing && reason!="avatar-closing" && reason!="avatar-hidden")
             PrepareBodyReturn();
-        exclusiveFace=modeReturning=modeBodyCleared=false;
-        modePaintBody=true;
-        modeFaceAlpha=0;
+        if(!preserveBodyHidden)
+        {
+            exclusiveFace=modeReturning=modeBodyCleared=false;
+            modePaintBody=true;
+            modeFaceAlpha=0;
+        }
         ClearLiveCaption();
         liveCaptionOptions = default;
         liveHappyPatUntil = livePatPressAt = livePatEscapeUntil = -1;
@@ -231,6 +234,7 @@ public sealed partial class AvatarForm
             if (frame == null || mouthFrame == null)
             { frames.Dispose(); return "Frame awal tidak tersedia."; }
             CapriLiveFaceOverlay? next = null;
+            bool replacementStarted=false;
             try
             {
                 next = new CapriLiveFaceOverlay(bounds, TopMost);
@@ -240,6 +244,7 @@ public sealed partial class AvatarForm
                     return "Renderer desktop tidak tersedia.";
                 // Preflight succeeded: replace only the face. Do not restore
                 // the owner body, home location, or scene during refresh.
+                replacementStarted=true;
                 StopLiveFace("updated",preserveBodyHidden:refreshing);
                 lastLiveFaceStop="";
                 liveFace = next;
@@ -386,8 +391,10 @@ public sealed partial class AvatarForm
                 System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or
                 OutOfMemoryException)
             {
-                StopLiveFace("start-render");
-                return "Wajah digital tidak dapat ditampilkan.";
+                if(!refreshing || replacementStarted) StopLiveFace("start-render");
+                return refreshing && !replacementStarted
+                    ? "Pembaruan wajah gagal; tampilan sebelumnya tetap aktif."
+                    : "Wajah digital tidak dapat ditampilkan.";
             }
             finally { next?.Dispose(); frames?.Dispose(); }
         }
