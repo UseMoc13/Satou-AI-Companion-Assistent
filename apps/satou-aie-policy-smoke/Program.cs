@@ -938,7 +938,7 @@ Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",true,true,tr
 Check(CapriPossessionPolicy.TravelEligibility(false,"electric",true,true,true,fxFrom,fxFrom,true)=="same-anchor","electric requires displacement");
 Check(CapriPossessionPolicy.TravelEligibility(true,"capri-ribbons",true,true,true,fxFrom,fxTo,true)=="static-motion","static motion skip");
 Check(CapriPossessionPolicy.TravelEligibility(false,"off",true,true,true,fxFrom,fxTo,true)=="style-off","off skip");
-Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",false,true,true,fxFrom,fxTo,true)=="source-covered","external source cover skip");
+Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",false,true,true,fxFrom,fxTo,true)=="","explicit exit independent of source occlusion");
 Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",true,false,true,fxFrom,fxTo,true)=="destination-covered","destination cover skip");
 Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",true,true,false,fxFrom,fxTo,true)=="foreground-unsafe","unsafe foreground skip");
 Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",true,true,true,System.Drawing.Rectangle.Empty,fxTo,true)=="invalid-bounds","invalid geometry skip");
@@ -949,3 +949,23 @@ Check(CapriPossessionPolicy.TravelCancellation(true,false,true,true,false)=="des
 Check(CapriPossessionPolicy.TravelCancellation(true,true,false,true,false)=="source-moved","source cancellation");
 Check(CapriPossessionPolicy.TravelCancellation(true,true,true,false,false)=="focus-changed","focus cancellation");
 Console.WriteLine($"AIE-04B3C exit teleport recovery: {passed}/{passed} PASS");
+
+Check(CapriPossessionPolicy.ExitRouteSafe(false,false),"ordinary foreground safe");
+Check(CapriPossessionPolicy.ExitRouteSafe(true,true),"attached fullscreen target safe");
+Check(!CapriPossessionPolicy.ExitRouteSafe(true,false),"unrelated fullscreen blocked");
+Check(CapriPossessionPolicy.TravelEligibility(false,"capri-ribbons",false,true,true,fxFrom,fxTo,false)=="source-covered","entry occlusion still guarded");
+Check(CapriPossessionPolicy.AnimateTargetLoss(true,false,false),"settled minimize recall");
+Check(!CapriPossessionPolicy.AnimateTargetLoss(false,false,false),"close immediate");
+Check(!CapriPossessionPolicy.AnimateTargetLoss(true,true,false),"entry interruption immediate");
+Check(!CapriPossessionPolicy.AnimateTargetLoss(true,false,true),"existing exit not restarted");
+foreach(int recoveryPhase in new[]{300,450,600})
+{
+    Check(CapriPossessionPolicy.RecoveryProgress(0,recoveryPhase)==0f,"detached recall begins at gather");
+    Check(CapriPossessionPolicy.RecoveryProgress(recoveryPhase/2,recoveryPhase)==.5f,"detached recall travel");
+    Check(CapriPossessionPolicy.RecoveryProgress(recoveryPhase,recoveryPhase)==1f,"detached recall completes");
+}
+Check(CapriPossessionPolicy.RevealAtProgress(0)==0,"no premature detached face");
+Check(CapriPossessionPolicy.RevealAtProgress(.5f)==0,"travel before detached face");
+Check(CapriPossessionPolicy.RevealAtProgress(.85f)>0,"detached face reforms");
+Check(CapriPossessionPolicy.RevealAtProgress(1)==255,"detached face complete");
+Console.WriteLine($"AIE-04B3D detached exit route: {passed}/{passed} PASS");
