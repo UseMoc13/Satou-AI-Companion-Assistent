@@ -8,6 +8,34 @@ internal static class CapriPossessionPolicy
 {
     internal const int SelectDelayMs=3000;
     internal const int Margin=16;
+    internal const int ReleaseSettleMs=250;
+    internal static bool ReleaseReady(long deadline,long now) => deadline>=0 && now>=deadline;
+
+    // A local ribbons gather/reform is meaningful even at the same anchor.
+    // Other route styles require actual displacement.
+    internal static string TravelEligibility(bool staticMotion,string style,bool sourceVisible,
+        bool destinationExposed,bool safeForeground,Rectangle from,Rectangle to,bool manualExit)
+    {
+        if(staticMotion) return "static-motion";
+        if(style is not ("electric" or "glitch" or "electric-glitch" or "capri-glitch" or "capri-ribbons"))
+            return "style-off";
+        if(!sourceVisible) return "source-covered";
+        if(!destinationExposed) return "destination-covered";
+        if(!safeForeground) return "foreground-unsafe";
+        if(from.Width<=0 || from.Height<=0 || to.Width<=0 || to.Height<=0) return "invalid-bounds";
+        if(Center(from)==Center(to) && !(manualExit && style=="capri-ribbons")) return "same-anchor";
+        return "";
+    }
+    internal static string TravelCancellation(bool exposed,bool destinationStable,bool sourceStable,
+        bool focusStable,bool finished)
+    {
+        if(finished) return "complete";
+        if(!exposed) return "covered";
+        if(!destinationStable) return "destination-moved";
+        if(!sourceStable) return "source-moved";
+        if(!focusStable) return "focus-changed";
+        return "";
+    }
 
     // Only the existing face surface is animated. Attachment, clipping and
     // priority guards remain independent of visual progress.
