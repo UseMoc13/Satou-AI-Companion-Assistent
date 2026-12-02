@@ -521,7 +521,7 @@ internal sealed partial class SettingsForm
         page.Disposed += (_, _) => Clear();
         panel.Controls.Add(TextLine("Possessed Mode · visual-only, mengikuti target walau bukan foreground. Mischief, Music dan Task Reaction belum aktif; mood internal tidak mengubah ekspresi idle; konteks ucapan memberi aksen sementara.", 68));
         panel.Controls.Add(TextLine("DYNAMIC MOOD · Internal State",40,true));
-        panel.Controls.Add(TextLine("Bobot mood internal tidak mengganti wajah idle. Auto Expression tetap Calm dengan gaze/blink dan aksen ucapan. Head pat/rub yang diterima dan awal recording/processing memberi bobot lokal saat mood ON; cooldown bersama 3 detik. Tidak membaca isi percakapan.",120));
+        panel.Controls.Add(TextLine("Bobot mood internal tidak mengganti wajah idle. Auto Expression tetap Calm dengan gaze/blink dan aksen ucapan. Head pat/rub yang diterima dan awal recording/processing memberi bobot lokal saat mood ON; cooldown bersama dapat diatur. Tidak membaca isi percakapan.",120));
         panel.Controls.Add(TextLine("Mood Ambient (Possessed saja): Happy/Playful cenderung jeda pendek, Focused/Sleepy jeda panjang, Curious lebih sering Peek. Tetap dalam interval dan pilihan efek yang kamu aktifkan. Mood OFF/Calm = acak normal. Diagnostik lifecycle menunjukkan jeda dan pilihan terakhir (bukan bukti render).",132));
         var moodStatus=TextLine("Membaca status mood sesi...",136);
         void MoodCommand(string action)
@@ -545,7 +545,49 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Baca bobot mood",(_,_)=>MoodCommand("mood-status")));
         panel.Controls.Add(MakeButton("Reset ke Calm",(_,_)=>MoodCommand("mood-reset")));
         panel.Controls.Add(moodStatus);
-        panel.Controls.Add(TextLine("Mood tetap ON selama sesi Capri meskipun Settings ditutup atau mode avatar berubah. OFF hanya lewat tombol OFF, karakter tidak aktif, atau sesi berakhir. Restart mulai OFF.",88));
+        panel.Controls.Add(TextLine("Mood tetap ON selama sesi Capri meskipun Settings ditutup atau mode avatar berubah. Tombol ON/OFF di atas berlaku untuk sesi saat ini. Startup mengikuti preferensi di bawah; bobot dan event tidak disimpan.",104));
+        panel.Controls.Add(TextLine("MOOD CUSTOMIZATION · preferensi lokal",40,true));
+        CapriMoodTuning.TryParse(aieProbeCommand?.Invoke("mood-tuning") ?? "",out var moodTuning);
+        var moodStartup=new CheckBox {Text="Aktifkan mood saat startup Capri berikutnya",Checked=moodTuning.StartupEnabled,AutoSize=true,ForeColor=Foreground,BackColor=Surface};
+        var moodAmbient=new CheckBox {Text="Mood memengaruhi efek ambient Possessed",Checked=moodTuning.AmbientEnabled,AutoSize=true,ForeColor=Foreground,BackColor=Surface};
+        var moodSensitivity=Number(50,200,10,moodTuning.Sensitivity);
+        var moodDecay=Number(500,10000,500,moodTuning.DecayIntervalMs);
+        var moodCooldown=Number(1000,10000,500,moodTuning.EventCooldownMs);
+        var moodPat=Number(0,100,5,moodTuning.PatBoost);
+        var moodRub=Number(0,100,5,moodTuning.RubBoost);
+        var moodRecording=Number(0,100,5,moodTuning.RecordingBoost);
+        var moodProcessing=Number(0,100,5,moodTuning.ProcessingBoost);
+        var moodSaveStatus=TextLine("Perubahan diterapkan setelah Simpan.",64);
+        CapriMoodTuning ReadMoodTuning()=>new(moodStartup.Checked,moodAmbient.Checked,(int)moodSensitivity.Value,
+            (int)moodDecay.Value,(int)moodCooldown.Value,(int)moodPat.Value,(int)moodRub.Value,
+            (int)moodRecording.Value,(int)moodProcessing.Value);
+        void FillMoodTuning(CapriMoodTuning value)
+        {
+            moodStartup.Checked=value.StartupEnabled; moodAmbient.Checked=value.AmbientEnabled;
+            moodSensitivity.Value=value.Sensitivity; moodDecay.Value=value.DecayIntervalMs; moodCooldown.Value=value.EventCooldownMs;
+            moodPat.Value=value.PatBoost; moodRub.Value=value.RubBoost;
+            moodRecording.Value=value.RecordingBoost; moodProcessing.Value=value.ProcessingBoost;
+        }
+        void SaveMoodTuning()
+        {
+            string result=aieProbeCommand?.Invoke("mood-tuning-save:"+ReadMoodTuning().Format()) ?? "SAVE_FAILED";
+            moodSaveStatus.Text=result=="SAVED" ? "Tersimpan · berlaku sekarang, startup pada sesi berikutnya." :
+                "Gagal menyimpan: "+result+". Pengaturan engine tidak diubah bila penyimpanan gagal.";
+            if(result=="SAVED") MoodCommand("mood-status");
+        }
+        panel.Controls.Add(moodStartup); panel.Controls.Add(moodAmbient);
+        panel.Controls.Add(SettingRow("Sensitivity (%)","50–200%; pengali boost event, dibatasi 100.",moodSensitivity,96));
+        panel.Controls.Add(SettingRow("Decay (ms / poin)","500–10000 ms; lebih kecil berarti kembali Calm lebih cepat.",moodDecay,96));
+        panel.Controls.Add(SettingRow("Cooldown (ms)","1000–10000 ms; semua event memakai cooldown bersama.",moodCooldown,96));
+        panel.Controls.Add(SettingRow("Head Pat → Happy","0 menonaktifkan boost event ini.",moodPat,84));
+        panel.Controls.Add(SettingRow("Head Rub → Playful","0 menonaktifkan boost event ini.",moodRub,84));
+        panel.Controls.Add(SettingRow("Recording → Curious","0 menonaktifkan boost event ini.",moodRecording,84));
+        panel.Controls.Add(SettingRow("Processing → Focused","0 menonaktifkan boost event ini.",moodProcessing,84));
+        panel.Controls.Add(MakeButton("Simpan pengaturan mood",(_,_)=>SaveMoodTuning()));
+        panel.Controls.Add(MakeButton("Reset pengaturan mood ke default",(_,_)=>{
+            FillMoodTuning(CapriMoodTuning.Default); SaveMoodTuning();
+        }));
+        panel.Controls.Add(moodSaveStatus);
         MoodCommand("mood-status");
         panel.Controls.Add(TextLine("RUNTIME DIAGNOSTIC", 36, true));
         panel.Controls.Add(TextLine("Uji lease diagnostik terpisah (bukan Dynamic Mood), tanpa animasi, kontrol desktop, atau model. Lease OFF saat Settings ditutup.", 76));
