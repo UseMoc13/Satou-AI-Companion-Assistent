@@ -186,7 +186,8 @@ public sealed partial class AvatarForm
     private CapriMischiefEvent actualMotionKind;
     private CapriMischiefMode actualMotionMode;
     private Point actualFaceDestination;
-    private bool actualFaceMoved;
+    private Rectangle actualFaceAnchor;
+    private CapriLiveFaceOverlay? actualFaceProjection;
     private string actualMischiefStatus="idle";
 
     private void StopMischiefAvatarTeleport()
@@ -194,6 +195,9 @@ public sealed partial class AvatarForm
         bool owned=actualMischiefBodyRoute>=0 || actualMotionStarted>=0;
         bool wasChase=actualMotionStarted>=0 && actualMotionMode==CapriMischiefMode.Body;
         actualMotionStarted=-1;
+        var projection=actualFaceProjection;
+        actualFaceProjection=null;
+        if(projection!=null) projection.Dispose();
         if(owned) actualMischiefStatus="cancelled";
         if(wasChase && !closing) UpdateAnimationCadence();
         if(owned && !actualMischiefManual) mischief.Cancel(Environment.TickCount64,"actual-ended");
@@ -301,10 +305,12 @@ public sealed partial class AvatarForm
             }
             else
             {
+                actualFaceAnchor=liveFace!.Bounds;
+                if(!CapriMischiefMotionPolicy.ProjectionAllowed(actualFaceAnchor,new Rectangle(at,size)))
+                { actualMischiefStatus="blocked · PROJECTION_OVERLAPS_ANCHOR"; return; }
                 actualFaceDestination=at;
-                actualFaceMoved=false;
                 actualMotionStarted=Environment.TickCount64;
-                actualMischiefStatus="face fade started";
+                actualMischiefStatus="face projection started · anchor fixed";
             }
         }
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
@@ -332,25 +338,40 @@ public sealed partial class AvatarForm
         { EndActualMotion("cancelled · PATH_BLOCKED"); return; }
         Location=next;
     }
-    private byte ActualMischiefFaceAlpha(long now,byte normal)
+    // Only the detached projection owns a temporary location. The live face
+    // remains at its configured bounds even during cancellation or rendering failure.
+    private byte ActualMischiefFaceAlpha(long now,byte normal,Bitmap image,Bitmap lips)
     {
         if(actualMotionStarted<0 || actualMotionMode!=CapriMischiefMode.Face) return normal;
         string block=ActualMischiefBlock(CapriMischiefMode.Face);
-        if(block.Length!=0 || liveFace==null || liveFace.IsDisposed)
-        { EndActualMotion("cancelled · "+block); return normal; }
+        if(block.Length!=0 || liveFace==null || liveFace.IsDisposed || liveFace.Bounds!=actualFaceAnchor)
+        { EndActualMotion("cancelled · "+(block.Length!=0?block:"ANCHOR_CHANGED")); return normal; }
         long elapsed=now-actualMotionStarted;
-        var target=new Rectangle(actualFaceDestination,liveFace.Size);
-        if(!CapriMischiefMotionPolicy.Safe(Screen.FromRectangle(target).WorkingArea,target,Cursor.Position,ActualDockBounds(),ActualSettingsBounds()))
-        { EndActualMotion("cancelled · LANDING_CHANGED"); return normal; }
-        if(elapsed>=CapriMischiefMotionPolicy.FaceMs/2 && !actualFaceMoved)
+        if(elapsed>=CapriMischiefMotionPolicy.ProjectionMs)
+        { EndActualMotion("face projection completed · anchor unchanged"); return normal; }
+        var target=new Rectangle(actualFaceDestination,actualFaceAnchor.Size);
+        if(!CapriMischiefMotionPolicy.ProjectionAllowed(actualFaceAnchor,target) ||
+            !CapriMischiefMotionPolicy.Safe(Screen.FromRectangle(target).WorkingArea,target,Cursor.Position,ActualDockBounds(),ActualSettingsBounds()))
+        { EndActualMotion("cancelled · PROJECTION_UNSAFE"); return normal; }
+        var (homeAlpha,echoAlpha)=CapriMischiefMotionPolicy.ProjectionAlpha(elapsed);
+        try
         {
-            liveFace.Location=actualFaceDestination;
-            actualFaceMoved=true;
-            return 0;
+            if(actualFaceProjection==null)
+            {
+                actualFaceProjection=new CapriLiveFaceOverlay(target,true);
+                if(!actualFaceProjection.Present(image,lips,0))
+                { EndActualMotion("failed · PROJECTION_RENDER"); return normal; }
+                if(actualMischiefManual && settingsPanel is {Visible:true,IsDisposed:false} owner)
+                    actualFaceProjection.Show(owner);
+                else actualFaceProjection.Show(this);
+            }
+            if(!actualFaceProjection.Present(image,lips,Math.Min(normal,echoAlpha)))
+            { EndActualMotion("failed · PROJECTION_RENDER"); return normal; }
+            return Math.Min(normal,homeAlpha);
         }
-        if(elapsed>=CapriMischiefMotionPolicy.FaceMs)
-        { EndActualMotion("face teleport completed"); return normal; }
-        return Math.Min(normal,CapriMischiefMotionPolicy.FaceAlpha(elapsed));
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception
+            or ExternalException or OutOfMemoryException)
+        { EndActualMotion("failed · "+ex.GetType().Name); return normal; }
     }
     // Called before the existing body route advances. Never restore an old
     // position over user movement, and never cancel a route we do not own.
