@@ -18,6 +18,15 @@ internal static class CapriPossessionPolicy
         double eased=t*t*(3-2*t);
         return ((byte)Math.Round(255*(exiting ? 1-eased : eased)),elapsed>=duration);
     }
+    internal static bool CanTravel(bool sourceVisible,bool destinationExposed,bool safeForeground,
+        Rectangle from,Rectangle to) =>
+        sourceVisible && destinationExposed && safeForeground && from.Width>0 && from.Height>0 &&
+        to.Width>0 && to.Height>0 && Center(from)!=Center(to);
+    internal static Point Center(Rectangle r)=>new(r.Left+r.Width/2,r.Top+r.Height/2);
+    internal static float TravelProgress(long elapsed,int phaseMs) =>
+        Math.Clamp(elapsed/(float)(phaseMs is 300 or 450 or 600 ? phaseMs : 300),0f,1f);
+    internal static bool FullyExposed(Size size,Rectangle[]? fragments) =>
+        fragments is {Length:1} && fragments[0]==new Rectangle(Point.Empty,size);
     internal static bool SameTarget(uint pid,uint thread,uint currentPid,uint currentThread) =>
         pid!=0 && thread!=0 && pid==currentPid && thread==currentThread;
     internal static bool TryBounds(Rectangle window,Rectangle work,Size face,Rectangle dock,out Rectangle bounds)
