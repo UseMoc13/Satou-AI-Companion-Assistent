@@ -121,3 +121,7 @@ B4A2/B4B accepted at 0a962546 (1636/1636 managed, 9/9 manual, Windows build PASS
 ## AIE-04B4C1 candidate — 2026-12-02
 
 B4C accepted at 712db43f (1667/1667 managed, 8/8 manual, build PASS), checkpoint/aie-04b4c-1667-owner-pass-20261202. Owner requests effect settings. B4C1 adds RGB palette, duration, opacity, independent/inherited detail and shared ambient delay range with legacy defaults. Expected 1693 checks pending Windows QA. See CAPRI_AIE_04B4C1_20261202.md. B5 finalization next, then AIE-05; canonical sequence unchanged.
+
+## AIE-04B5 candidate — 2026-12-02
+
+B4C1 accepted at 19fcbbd4 (1693/1693 managed, 6/6 manual, Windows build PASS), checkpoint/aie-04b4c1-1693-owner-pass-20261202. B5 hardens target minimize identity, clears disposed route state and queued-release ambient resources, and exposes read-only lifecycle ownership diagnostics plus targeted resource/transition QA. Expected 1713 checks pending Windows owner QA. See CAPRI_AIE_04B5_20261202.md. No new visual scope. Next AIE-05 after B5 acceptance; full Python/CIAE/H36 regression remains in AIE Finalization, canonical sequence unchanged.
