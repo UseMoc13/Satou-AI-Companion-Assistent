@@ -312,6 +312,7 @@ class VisualVoiceFeed:
         self._on_planner = None
         self._on_avatar_scene = None
         self._on_headpat_voice = None
+        self._on_ace_action_voice = None
         self._last_headpat_wire = -1e9
         self._on_voice_control = None
         self._on_groq_control = None
@@ -409,6 +410,9 @@ class VisualVoiceFeed:
             return None
         print("[Satou] Avatar aktif (status + chat lokal; tanpa izin tool).")
         return cls(process, pc_session_nonce=pc_session_nonce)
+
+    def bind_ace_action_voice_callback(self, callback) -> None:
+        self._on_ace_action_voice = callback
 
     def bind_headpat_voice_callback(self, callback) -> None:
         self._on_headpat_voice = callback
@@ -707,6 +711,17 @@ class VisualVoiceFeed:
                     incoming = validate_gui_chat(line)
                 except UnicodeError:
                     continue
+                ace_callback = getattr(self, "_on_ace_action_voice", None)
+                if ace_callback is not None:
+                    from satou.voice.ace_action_audio import validate_packet as validate_ace_audio
+                    import time
+                    ace_cue = validate_ace_audio(line)
+                    if ace_cue is not None:
+                        try:
+                            ace_callback(*ace_cue, time.monotonic())
+                        except Exception:
+                            pass
+                        continue
                 headpat_callback = getattr(self, "_on_headpat_voice", None)
                 if headpat_callback is not None:
                     from satou.voice.aie_headpat_audio import validate_packet
