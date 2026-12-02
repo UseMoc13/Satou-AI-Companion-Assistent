@@ -9,13 +9,13 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Avatar Control");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Avatar Control // ACE-01 · Command Foundation",40,true));
-        panel.Controls.Add(TextLine("Izin lokal per sesi, default OFF. Mengaktifkan pose manual melalui ACE; tidak mengaktifkan event otomatis, akses file, tool CIAE atau izin Groq.",100));
-        var status=TextLine("Membaca status...",110);
+        panel.Controls.Add(TextLine("Avatar Control // ACE-02 · Advanced Body Control",40,true));
+        panel.Controls.Add(TextLine("Izin lokal tersimpan hingga dinonaktifkan. Default OFF bila belum pernah disetujui. Mengaktifkan pose manual melalui ACE; tidak mengaktifkan event otomatis, akses file, tool CIAE atau izin Groq.",100));
+        var status=TextLine("Membaca status...",145);
         void Status(string command="ace-status")
         {status.Text=aieProbeCommand?.Invoke(command) ?? "UNAVAILABLE";}
-        panel.Controls.Add(MakeButton("ON · izinkan Avatar Control sesi ini",(_,_)=>Status("ace-enable")));
-        panel.Controls.Add(MakeButton("OFF · nonaktifkan Avatar Control",(_,_)=>Status("ace-disable")));
+        panel.Controls.Add(MakeButton("ON · simpan izin Avatar Control",(_,_)=>Status("ace-enable")));
+        panel.Controls.Add(MakeButton("OFF · cabut izin Avatar Control",(_,_)=>Status("ace-disable")));
         panel.Controls.Add(MakeButton("Baca status / hasil terakhir",(_,_)=>Status()));
         panel.Controls.Add(status);
         panel.Controls.Add(TextLine("COMMAND PALETTE & PREVIEW",38,true));
@@ -29,8 +29,17 @@ internal sealed partial class SettingsForm
         }));
         panel.Controls.Add(MakeButton("■ Stop aksi avatar",(_,_)=>result.Text=aieProbeCommand?.Invoke("ace-preview:stop") ?? "UNAVAILABLE"));
         panel.Controls.Add(result);
+        panel.Controls.Add(TextLine("ADVANCED BODY SEQUENCE · PREVIEW",38,true));
+        var examples=new[]{"Capri, lompat tiga kali","Capri, menari selama 5 detik lalu berdiri","Capri, tidur selama 5 detik lalu bangun","Capri, lompat dua kali lalu duduk di taskbar","Capri, duduk di jendela ini","Capri, berbaring di jendela ini","Capri, sini dekat mouse"};
+        var sequence=MakeChoice(examples,0);
+        panel.Controls.Add(SettingRow("Sequence","Untuk target jendela, pilih jendela normal dalam 3 detik. Cursor perlu area aman di luar Settings.",sequence,96));
+        panel.Controls.Add(MakeButton("▶ Jalankan sequence terpilih",(_,_)=>{
+            if(sequence.SelectedIndex>=0) result.Text=aieProbeCommand?.Invoke("ace-sequence:"+examples[sequence.SelectedIndex]) ?? "UNAVAILABLE";
+        }));
+        panel.Controls.Add(MakeButton("Baca progress sequence",(_,_)=>Status()));
+        panel.Controls.Add(MakeButton("■ Batalkan sequence",(_,_)=>{result.Text=aieProbeCommand?.Invoke("ace-preview:stop") ?? "UNAVAILABLE";Status();}));
         panel.Controls.Add(TextLine("CHAT / VOICE / SLASH",38,true));
-        panel.Controls.Add(TextLine("Chat: Capri, menari. Voice: F9, ucapkan perintah yang sama, review dan F8. Slash di full Chat: /avatar dance. /avatar menampilkan katalog. Aksi tertutup untuk perintah bebas, negasi atau rangkaian kompleks.",112));
+        panel.Controls.Add(TextLine("Chat: Capri, menari. Voice: F9, ucapkan perintah yang sama, review dan F8. Slash di full Chat: /avatar dance. /avatar menampilkan katalog. ACE-02: hop 1–5 kali, dance/sleep 1–15 detik, maksimal 8 langkah dengan kata lalu. Perintah bebas, negasi, dan target nama aplikasi belum didukung.",112));
         panel.Controls.Add(TextLine(CapriAvatarCommandPolicy.Help(),520));
         page.VisibleChanged+=(_,_)=>{if(page.Visible) Status();};
         Status();
