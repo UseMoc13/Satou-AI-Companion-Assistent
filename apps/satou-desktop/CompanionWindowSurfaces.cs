@@ -211,7 +211,7 @@ internal static class CompanionWindowSurfaces
         try
         {
             bool ok=EnumWindows((handle,_)=>{
-                if(++visited>256){limited=true;return false;}
+                if(++visited>4096){limited=true;return false;}
                 if(!TryAceWindow(handle,out var candidate))return true;
                 if(list.Count>=CapriAcePossessionPolicy.MaxCandidates){limited=true;return false;}
                 list.Add(candidate);return true;
