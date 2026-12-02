@@ -93,3 +93,7 @@ B3 accepted at 1487b8cb (1474/1474 managed, 12/12 manual, Windows build PASS), c
 ## AIE-04B3B candidate — 2026-12-02
 
 B3A owner QA 1501/1501 managed, 11/12 manual PASS, M02 FAIL. Owner notes missing exit route and disconnected dissolve. checkpoint/aie-04b3a-1501-owner-partial-20261202. B3B synchronizes existing FX gather and departure, retains path across hidden relocation, delays destination reveal toward reform, and avoids own Settings visibility veto on manual release while clipping route against local UI. Expected 1528 checks pending native QA. See CAPRI_AIE_04B3B_20261202.md. B4 remains planned; main roadmap unchanged.
+
+## AIE-04B3C candidate — 2026-12-02
+
+B3B owner QA 1528/1528 managed, 8/10 manual PASS, M02/M03 FAIL; entry/timing pass, exit missing. checkpoint/aie-04b3b-1528-owner-partial-20261202. B3C hides Settings on explicit settled release, defers 250ms, supports same-anchor local Ribbons and instruments route eligibility, frame submission and cancellation/handoff. Expected 1548 checks pending Windows QA. See CAPRI_AIE_04B3C_20261202.md. B4 remains planned until exit accepted; roadmap sequence unchanged.
