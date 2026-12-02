@@ -12,17 +12,17 @@ internal sealed class CapriMischiefCursorCue : Form
     private readonly CapriMischiefMode mode;
     private readonly CapriMischiefEvent kind;
     private readonly Func<bool> allowed;
-    private readonly Timer timer = new() { Interval = 33 };
+    private readonly System.Windows.Forms.Timer timer = new() { Interval = 33 };
     private readonly long started = Environment.TickCount64;
-    private readonly Point origin;
+    private bool timerDisposed;
     private readonly Rectangle area;
     private Point anchor;
     private const int Side = 144;
     internal CapriMischiefCursorCue(CapriMischiefMode mode, CapriMischiefEvent kind, Func<bool> allowed)
     {
         this.mode = mode; this.kind = kind; this.allowed = allowed;
-        origin = anchor = Cursor.Position;
-        area = Screen.FromPoint(origin).WorkingArea;
+        anchor = Cursor.Position;
+        area = Screen.FromPoint(anchor).WorkingArea;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
@@ -95,7 +95,7 @@ internal sealed class CapriMischiefCursorCue : Form
     }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { timer.Stop(); timer.Dispose(); }
+        if (disposing && !timerDisposed) { timerDisposed=true; timer.Stop(); timer.Dispose(); }
         base.Dispose(disposing);
     }
 }
