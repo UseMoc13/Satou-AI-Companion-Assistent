@@ -23,6 +23,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("▶ Preview Body · Cursor Chase",(_,_)=>QuickPreview("Body","CursorChase")));
         panel.Controls.Add(MakeButton("■ Hentikan preview",(_,_)=>quickStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
         panel.Controls.Add(quickStatus);
+        panel.Controls.Add(MakeButton("Baca hasil render preview",(_,_)=>quickStatus.Text=aieProbeCommand?.Invoke("mischief-visual-status") ?? "UNAVAILABLE"));
         panel.Controls.Add(TextLine("SCHEDULER OTOMATIS · dijeda selama Settings terbuka",40,true));
         var status=TextLine("Membaca status scheduler...",136);
         void Command(string command)
