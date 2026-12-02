@@ -25,7 +25,10 @@ PHRASES = {
     "already": "Jendelanya sudah dalam keadaan yang kamu minta.",
     "foreground": "Pilih jendela yang ingin kurasuki.",
     "transfer-blocked": "Aku masih merasuki jendela ini. Minta aku keluar dulu.",
-    "geometry": "Sudah, jendelanya kuatur sesuai permintaan."
+    "geometry": "Sudah, jendelanya kuatur sesuai permintaan.",
+    "action-received": "Oke, perintah avatarmu kuterima.",
+    "avatar-info": "Informasinya ada di chat, ya.",
+    "avatar-stop": "Oke, aksi avatarnya kuhentikan."
 }
 _ID = re.compile(r"acevoice-[a-f0-9]{32}")
 

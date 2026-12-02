@@ -4,7 +4,7 @@ namespace Satou.Desktop;
 
 internal static class CapriAceActionVoicePolicy
 {
-    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry"};
+    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","avatar-stop"};
     internal static bool Valid(string cue)=>Array.IndexOf(Cues,cue)>=0;
     internal static string Window(string status,string action)
     {
@@ -18,6 +18,20 @@ internal static class CapriAceActionVoicePolicy
         if(status.Contains("BUSY") || status.Contains("CAPRI_INACTIVE"))return "busy";
         if(status.StartsWith("CANCELLED",StringComparison.Ordinal))return "cancelled";
         return action=="close"?"close-unverified":"unverified";
+    }
+    internal static string Local(string status,string action)
+    {
+        if(status.StartsWith("BLOCKED",StringComparison.Ordinal))
+            return status.Contains("CONTROL_OFF")?"permission":"busy";
+        if(status.StartsWith("NOT_",StringComparison.Ordinal) || status.StartsWith("INVALID",StringComparison.Ordinal))return "unverified";
+        if(action is "help" or "status")return "avatar-info";
+        if(action=="possess" && status.StartsWith("PENDING",StringComparison.Ordinal))return ""; // selection timer owns the next step.
+        if(status.StartsWith("STOP_REQUESTED",StringComparison.Ordinal))return "avatar-stop";
+        if(status.StartsWith("ALREADY",StringComparison.Ordinal))return "already";
+        if(status.StartsWith("STARTED",StringComparison.Ordinal) || status.StartsWith("REQUESTED",StringComparison.Ordinal) ||
+            status.StartsWith("VERIFIED",StringComparison.Ordinal) || status.StartsWith("QUEUED",StringComparison.Ordinal) ||
+            status.StartsWith("RESET",StringComparison.Ordinal) || status.EndsWith(" · STARTED",StringComparison.Ordinal))return "action-received";
+        return "";
     }
     internal static string Possession(string status)
     {

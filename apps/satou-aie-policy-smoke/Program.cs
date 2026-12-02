@@ -2222,7 +2222,7 @@ finally {if(System.IO.Directory.Exists(ace04a2Root))System.IO.Directory.Delete(a
 Console.WriteLine($"ACE-04A2 contextual possessed window control policy: {passed}/{passed} PASS");
 
 
-Check(CapriAceActionVoicePolicy.Cues.Length==20,"ACE04A3 finite bank");
+Check(CapriAceActionVoicePolicy.Cues.Length==23,"ACE04A3 finite bank");
 Check(!CapriAceActionVoicePolicy.Valid("arbitrary text"),"ACE04A3 reject arbitrary speech");
 Check(CapriAceActionVoicePolicy.Window("PENDING · maximize","maximize")=="","ACE04A3 no pending success audio");
 Check(CapriAceActionVoicePolicy.Window("VERIFIED · maximize","maximize")=="maximize","ACE04A3 verified maximize");
@@ -2274,3 +2274,19 @@ Check(!CapriAceWindowControlPolicy.GeometryMatches(ace04cStart,new System.Drawin
 Check(CapriAceActionVoicePolicy.Window("VERIFIED · snap-right","snap-right")=="geometry","ACE04C verified voice");
 Check(CapriAceActionVoicePolicy.Window("PENDING · snap-right","snap-right")=="","ACE04C pending silent");
 Console.WriteLine($"ACE-04C1 scoped window geometry policy: {passed}/{passed} PASS");
+
+Check(CapriCommandSuggestionPolicy.TryQuery("Capri,",out var ace041Query) && ace041Query=="","ACE04C1.1 wake prefix");
+Check(CapriCommandSuggestionPolicy.Search("Capri, geser").Any(x=>x.Id=="Capri, geser jendela ke kiri"),"ACE04C1.1 movement discovery");
+Check(CapriCommandSuggestionPolicy.Search("Capri, joget").Any(x=>x.Id=="Capri, menarilah"),"ACE04C1.1 semantic alternate");
+Check(CapriCommandSuggestionPolicy.Search("Capri, buka").Any(x=>x.Id=="Capri, buka notepad"),"ACE04C1.1 PC draft");
+Check(CapriCommandSuggestionPolicy.Search("geser").Count==0,"ACE04C1.1 no unaddressed discovery");
+Check(CapriCommandSuggestionPolicy.Search("Capri, jangan tutup").Count==0,"ACE04C1.1 negation");
+Check(CapriCommandSuggestionPolicy.Search("Capri, tutup?").Count==0,"ACE04C1.1 question");
+Check(CapriCommandSuggestionPolicy.Search("Capri").Count<=8,"ACE04C1.1 bounded");
+Check(CapriCommandSuggestionPolicy.Search("Capri, senyum").All(x=>x.Kind=="command" && x.Id.StartsWith("Capri, ")),"ACE04C1.1 draft only");
+Check(CapriAceActionVoicePolicy.Local("QUEUED · 0/3","sequence")=="action-received","ACE04C1.1 no premature success");
+Check(CapriAceActionVoicePolicy.Local("BLOCKED · CONTROL_OFF","dance")=="permission","ACE04C1.1 permission voice");
+Check(CapriAceActionVoicePolicy.Local("STOP_REQUESTED · stop","stop")=="avatar-stop","ACE04C1.1 stop voice");
+Check(CapriAceActionVoicePolicy.Local("PENDING · picker","possess")=="","ACE04C1.1 picker not interrupted");
+Check(CapriAceActionVoicePolicy.Local("face-smile · chat · STARTED","face-smile")=="action-received","ACE04C1.1 face feedback");
+Console.WriteLine($"ACE-04C1.1 command discovery and local feedback policy: {passed}/{passed} PASS");
