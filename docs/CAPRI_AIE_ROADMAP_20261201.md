@@ -209,3 +209,7 @@ Owner 2104/2104 managed, build/startup PASS at 2527f0b4; manual full acceptance 
 
 ## AIE-06D accepted / AIE-06E full candidate — 2026-12-02
 06D accepted at f6c14745 (2181/2181 managed, M01–M08 PASS, Windows build/startup PASS), checkpoint/aie-06d-2181-owner-pass-20261202. Full 06E candidate implements guarded Body Hop (42px/900ms), native local Pose (1800ms), bounded Body exploration (96px/1800ms), sequential Face projection exploration (2400ms, primary fixed/visible), direct previews, scheduler and cleanup. Automatic Body movement requires existing session opt-in; visual-only Pose/Face does not. Exploration mask bit 256, compatible 0..511, default OFF. 40 added checks target 2221 pending Windows QA. See CAPRI_AIE_06E_20261202.md. Next 06F mood integration after acceptance; 06G–H unchanged. No new climbing/bouncing or random possession.
+
+
+## AIE-06E accepted / AIE-06F full candidate — 2026-12-02
+06E accepted at 0f87c471 (2221/2221 managed, M01–M08 PASS, Windows build/startup PASS), checkpoint/aie-06e-2221-owner-pass-20261202. 06F full candidate: read existing six simulated mood profiles, weighted compatible saved candidates, bounded mood-biased scheduling interval, session bias ON/OFF, current/last selection diagnostics, isolated Body/Face distribution preview. No renderer, anchor, authorization, cooldown, lease, persisted schema or existing mood changes. Mood/ambient/bias OFF falls back uniform. 46 additional checks target 2267 pending Windows QA. See CAPRI_AIE_06F_20261202.md. Next 06G Advanced Customization then 06H finalization.
