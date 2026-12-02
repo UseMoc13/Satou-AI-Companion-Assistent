@@ -421,6 +421,7 @@ public sealed partial class AvatarForm
         }
         if(fragments.Length==0)
         {
+            TickPossessionAmbient(now); // reset idle FX even while fully hidden
             if(liveFace.Visible) liveFace.Hide();
             CloseLiveSubtitle();
             possessionRedraw=true;
