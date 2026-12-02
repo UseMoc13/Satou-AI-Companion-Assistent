@@ -25,6 +25,50 @@ public sealed partial class AvatarForm
     private bool possessionFxExit;
     private string possessionFxEffect="fade";
     private byte possessionPaintAlpha=255;
+    private bool possessionEntering;
+    private DockTransitOverlay? possessionTravel;
+    private Rectangle possessionTravelDestination;
+    private IntPtr possessionTravelForeground;
+    private long possessionTravelAt;
+
+    private void ClosePossessionTravel()
+    {
+        var old=possessionTravel;
+        possessionTravel=null;
+        old?.Dispose();
+    }
+
+    private void BeginPossessionTravel(Rectangle from,Rectangle to,long now,bool sourceVisible,bool exposed,bool safe)
+    {
+        ClosePossessionTravel();
+        if(motionMode=="static" || !CapriPossessionPolicy.CanTravel(sourceVisible,exposed,safe,from,to)) return;
+        string style=DockTransitPolicy.RandomTeleportStyle(behaviorPreferences,packId);
+        if(!CapriAvatarModePolicy.TravelStyle(style)) return;
+        var start=CapriPossessionPolicy.Center(from);
+        var end=CapriPossessionPolicy.Center(to);
+        try
+        {
+            var screen=SystemInformation.VirtualScreen;
+            if(DockTransitPolicy.BoundsFor(start,end,screen,DockTransitPolicy.OverlayPadding(style)).IsEmpty) return;
+            possessionTravel=new DockTransitOverlay(start,end,screen,packId,style,behaviorPreferences,true);
+            possessionTravelDestination=to;
+            possessionTravelForeground=CompanionWindowSurfaces.ForegroundHandle();
+            possessionTravelAt=now;
+            if(possessionTravel.SetProgress(0)) possessionTravel.Show(); else ClosePossessionTravel();
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+            System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
+        { ClosePossessionTravel(); }
+    }
+
+    private void TickPossessionTravel(long now,Rectangle destination,bool exposed)
+    {
+        if(possessionTravel==null) return;
+        float progress=CapriPossessionPolicy.TravelProgress(now-possessionTravelAt,modeOptions.PhaseMs);
+        if(!exposed || destination!=possessionTravelDestination ||
+            CompanionWindowSurfaces.ForegroundHandle()!=possessionTravelForeground ||
+            progress>=1f || !possessionTravel.SetProgress(progress)) ClosePossessionTravel();
+    }
 
     private void StartPossessionEffect(long now,bool exiting,string? chosen=null)
     {
@@ -50,6 +94,8 @@ public sealed partial class AvatarForm
         possessionFxExit=false;
         possessionFxEffect="fade";
         possessionPaintAlpha=255;
+        possessionEntering=false;
+        ClosePossessionTravel();
     }
 
     private string BeginPossessionSelection()
@@ -69,9 +115,11 @@ public sealed partial class AvatarForm
     {
         if(possessionTarget==IntPtr.Zero || liveFace is not {Visible:true,IsDisposed:false})
             return ReleasePossessionToFace("manual");
+        if(possessionEntering) return ReleasePossessionToFace("entry-cancelled");
         if(possessionFxExit) return LiveFaceStatus();
         // Do not jump from a partially revealed frame back to full alpha.
         if(possessionFxStarted>=0) return ReleasePossessionToFace("manual");
+        ClosePossessionTravel();
         StartPossessionEffect(Environment.TickCount64,true);
         return LiveFaceStatus();
     }
@@ -93,6 +141,9 @@ public sealed partial class AvatarForm
             { StopLiveFace("possession-release-no-space"); return LiveFaceStatus(); }
         }
         string? exitEffect=possessionFxExit ? possessionFxEffect : null;
+        var departure=liveFace.Bounds;
+        bool travelOnRelease=reason=="manual" && possessionFxExit && !possessionEntering &&
+            liveFace.Visible && CapriPossessionPolicy.FullyExposed(liveFace.Size,possessionFragments);
         ResetPossession();
         possessionFallback=true;
         possessionNotice=reason=="manual" ? "" : "Target dilepas; kembali ke Floating Face.";
@@ -100,7 +151,14 @@ public sealed partial class AvatarForm
         liveFace.Location=original.Location;
         liveFace.TopMost=TopMost;
         possessionRedraw=true;
-        if(reason=="manual") StartPossessionEffect(Environment.TickCount64,false,exitEffect);
+        if(reason=="manual")
+        {
+            long now=Environment.TickCount64;
+            StartPossessionEffect(now,false,exitEffect);
+            if(travelOnRelease)
+                BeginPossessionTravel(departure,original,now,true,true,
+                    !CompanionWindowSurfaces.ForegroundIsFullscreen());
+        }
         CloseLiveSubtitle();
         Program.LogDesktopLifecycle("aie-possession-release");
         return LiveFaceStatus();
@@ -129,10 +187,8 @@ public sealed partial class AvatarForm
                 possessionFallback=false;
                 possessionPid=pid; possessionThread=thread;
                 possessionNotice="";
-                liveFace.Hide();
-                liveFace.Location=destination.Location;
-                liveFace.TopMost=true;
-                StartPossessionEffect(now,false);
+                possessionEntering=true;
+                StartPossessionEffect(now,true);
                 CloseLiveSubtitle();
                 Program.LogDesktopLifecycle("aie-possession-attach");
             }
@@ -151,21 +207,35 @@ public sealed partial class AvatarForm
             // app, keep the floating mode alive but do not overlay that app.
             if(possessionFallback && CompanionWindowSurfaces.ForegroundIsFullscreen())
             {
+                ClosePossessionTravel();
                 if(liveFace.Visible) liveFace.Hide();
                 CloseLiveSubtitle();
                 possessionRedraw=true;
                 return false;
             }
             possessionFallback=false;
+            TickPossessionTravel(now,liveFace.Bounds,true);
             return true;
         }
         if(!CompanionWindowSurfaces.TryPossessionTarget(possessionTarget,out uint currentPid,out uint currentThread,out var window) ||
             !CapriPossessionPolicy.SameTarget(possessionPid,possessionThread,currentPid,currentThread) ||
             !PossessionBounds(window,out var bounds))
         { ReleasePossessionToFace("target-lost"); return false; }
-        if(possessionFxExit && possessionFxStarted>=0 &&
-            CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,modeOptions.PhaseMs,true).Finished)
-        { ReleasePossessionToFace("manual"); return false; }
+        if(possessionEntering)
+        {
+            if(!CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,modeOptions.PhaseMs,true).Finished)
+                return true; // source remains a single floating face during dissolve
+            var departure=liveFace.Bounds;
+            bool sourceVisible=liveFace.Visible;
+            liveFace.Hide();
+            liveFace.Location=bounds.Location;
+            liveFace.TopMost=true;
+            possessionEntering=false;
+            StartPossessionEffect(now,false,possessionFxEffect);
+            BeginPossessionTravel(departure,bounds,now,sourceVisible,
+                CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,bounds).Length==0,
+                CompanionWindowSurfaces.ForegroundHandle()==possessionTarget);
+        }
         var covers=new System.Collections.Generic.List<Rectangle>(
             CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,bounds));
         foreach(Form? form in new Form?[]{settingsPanel,chatPanel,capriComposer,capriAnswerBox,capriHoverBar})
@@ -181,6 +251,14 @@ public sealed partial class AvatarForm
         {
             possessionFragments=fragments;
             possessionRedraw=true;
+        }
+        TickPossessionTravel(now,bounds,CapriPossessionPolicy.FullyExposed(bounds.Size,fragments));
+        if(possessionFxExit && possessionFxStarted>=0 &&
+            CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,modeOptions.PhaseMs,true).Finished)
+        {
+            if(fragments.Length==0 || liveFace.Bounds!=bounds) liveFace.Hide();
+            ReleasePossessionToFace("manual");
+            return false;
         }
         if(fragments.Length==0)
         {
@@ -537,6 +615,7 @@ public sealed partial class AvatarForm
         if(Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)
             return "TRANSITION · menuju Floating Face.";
         if(possessionSelectAt>=0) return "POSSESSED MODE · pilih jendela dalam 3 detik.";
+        if(possessionEntering) return "TRANSITION · wajah meninggalkan posisi asal.";
         if(possessionFxStarted>=0) return possessionFxExit
             ? "TRANSITION · keluar dari Possessed Mode."
             : possessionTarget!=IntPtr.Zero ? "TRANSITION · wajah terbentuk pada target."
@@ -657,7 +736,7 @@ public sealed partial class AvatarForm
                             if (!currentWork.Contains(liveFace.Bounds)) { StopLiveFace("screen-changed"); return; }
                             if (liveFace.Bounds.IntersectsWith(currentDock)) { StopLiveFace("dock-overlap"); return; }
                         }
-                        bool desiredTopMost=possessionTarget!=IntPtr.Zero || TopMost;
+                        bool desiredTopMost=(possessionTarget!=IntPtr.Zero && !possessionEntering) || TopMost;
                         if(liveFace.TopMost!=desiredTopMost) liveFace.TopMost=desiredTopMost;
                     }
                     if(!TickPossession(now)) return;
