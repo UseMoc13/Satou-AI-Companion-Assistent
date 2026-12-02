@@ -135,6 +135,11 @@ public sealed partial class AvatarForm
     private void TickAieProbe(long now)
     {
         if (aieProbe.Active) aieProbe.Tick(now, AieLocalContext());
+        TickMood(now);
+    }
+
+    private void TickMood(long now)
+    {
         if(moodEngine.Enabled)
         {
             if(!AieLocalContext().CapriActive) moodEngine.SetEnabled(false,now);
