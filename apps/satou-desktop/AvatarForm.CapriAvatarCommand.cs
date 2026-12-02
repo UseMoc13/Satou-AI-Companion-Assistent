@@ -26,14 +26,14 @@ public sealed partial class AvatarForm
     private string? TryAvatarChat(string text)
     {
         if(aceChoiceOpen && (text.Trim().ToLowerInvariant().TrimEnd('.','!') is "batal" or "batalkan" or "cancel"))
-        {aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;return "Oke, pemilihan jendelanya kubatalkan.";}
+        {aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;SpeakAceAction("cancelled");return "Oke, pemilihan jendelanya kubatalkan.";}
         if(aceChoiceOpen && CapriAceNaturalPolicy.TryChoice(text,out int number))
         {
             if(!aceEnabled || !MoodSessionActive){aceChoiceOpen=false;return "Pemilihan jendela sudah dibatalkan.";}
             if(!CapriAcePossessionPolicy.ListFresh(Environment.TickCount64,aceWindowListAt))
-            {aceChoiceOpen=false;return "Daftar jendelanya sudah kedaluwarsa. Minta daftar baru, ya.";}
+            {aceChoiceOpen=false;SpeakAceAction("choose");return "Daftar jendelanya sudah kedaluwarsa. Minta daftar baru, ya.";}
             if(number<1 || number>aceWindowList.Length)
-                return "Pilih nomor 1 sampai "+aceWindowList.Length+" dari daftar tadi, ya.";
+                {SpeakAceAction("choose");return "Pilih nomor 1 sampai "+aceWindowList.Length+" dari daftar tadi, ya.";}
             return ExecuteAcePossession("possess-index:"+number,"chat");
         }
         // A new topic dismisses the contextual prompt; bare numbers outside
