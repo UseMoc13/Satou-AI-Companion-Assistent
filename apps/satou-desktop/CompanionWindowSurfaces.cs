@@ -169,6 +169,25 @@ internal static class CompanionWindowSurfaces
 
     // Read a HWND only, not a caption or app content. Used to avoid treating
     // pre-existing window overlap as a *new* obstruction on the first rest tick.
+    // Explicitly selected HWND only; inspect geometry and identity, not text.
+    internal static bool TryPossessionTarget(IntPtr handle,out uint pid,out uint thread,out Rectangle bounds)
+    {
+        pid=thread=0; bounds=Rectangle.Empty;
+        try
+        {
+            if(handle==IntPtr.Zero || !IsWindow(handle) || handle==GetShellWindow() ||
+                IsDesktopShellSurface(handle) || IsIconic(handle) || IsZoomed(handle)) return false;
+            thread=GetWindowThreadProcessId(handle,out pid);
+            if(thread==0 || pid==0 || pid==(uint)Environment.ProcessId ||
+                !TryOccluderBounds(handle,out bounds)) return false;
+            var screen=Screen.FromRectangle(bounds);
+            return !CompanionScenePolicy.CoversRestingAvatar(bounds,screen.Bounds,screen.WorkingArea,
+                screen.Bounds,maximized:false);
+        }
+        catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException)
+        { return false; }
+    }
+
     internal static IntPtr ForegroundHandle()
     {
         try { return GetForegroundWindow(); }
