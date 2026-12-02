@@ -236,3 +236,34 @@ internal static class CapriMischiefLandingPolicy
         return false;
     }
 }
+
+
+// Cursor motion is restricted to Capri's own surfaces. The real pointer is read-only.
+internal static class CapriMischiefMotionPolicy
+{
+    internal const int FaceMs=600, ChaseMs=1800, TickMs=33;
+    internal static byte FaceAlpha(long elapsed)
+    {
+        double t=Math.Clamp(elapsed/(double)FaceMs,0,1);
+        return (byte)Math.Round(255*Math.Abs(2*t-1));
+    }
+    internal static bool Safe(System.Drawing.Rectangle work,System.Drawing.Rectangle avatar,
+        System.Drawing.Point pointer,System.Drawing.Rectangle dock,System.Drawing.Rectangle settings)
+    {
+        int gap=CapriMischiefLandingPolicy.PointerGap;
+        return avatar.Width>0 && avatar.Height>0 && work.Contains(avatar) &&
+            !avatar.IntersectsWith(new System.Drawing.Rectangle(pointer.X-gap,pointer.Y-gap,2*gap+1,2*gap+1)) &&
+            !avatar.IntersectsWith(dock) && !avatar.IntersectsWith(settings);
+    }
+    internal static System.Drawing.Point Step(System.Drawing.Point from,System.Drawing.Point to,int maxStep)
+    {
+        if(maxStep<=0) return from;
+        double dx=(double)to.X-from.X,dy=(double)to.Y-from.Y;
+        double distance=Math.Sqrt(dx*dx+dy*dy);
+        if(distance<=maxStep) return to;
+        return new System.Drawing.Point(from.X+(int)Math.Round(dx*maxStep/distance),
+            from.Y+(int)Math.Round(dy*maxStep/distance));
+    }
+    internal static bool AutoAllowed(bool enabled,bool settingsOpen,bool quiet,bool leaseMatches) =>
+        enabled && !settingsOpen && quiet && leaseMatches;
+}
