@@ -1847,3 +1847,62 @@ Check(CapriMischiefMoodPolicy.Resolve(true,true,existingMood06F.AmbientInfluence
 existingMood06F.SetEnabled(false,1);
 Check(CapriMischiefMoodPolicy.Resolve(true,true,existingMood06F.AmbientInfluence,existingMood06F.Dominant)==null,"disabled engine uniform");
 Console.WriteLine($"AIE-06F dynamic mood mischief selection policy: {passed}/{passed} PASS");
+
+
+var defaultEffect06G=CapriMischiefEffectProfile.Default;
+var defaultProfiles06G=CapriMischiefProfiles.Default;
+Check(defaultEffect06G.Valid && defaultEffect06G.Format()=="100,100,100,100,2,0,100","default effect profile");
+Check(CapriMischiefEffectProfile.TryParse("200,120,25,150,1,2,0",out var customEffect06G) && customEffect06G.Valid,"custom profile roundtrip");
+Check(!CapriMischiefEffectProfile.TryParse("201,100,100,100,2,0,100",out _),"weight bound");
+Check(!CapriMischiefEffectProfile.TryParse("100,121,100,100,2,0,100",out _),"duration bound");
+Check(!CapriMischiefEffectProfile.TryParse("100,49,100,100,2,0,100",out _),"minimum duration");
+Check(!CapriMischiefEffectProfile.TryParse("100,100,24,100,2,0,100",out _),"strength bound");
+Check(!CapriMischiefEffectProfile.TryParse("100,100,100,151,2,0,100",out _),"speed bound");
+Check(!CapriMischiefEffectProfile.TryParse("100,100,100,100,3,0,100",out _),"clone bound");
+Check(!CapriMischiefEffectProfile.TryParse("100,100,100,100,2,3,100",out _),"accent bound");
+Check(!CapriMischiefEffectProfile.TryParse("100,100,100,100,2,0,101",out _),"mood bound");
+Check(!CapriMischiefEffectProfile.TryParse("100,100,100",out _),"malformed profile");
+Check(customEffect06G.DurationMs(2400)==2880 && customEffect06G.DurationMs(2400)<CapriMischiefScheduler.LeaseMs,"lease bound");
+Check(customEffect06G.Elapsed(2880)==2400,"scaled elapsed");
+Check(customEffect06G.Elapsed(-1)==0,"elapsed clamps");
+Check((defaultEffect06G with {Duration=50}).Elapsed(450)==900,"fast timeline");
+Check(customEffect06G.Scale(96)==24 && customEffect06G.Scale(42)==10,"movement strength");
+Check(customEffect06G.Alpha(255)==64,"visual strength");
+Check(customEffect06G.Step==18 && (defaultEffect06G with {ChaseSpeed=50}).Step==6,"chase speed bounds");
+var profiles06G=defaultProfiles06G.With(CapriMischiefMode.Face,CapriMischiefEvent.Clone,customEffect06G);
+Check(profiles06G.Get(CapriMischiefMode.Face,CapriMischiefEvent.Clone)==customEffect06G,"face custom saved");
+Check(profiles06G.Get(CapriMischiefMode.Body,CapriMischiefEvent.Clone)==defaultEffect06G,"body independent");
+Check(defaultProfiles06G.Get(CapriMischiefMode.Face,CapriMischiefEvent.Clone)==defaultEffect06G,"immutable original");
+Check(profiles06G.With(CapriMischiefMode.Face,CapriMischiefEvent.Hop,customEffect06G)==profiles06G,"unsupported mode rejected");
+Check(profiles06G.With(CapriMischiefMode.Body,CapriMischiefEvent.Clone,customEffect06G with {Weight=201})==profiles06G,"invalid profile rejected");
+Check(CapriMischiefProfiles.TryParse(profiles06G.Format(),out var round06G) && round06G.Format()==profiles06G.Format(),"profile table roundtrip");
+Check(!CapriMischiefProfiles.TryParse("bad",out var fallback06G) && fallback06G.Format()==defaultProfiles06G.Format(),"malformed table fallback");
+Check(CapriMischiefProfiles.SelectionWeight(defaultProfiles06G,CapriMischiefMode.Body,CapriMischiefEvent.Clone,CapriMood.Playful)==500,"default preserves proportional mood weights");
+Check(CapriMischiefProfiles.SelectionWeight(profiles06G,CapriMischiefMode.Face,CapriMischiefEvent.Clone,CapriMood.Playful)==200,"zero mood influence retains base custom weight");
+var zero06G=profiles06G.With(CapriMischiefMode.Face,CapriMischiefEvent.Clone,customEffect06G with {Weight=0});
+var cloneOnly06G=CapriMischiefTuning.Default with {Mask=64};
+Check(CapriMischiefScheduler.MoodTotal(CapriMischiefMode.Face,cloneOnly06G,CapriMood.Playful,zero06G)==0,"zero weight excludes event");
+Check(CapriMischiefScheduler.MoodTotal(CapriMischiefMode.Body,cloneOnly06G,CapriMood.Playful,zero06G)==500,"other mode unaffected");
+Check(CapriMischiefScheduler.ChooseMood(CapriMischiefMode.Face,0,cloneOnly06G,CapriMood.Playful,zero06G)==CapriMischiefEvent.None,"no candidate");
+Check(CapriMischiefScheduler.MoodTotal(CapriMischiefMode.Face,cloneOnly06G with {Mask=0},CapriMood.Playful,profiles06G)==0,"master mask still required");
+var scheduler06G=new CapriMischiefScheduler();
+Check(scheduler06G.Configure(cloneOnly06G,0),"configure custom scheduler");
+scheduler06G.SetEnabled(true,0);
+scheduler06G.Tick(0,CapriMischiefMode.Face,true,0,0,CapriMood.Playful,zero06G);
+Check(scheduler06G.DueAt==-1 && scheduler06G.Selections==0,"zero weight blocks scheduling");
+scheduler06G.Tick(1,CapriMischiefMode.Face,true,0,0,CapriMood.Playful,profiles06G);
+scheduler06G.Tick(15001,CapriMischiefMode.Face,true,0,0,CapriMood.Playful,profiles06G);
+Check(scheduler06G.Active==CapriMischiefEvent.Clone && scheduler06G.ActiveUntil==18001,"custom scheduling retains lease");
+Check(CapriMischiefIllusionPolicy.CloneTargets(peekWork06C,peekHome06C,empty06B2,empty06B2,peekCursor06C,0,1).Length==1,"single clone limit");
+Check(CapriMischiefExplorePolicy.Hop(hopOrigin06E,450,21).Y==hopOrigin06E.Y-21,"custom hop height");
+Check(CapriMischiefExplorePolicy.TryTravel(peekWork06C,peekHome06C,peekCursor06C,empty06B2,empty06B2,0,out var customTravel06G,24) && customTravel06G.X==hopOrigin06E.X+24,"custom travel distance");
+string root06G=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"capri-profiles-"+Guid.NewGuid().ToString("N"));
+try
+{
+    Check(CapriMischiefProfiles.Load(root06G).Format()==defaultProfiles06G.Format(),"missing profiles default");
+    Check(profiles06G.Save(root06G),"profile persistence");
+    Check(CapriMischiefProfiles.Load(root06G).Format()==profiles06G.Format(),"saved profiles reload");
+    Check(!profiles06G.Save(null),"invalid root rejected");
+}
+finally { if(System.IO.Directory.Exists(root06G)) System.IO.Directory.Delete(root06G,true); }
+Console.WriteLine($"AIE-06G advanced effect profiles policy: {passed}/{passed} PASS");
