@@ -9,14 +9,14 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Mischief & Random Interaction");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06A2",52,true));
-        panel.Controls.Add(TextLine("Shadow Mode: scheduler memilih kandidat, belum menggerakkan avatar. Preview lokal tidak menunggu idle, tidak mengubah scheduler aktif, dan tidak menjalankan efek desktop. Possessed menggunakan efek ambient lama.",112));
+        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06B1",52,true));
+        panel.Controls.Add(TextLine("Cursor Teleport dan Chase menampilkan cue visual sementara. Kandidat lain masih shadow. Preview tidak mengubah mode atau scheduler; tidak menggerakkan kursor maupun avatar.",112));
         var status=TextLine("Membaca status scheduler...",136);
         void Command(string command)
         {
             if(!status.IsDisposed) status.Text=aieProbeCommand?.Invoke(command) ?? "Tidak tersedia.";
         }
-        panel.Controls.Add(MakeButton("Aktifkan shadow Mischief",(_,_)=>Command("mischief-enable")));
+        panel.Controls.Add(MakeButton("Aktifkan Mischief",(_,_)=>Command("mischief-enable")));
         panel.Controls.Add(MakeButton("OFF / hentikan Mischief",(_,_)=>Command("mischief-disable")));
         panel.Controls.Add(MakeButton("Batalkan kandidat / cooldown",(_,_)=>Command("mischief-cancel")));
         panel.Controls.Add(MakeButton("Baca diagnostik Mischief",(_,_)=>Command("mischief-status")));
@@ -45,7 +45,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(SettingRow("Maximum interval (s)","5–120 detik; minimum dan maksimum saling menyesuaikan.",maxWait,92));
         panel.Controls.Add(SettingRow("Cooldown (s)","5–120 detik setelah lease selesai/dibatalkan.",cooldown,92));
         panel.Controls.Add(SettingRow("Idle threshold (s)","5–30 detik sejak input terakhir; guard aktivitas tetap wajib.",idle,92));
-        panel.Controls.Add(TextLine("KANDIDAT INTERAKSI · shadow",44,true));
+        panel.Controls.Add(TextLine("KANDIDAT INTERAKSI · visual / shadow",44,true));
         var kinds=new[]{CapriMischiefEvent.CursorTeleport,CapriMischiefEvent.CursorChase,CapriMischiefEvent.Peek,
             CapriMischiefEvent.FakeCursor,CapriMischiefEvent.Hop,CapriMischiefEvent.Pose};
         var labels=new[]{"Cursor Teleport (Body/Face)","Cursor Chase (Body)","Peek (Face)",
@@ -98,8 +98,19 @@ internal sealed partial class SettingsForm
                 _=>"BLOCKED · "+result
             };
         }));
+        panel.Controls.Add(MakeButton("Preview visual cursor sekarang",(_,_)=>{
+            if(previewKind.SelectedIndex<0 || previewKind.SelectedIndex>=kinds.Length || previewMode.SelectedIndex<0) return;
+            string mode=previewMode.SelectedIndex==0?"Body":"Face";
+            var kind=kinds[previewKind.SelectedIndex];
+            string result=aieProbeCommand?.Invoke("mischief-visual:"+mode+":"+kind) ?? "UNAVAILABLE";
+            previewStatus.Text=result=="VISUAL_STARTED" ? "STARTED · cue visual 1,8 detik; posisi avatar dan kursor tetap bebas." :
+                result=="NOT_IMPLEMENTED" ? "Kandidat ini masih shadow." : "BLOCKED · "+result;
+        }));
+        panel.Controls.Add(MakeButton("Hentikan preview visual",(_,_)=>{
+            previewStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE";
+        }));
         panel.Controls.Add(previewStatus);
-        panel.Controls.Add(TextLine("Preview visual native akan ditambahkan bersama implementasi masing-masing efek (AIE-06B–E). Startup Mischief tetap OFF; hanya konfigurasi scheduler tersimpan.",104));
+        panel.Controls.Add(TextLine("AIE-06B1: cue Body/Face Cursor Teleport dan Body Cursor Chase. Perpindahan avatar asli belum diimplementasikan. Startup tetap OFF; hanya konfigurasi scheduler tersimpan.",104));
         return page;
     }
 }
