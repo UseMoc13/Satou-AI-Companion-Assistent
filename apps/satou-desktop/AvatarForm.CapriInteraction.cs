@@ -4,6 +4,38 @@ namespace Satou.Desktop;
 public sealed partial class AvatarForm
 {
     private readonly CapriInteractionRuntimeProbe aieProbe = new();
+    private readonly CapriMoodEngine moodEngine = new();
+
+    private string MoodPreviewCommand(string command)
+    {
+        long now=Environment.TickCount64;
+        if(!AieLocalContext().CapriActive)
+        {
+            moodEngine.SetEnabled(false,now);
+            return "OFF · Capri tidak aktif.";
+        }
+        switch(command)
+        {
+            case "mood-enable": moodEngine.SetEnabled(true,now); break;
+            case "mood-disable": moodEngine.SetEnabled(false,now); break;
+            case "mood-reset": moodEngine.Reset(now); break;
+            case "mood-status": break;
+            default:
+                CapriMood mood=command switch
+                {
+                    "mood-happy"=>CapriMood.Happy,
+                    "mood-playful"=>CapriMood.Playful,
+                    "mood-curious"=>CapriMood.Curious,
+                    "mood-focused"=>CapriMood.Focused,
+                    "mood-sleepy"=>CapriMood.Sleepy,
+                    _=>CapriMood.Calm
+                };
+                if(!moodEngine.Preview(mood,now)) return "Uji ditolak · OFF atau cooldown 3 detik.\r\n"+moodEngine.Snapshot();
+                break;
+        }
+        moodEngine.Tick(now);
+        return moodEngine.Snapshot();
+    }
 
     // Local presentation snapshot. External fullscreen, user activity and CIAE
     // task ownership are not authoritative here. Only direct local Head Pat
@@ -32,6 +64,7 @@ public sealed partial class AvatarForm
 
     private string AieProbeCommand(string command)
     {
+        if(command.StartsWith("mood-",StringComparison.Ordinal)) return MoodPreviewCommand(command);
         switch (command)
         {
             case "face-live-status": return LiveFaceStatus();
@@ -102,6 +135,11 @@ public sealed partial class AvatarForm
     private void TickAieProbe(long now)
     {
         if (aieProbe.Active) aieProbe.Tick(now, AieLocalContext());
+        if(moodEngine.Enabled)
+        {
+            if(!AieLocalContext().CapriActive) moodEngine.SetEnabled(false,now);
+            else moodEngine.Tick(now);
+        }
     }
 
     private readonly CapriHeadPatPulse headPatPulse = new();
