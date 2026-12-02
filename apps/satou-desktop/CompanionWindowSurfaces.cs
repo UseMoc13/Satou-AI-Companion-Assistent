@@ -176,13 +176,11 @@ internal static class CompanionWindowSurfaces
         try
         {
             if(handle==IntPtr.Zero || !IsWindow(handle) || handle==GetShellWindow() ||
-                IsDesktopShellSurface(handle) || IsIconic(handle) || IsZoomed(handle)) return false;
+                IsDesktopShellSurface(handle) || IsIconic(handle)) return false;
             thread=GetWindowThreadProcessId(handle,out pid);
             if(thread==0 || pid==0 || pid==(uint)Environment.ProcessId ||
                 !TryOccluderBounds(handle,out bounds)) return false;
-            var screen=Screen.FromRectangle(bounds);
-            return !CompanionScenePolicy.CoversRestingAvatar(bounds,screen.Bounds,screen.WorkingArea,
-                screen.Bounds,maximized:false);
+            return true; // maximize and borderless fullscreen retain attachment
         }
         catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException)
         { return false; }
