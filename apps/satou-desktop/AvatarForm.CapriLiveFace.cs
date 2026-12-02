@@ -13,6 +13,105 @@ public sealed partial class AvatarForm
     private byte modeFaceAlpha;
     private CapriTransformOptions modeOptions=CapriTransformOptions.Default;
     private string modeEffect="fade";
+    private IntPtr possessionTarget;
+    private uint possessionPid,possessionThread;
+    private long possessionSelectAt=-1;
+    private Rectangle possessionOriginalBounds;
+    private bool possessionRedraw;
+    private string possessionNotice="";
+
+    private void ResetPossession()
+    {
+        possessionTarget=IntPtr.Zero;
+        possessionPid=possessionThread=0;
+        possessionSelectAt=-1;
+        possessionOriginalBounds=Rectangle.Empty;
+        possessionRedraw=false;
+        possessionNotice="";
+    }
+
+    private string BeginPossessionSelection()
+    {
+        if(possessionTarget!=IntPtr.Zero) return "Lepaskan target sebelumnya terlebih dahulu.";
+        if(!exclusiveFace || liveFace is not {Visible:true,IsDisposed:false} ||
+            !CapriAvatarModePolicy.CanRefresh(Environment.TickCount64-modeStartedAt,modeReturning,
+                modeFaceAlpha,true,modeOptions.PhaseMs) || !CanShowLiveFace())
+            return "Aktifkan Floating Face dan tunggu sampai idle.";
+        possessionSelectAt=Environment.TickCount64+CapriPossessionPolicy.SelectDelayMs;
+        possessionNotice="";
+        return "Pilih jendela aplikasi biasa dalam 3 detik. Hanya jendela foreground yang diikat.";
+    }
+
+    private string ReleasePossession()
+    {
+        possessionSelectAt=-1;
+        if(possessionTarget==IntPtr.Zero)
+        { possessionNotice="Pemilihan dibatalkan."; return LiveFaceStatus(); }
+        if(liveFace==null || liveFace.IsDisposed)
+        { StopLiveFace("possession-surface-lost"); return LiveFaceStatus(); }
+        var original=possessionOriginalBounds;
+        var work=Screen.FromRectangle(original).WorkingArea;
+        if(!work.Contains(original) || (dock is {Visible:true} && original.IntersectsWith(dock.Bounds)))
+        { StopLiveFace("possession-release-no-space"); return LiveFaceStatus(); }
+        ResetPossession();
+        liveFace.Hide();
+        liveFace.Location=original.Location;
+        possessionRedraw=true;
+        CloseLiveSubtitle();
+        Program.LogDesktopLifecycle("aie-possession-release");
+        return LiveFaceStatus();
+    }
+
+    private bool PossessionBounds(Rectangle target,out Rectangle bounds) =>
+        CapriPossessionPolicy.TryBounds(target,Screen.FromRectangle(target).WorkingArea,
+            liveFace!.Size,dock is {Visible:true} ? dock.Bounds : Rectangle.Empty,out bounds);
+
+    private bool TickPossession(long now)
+    {
+        if(liveFace==null) return false;
+        if(possessionSelectAt>=0 && now>=possessionSelectAt)
+        {
+            possessionSelectAt=-1;
+            IntPtr candidate=CompanionWindowSurfaces.ForegroundHandle();
+            if(modeReturning || !CanShowLiveFace() ||
+                !CompanionWindowSurfaces.TryPossessionTarget(candidate,out uint pid,out uint thread,out var targetBounds) ||
+                !PossessionBounds(targetBounds,out var destination) ||
+                CompanionWindowSurfaces.RestOcclusionRects(candidate,destination).Length!=0)
+                possessionNotice="Target ditolak: pilih jendela normal yang cukup besar dan tidak tertutup.";
+            else
+            {
+                possessionOriginalBounds=liveFace.Bounds;
+                possessionTarget=candidate;
+                possessionPid=pid; possessionThread=thread;
+                possessionNotice="";
+                liveFace.Hide();
+                liveFace.Location=destination.Location;
+                possessionRedraw=true;
+                CloseLiveSubtitle();
+                Program.LogDesktopLifecycle("aie-possession-attach");
+            }
+        }
+        if(possessionTarget==IntPtr.Zero) return true;
+        if(!CompanionWindowSurfaces.TryPossessionTarget(possessionTarget,out uint currentPid,out uint currentThread,out var window) ||
+            !CapriPossessionPolicy.SameTarget(possessionPid,possessionThread,currentPid,currentThread) ||
+            !PossessionBounds(window,out var bounds))
+        { StopLiveFace("possession-target-lost"); return false; }
+        bool foreground=CompanionWindowSurfaces.ForegroundHandle()==possessionTarget;
+        bool covered=foreground && CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,bounds).Length!=0;
+        if(!CapriPossessionPolicy.MayDisplay(foreground,covered))
+        {
+            if(liveFace.Visible) liveFace.Hide();
+            CloseLiveSubtitle();
+            possessionRedraw=true;
+            return false;
+        }
+        if(liveFace.Location!=bounds.Location)
+        {
+            liveFace.Location=bounds.Location;
+            possessionRedraw=true;
+        }
+        return true;
+    }
     private DockTransitOverlay? modeTravel;
     private string modeBodyClip="";
     private string modeBodyPose="idle";
@@ -144,6 +243,9 @@ public sealed partial class AvatarForm
     {
         if(!exclusiveFace) { StopLiveFace(); return LiveFaceStatus(); }
         if(modeReturning) return LiveFaceStatus();
+        possessionSelectAt=-1;
+        if(possessionTarget!=IntPtr.Zero)
+        { StopLiveFace("possession-body-return"); return LiveFaceStatus(); }
         if(Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)
         { StopLiveFace("switch-cancelled"); return LiveFaceStatus(); }
         modeReturning=true;
@@ -214,7 +316,7 @@ public sealed partial class AvatarForm
     {
         string captionText=livePatCaption.VisibleText(Environment.TickCount64,voicePhase);
         if (captionText.Length==0) captionText=liveCaption.Text;
-        if (liveFace == null || (exclusiveFace && (modeReturning || modeFaceAlpha<255)) ||
+        if (liveFace == null || possessionTarget!=IntPtr.Zero || (exclusiveFace && (modeReturning || modeFaceAlpha<255)) ||
             voicePhase != "speaking" || !liveCaptionOptions.Enabled ||
             string.IsNullOrWhiteSpace(captionText))
         { liveCaptionBlocked=false; CloseLiveSubtitle(); return; }
@@ -314,6 +416,7 @@ public sealed partial class AvatarForm
             modePaintBody=true;
             modeFaceAlpha=0;
         }
+        ResetPossession();
         CloseModeTravel();
         modeBodyClip="";
         ClearLiveCaption();
@@ -347,7 +450,12 @@ public sealed partial class AvatarForm
         if(modeReturning) return "TRANSITION · kembali ke Body Mode.";
         if(Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)
             return "TRANSITION · menuju Floating Face.";
-        return "FLOATING FACE · aktif sampai dikembalikan · click-through.";
+        if(possessionSelectAt>=0) return "POSSESSED MODE · pilih jendela dalam 3 detik.";
+        if(possessionTarget!=IntPtr.Zero) return liveFace.Visible
+            ? "POSSESSED MODE · target terikat · click-through."
+            : "POSSESSED MODE · tersembunyi sampai target foreground.";
+        return "FLOATING FACE · aktif sampai dikembalikan · click-through."+
+            (possessionNotice.Length==0 ? "" : " · "+possessionNotice);
     }
 
     private string ShowLiveFace(string payload)
@@ -359,6 +467,8 @@ public sealed partial class AvatarForm
             return "Pengaturan wajah tidak valid.";
         if(!CapriAvatarModePolicy.TryOptions(payload.Split(','),out var transformOptions))
             return "Pengaturan efek transformasi tidak valid.";
+        if(possessionTarget!=IntPtr.Zero || possessionSelectAt>=0)
+            return "Lepaskan atau batalkan Possessed Mode sebelum memperbarui wajah.";
         bool refreshing=exclusiveFace;
         if (refreshing && !CapriAvatarModePolicy.CanRefresh(
             Environment.TickCount64-modeStartedAt,modeReturning,modeFaceAlpha,
@@ -452,10 +562,14 @@ public sealed partial class AvatarForm
                         if (guard.Length!=0) { StopLiveFace(guard); return; }
                         var currentWork=Screen.FromRectangle(liveFace.Bounds).WorkingArea;
                         var currentDock=dock is {Visible:true} ? dock.Bounds : Rectangle.Empty;
-                        if (!currentWork.Contains(liveFace.Bounds)) { StopLiveFace("screen-changed"); return; }
-                        if (liveFace.Bounds.IntersectsWith(currentDock)) { StopLiveFace("dock-overlap"); return; }
+                        if (possessionTarget==IntPtr.Zero)
+                        {
+                            if (!currentWork.Contains(liveFace.Bounds)) { StopLiveFace("screen-changed"); return; }
+                            if (liveFace.Bounds.IntersectsWith(currentDock)) { StopLiveFace("dock-overlap"); return; }
+                        }
                         if (liveFace.TopMost != TopMost) liveFace.TopMost = TopMost;
                     }
+                    if(!TickPossession(now)) return;
                     if(modeReturning && modeReturnPerch && !ModePerchStillValid())
                     { StopLiveFace("perch-target-changed"); return; }
                     var transitionFrame=CapriAvatarModePolicy.Sample(now-modeStartedAt,modeReturning,modeOptions.PhaseMs);
@@ -491,7 +605,8 @@ public sealed partial class AvatarForm
                     if(modePaintBody && modeBodyClip.Length>0) Invalidate();
                     if(Math.Abs(Opacity-transitionFrame.BodyAlpha)>.001) Opacity=transitionFrame.BodyAlpha;
                     if(!transitionFrame.FaceVisible) return;
-                    if(!liveFace.Visible) liveFace.Show(this);
+                    bool deferredShow=!liveFace.Visible && possessionRedraw;
+                    if(!liveFace.Visible && !deferredShow) liveFace.Show(this);
                     bool alphaChanged=modeFaceAlpha!=transitionFrame.FaceAlpha;
                     modeFaceAlpha=transitionFrame.FaceAlpha;
                     TickLiveSubtitle();
@@ -528,11 +643,13 @@ public sealed partial class AvatarForm
                     // No independent audio pipeline or microphone observation.
                     int desiredMouth = CapriFaceExpressionPolicy.ResolveMouth(active.Mouth,
                         mouthMode, voicePhase, lipSync.MouthFrame(mouthMode, now));
-                    if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged) return;
+                    if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged && !possessionRedraw) return;
                     var image = liveEyeFrames?.Get(desired);
                     var lips = liveEyeFrames?.GetMouth(desiredMouth);
                     if (image == null || lips == null || !liveFace.Present(image, lips,modeFaceAlpha,modeEffect,modeOptions.Intensity))
                     { StopLiveFace("frame-render"); return; }
+                    possessionRedraw=false;
+                    if(deferredShow) liveFace.Show(this);
                     currentEye = desired;
                     currentMouth = desiredMouth;
                     }
