@@ -137,9 +137,14 @@ public sealed partial class AvatarForm
                 Program.LogDesktopLifecycle("aie-possession-attach");
             }
         }
-        if(possessionFxExit && possessionFxStarted>=0 &&
-            CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,modeOptions.PhaseMs,true).Finished)
-        { ReleasePossessionToFace("manual"); return false; }
+        if(possessionFxStarted>=0 && !possessionFxExit &&
+            CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,modeOptions.PhaseMs,false).Finished)
+        {
+            // Time keeps advancing even while the surface is covered.
+            // On exposure restore the full face without replaying the reveal.
+            possessionFxStarted=-1;
+            possessionRedraw=true;
+        }
         if(possessionTarget==IntPtr.Zero)
         {
             // When a minimized/closed target exposes a different fullscreen
@@ -158,6 +163,9 @@ public sealed partial class AvatarForm
             !CapriPossessionPolicy.SameTarget(possessionPid,possessionThread,currentPid,currentThread) ||
             !PossessionBounds(window,out var bounds))
         { ReleasePossessionToFace("target-lost"); return false; }
+        if(possessionFxExit && possessionFxStarted>=0 &&
+            CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,modeOptions.PhaseMs,true).Finished)
+        { ReleasePossessionToFace("manual"); return false; }
         var covers=new System.Collections.Generic.List<Rectangle>(
             CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,bounds));
         foreach(Form? form in new Form?[]{settingsPanel,chatPanel,capriComposer,capriAnswerBox,capriHoverBar})
