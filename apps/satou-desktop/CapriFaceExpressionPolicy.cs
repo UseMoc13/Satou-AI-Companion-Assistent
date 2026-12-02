@@ -287,4 +287,49 @@ internal static class CapriFaceExpressionPolicy
             set.Add(ActivityFace(eye,mouth,phase,true).Mouth);
         var result=new int[set.Count]; set.CopyTo(result); return result;
     }
+
+    internal const int PatHappyHoldMs = 900;
+    internal const int LongThinkingMs = 3000;
+
+    // Select an observed activity or admitted local interaction. This is a
+    // presentation policy, not an emotion classifier or tool authorization.
+    internal static string PresentationCue(bool enabled,string phase,long phaseAge,
+        string patHint,bool patOwnVoice,bool happy)
+    {
+        if (!enabled) return "base";
+        if (phase is "recording" or "confirming") return phase;
+        bool reaction = patHint is "warning" or "reject";
+        if (reaction && (phase == "idle" || patOwnVoice && phase is ("processing" or "speaking")))
+            return patHint == "warning" ? "pat-warning" : "pat-reject";
+        if (phase == "processing") return phaseAge >= LongThinkingMs ? "thinking-long" : "processing";
+        if (phase == "idle" && happy) return "pat-happy";
+        return "base";
+    }
+
+    internal static (int Eye,int Mouth) PresentationFace(int eye,int mouth,string cue) =>
+        cue switch {
+            "pat-happy" => (Array.IndexOf(Eyes,"eyes_happy.png"),Array.IndexOf(Mouths,"mouth_smile.png")),
+            "pat-warning" => (Array.IndexOf(Eyes,"eyes_warning.png"),Array.IndexOf(Mouths,"mouth_frown.png")),
+            "pat-reject" => (Array.IndexOf(Eyes,"eyes_angry.png"),Array.IndexOf(Mouths,"mouth_frown.png")),
+            "thinking-long" => (Array.IndexOf(Eyes,"eyes_squint.png"),Array.IndexOf(Mouths,"mouth_half.png")),
+            _ => ActivityFace(eye,mouth,cue,true)
+        };
+
+    private static readonly string[] ExtraCues = {"pat-happy","pat-warning","pat-reject","thinking-long"};
+
+    internal static int[] PresentationEyes(int eye,int mouth,bool gaze,bool blink,bool auto)
+    {
+        var set=new System.Collections.Generic.HashSet<int>(ActivityEyes(eye,mouth,gaze,blink,auto));
+        if(auto) foreach(string cue in ExtraCues) set.Add(PresentationFace(eye,mouth,cue).Eye);
+        var result=new int[set.Count]; set.CopyTo(result); return result;
+    }
+    internal static int[] PresentationMouths(int eye,int mouth,string mode,bool auto)
+    {
+        var set=new System.Collections.Generic.HashSet<int>(ActivityMouths(eye,mouth,mode,auto));
+        if(auto) foreach(string cue in ExtraCues) set.Add(PresentationFace(eye,mouth,cue).Mouth);
+        var result=new int[set.Count]; set.CopyTo(result); return result;
+    }
+
+    internal static bool HappyPatActive(long now,long until) =>
+        until >= 0 && now >= until-PatHappyHoldMs && now < until;
 }

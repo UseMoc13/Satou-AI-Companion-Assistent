@@ -192,6 +192,8 @@ public sealed partial class AvatarForm
         if (headPatTolerance.Blocked(now, headPatToleranceSettings)) return false;
         if (!headPatPulse.TryStart(now, HeadPatContext(now), headPatTuning)) return false;
         var reaction = headPatTolerance.Admit(now, headPatToleranceSettings);
+        if (reaction == CapriHeadPatReaction.None) NoteLiveHappyPat(now);
+        else liveHappyPatUntil = -1;
         if (reaction != CapriHeadPatReaction.None)
         {
             pendingPatReaction = reaction;

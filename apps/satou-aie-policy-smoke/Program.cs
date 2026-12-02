@@ -590,3 +590,46 @@ Check(CapriFaceExpressionPolicy.ActivityFace(5,9,"idle",true)==(5,9),"idle recov
 Check(CapriFaceExpressionPolicy.ActivityFace(5,9,"speaking",true)==(5,9),"speaking preserves baseline");
 Check(CapriFaceExpressionPolicy.ActivityEyes(5,9,true,true,true).Length==13,"bounded activity eyes");
 Console.WriteLine($"AIE-03E1 subtitle editor + activity expressions: {passed}/{passed} PASS");
+
+foreach(var faceCueCase in new (bool On,string Phase,long Age,string Hint,bool Own,bool Happy,string Expected)[] {
+    (false,"idle",0,"reject",false,true,"base"),
+    (true,"recording",0,"reject",true,true,"recording"),
+    (true,"confirming",0,"warning",true,true,"confirming"),
+    (true,"processing",2999,"",false,false,"processing"),
+    (true,"processing",3000,"",false,false,"thinking-long"),
+    (true,"processing",5000,"reject",false,true,"thinking-long"),
+    (true,"speaking",0,"reject",false,true,"base"),
+    (true,"speaking",0,"reject",true,false,"pat-reject"),
+    (true,"processing",0,"warning",true,false,"pat-warning"),
+    (true,"idle",0,"warning",false,true,"pat-warning"),
+    (true,"idle",0,"reject",false,true,"pat-reject"),
+    (true,"idle",0,"",false,true,"pat-happy"),
+    (true,"idle",0,"",false,false,"base"),
+    (true,"unknown",0,"reject",true,true,"base")
+})
+    Check(CapriFaceExpressionPolicy.PresentationCue(faceCueCase.On,faceCueCase.Phase,
+        faceCueCase.Age,faceCueCase.Hint,faceCueCase.Own,faceCueCase.Happy)==faceCueCase.Expected,"face cue priority");
+foreach(var presentationCase in new[]{
+    ("pat-happy","eyes_happy.png","mouth_smile.png"),
+    ("pat-warning","eyes_warning.png","mouth_frown.png"),
+    ("pat-reject","eyes_angry.png","mouth_frown.png"),
+    ("thinking-long","eyes_squint.png","mouth_half.png")})
+{
+    var presentationPair=CapriFaceExpressionPolicy.PresentationFace(5,1,presentationCase.Item1);
+    Check(CapriFaceExpressionPolicy.Eyes[presentationPair.Eye]==presentationCase.Item2 &&
+        CapriFaceExpressionPolicy.Mouths[presentationPair.Mouth]==presentationCase.Item3,"reaction sprites");
+    Check(CapriFaceExpressionPolicy.PresentationEyes(5,1,true,true,true).Contains(presentationPair.Eye) &&
+        CapriFaceExpressionPolicy.PresentationMouths(5,1,"off",true).Contains(presentationPair.Mouth),"reaction cached with mouth off");
+}
+Check(CapriFaceExpressionPolicy.PresentationFace(9,9,"base")== (9,9),"base restoration");
+Check(CapriFaceExpressionPolicy.PresentationEyes(5,1,true,true,true).Length==17,"bounded eyes");
+Check(CapriFaceExpressionPolicy.PresentationMouths(5,0,"chunk",true).Length==8,"bounded mouths");
+Check(CapriFaceExpressionPolicy.PresentationEyes(5,1,true,true,false).SequenceEqual(
+    CapriFaceExpressionPolicy.ActivityEyes(5,1,true,true,false)),"manual cache unchanged");
+Check(CapriFaceExpressionPolicy.PresentationMouths(5,1,"off",false).Length==1,"manual static mouth");
+Check(!CapriFaceExpressionPolicy.HappyPatActive(99,1000),"happy not yet started");
+Check(CapriFaceExpressionPolicy.HappyPatActive(100,1000),"happy starts");
+Check(CapriFaceExpressionPolicy.HappyPatActive(999,1000),"happy holds");
+Check(!CapriFaceExpressionPolicy.HappyPatActive(1000,1000),"happy expires");
+Check(!CapriFaceExpressionPolicy.HappyPatActive(0,-1),"happy cancelled");
+Console.WriteLine($"AIE-03E2 reaction priority + expression recovery: {passed}/{passed} PASS");

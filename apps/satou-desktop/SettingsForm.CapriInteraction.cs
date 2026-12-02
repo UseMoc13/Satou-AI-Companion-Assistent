@@ -13,7 +13,7 @@ internal sealed partial class SettingsForm
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-03E1", 42, true));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-03E2", 42, true));
         panel.Controls.Add(TextLine("HEAD PAT", 36, true));
         panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Tubuh menyusut lalu pulih cepat; posisi jendela tetap. Tutup Settings sebelum mencoba.", 76));
         var headPatStatus = TextLine("Head Pat OFF", 44);
@@ -161,7 +161,7 @@ internal sealed partial class SettingsForm
         }));
         panel.Controls.Add(voiceStatus);
         panel.Controls.Add(TextLine("FACIAL EXPRESSION LAB", 36, true));
-        panel.Controls.Add(TextLine("AIE-03E1 · wajah digital terpisah, tidak mengubah sprite tubuh. Aset lokal saja; preview dibersihkan saat halaman ditutup.", 88));
+        panel.Controls.Add(TextLine("AIE-03E2 · wajah digital terpisah, tidak mengubah sprite tubuh. Aset lokal saja; preview dibersihkan saat halaman ditutup.", 88));
         panel.Controls.Add(TextLine("Jika aset belum tersedia: python scripts/aie_face_asset_import.py --install", 64));
 
         var savedFace = CapriFacePreferences.Load(projectRoot);
@@ -291,7 +291,7 @@ internal sealed partial class SettingsForm
         var subtitleX = Number(-4000,4000,5,FaceNumber(16));
         var subtitleY = Number(-4000,4000,5,FaceNumber(17));
         var subtitleAlign = MakeChoice(new[]{"Kiri","Tengah","Kanan"},Array.IndexOf(subtitleAligns,faceParts[18]));
-        var autoExpression = new CheckBox { Text="Automatic Activity Expressions · listening / confirming / thinking",
+        var autoExpression = new CheckBox { Text="Automatic Activity Expressions · voice / Head Pat",
             Checked=faceParts[19]=="1",AutoSize=true,ForeColor=Foreground,BackColor=Surface };
         panel.Controls.Add(SettingRow("Subtitle Style","Teks playback lokal; tidak mengubah chat.",subtitleStyle,96));
         panel.Controls.Add(SettingRow("Subtitle Position","Relatif wajah atau posisi layar; posisi bebas bisa digeser pada preview.",subtitlePosition,96));
@@ -302,6 +302,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(SettingRow("Subtitle Offset Y","Geser atas/bawah (px).",subtitleY,84));
         panel.Controls.Add(SettingRow("Subtitle Alignment","Arah rata teks kiri/tengah/kanan.",subtitleAlign,84));
         panel.Controls.Add(autoExpression);
+        panel.Controls.Add(TextLine("Aktif: listening, confirming, thinking (squint setelah 3 detik), happy saat elus, warning/reject saat reaksi. Voice utama lebih prioritas; kembali ke preset setelah reaksi.",96));
         panel.Controls.Add(TextLine("SUBTITLE PREVIEW · drag area subtitle untuk posisi bebas",60,true));
         var subtitlePreview = new CapriSubtitlePreview {
             Height=230, Width=550, BackColor=Color.FromArgb(17,19,24)

@@ -16,6 +16,13 @@ public sealed partial class AvatarForm
     private string shownCaption = "";
     private string measuredCaption = "";
     private int measuredCaptionWidth, measuredCaptionHeight;
+    private long liveHappyPatUntil = -1;
+
+    private void NoteLiveHappyPat(long now)
+    {
+        if (liveFace != null && liveCaptionOptions.AutoExpression)
+            liveHappyPatUntil = now + CapriFaceExpressionPolicy.PatHappyHoldMs;
+    }
 
     private void CloseLiveSubtitle()
     {
@@ -90,6 +97,10 @@ public sealed partial class AvatarForm
         var context = AieLocalContext() with {
             Fullscreen = CompanionWindowSurfaces.ForegroundIsFullscreen()
         };
+        // A verified stationary head tap is not a drag. Preserve the
+        // diagnostic only through the existing bounded press window.
+        if (running && CapriHeadPatPolicy.PendingTap(headPatPressAt,Environment.TickCount64,dragMoved))
+            context = context with { Dragging = false };
         return running
             ? CapriFaceExpressionPolicy.CanKeepLive(context, voicePhase,
                 pendingStudioRequest != null || pendingGroqRequestId != null ||
@@ -101,6 +112,7 @@ public sealed partial class AvatarForm
     {
         ClearLiveCaption();
         liveCaptionOptions = default;
+        liveHappyPatUntil = -1;
         var timer = liveFaceTimer; liveFaceTimer = null;
         if (timer != null) { timer.Stop(); timer.Dispose(); }
         var overlay = liveFace; liveFace = null;
@@ -163,6 +175,8 @@ public sealed partial class AvatarForm
                 long gazeEnd = gazeStart + sceneRandom.Next(CapriFaceExpressionPolicy.GazeHoldMinMs,
                     CapriFaceExpressionPolicy.GazeHoldMaxMs + 1);
                 int currentEye = eye, currentMouth = mouth;
+                string observedPhase = voicePhase;
+                long phaseSince = started;
                 liveFaceTimer = new System.Windows.Forms.Timer {
                     Interval = tracking || blinking || mouthMode != "off" || captionOptions.AutoExpression ? 50 : 250
                 };
@@ -196,8 +210,18 @@ public sealed partial class AvatarForm
                         nextBlink = blinkUntil + sceneRandom.Next(CapriFaceExpressionPolicy.MinBlinkIntervalMs,
                             CapriFaceExpressionPolicy.MaxBlinkIntervalMs + 1);
                     }
-                    var active = CapriFaceExpressionPolicy.ActivityFace(eye,mouth,voicePhase,captionOptions.AutoExpression);
-                    bool activityOverride = captionOptions.AutoExpression && voicePhase is ("recording" or "confirming" or "processing");
+                    if (observedPhase != voicePhase)
+                    {
+                        observedPhase = voicePhase;
+                        phaseSince = now;
+                    }
+                    if (voicePhase != "idle") liveHappyPatUntil = -1;
+                    string hint = patHintUntil > now ? lastPatKind ?? "" : "";
+                    string cue = CapriFaceExpressionPolicy.PresentationCue(captionOptions.AutoExpression,
+                        voicePhase,now-phaseSince,hint,PatOwnVoice,
+                        CapriFaceExpressionPolicy.HappyPatActive(now,liveHappyPatUntil));
+                    var active = CapriFaceExpressionPolicy.PresentationFace(eye,mouth,cue);
+                    bool activityOverride = cue != "base";
                     int desired = CapriFaceExpressionPolicy.ResolveEye(active.Eye, liveFace.Bounds,
                         trackingNow && !activityOverride ? System.Windows.Forms.Cursor.Position : Point.Empty,
                         flip, trackingNow && !activityOverride, !activityOverride && blinking && now < blinkUntil);
