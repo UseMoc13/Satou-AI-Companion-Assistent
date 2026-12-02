@@ -209,7 +209,7 @@ public sealed partial class AvatarForm
         if(command=="mischief-explore") return QueueMischiefAvatarTeleport(CapriMischiefEvent.Explore);
         if(command=="mischief-actual-auto-status") return actualMischiefAuto?"ON":"OFF";
         if(command=="mischief-actual-auto-on") { if(!MoodSessionActive) return "CAPRI_INACTIVE"; actualMischiefAuto=true; return "ON"; }
-        if(command=="mischief-actual-auto-off") { actualMischiefAuto=false; StopMischiefAvatarTeleport(); return "OFF"; }
+        if(command=="mischief-actual-auto-off") { actualMischiefAuto=false; StopMischiefCue(); return "OFF"; }
         if(command=="mischief-actual-status") return actualMischiefStatus;
         if(command=="mischief-visual-status") return mischiefCueStatus+(mischiefCue is {IsDisposed:false} activeCue ? " · paint="+activeCue.PaintCount : "");
         if(command=="mischief-visual-stop") { StopMischiefCue(); if(mischief.Enabled && mischief.Active!=CapriMischiefEvent.None) mischief.Cancel(now,"manual-stop"); return "STOPPED"; }
@@ -484,6 +484,7 @@ public sealed partial class AvatarForm
             }
             else if(expected==CapriMischiefMode.Body)
             {
+                if(sceneTeleportStartedAt>=0) {actualMischiefStatus="blocked · LEGACY_ROUTE_BUSY";return;}
                 BeginRandomSceneTeleport(ambient:false,fixedDestination:at,fixedPose:"floating");
                 actualMischiefBodyRoute=sceneTeleportStartedAt;
                 actualMischiefStatus=actualMischiefBodyRoute>=0 ? "body route started" : "blocked · BODY_ROUTE_UNAVAILABLE";
