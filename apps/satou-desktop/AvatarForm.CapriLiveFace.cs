@@ -56,6 +56,7 @@ public sealed partial class AvatarForm
         ResetPossession();
         liveFace.Hide();
         liveFace.Location=original.Location;
+        liveFace.TopMost=TopMost;
         possessionRedraw=true;
         CloseLiveSubtitle();
         Program.LogDesktopLifecycle("aie-possession-release");
@@ -86,6 +87,7 @@ public sealed partial class AvatarForm
                 possessionNotice="";
                 liveFace.Hide();
                 liveFace.Location=destination.Location;
+                liveFace.TopMost=true;
                 possessionRedraw=true;
                 CloseLiveSubtitle();
                 Program.LogDesktopLifecycle("aie-possession-attach");
@@ -97,7 +99,11 @@ public sealed partial class AvatarForm
             !PossessionBounds(window,out var bounds))
         { StopLiveFace("possession-target-lost"); return false; }
         bool foreground=CompanionWindowSurfaces.ForegroundHandle()==possessionTarget;
-        bool covered=foreground && CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,bounds).Length!=0;
+        bool ownCovered=(settingsPanel is {Visible:true,IsDisposed:false} && settingsPanel.Bounds.IntersectsWith(bounds)) ||
+            (chatPanel is {Visible:true,IsDisposed:false} && chatPanel.Bounds.IntersectsWith(bounds)) ||
+            (capriComposer is {Visible:true,IsDisposed:false} && capriComposer.Bounds.IntersectsWith(bounds)) ||
+            (capriAnswerBox is {Visible:true,IsDisposed:false} && capriAnswerBox.Bounds.IntersectsWith(bounds));
+        bool covered=foreground && (ownCovered || CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,bounds).Length!=0);
         if(!CapriPossessionPolicy.MayDisplay(foreground,covered))
         {
             if(liveFace.Visible) liveFace.Hide();
@@ -567,7 +573,8 @@ public sealed partial class AvatarForm
                             if (!currentWork.Contains(liveFace.Bounds)) { StopLiveFace("screen-changed"); return; }
                             if (liveFace.Bounds.IntersectsWith(currentDock)) { StopLiveFace("dock-overlap"); return; }
                         }
-                        if (liveFace.TopMost != TopMost) liveFace.TopMost = TopMost;
+                        bool desiredTopMost=possessionTarget!=IntPtr.Zero || TopMost;
+                        if(liveFace.TopMost!=desiredTopMost) liveFace.TopMost=desiredTopMost;
                     }
                     if(!TickPossession(now)) return;
                     if(modeReturning && modeReturnPerch && !ModePerchStillValid())
