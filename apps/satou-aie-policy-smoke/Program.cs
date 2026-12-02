@@ -1516,3 +1516,49 @@ mischief06A.Tick(141003,CapriMischiefMode.None,true,0,0);
 Check(mischief06A.DueAt==-1 && mischief06A.Active==CapriMischiefEvent.None,"possession excluded");
 Check(!CapriMischiefScheduler.InputQuiet(true,1000,1001),"future input timestamp blocked");
 Console.WriteLine($"AIE-06A random interaction foundation: {passed}/{passed} PASS");
+
+var mischiefTune06A2=CapriMischiefTuning.Default;
+Check(mischiefTune06A2.Valid && mischiefTune06A2.Mask==63,"default tuning");
+Check(CapriMischiefTuning.TryParse(mischiefTune06A2.Format(),out var parsedMischief06A2) && parsedMischief06A2==mischiefTune06A2,"default roundtrip");
+var customMischief06A2=new CapriMischiefTuning(5,5,5,10,1);
+Check(CapriMischiefTuning.TryParse(customMischief06A2.Format(),out parsedMischief06A2) && parsedMischief06A2==customMischief06A2,"custom roundtrip");
+foreach(string invalidMischief06A2 in new[]{"","4,5,5,5,63","5,4,5,5,63","5,121,5,5,63","5,5,4,5,63","5,5,121,5,63",
+    "5,5,5,4,63","5,5,5,31,63","5,5,5,5,64","5,5,5,5,-1","5,5,5,5","5,5,5,5,63,1"})
+    Check(!CapriMischiefTuning.TryParse(invalidMischief06A2,out var badMischief06A2) && badMischief06A2==mischiefTune06A2,"invalid tuning");
+Check(CapriMischiefScheduler.Choose(CapriMischiefMode.Body,11,customMischief06A2)==CapriMischiefEvent.CursorTeleport,"body mask");
+Check(CapriMischiefScheduler.Choose(CapriMischiefMode.Face,11,customMischief06A2)==CapriMischiefEvent.CursorTeleport,"face mask");
+Check(CapriMischiefScheduler.Choose(CapriMischiefMode.Body,0,customMischief06A2 with {Mask=4})==CapriMischiefEvent.None,"unsupported mask");
+Check(CapriMischiefScheduler.Choose(CapriMischiefMode.Face,0,customMischief06A2 with {Mask=0})==CapriMischiefEvent.None,"all off");
+Check(!CapriMischiefScheduler.InputQuiet(true,9999,0,10000) && CapriMischiefScheduler.InputQuiet(true,10000,0,10000),"custom idle");
+Check(!CapriMischiefScheduler.InputQuiet(true,30000,0,0),"invalid idle blocked");
+Check(CapriMischiefScheduler.Preview(customMischief06A2,CapriMischiefMode.Body,CapriMischiefEvent.CursorTeleport)=="PREVIEW_OK","direct preview");
+Check(CapriMischiefScheduler.Preview(customMischief06A2,CapriMischiefMode.Face,CapriMischiefEvent.CursorChase)=="UNSUPPORTED","preview incompatible mode");
+Check(CapriMischiefScheduler.Preview(customMischief06A2,CapriMischiefMode.Face,CapriMischiefEvent.Peek)=="DISABLED","preview disabled");
+var tuneEngine06A2=new CapriMischiefScheduler();
+Check(tuneEngine06A2.Configure(customMischief06A2,0) && !tuneEngine06A2.Enabled,"configure off");
+tuneEngine06A2.SetEnabled(true,0);
+tuneEngine06A2.Tick(0,CapriMischiefMode.Body,true,99999,0);
+Check(tuneEngine06A2.DueAt==5000,"fixed wait");
+tuneEngine06A2.Tick(5000,CapriMischiefMode.Body,true,0,0);
+Check(tuneEngine06A2.Active==CapriMischiefEvent.CursorTeleport && tuneEngine06A2.Selections==1,"configured selection");
+Check(CapriMischiefScheduler.Preview(customMischief06A2,CapriMischiefMode.Face,CapriMischiefEvent.CursorTeleport)=="PREVIEW_OK" &&
+    tuneEngine06A2.Selections==1 && tuneEngine06A2.Active==CapriMischiefEvent.CursorTeleport,"preview isolation");
+Check(tuneEngine06A2.Configure(customMischief06A2 with {Mask=0},5001) && tuneEngine06A2.Active==CapriMischiefEvent.None &&
+    tuneEngine06A2.CooldownUntil==10001,"changed tuning cancels");
+tuneEngine06A2.Tick(10001,CapriMischiefMode.Body,true,0,0);
+Check(tuneEngine06A2.DueAt==-1,"disabled all prevents wait");
+Check(tuneEngine06A2.SaveConfiguration(null,customMischief06A2,10002)=="SAVE_FAILED" && tuneEngine06A2.Tuning.Mask==0,"failed save retains");
+string mischiefRoot06A2=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"capri-mischief-"+Guid.NewGuid().ToString("N"));
+try
+{
+    Check(CapriMischiefTuning.Load(mischiefRoot06A2)==mischiefTune06A2,"missing defaults");
+    Check(tuneEngine06A2.SaveConfiguration(mischiefRoot06A2,customMischief06A2,10002)=="SAVED","save");
+    Check(CapriMischiefTuning.Load(mischiefRoot06A2)==tuneEngine06A2.Tuning,"disk runtime agreement");
+    Check(System.IO.File.ReadAllText(CapriMischiefTuning.PathFor(mischiefRoot06A2))==customMischief06A2.Format(),"preferences only");
+    Check(tuneEngine06A2.SaveConfiguration(mischiefRoot06A2,customMischief06A2 with {Mask=64},10003)=="INVALID","invalid save");
+    Check(CapriMischiefTuning.Load(mischiefRoot06A2)==customMischief06A2,"invalid save preserves");
+    System.IO.File.WriteAllText(CapriMischiefTuning.PathFor(mischiefRoot06A2),new string('0',49));
+    Check(CapriMischiefTuning.Load(mischiefRoot06A2)==mischiefTune06A2,"oversize fallback");
+}
+finally {if(System.IO.Directory.Exists(mischiefRoot06A2)) System.IO.Directory.Delete(mischiefRoot06A2,true);}
+Console.WriteLine($"AIE-06A2 mischief settings and preview: {passed}/{passed} PASS");
