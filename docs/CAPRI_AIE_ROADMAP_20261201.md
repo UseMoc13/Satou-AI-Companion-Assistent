@@ -97,3 +97,7 @@ B3A owner QA 1501/1501 managed, 11/12 manual PASS, M02 FAIL. Owner notes missing
 ## AIE-04B3C candidate — 2026-12-02
 
 B3B owner QA 1528/1528 managed, 8/10 manual PASS, M02/M03 FAIL; entry/timing pass, exit missing. checkpoint/aie-04b3b-1528-owner-partial-20261202. B3C hides Settings on explicit settled release, defers 250ms, supports same-anchor local Ribbons and instruments route eligibility, frame submission and cancellation/handoff. Expected 1548 checks pending Windows QA. See CAPRI_AIE_04B3C_20261202.md. B4 remains planned until exit accepted; roadmap sequence unchanged.
+
+## AIE-04B3D candidate — 2026-12-02
+
+B3C owner QA 1548/1548 managed, 4/6 manual PASS, M01/M05 PARTIAL; release/minimize return route not visible. checkpoint/aie-04b3c-1548-owner-partial-20261202. B3D removes ordinary focus/source-occlusion veto on explicit exit, adds detached recall fallback and confirmed-minimize recall from last valid anchor. Entry unchanged; unrelated fullscreen and priority guards retained. Expected 1578 checks pending Windows QA. Owner runtime diagnostic log still needed for exact cause; see CAPRI_AIE_04B3D_20261202.md. B4 remains planned; main roadmap unchanged.
