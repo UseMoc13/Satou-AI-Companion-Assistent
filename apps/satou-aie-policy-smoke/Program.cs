@@ -1068,3 +1068,38 @@ Check(CapriPossessionPolicy.AmbientMain(new(240,216),2,-4).X==-60,"left peek geo
 Check(!CapriPossessionPolicy.AmbientMain(new(240,216),1).IntersectsWith(CapriPossessionPolicy.AmbientEyes(new(240,216))),"multi-eye row does not overlap main");
 Check(new System.Drawing.Rectangle(0,0,240,216).Contains(CapriPossessionPolicy.AmbientEyeSource(new(240,216))),"eye crop inside cached frame");
 Console.WriteLine($"AIE-04B4B independent subtitles + ambient interaction: {passed}/{passed} PASS");
+
+Check(CapriAvatarModePolicy.TryOptions(splitCaptionPayload.Split(','),out var oldBorderMode) && !oldBorderMode.BorderGlitch,"legacy border off");
+Check(CapriAvatarModePolicy.TryOptions((splitCaptionPayload+",1").Split(','),out var borderMode) && borderMode.BorderGlitch && borderMode.MultiEye && borderMode.Peek,"border preference");
+Check(CapriFacePreferences.TryParse("0|"+splitCaptionPayload+",1",out _),"border preference persistence");
+Check(!CapriAvatarModePolicy.TryOptions((splitCaptionPayload+",2").Split(','),out _),"invalid border toggle");
+Check(CapriPossessionPolicy.AmbientCount(true,true,true)==3,"three ambient choices");
+Check(CapriPossessionPolicy.ChooseAmbient(false,false,true,0)==3,"border alone");
+Check(CapriPossessionPolicy.ChooseAmbient(true,true,true,0)==1 &&
+    CapriPossessionPolicy.ChooseAmbient(true,true,true,1)==2 &&
+    CapriPossessionPolicy.ChooseAmbient(true,true,true,2)==3,"all effects mutually exclusive");
+Check(CapriPossessionPolicy.AmbientDuration(3)==1000 && CapriPossessionPolicy.AmbientDuration(1)==1400,"border duration independent");
+var borderWindow=new System.Drawing.Rectangle(100,100,800,600);
+var borderWork=new System.Drawing.Rectangle(0,0,1920,1040);
+var borderStrips=CapriPossessionPolicy.BorderStrips(borderWindow,borderWork);
+Check(borderStrips.Length==4,"four real edges");
+Check(borderStrips.All(r=>borderWindow.Contains(r) && borderWork.Contains(r)),"edge containment");
+Check(borderStrips.Sum(r=>r.Width*r.Height)==2*8*(800+600-16),"bounded thin surface allocation");
+Check(!borderStrips[0].IntersectsWith(borderStrips[2]),"no corner overlap");
+Check(CapriPossessionPolicy.BorderStrips(new(-100,100,800,600),borderWork).Length==3,"offscreen edge omitted");
+Check(CapriPossessionPolicy.BorderStrips(new(0,0,16,16),borderWork).Length==0,"tiny window skipped");
+Check(CapriPossessionPolicy.BorderStrips(new(0,0,10000,100),new(0,0,10000,100)).Length==2,"oversized horizontal strips skipped");
+Check(CapriPossessionPolicy.BorderAlpha(0)==0 && CapriPossessionPolicy.BorderAlpha(1000)==0,"smooth start and end");
+Check(CapriPossessionPolicy.BorderAlpha(500)==180,"bounded peak");
+Check(CapriPossessionPolicy.BorderAlpha(-100)==0 && CapriPossessionPolicy.BorderAlpha(2000)==0,"clamped envelope");
+foreach(int borderDetail in new[]{1,2,3})
+{
+    foreach(var borderSize in new[]{new System.Drawing.Size(800,8),new System.Drawing.Size(8,584)})
+    {
+        var segments=CapriPossessionPolicy.BorderSegments(borderSize,500,borderDetail);
+        Check(segments.Length==borderDetail+2,"bounded detail");
+        Check(segments.All(r=>new System.Drawing.Rectangle(System.Drawing.Point.Empty,borderSize).Contains(r)),"segments confined");
+    }
+}
+Check(CapriPossessionPolicy.BorderSegments(System.Drawing.Size.Empty,0,1).Length==0,"empty segment surface");
+Console.WriteLine($"AIE-04B4C window border glitch: {passed}/{passed} PASS");
