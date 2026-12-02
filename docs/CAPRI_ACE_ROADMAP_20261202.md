@@ -79,3 +79,7 @@ Owner reported ACE-04C1 successful (2675 managed, 41 Python, build/startup PASS)
 
 ## ACE-04C1.1A compact and catalog UX correction
 Owner retest 59f7c778: 2689 managed/41 Python PASS, build/startup PASS, manual UX PARTIAL. Owned nonactivating suggestion popup independent of editor layout, below/above placement, diverse scrollable catalog on Capri prefix, token search and aliases. Compact drag grip and horizontal resize, separate session width, fixed one-row height. Existing slash/permission paths retained; no router change. 10 new assertions target 2699, Python 41. Native QA pending. Next unified router after acceptance.
+
+
+## ACE-04C1.1B selection hotfix
+Owner retest d70bf428: 2699 managed/41 Python PASS, build/startup PASS; recommendation click failed to populate input. Native mouse activation suppression at popup/list, natural row selection before native focus handling, shared validated draft-only selection for mouse and keyboard, deferred outside-focus dismissal. 5 new managed checks target 2704, Python 41 unchanged. Native event ordering requires owner retest. No changes to command execution or permissions.

@@ -89,6 +89,11 @@ internal sealed class ChatPanel : Form
     private sealed class SuggestionPopupForm : Form
     {
         protected override bool ShowWithoutActivation=>true;
+        protected override void WndProc(ref Message m)
+        {
+            if(m.Msg==0x0021){m.Result=new IntPtr(3);return;} // WM_MOUSEACTIVATE / MA_NOACTIVATE
+            base.WndProc(ref m);
+        }
         protected override CreateParams CreateParams
         {
             get
@@ -97,6 +102,31 @@ internal sealed class ChatPanel : Form
                 cp.ExStyle|=0x08000000|0x80; // NOACTIVATE | TOOLWINDOW
                 return cp;
             }
+        }
+    }
+    // Native list boxes normally take focus on WM_LBUTTONDOWN, even in
+    // a nonactivating form. Natural suggestions are draft-only: intercept
+    // the valid row press before default focus handling or MouseClick.
+    private sealed class SuggestionListBox : ListBox
+    {
+        internal Action<CapriSlashCatalog.Entry>? DraftPressed;
+        protected override void WndProc(ref Message m)
+        {
+            if(m.Msg==0x0021){m.Result=new IntPtr(3);return;}
+            if(m.Msg==0x0201) // WM_LBUTTONDOWN
+            {
+                long packed=m.LParam.ToInt64();
+                var point=new Point(unchecked((short)(packed&0xffff)),unchecked((short)((packed>>16)&0xffff)));
+                int index=IndexFromPoint(point);
+                if(index>=0 && index<Items.Count && GetItemRectangle(index).Contains(point) &&
+                    Items[index] is CapriSlashCatalog.Entry entry && entry.Kind=="command")
+                {
+                    DraftPressed?.Invoke(entry);
+                    m.Result=IntPtr.Zero;
+                    return; // no default native focus change or tool execution
+                }
+            }
+            base.WndProc(ref m);
         }
     }
     private Size compactPreviousMinimum;
@@ -388,7 +418,7 @@ internal sealed class ChatPanel : Form
         toolConfirmation.Controls.Add(allowTool, 2, 1);
         layout.Controls.Add(toolConfirmation, 0, 2);
 
-        slashList = new ListBox {
+        slashList = new SuggestionListBox {
             Dock = DockStyle.Fill, Visible = false, TabStop = false,
             IntegralHeight = false, DrawMode = DrawMode.OwnerDrawFixed,
             ItemHeight = (int)Math.Round(44 * DeviceDpi / 96d),
@@ -416,9 +446,13 @@ internal sealed class ChatPanel : Form
                 Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         };
+        ((SuggestionListBox)slashList).DraftPressed=entry=>ApplyCommandSuggestion(entry);
         slashList.MouseClick += (_, e) => {
+            if(e.Button!=MouseButtons.Left)return;
             int index = slashList.IndexFromPoint(e.Location);
-            if (index < 0) return;
+            if (index < 0 || index>=slashList.Items.Count || !slashList.GetItemRectangle(index).Contains(e.Location)) return;
+            // Natural drafts are already handled on the native row press.
+            if(slashList.Items[index] is CapriSlashCatalog.Entry entry && entry.Kind=="command")return;
             slashList.SelectedIndex = index;
             SelectSlashChoice();
         };
@@ -569,7 +603,17 @@ internal sealed class ChatPanel : Form
         LocationChanged+=(_,_)=>{if(suggestionPopup.Visible)PositionSuggestionPopup();};
         SizeChanged+=(_,_)=>{if(suggestionPopup.Visible)PositionSuggestionPopup();};
         VisibleChanged+=(_,_)=>{if(!Visible)CloseSlashSuggestions();};
-        Deactivate+=(_,_)=>CloseSlashSuggestions();
+        Deactivate+=(_,_)=>{
+            if(!suggestionPopup.Visible)return;
+            // Defer the outside-focus decision until native activation settles.
+            // Popup interaction must not hide the row before it is consumed.
+            BeginInvoke(new Action(()=>{
+                if(IsDisposed || !suggestionPopup.Visible)return;
+                if(!ContainsFocus && !suggestionPopup.ContainsFocus &&
+                    !(suggestionPopup.Bounds.Contains(MousePosition) && Control.MouseButtons==MouseButtons.Left))
+                    CloseSlashSuggestions();
+            }));
+        };
         // RichEdit and the custom scrollbar are child windows: interaction
         // inside them does not necessarily raise the Form's MouseMove.
         // Reading / scrolling should count as user activity for auto-hide.
@@ -1608,15 +1652,27 @@ internal sealed class ChatPanel : Form
         ShowSuggestionPopup();
     }
 
+    private bool ApplyCommandSuggestion(CapriSlashCatalog.Entry suggested)
+    {
+        if(!Visible || !suggestionPopup.Visible || !CanSwitchCharacter || !IsCapriPanel ||
+            capriHistoryView || pathTool!=null || toolPreviewToken!=null || !input.Enabled)return false;
+        if(!CapriCommandSuggestionPolicy.TrySelectDraft(input.Text,suggested,out string draft))return false;
+        // Set suppression first: TextChanged is synchronous and must not
+        // reopen/repopulate the popup while the selected draft is installed.
+        selectedCommandDraft=draft;
+        input.Text=draft;
+        input.SelectionStart=input.TextLength;
+        input.SelectionLength=0;
+        CloseSlashSuggestions();
+        input.Focus();
+        TouchInteraction();
+        return true;
+    }
     private void SelectSlashChoice()
     {
-        if(CanSwitchCharacter && IsCapriPanel && pathTool==null && toolPreviewToken==null &&
-            slashList.SelectedItem is CapriSlashCatalog.Entry suggested && suggested.Kind=="command")
+        if(slashList.SelectedItem is CapriSlashCatalog.Entry suggested && suggested.Kind=="command")
         {
-            if(!CapriCommandSuggestionPolicy.Search(input.Text).Contains(suggested))return;
-            selectedCommandDraft=suggested.Id;
-            input.Text=suggested.Id;input.SelectionStart=input.TextLength;
-            CloseSlashSuggestions();input.Focus();
+            ApplyCommandSuggestion(suggested);
             return; // never execute on recommendation click / Tab.
         }
         if (!CanSwitchCharacter || !IsCapriPanel ||

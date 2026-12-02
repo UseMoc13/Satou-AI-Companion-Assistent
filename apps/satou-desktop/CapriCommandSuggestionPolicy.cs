@@ -62,6 +62,14 @@ internal static class CapriCommandSuggestionPolicy
         return work.Contains(result)?result:Rectangle.Empty;
     }
 
+    internal static bool TrySelectDraft(string? current,CapriSlashCatalog.Entry? entry,out string draft)
+    {
+        draft="";
+        if(entry==null || entry.Kind!="command" || !Search(current).Contains(entry))return false;
+        draft=entry.Id;
+        return true;
+    }
+
     internal static IReadOnlyList<CapriSlashCatalog.Entry> Search(string? text)
     {
         if(!TryQuery(text,out string term))return Array.Empty<CapriSlashCatalog.Entry>();

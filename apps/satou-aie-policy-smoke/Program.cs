@@ -2308,3 +2308,11 @@ Check(ace041aPopup.Bottom==986 && ace041aArea.Contains(ace041aPopup),"ACE04C1.1A
 Check(CapriCommandSuggestionPolicy.PopupBounds(new System.Drawing.Rectangle(-100,200,90,46),ace041aArea,420,320).Right==0,"ACE04C1.1A right edge");
 Check(CapriCommandSuggestionPolicy.PopupBounds(ace041aArea,ace041aArea,420,320).IsEmpty,"ACE04C1.1A no space");
 Console.WriteLine($"ACE-04C1.1A compact editor and catalog placement policy: {passed}/{passed} PASS");
+
+var ace041bEntry=CapriCommandSuggestionPolicy.Search("Capri,").First(x=>x.Id=="Capri, geser jendela ke kiri");
+Check(CapriCommandSuggestionPolicy.TrySelectDraft("Capri,",ace041bEntry,out var ace041bDraft) && ace041bDraft=="Capri, geser jendela ke kiri","ACE04C1.1B exact selected draft");
+Check(!CapriCommandSuggestionPolicy.TrySelectDraft("Capri, senyum",ace041bEntry,out _),"ACE04C1.1B stale selection");
+Check(!CapriCommandSuggestionPolicy.TrySelectDraft("halo",ace041bEntry,out _),"ACE04C1.1B ordinary chat");
+Check(!CapriCommandSuggestionPolicy.TrySelectDraft("Capri,",ace041bEntry with {Kind="tool"},out _),"ACE04C1.1B not tool authority");
+Check(!CapriCommandSuggestionPolicy.TrySelectDraft("Capri,",null,out var ace041bEmpty) && ace041bEmpty=="","ACE04C1.1B missing row");
+Console.WriteLine($"ACE-04C1.1B recommendation draft selection policy: {passed}/{passed} PASS");
