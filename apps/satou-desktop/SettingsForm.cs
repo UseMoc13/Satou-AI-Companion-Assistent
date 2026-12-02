@@ -516,10 +516,17 @@ internal sealed partial class SettingsForm : Form
         content.Controls.Add(sectionHeader);
         var pages = new List<(Panel Page, Button Button)>();
         Action<string>? expandNavigationGroup = null;
-        // New Capri-only page inherits Avatar Interaction navigation grouping.
+        // Capri extension pages use the established Avatar Interaction
+        // navigation group/order, but keep independent names and labels.
         const string mischiefPage="Mischief & Random Interaction";
-        string RegistryKey(string name)=>name==mischiefPage ? "Avatar Interaction" : name;
-        string PageLabel(string name)=>name==mischiefPage ? "Mischief / Random" : SettingsPageRegistry.Label(name);
+        const string acePage="Avatar Control";
+        string RegistryKey(string name)=>name is mischiefPage or acePage ? "Avatar Interaction" : name;
+        string PageLabel(string name)=>name switch
+        {
+            mischiefPage=>"Mischief / Random",
+            acePage=>"Avatar Control",
+            _=>SettingsPageRegistry.Label(name)
+        };
         void SelectPage(int index)
         {
             // G21.1.2: the custom ToolStrip popup is a separate native
@@ -543,7 +550,7 @@ internal sealed partial class SettingsForm : Form
         }
         void AddPage(Panel page)
         {
-            if ((page.Name==mischiefPage && !theme.IsCapri) || !SettingsPageRegistry.Visible(RegistryKey(page.Name), theme.IsCapri))
+            if (((page.Name is mischiefPage or acePage) && !theme.IsCapri) || !SettingsPageRegistry.Visible(RegistryKey(page.Name), theme.IsCapri))
             {
                 page.Dispose();
                 return;
@@ -2283,7 +2290,7 @@ internal sealed partial class SettingsForm : Form
         return new Panel { Name = text, BackColor = Background, ForeColor = Foreground, Padding = Padding.Empty };
     }
 
-    private FlowLayoutPanel Stack(Panel page)
+    private FlowLayoutPanel Stack(Panel page, Func<Control,bool>? includeInExtent = null)
     {
         var panel = new FlowLayoutPanel
         {
@@ -2311,7 +2318,8 @@ internal sealed partial class SettingsForm : Form
                         if (child.Width != width) child.Width = width;
                     int total = panel.Padding.Vertical + 16;
                     foreach (Control child in panel.Controls)
-                        total += child.Height + child.Margin.Vertical;
+                        if (includeInExtent?.Invoke(child) != false)
+                            total += child.Height + child.Margin.Vertical;
                     var extent = new Size(0, total);
                     if (panel.AutoScrollMinSize != extent)
                         panel.AutoScrollMinSize = extent;
