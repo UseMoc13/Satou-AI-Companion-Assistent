@@ -38,7 +38,7 @@ internal sealed class CapriLiveFaceOverlay : Form
     protected override void OnPaintBackground(PaintEventArgs e) { }
     protected override void OnPaint(PaintEventArgs e) { }
 
-    internal bool Present(Bitmap frame, Bitmap mouth, byte opacity = 255, string effect = "fade", int intensity = 1, Rectangle[]? visibleFragments = null, int ambientKind = 0, int peekStep = 0, CapriAceFaceFrame ace = default, Bitmap? wink = null)
+    internal bool Present(Bitmap frame, Bitmap mouth, byte opacity = 255, string effect = "fade", int intensity = 1, Rectangle[]? visibleFragments = null, int ambientKind = 0, int peekStep = 0, CapriAceFaceFrame ace = default, Bitmap? wink = null, Bitmap? baseEyes = null, Bitmap? baseMouth = null)
     {
         return surface.Render(this, g => {
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -66,7 +66,7 @@ internal sealed class CapriLiveFaceOverlay : Form
                 g.SetClip(mask,CombineMode.Intersect);
             }
             var main=CapriPossessionPolicy.AmbientMain(Size,ambientKind,peekStep);
-            if(ace.Active && ambientKind==0) DrawAceFace(g,frame,mouth,main,ace,wink);
+            if(ace.Active && ambientKind==0) DrawAceFace(g,frame,mouth,main,ace,wink,baseEyes,baseMouth);
             else
             {
                 g.DrawImage(frame, main,new Rectangle(0,0,frame.Width,frame.Height),GraphicsUnit.Pixel);
@@ -83,7 +83,7 @@ internal sealed class CapriLiveFaceOverlay : Form
 
     // All drawing is clipped to the existing native surface. No new HWNDs,
     // capture, pointer input, window movement, or tick-created bitmaps.
-    private static void DrawAceFace(Graphics g,Bitmap eyes,Bitmap mouth,Rectangle main,CapriAceFaceFrame ace,Bitmap? wink)
+    private static void DrawAceFace(Graphics g,Bitmap eyes,Bitmap mouth,Rectangle main,CapriAceFaceFrame ace,Bitmap? wink,Bitmap? baseEyes,Bitmap? baseMouth)
     {
         var src=new Rectangle(Point.Empty,eyes.Size);
         var lipSrc=new Rectangle(Point.Empty,mouth.Size);
@@ -125,8 +125,17 @@ internal sealed class CapriLiveFaceOverlay : Form
             }
             if(ace.Effect=="morph")
             {
-                int dy=(int)Math.Round(main.Height*.06*pulse);
-                var dst=main;dst.Inflate(0,-dy);Pair(dst);return;
+                using var attrs=new System.Drawing.Imaging.ImageAttributes();
+                void Blend(Bitmap bitmap,float alpha)
+                {
+                    attrs.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix {Matrix33=alpha});
+                    g.DrawImage(bitmap,main,0,0,bitmap.Width,bitmap.Height,GraphicsUnit.Pixel,attrs);
+                }
+                if(baseEyes!=null && baseMouth!=null)
+                {
+                    Blend(baseEyes,(float)(1-pulse));Blend(baseMouth,(float)(1-pulse));
+                }
+                Blend(eyes,(float)pulse);Blend(mouth,(float)pulse);return;
             }
             if(ace.Effect=="echo")
             {
