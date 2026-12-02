@@ -1367,3 +1367,58 @@ foreach(CapriMood ambientMood05D in Enum.GetValues<CapriMood>())
 Check(Enumerable.Range(0,3).All(r=>CapriPossessionPolicy.ChooseMoodAmbient(true,true,true,CapriMood.Calm,r)==
     CapriPossessionPolicy.ChooseAmbient(true,true,true,r)),"neutral legacy choice");
 Console.WriteLine($"AIE-05D mood ambient behavior: {passed}/{passed} PASS");
+
+var moodTune05E=CapriMoodTuning.Default;
+Check(moodTune05E.Valid && !moodTune05E.StartupEnabled && moodTune05E.AmbientEnabled,"legacy defaults");
+Check(CapriMoodTuning.TryParse(moodTune05E.Format(),out var moodParsed05E) && moodParsed05E==moodTune05E,"default roundtrip");
+var moodCustom05E=new CapriMoodTuning(true,false,150,500,1000,20,0,30,100);
+Check(CapriMoodTuning.TryParse(moodCustom05E.Format(),out moodParsed05E) && moodParsed05E==moodCustom05E,"custom roundtrip");
+foreach(string invalidMood05E in new[]{"","2,1,100,2000,3000,40,40,30,30","0,2,100,2000,3000,40,40,30,30",
+    "0,1,49,2000,3000,40,40,30,30","0,1,201,2000,3000,40,40,30,30",
+    "0,1,100,499,3000,40,40,30,30","0,1,100,10001,3000,40,40,30,30",
+    "0,1,100,2000,999,40,40,30,30","0,1,100,2000,10001,40,40,30,30",
+    "0,1,100,2000,3000,-1,40,30,30","0,1,100,2000,3000,40,101,30,30",
+    "0,1,100,2000,3000,40,40,30","0,1,100,2000,3000,40,40,30,30,1"})
+    Check(!CapriMoodTuning.TryParse(invalidMood05E,out var badMood05E) && badMood05E==moodTune05E,"invalid preference default");
+Check(moodCustom05E.Scale(20)==30 && moodCustom05E.Scale(100)==100 && moodCustom05E.Scale(0)==0,"scaled bounded boost");
+var engine05E=new CapriMoodEngine();
+engine05E.Initialize(moodCustom05E,true,0);
+Check(engine05E.Enabled && !engine05E.AmbientInfluence && engine05E.Dominant==CapriMood.Calm,"opt-in startup fresh state");
+Check(!engine05E.ApplyLocal(CapriMoodEvent.AcceptedRub,0),"zero boost ignored");
+Check(engine05E.LocalEventCount==0,"zero boost no count");
+Check(engine05E.ApplyLocal(CapriMoodEvent.AcceptedPat,0) && engine05E.Weight(CapriMood.Happy)==30,"custom event boost");
+Check(!engine05E.ApplyLocal(CapriMoodEvent.RecordingStarted,999),"custom cooldown");
+Check(engine05E.ApplyLocal(CapriMoodEvent.RecordingStarted,1000) && engine05E.Weight(CapriMood.Curious)==45,"custom cooldown boundary");
+Check(engine05E.Weight(CapriMood.Happy)==28,"custom decay");
+Check(engine05E.Configure(moodTune05E,1500),"apply defaults in session");
+Check(engine05E.Enabled && engine05E.AmbientInfluence && engine05E.Weight(CapriMood.Happy)==27,"tuning retains state and applies old decay");
+Check(engine05E.LocalEventCount==2,"tuning retains count");
+engine05E.Tick(3499);
+Check(engine05E.Weight(CapriMood.Happy)==27,"new decay not retroactive");
+engine05E.Tick(3500);
+Check(engine05E.Weight(CapriMood.Happy)==26,"new decay timing");
+Check(!engine05E.Configure(moodTune05E with {Sensitivity=201},3500) && engine05E.Tuning==moodTune05E,"invalid tuning no mutation");
+engine05E.SetEnabled(false,3500);
+Check(!engine05E.AmbientInfluence && engine05E.Tuning==moodTune05E,"off keeps tuning");
+var inactiveMood05E=new CapriMoodEngine();
+inactiveMood05E.Initialize(moodCustom05E,false,0);
+Check(!inactiveMood05E.Enabled && inactiveMood05E.Tuning==moodCustom05E,"startup identity gate");
+var defaultMood05E=new CapriMoodEngine();
+defaultMood05E.Initialize(moodTune05E,true,0);
+Check(!defaultMood05E.Enabled,"default startup off");
+string moodPrefRoot05E=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"capri-mood-smoke-"+Guid.NewGuid().ToString("N"));
+try
+{
+    Check(CapriMoodTuning.Load(moodPrefRoot05E)==moodTune05E,"missing file defaults");
+    Check(CapriMoodTuning.Save(moodPrefRoot05E,moodCustom05E),"save local preferences");
+    Check(CapriMoodTuning.Load(moodPrefRoot05E)==moodCustom05E,"load local preferences");
+    Check(System.IO.File.ReadAllText(CapriMoodTuning.PathFor(moodPrefRoot05E))==moodCustom05E.Format(),"only tuning persisted");
+    Check(!CapriMoodTuning.Save(moodPrefRoot05E,moodCustom05E with {PatBoost=101}) &&
+        CapriMoodTuning.Load(moodPrefRoot05E)==moodCustom05E,"invalid save preserves file");
+    System.IO.File.WriteAllText(CapriMoodTuning.PathFor(moodPrefRoot05E),new string('0',97));
+    Check(CapriMoodTuning.Load(moodPrefRoot05E)==moodTune05E,"oversize fallback");
+    System.IO.File.WriteAllText(CapriMoodTuning.PathFor(moodPrefRoot05E),"bad");
+    Check(CapriMoodTuning.Load(moodPrefRoot05E)==moodTune05E,"corrupt fallback");
+}
+finally { if(System.IO.Directory.Exists(moodPrefRoot05E)) System.IO.Directory.Delete(moodPrefRoot05E,true); }
+Console.WriteLine($"AIE-05E mood customization: {passed}/{passed} PASS");
