@@ -14,7 +14,15 @@ public sealed partial class AvatarForm
         long now=Environment.TickCount64;
         bool active=MoodSessionActive;
         moodEngine.ReconcileSession(active,now);
+        if(command=="mood-tuning") return moodEngine.Tuning.Format();
         if(!active) return "OFF · Capri tidak aktif.";
+        if(command.StartsWith("mood-tuning-save:",StringComparison.Ordinal))
+        {
+            if(pendingCharacterSwitch!=null) return "BUSY";
+            if(!CapriMoodTuning.TryParse(command["mood-tuning-save:".Length..],out var tuning)) return "INVALID";
+            if(!CapriMoodTuning.Save(FindProjectRoot(),tuning)) return "SAVE_FAILED";
+            return moodEngine.Configure(tuning,now) ? "SAVED" : "INVALID";
+        }
         // Read/disable remains available during a pending switch. A rejected
         // switch must not discard an otherwise active Capri session.
         if(pendingCharacterSwitch!=null && command is not ("mood-status" or "mood-disable"))
@@ -35,7 +43,7 @@ public sealed partial class AvatarForm
                     "mood-sleepy"=>CapriMood.Sleepy,
                     _=>CapriMood.Calm
                 };
-                if(!moodEngine.Preview(mood,now)) return "Uji ditolak · OFF atau cooldown 3 detik.\r\n"+moodEngine.Snapshot();
+                if(!moodEngine.Preview(mood,now)) return "Uji ditolak · OFF atau cooldown aktif.\r\n"+moodEngine.Snapshot();
                 break;
         }
         moodEngine.Tick(now);
