@@ -44,9 +44,9 @@ internal static class CapriAcePossessionPolicy
         foreach(string prefix in new[]{"pindah ke aplikasi ","pindah ke jendela ","pindah ke ","transfer ke "})
         {
             if(!value.StartsWith(prefix,StringComparison.Ordinal))continue;
-            string app=Normalize(value[prefix.Length..]);
-            if(app.Length==0 || app is "body" or "face" or "mode" or "sebelumnya")return false;
-            wire="possess-app:"+app;return true;
+            string transferApp=Normalize(value[prefix.Length..]);
+            if(transferApp.Length==0 || transferApp is "body" or "face" or "mode" or "sebelumnya")return false;
+            wire="possess-app:"+transferApp;return true;
         }
         if(value is "daftar jendela" or "daftar target possession"){wire="possess-list";return true;}
         if(!value.StartsWith("rasuki ",StringComparison.Ordinal))return false;

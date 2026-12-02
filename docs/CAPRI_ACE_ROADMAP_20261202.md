@@ -63,3 +63,7 @@ Owner M01–M06 PASS, 2648/2648 managed, 29/29 Python, Windows build/startup PAS
 
 ## ACE-04A4 automated PASS / ACE-04B transfer candidate — 2026-12-02
 Owner log at a8667abe: 2648/2648 managed, 34/34 Python, Windows build/startup PASS; manual audio bank QA not reported. Checkpoint/ace-04a4-2648-build-pass-manual-pending-20261202. Owner requested continuation. ACE-04B candidate supports direct named/indexed possession transfer and session-local previous target with existing travel/dissolve/reveal pipeline, retaining standalone anchor. Wait for exposed target without mutating Windows or releasing source prematurely; revalidate source/target identities, no queued success audio. Existing finite attached cue reused. No auto transfer, foreground transfer picker, activation, geometry changes or new grants. Native QA pending for both milestones. 12 new managed assertions target 2660 and 3 Python methods target 37. See CAPRI_ACE_04B_20261202.md. Next ACE-04C after native review.
+
+
+## ACE-04B1 compile hotfix
+Owner log at 1d741c4f: Python 37/37 PASS; .NET smoke and desktop build blocked by CS0136 in TryParse (duplicate local app), startup not launched. Renamed transfer-block local to transferApp; no semantic change. Existing CS0649 warning unchanged. Native rebuild and manual QA pending; targets 2660 managed and 37 Python remain unchanged.
