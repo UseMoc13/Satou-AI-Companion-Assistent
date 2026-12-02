@@ -1422,3 +1422,44 @@ try
 }
 finally { if(System.IO.Directory.Exists(moodPrefRoot05E)) System.IO.Directory.Delete(moodPrefRoot05E,true); }
 Console.WriteLine($"AIE-05E mood customization: {passed}/{passed} PASS");
+
+var moodFinal05F=new CapriMoodEngine();
+var moodDefault05F=CapriMoodTuning.Default;
+var moodCustom05F=moodDefault05F with {StartupEnabled=true,AmbientEnabled=false,DecayIntervalMs=500,EventCooldownMs=1000};
+Check(moodFinal05F.LifecycleIssue(false)=="","fresh inactive engine healthy");
+Check(moodFinal05F.HealthSnapshot(false).Contains("Mood lifecycle: OK"),"read only inactive diagnostic");
+moodFinal05F.Initialize(moodCustom05F,true,0);
+Check(moodFinal05F.LifecycleIssue(true)=="","active startup healthy");
+Check(moodFinal05F.LifecycleIssue(false)=="inactive-session","detect invalid identity");
+Check(moodFinal05F.ApplyLocal(CapriMoodEvent.AcceptedPat,750),"local event after startup");
+Check(moodFinal05F.LifecycleIssue(true)=="","accepted local state healthy");
+Check(!moodFinal05F.Configure(moodDefault05F,600),"configuration cannot predate admitted event");
+Check(moodFinal05F.Tuning==moodCustom05F,"backward time preserves tuning");
+Check(moodFinal05F.SaveConfiguration(null,moodDefault05F,800)=="SAVE_FAILED","no persistence path");
+Check(moodFinal05F.Tuning==moodCustom05F && moodFinal05F.LocalEventCount==1 &&
+    moodFinal05F.Weight(CapriMood.Happy)==40,"failed write preserves live state");
+string moodFinalRoot05F=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"capri-mood-final-"+Guid.NewGuid().ToString("N"));
+try
+{
+    Check(moodFinal05F.SaveConfiguration(moodFinalRoot05F,moodDefault05F,600)=="INVALID","reject clock before writing");
+    Check(!System.IO.File.Exists(CapriMoodTuning.PathFor(moodFinalRoot05F)),"invalid request does not create file");
+    Check(moodFinal05F.SaveConfiguration(moodFinalRoot05F,moodDefault05F,800)=="SAVED","valid configuration saved");
+    Check(moodFinal05F.Tuning==CapriMoodTuning.Load(moodFinalRoot05F),"disk runtime agreement");
+    Check(moodFinal05F.Enabled && moodFinal05F.LocalEventCount==1 && moodFinal05F.AmbientInfluence,"save retains session");
+    Check(moodFinal05F.SaveConfiguration(moodFinalRoot05F,moodCustom05F with {Sensitivity=201},900)=="INVALID","invalid tuning rejected before write");
+    Check(CapriMoodTuning.Load(moodFinalRoot05F)==moodDefault05F && moodFinal05F.Tuning==moodDefault05F,"invalid save preserves both");
+    Check(moodFinal05F.HealthSnapshot(true).Contains("Ambient bias=ON"),"diagnostic effective ambient");
+    moodFinal05F.ReconcileSession(false,1000);
+    Check(moodFinal05F.LifecycleIssue(false)=="" && !moodFinal05F.Enabled && moodFinal05F.LocalEventCount==0,"identity loss clears state");
+    Check(CapriMoodTuning.Load(moodFinalRoot05F)==moodDefault05F,"identity loss does not write preferences");
+    moodFinal05F.ReconcileSession(true,1001);
+    Check(!moodFinal05F.Enabled,"return does not reenable");
+    moodFinal05F.SetEnabled(true,1002);
+    Check(moodFinal05F.Preview(CapriMood.Playful,1002) && moodFinal05F.LifecycleIssue(true)=="","preview healthy");
+    moodFinal05F.Reset(1003);
+    Check(moodFinal05F.Enabled && moodFinal05F.Dominant==CapriMood.Calm && moodFinal05F.LifecycleIssue(true)=="","reset healthy");
+    moodFinal05F.SetEnabled(false,1004);
+    Check(moodFinal05F.LifecycleIssue(false)=="" && moodFinal05F.HealthSnapshot(false).Contains("Mood=OFF"),"shutdown cleanup");
+}
+finally { if(System.IO.Directory.Exists(moodFinalRoot05F)) System.IO.Directory.Delete(moodFinalRoot05F,true); }
+Console.WriteLine($"AIE-05F mood lifecycle finalization: {passed}/{passed} PASS");
