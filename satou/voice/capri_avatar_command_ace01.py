@@ -265,6 +265,8 @@ def recognize_possession(text: str) -> str | None:
 _NATURAL_ALIASES = {
     "ubah ke body": "jadi body",
     "ubah ke mode body": "jadi body",
+    "pindah ke mode body": "jadi body",
+    "ganti mode ke body": "jadi body",
     "berubah jadi body": "jadi body",
     "ganti ke mode body": "jadi body",
     "kembali ke body": "jadi body",
@@ -276,6 +278,8 @@ _NATURAL_ALIASES = {
     "keluarkan tubuhmu": "jadi body",
     "ubah ke face": "jadi face",
     "ubah ke mode face": "jadi face",
+    "pindah ke mode face": "jadi face",
+    "ganti mode ke face": "jadi face",
     "ubah ke floating face": "jadi face",
     "ganti ke mode face": "jadi face",
     "ganti ke floating face": "jadi face",
@@ -339,10 +343,12 @@ _NATURAL_ALIASES = {
     "masuk ke jendela aktif": "rasuki jendela aktif",
     "rasuki window aktif": "rasuki jendela aktif",
     "possess jendela aktif": "rasuki jendela aktif",
-    "masuk ke mode possessed": "rasuki jendela aktif",
-    "jadi possessed": "rasuki jendela aktif",
-    "mode possessed": "rasuki jendela aktif",
-    "ubah ke mode possessed": "rasuki jendela aktif",
+    "masuk ke mode possessed": "daftar jendela",
+    "jadi possessed": "daftar jendela",
+    "mode possessed": "daftar jendela",
+    "ubah ke mode possessed": "daftar jendela",
+    "ganti ke mode possessed": "daftar jendela",
+    "pindah ke mode possessed": "daftar jendela",
     "tampilkan daftar jendela": "daftar jendela",
     "lihat daftar target possession": "daftar jendela",
     "daftar aplikasi untuk dirasuki": "daftar jendela",
@@ -396,7 +402,7 @@ def normalize_avatar_intent(text: str) -> str:
             value = value[len(prefix):].strip()
             polite = True
             break
-    if not addressed and not polite and not re.match(r"^(rasuki|possess|masuk ke jendela|pindah ke mode|ubah ke mode|ganti ke mode|pilih nomor) ", value):
+    if not addressed and not polite and not re.match(r"^(rasuki|possess|masuk ke jendela|pindah ke mode|ubah ke mode|ganti ke mode|ganti mode ke|pilih nomor) ", value):
         return text
     if value.endswith("?") and not polite:
         return text
