@@ -13,7 +13,7 @@ internal sealed partial class SettingsForm
     {
         var page = NewPage("Avatar Interaction");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Avatar Interaction // AIE-03E2", 42, true));
+        panel.Controls.Add(TextLine("Avatar Interaction // AIE-03F", 42, true));
         panel.Controls.Add(TextLine("HEAD PAT", 36, true));
         panel.Controls.Add(TextLine("Klik singkat kepala Capri saat idle atau duduk (Modern). Tubuh menyusut lalu pulih cepat; posisi jendela tetap. Tutup Settings sebelum mencoba.", 76));
         var headPatStatus = TextLine("Head Pat OFF", 44);
@@ -161,7 +161,7 @@ internal sealed partial class SettingsForm
         }));
         panel.Controls.Add(voiceStatus);
         panel.Controls.Add(TextLine("FACIAL EXPRESSION LAB", 36, true));
-        panel.Controls.Add(TextLine("AIE-03E2 · wajah digital terpisah, tidak mengubah sprite tubuh. Aset lokal saja; preview dibersihkan saat halaman ditutup.", 88));
+        panel.Controls.Add(TextLine("AIE-03F · wajah digital terpisah, tidak mengubah sprite tubuh. Aset lokal saja; preview dibersihkan saat halaman ditutup.", 88));
         panel.Controls.Add(TextLine("Jika aset belum tersedia: python scripts/aie_face_asset_import.py --install", 64));
 
         var savedFace = CapriFacePreferences.Load(projectRoot);
@@ -376,6 +376,81 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Hentikan wajah desktop", (_, _) =>
             liveStatus.Text = aieProbeCommand?.Invoke("face-live-stop") ?? "Tidak tersedia."));
         panel.Controls.Add(liveStatus);
+
+        panel.Controls.Add(TextLine("BODY CALIBRATION LAB",36,true));
+        panel.Controls.Add(TextLine("Eksperimen lokal saja. Bandingkan sprite asli dan layer wajah pada frame tubuh yang sama. Mata/mulut lama masih menyatu dengan sprite; ini bukan integrasi runtime.",112));
+        var bodyPose=MakeChoice(new[]{"Standing","Perch","Laydown"},0);
+        var bodyMirror=new CheckBox {Text="Arah hadap kebalikan (native flipped + mirror)",AutoSize=true,ForeColor=Foreground,BackColor=Surface};
+        var bodyFrame=Number(0,59,1,0);
+        var bodyEyeX=Number(0,499,1,39);
+        var bodyEyeY=Number(0,599,1,76);
+        var bodyEyeW=Number(1,500,1,38);
+        var bodyEyeH=Number(1,600,1,12);
+        var bodyMouthX=Number(0,499,1,39);
+        var bodyMouthY=Number(0,599,1,90);
+        var bodyMouthW=Number(1,500,1,38);
+        var bodyMouthH=Number(1,600,1,12);
+        var bodyAlpha=Number(0,100,5,100);
+        var bodyGreen=new CheckBox {Text="Panel hijau pada mata",Checked=true,AutoSize=true,ForeColor=Foreground,BackColor=Surface};
+        var bodyFaceFlip=new CheckBox {Text="Flip layer wajah (independen)",AutoSize=true,ForeColor=Foreground,BackColor=Surface};
+        var bodyGuides=new CheckBox {Text="Tampilkan batas layer",Checked=true,AutoSize=true,ForeColor=Foreground,BackColor=Surface};
+        var bodyStatus=TextLine("Preview belum dimuat. Koordinat dalam piksel sprite asli.",72);
+        var bodyPreview=new CapriBodyCalibrationPreview {Height=380,Width=550,BackColor=Color.FromArgb(17,19,24)};
+        bool bodyLoaded=false, bodySync=false;
+        void RefreshBodyPlacement()
+        {
+            if(bodySync) return;
+            var eye=new Rectangle((int)bodyEyeX.Value,(int)bodyEyeY.Value,(int)bodyEyeW.Value,(int)bodyEyeH.Value);
+            var lip=new Rectangle((int)bodyMouthX.Value,(int)bodyMouthY.Value,(int)bodyMouthW.Value,(int)bodyMouthH.Value);
+            bodyPreview.SetPlacement(eye,lip,(int)bodyAlpha.Value,bodyGreen.Checked,bodyFaceFlip.Checked,bodyGuides.Checked);
+            bool valid=CapriBodyCalibrationPolicy.TryClip(bodyPose.SelectedIndex,bodyMirror.Checked,(int)bodyFrame.Value,out _,out var size) &&
+                CapriBodyCalibrationPolicy.ValidPlacement(size,eye,lip,(int)bodyAlpha.Value);
+            bodyStatus.Text=!valid ? "Layer di luar frame; hanya tubuh asli ditampilkan. Sesuaikan koordinat." :
+                bodyLoaded ? $"Preview {size.Width} × {size.Height} · frame {(int)bodyFrame.Value+1}/60 · eksperimen saja." :
+                "Muat frame tubuh + wajah. Koordinat valid, belum terkalibrasi.";
+        }
+        void LoadBody()
+        {
+            bodyLoaded=bodyPreview.LoadFrame(projectRoot,bodyPose.SelectedIndex,bodyMirror.Checked,
+                (int)bodyFrame.Value,eyeChoice.SelectedIndex,mouthChoice.SelectedIndex);
+            RefreshBodyPlacement();
+            if(!bodyLoaded) bodyStatus.Text="Frame/aset tidak tersedia atau tidak valid. Periksa pack lokal.";
+        }
+        void ResetBodyDraft()
+        {
+            if(!CapriBodyCalibrationPolicy.TryClip(bodyPose.SelectedIndex,bodyMirror.Checked,(int)bodyFrame.Value,out _,out var size)) return;
+            var draft=CapriBodyCalibrationPolicy.Draft(size);
+            bodySync=true;
+            try {
+                bodyEyeX.Value=draft.Eyes.X; bodyEyeY.Value=draft.Eyes.Y;
+                bodyEyeW.Value=draft.Eyes.Width; bodyEyeH.Value=draft.Eyes.Height;
+                bodyMouthX.Value=draft.Mouth.X; bodyMouthY.Value=draft.Mouth.Y;
+                bodyMouthW.Value=draft.Mouth.Width; bodyMouthH.Value=draft.Mouth.Height;
+            } finally {bodySync=false;}
+            RefreshBodyPlacement();
+        }
+        panel.Controls.Add(SettingRow("Body Pose","Tiga keluarga sprite native.",bodyPose,84));
+        panel.Controls.Add(bodyMirror);
+        panel.Controls.Add(SettingRow("Frame Index","0–59; muat kembali setelah memilih frame.",bodyFrame,84));
+        foreach(var item in new[]{("Eye X",bodyEyeX),("Eye Y",bodyEyeY),("Eye Width",bodyEyeW),("Eye Height",bodyEyeH),
+            ("Mouth X",bodyMouthX),("Mouth Y",bodyMouthY),("Mouth Width",bodyMouthW),("Mouth Height",bodyMouthH)})
+            panel.Controls.Add(SettingRow(item.Item1,"Piksel dalam frame asli.",item.Item2,72));
+        panel.Controls.Add(SettingRow("Layer Opacity","0–100%; bandingkan artwork yang sudah menyatu.",bodyAlpha,84));
+        panel.Controls.Add(bodyGreen);panel.Controls.Add(bodyFaceFlip);panel.Controls.Add(bodyGuides);
+        panel.Controls.Add(MakeButton("Reset draft posisi (bukan kalibrasi final)",(_,_)=>ResetBodyDraft()));
+        panel.Controls.Add(MakeButton("Muat / perbarui frame tubuh + wajah",(_,_)=>LoadBody()));
+        panel.Controls.Add(bodyStatus);panel.Controls.Add(bodyPreview);
+        foreach(var n in new[]{bodyEyeX,bodyEyeY,bodyEyeW,bodyEyeH,bodyMouthX,bodyMouthY,bodyMouthW,bodyMouthH,bodyAlpha})
+            n.ValueChanged+=(_,_)=>RefreshBodyPlacement();
+        foreach(var c in new[]{bodyGreen,bodyFaceFlip,bodyGuides}) c.CheckedChanged+=(_,_)=>RefreshBodyPlacement();
+        bodyPose.SelectedIndexChanged+=(_,_)=>{bodyPreview.Release();bodyLoaded=false;ResetBodyDraft();};
+        bodyMirror.CheckedChanged+=(_,_)=>{bodyPreview.Release();bodyLoaded=false;RefreshBodyPlacement();};
+        bodyFrame.ValueChanged+=(_,_)=>{bodyPreview.Release();bodyLoaded=false;RefreshBodyPlacement();};
+        eyeChoice.SelectedIndexChanged+=(_,_)=>{bodyPreview.Release();bodyLoaded=false;RefreshBodyPlacement();};
+        mouthChoice.SelectedIndexChanged+=(_,_)=>{bodyPreview.Release();bodyLoaded=false;RefreshBodyPlacement();};
+        page.VisibleChanged+=(_,_)=>{if(!page.Visible){bodyLoaded=false;bodyPreview.Release();}};
+        page.Disposed+=(_,_)=>bodyPreview.Release();
+        ResetBodyDraft();
         page.VisibleChanged += (_, _) => {
             if (!page.Visible) { Clear(); if (!status.IsDisposed) status.Text = "Preview belum dimuat."; }
         };

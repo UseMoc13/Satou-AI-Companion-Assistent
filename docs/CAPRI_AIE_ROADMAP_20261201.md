@@ -27,3 +27,7 @@ Visual Effect, Sound Effect, Emotional Voice, Personality & Memory remain subseq
 ## Owner update — 2026-12-02 (AIE-03B accepted)
 
 Owner requested middle-left/right placement and a single Capri representation: body disappears when digital face appears, both have entry/exit animations. Side placement is in AIE-03C. Schedule exclusive body/face transition in AIE-04A before possession: explicit activation, safe hide/recall restoration, animation cancellation and dock availability; no change to diagnostic body visibility now. AIE-03D voice mouth animation and AIE-03E expression state remain before AIE-04A.
+
+## AIE-03F feasibility gate — 2026-12-02
+
+AIE-03E3 accepted by owner (1121 managed assertions, 12 manual checks). Body Calibration Lab compares detached native standing/perch/laydown frames and independent face rectangles. Runtime body overlay is not authorized by the lab; baked facial artwork and pose/frame-dependent registration require clean masks/anchors and owner visual approval. If not feasible, keep body artwork unchanged, finalize digital face engine, and prioritize AIE-04A exclusive representation transitions before possession.

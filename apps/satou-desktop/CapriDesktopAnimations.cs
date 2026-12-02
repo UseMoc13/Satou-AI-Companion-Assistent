@@ -566,6 +566,27 @@ internal sealed class CapriDesktopAnimations : IDisposable
         return true;
     }
 
+    // Settings-only detached native frame. Reuse the bounded, local sprite
+    // loader, but never expose or modify its cached sheet.
+    internal Bitmap? CalibrationFrame(int pose,bool mirror,int frame)
+    {
+        if (!CapriBodyCalibrationPolicy.TryClip(pose,mirror,frame,out var key,out var size) ||
+            !Clips.TryGetValue(key,out var clip) || Get(key,clip) is not { } sheet ||
+            !Layout(clip,sheet.Width,sheet.Height,out int columns,out _,out int cellWidth) ||
+            size.Width!=cellWidth || size.Height!=clip.CellHeight) return null;
+        Bitmap? result=null;
+        try
+        {
+            result=sheet.Clone(new Rectangle(frame%columns*cellWidth,frame/columns*clip.CellHeight,
+                cellWidth,clip.CellHeight),PixelFormat.Format32bppArgb);
+            if(mirror) result.RotateFlip(RotateFlipType.RotateNoneFlipX);
+            return result;
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+            ExternalException or OutOfMemoryException)
+        { result?.Dispose(); return null; }
+    }
+
     private Bitmap? Get(string key, Clip clip)
     {
         if (cache.TryGetValue(key, out var bitmap))

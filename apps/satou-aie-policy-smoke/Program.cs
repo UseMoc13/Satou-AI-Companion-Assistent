@@ -679,3 +679,32 @@ Check(CapriFaceExpressionPolicy.LiveGuardReason(recoveryTransition,"idle",false)
 Check(CapriFaceExpressionPolicy.LiveGuardReason(ready,"speaking",true)=="voice-work","other voice reason");
 Check(CapriFaceExpressionPolicy.LiveGuardReason(ready,"unknown",false)=="voice-work","unknown voice reason");
 Console.WriteLine($"AIE-03E3 headpat caption + lifecycle guard: {passed}/{passed} PASS");
+
+var bodyCalibrationCases=new[]{("idle",116,384),("perch",196,384),("laydown",372,250)};
+for(int bp=0;bp<3;bp++)
+{
+    var bc=bodyCalibrationCases[bp];
+    foreach(bool bm in new[]{false,true})
+        foreach(int bf in new[]{0,30,59})
+            Check(CapriBodyCalibrationPolicy.TryClip(bp,bm,bf,out var bcName,out var bcSize) &&
+                bcName==bc.Item1+(bm?"_flipped":"") && bcSize==new System.Drawing.Size(bc.Item2,bc.Item3),"native calibration clip");
+    var bcCell=new System.Drawing.Size(bc.Item2,bc.Item3);
+    var bcDraft=CapriBodyCalibrationPolicy.Draft(bcCell);
+    Check(CapriBodyCalibrationPolicy.ValidPlacement(bcCell,bcDraft.Eyes,bcDraft.Mouth,100),"draft in frame");
+    Check(CapriBodyCalibrationPolicy.Mirror(bcCell,CapriBodyCalibrationPolicy.Mirror(bcCell,bcDraft.Eyes))==bcDraft.Eyes,"mirror roundtrip");
+}
+Check(!CapriBodyCalibrationPolicy.TryClip(3,false,0,out _,out _),"unsupported pose");
+Check(!CapriBodyCalibrationPolicy.TryClip(0,false,-1,out _,out _),"negative frame");
+Check(!CapriBodyCalibrationPolicy.TryClip(0,false,60,out _,out _),"frame overflow");
+var bodyCalCell=new System.Drawing.Size(116,384);
+var bodyCalRect=new System.Drawing.Rectangle(10,20,30,10);
+Check(CapriBodyCalibrationPolicy.Mirror(bodyCalCell,bodyCalRect)==new System.Drawing.Rectangle(76,20,30,10),"mirror anchor");
+Check(!CapriBodyCalibrationPolicy.ValidLayer(bodyCalCell,new(-1,0,20,20)),"negative anchor");
+Check(!CapriBodyCalibrationPolicy.ValidLayer(bodyCalCell,new(110,0,20,20)),"outside right");
+Check(!CapriBodyCalibrationPolicy.ValidLayer(bodyCalCell,new(0,380,20,20)),"outside bottom");
+Check(!CapriBodyCalibrationPolicy.ValidLayer(bodyCalCell,new(0,0,0,20)),"zero width");
+Check(!CapriBodyCalibrationPolicy.ValidLayer(bodyCalCell,new(int.MaxValue,0,20,20)),"overflow safe");
+Check(CapriBodyCalibrationPolicy.ValidPlacement(bodyCalCell,bodyCalRect,bodyCalRect,0),"opacity zero");
+Check(!CapriBodyCalibrationPolicy.ValidPlacement(bodyCalCell,bodyCalRect,bodyCalRect,101),"opacity overflow");
+Check(!CapriBodyCalibrationPolicy.ValidPlacement(bodyCalCell,bodyCalRect,bodyCalRect,-1),"negative opacity");
+Console.WriteLine($"AIE-03F body calibration geometry: {passed}/{passed} PASS");
