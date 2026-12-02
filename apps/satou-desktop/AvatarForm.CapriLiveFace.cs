@@ -220,7 +220,7 @@ public sealed partial class AvatarForm
         { StopLiveFace("possession-release-no-space"); return LiveFaceStatus(); }
         string? exitEffect=possessionFxExit ? possessionFxEffect : null;
         bool animateMinimize=reason=="target-minimized" &&
-            CapriPossessionPolicy.AnimateTargetLoss(true,possessionEntering,possessionFxExit);
+            CapriPossessionPolicy.AnimateTargetLoss(true,possessionEntering,possessionFxExit && possessionTravel!=null);
         var recoverySource=possessionEntering ? Rectangle.Empty : possessionLastAnchor;
         bool keepTravel=(reason=="manual" || reason=="target-minimized") && possessionFxExit && !possessionEntering &&
             possessionTravel!=null && original==possessionTravelDestination;
