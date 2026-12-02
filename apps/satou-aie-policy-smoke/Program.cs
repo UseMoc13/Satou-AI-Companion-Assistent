@@ -744,3 +744,41 @@ Check(!CapriAvatarModePolicy.CanRefresh(600,false,0,true),"transparent face reje
 Check(!CapriAvatarModePolicy.CanRefresh(600,false,255,false),"hidden face rejects refresh");
 Check(!CapriAvatarModePolicy.CanRefresh(-1,false,255,true),"negative elapsed rejects refresh");
 Console.WriteLine($"AIE-04A2 settled face refresh: {passed}/{passed} PASS");
+
+var transformPayload=extendedCaptionPayload+",pixel,450,2";
+Check(CapriFaceExpressionPolicy.TryParsePresentation(transformPayload,out _,out _,out _),"effect payload valid");
+Check(CapriFacePreferences.TryParse("0|"+transformPayload,out _),"effect preferences valid");
+Check(CapriAvatarModePolicy.TryOptions(transformPayload.Split(','),out var transformOpts) &&
+    transformOpts==new CapriTransformOptions("pixel",450,2),"effect options parsed");
+Check(CapriAvatarModePolicy.TryOptions(extendedCaptionPayload.Split(','),out var legacyTransform) &&
+    legacyTransform==CapriTransformOptions.Default,"legacy fade default");
+foreach(string invalidTransform in new[]{"unknown,450,2","pixel,0,2","pixel,450,0","pixel,450,4","pixel,301,2"})
+    Check(!CapriFaceExpressionPolicy.TryParsePresentation(extendedCaptionPayload+","+invalidTransform,out _,out _,out _),"invalid transform rejected");
+foreach(int phaseMs in new[]{300,450,600})
+    foreach(bool returningMode in new[]{false,true})
+    {
+        for(int step=0;step<=12;step++)
+        {
+            var sample=CapriAvatarModePolicy.Sample(phaseMs*step/6,returningMode,phaseMs);
+            Check(!(sample.BodyAlpha>0 && sample.FaceAlpha>0),"custom duration exclusive");
+        }
+        Check(CapriAvatarModePolicy.Sample(phaseMs*2,returningMode,phaseMs).Finished,"custom duration finishes");
+    }
+Check(!CapriAvatarModePolicy.CanRefresh(600,false,255,true,450),"custom duration refresh guard");
+Check(CapriAvatarModePolicy.CanRefresh(900,false,255,true,450),"custom duration settled");
+foreach(string effect in new[]{"scanline","glitch","pixel"})
+    for(int level=1;level<=3;level++)
+    {
+        var grid=CapriAvatarModePolicy.MaskGrid(effect,level);
+        int count=grid.Columns*grid.Rows;
+        Check(count>0 && count<=120,"bounded mask");
+        Check(Enumerable.Range(0,count).All(i=>!CapriAvatarModePolicy.TileVisible(effect,i,count,0)),"empty reveal");
+        Check(Enumerable.Range(0,count).All(i=>CapriAvatarModePolicy.TileVisible(effect,i,count,255)),"complete reveal");
+        Check(Enumerable.Range(0,count).Count(i=>CapriAvatarModePolicy.TileVisible(effect,i,count,128))==128*count/255,"stable rank permutation");
+        Check(Enumerable.Range(0,count).All(i=>!CapriAvatarModePolicy.TileVisible(effect,i,count,64) ||
+            CapriAvatarModePolicy.TileVisible(effect,i,count,192)),"monotone reveal");
+    }
+Check(CapriAvatarModePolicy.ResolveEffect("random",0)=="scanline","random scanline");
+Check(CapriAvatarModePolicy.ResolveEffect("random",1)=="glitch","random glitch");
+Check(CapriAvatarModePolicy.ResolveEffect("random",2)=="pixel","random pixel");
+Console.WriteLine($"AIE-04A2B transformation effects: {passed}/{passed} PASS");
