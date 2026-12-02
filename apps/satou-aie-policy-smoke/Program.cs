@@ -782,3 +782,22 @@ Check(CapriAvatarModePolicy.ResolveEffect("random",0)=="scanline","random scanli
 Check(CapriAvatarModePolicy.ResolveEffect("random",1)=="glitch","random glitch");
 Check(CapriAvatarModePolicy.ResolveEffect("random",2)=="pixel","random pixel");
 Console.WriteLine($"AIE-04A2B transformation effects: {passed}/{passed} PASS");
+
+foreach(int bodyPhase in new[]{300,450,600})
+{
+    Check(CapriAvatarModePolicy.BodyTransitionFrame(0,bodyPhase,false)==0,"leave first");
+    Check(CapriAvatarModePolicy.BodyTransitionFrame(bodyPhase-1,bodyPhase,false)==11,"leave last");
+    Check(CapriAvatarModePolicy.BodyTransitionFrame(bodyPhase,bodyPhase,true)==0,"arrive first");
+    Check(CapriAvatarModePolicy.BodyTransitionFrame(2*bodyPhase-1,bodyPhase,true)==13,"arrive last");
+}
+Check(CapriAvatarModePolicy.BodyTransitionClip(false,"idle",_=>true)=="leave","native leave");
+Check(CapriAvatarModePolicy.BodyTransitionClip(false,"perch",_=>true)=="perch_leave","perch leave");
+Check(CapriAvatarModePolicy.BodyTransitionClip(false,"laydown",_=>true)=="laydown_leave","laydown leave");
+Check(CapriAvatarModePolicy.BodyTransitionClip(true,"idle",_=>true)=="arrive","native arrive");
+Check(CapriAvatarModePolicy.BodyTransitionClip(false,"perch",_=>false)=="","missing art fallback");
+Check(CapriAvatarModePolicy.BodyTransitionClip(true,"idle",_=>false)=="","missing arrival fallback");
+foreach(string travelKind in new[]{"electric","glitch","electric-glitch","capri-glitch","capri-ribbons"})
+    Check(CapriAvatarModePolicy.TravelStyle(travelKind),"travel style");
+foreach(string travelKind in new[]{"off","fade","unknown"})
+    Check(!CapriAvatarModePolicy.TravelStyle(travelKind),"no travel style");
+Console.WriteLine($"AIE-04A2C native recall transformation: {passed}/{passed} PASS");
