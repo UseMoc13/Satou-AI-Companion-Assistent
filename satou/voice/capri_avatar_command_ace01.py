@@ -84,7 +84,7 @@ _COUNTS = {"satu": 1, "dua": 2, "tiga": 3, "empat": 4, "lima": 5}
 def valid_action(action: str) -> bool:
     if not isinstance(action, str):
         return False
-    if action in ACTIONS or action in FACE_ACTIONS:
+    if action in ACTIONS or action in FACE_ACTIONS or valid_possession(action):
         return True
     if not action.startswith("plan:") or len(action) > 256:
         return False
@@ -204,3 +204,58 @@ def recognize_face(text: str) -> str | None:
     if not (value.startswith('capri,') or value.startswith('capri ')):
         return None
     return FACE_ALIASES.get(value[6:].strip().rstrip('.').strip())
+
+
+# ACE-04A: process basenames only, no captions or private window content.
+_POSSESSION_ALIASES = {
+    "file explorer": "explorer", "windows explorer": "explorer",
+    "google chrome": "chrome", "microsoft edge": "msedge",
+    "kalkulator": "calculatorapp", "calculator": "calculatorapp",
+    "visual studio code": "code", "vs code": "code",
+}
+_POSSESSION_EXCLUDED = frozenset("semua all ini aktif jendela window capri satou satou-desktop system dwm winlogon csrss lsass services sihost shellexperiencehost startmenuexperiencehost searchhost applicationframehost lockapp securityhealthsystray taskmgr".split())
+
+
+def normalize_possession(name: str) -> str:
+    value = name.strip().lower()
+    if value.endswith(".exe"):
+        value = value[:-4]
+    value = _POSSESSION_ALIASES.get(value, value)
+    return value if re.fullmatch(r"[a-z0-9_-]{1,48}", value) and value not in _POSSESSION_EXCLUDED else ""
+
+
+def valid_possession(wire: str) -> bool:
+    if not isinstance(wire, str):
+        return False
+    if wire in ("possess-list", "possess-active"):
+        return True
+    if wire.startswith("possess-app:"):
+        name = wire[12:]
+        return bool(name) and normalize_possession(name) == name
+    if wire.startswith("possess-index:"):
+        raw = wire[14:]
+        return bool(re.fullmatch(r"[0-9]{1,2}", raw)) and 1 <= int(raw) <= 64
+    return False
+
+
+def recognize_possession(text: str) -> str | None:
+    if not isinstance(text, str) or not text.strip() or len(text) > 160:
+        return None
+    if any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in text):
+        return None
+    value = text.strip().lower()
+    if not (value.startswith("capri,") or value.startswith("capri ")):
+        return None
+    value = value[6:].strip().rstrip(".").strip()
+    if value in ("rasuki jendela aktif", "rasuki foreground"):
+        return "possess-active"
+    if value in ("daftar jendela", "daftar target possession"):
+        return "possess-list"
+    if not value.startswith("rasuki "):
+        return None
+    target = value[7:].strip()
+    if target.startswith("nomor "):
+        wire = "possess-index:" + target[6:]
+        return wire if valid_possession(wire) else None
+    name = normalize_possession(target)
+    return "possess-app:" + name if name else None
