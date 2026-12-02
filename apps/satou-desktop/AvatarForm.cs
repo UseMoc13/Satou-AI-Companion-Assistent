@@ -3666,6 +3666,7 @@ public sealed partial class AvatarForm : Form
 
     private void TickScene(long now)
     {
+        GuardMischiefAvatarRoute();
         // Rejection owns only the avatar transition. Recheck before moving it.
         if (patEscape && !CanPresentPatReaction(allowOwnVoice: true)) ClearPatReaction();
         if (TickDropRest(now)) return;
