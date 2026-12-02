@@ -1,0 +1,61 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+
+namespace Satou.Desktop;
+
+internal readonly record struct CapriAceWindow(IntPtr Handle,uint Pid,uint Thread,string App,Rectangle Bounds);
+internal static class CapriAcePossessionPolicy
+{
+    internal const int ListLifetimeMs=60000, SelectionTimeoutMs=20000, MaxCandidates=64;
+    internal static string Normalize(string name)
+    {
+        string value=name.Trim().ToLowerInvariant();
+        if(value.EndsWith(".exe",StringComparison.Ordinal))value=value[..^4];
+        value=value switch {"file explorer"=>"explorer","windows explorer"=>"explorer","google chrome"=>"chrome","microsoft edge"=>"msedge","kalkulator"=>"calculatorapp","calculator"=>"calculatorapp","visual studio code"=>"code","vs code"=>"code",_=>value};
+        if(value.Length is <1 or >48)return "";
+        foreach(char c in value)if(!(c>='a'&&c<='z'||c>='0'&&c<='9'||c is '-' or '_'))return "";
+        if(value is "semua" or "all" or "ini" or "aktif" or "jendela" or "window" or "capri" or "satou" or "satou-desktop" or "system" or "dwm" or "winlogon" or "csrss" or "lsass" or "services" or "sihost" or "shellexperiencehost" or "startmenuexperiencehost" or "searchhost" or "applicationframehost" or "lockapp" or "securityhealthsystray" or "taskmgr")return "";
+        return value;
+    }
+    internal static bool TryWire(string? wire)
+    {
+        if(wire=="possess-list")return true;
+        if(wire==null)return false;
+        if(wire.StartsWith("possess-app:",StringComparison.Ordinal))
+        {string name=wire[12..];return name.Length>0 && Normalize(name)==name;}
+        if(wire.StartsWith("possess-index:",StringComparison.Ordinal))
+        {string raw=wire[14..];return raw.Length is >=1 and <=2 && int.TryParse(raw,NumberStyles.None,CultureInfo.InvariantCulture,out int n)&&n>=1&&n<=MaxCandidates;}
+        return false;
+    }
+    internal static bool TryParse(string? text,out string wire)
+    {
+        wire="";
+        if(string.IsNullOrWhiteSpace(text)||text.Length>160)return false;
+        foreach(char c in text)if(char.IsControl(c))return false;
+        string value=text.Trim().ToLowerInvariant();
+        if(value.StartsWith("/avatar possess-",StringComparison.Ordinal))
+        {wire=value[8..];return TryWire(wire);}
+        if(!value.StartsWith("capri,",StringComparison.Ordinal)&&!value.StartsWith("capri ",StringComparison.Ordinal))return false;
+        value=value[6..].Trim().TrimEnd('.').Trim();
+        if(value is "daftar jendela" or "daftar target possession"){wire="possess-list";return true;}
+        if(!value.StartsWith("rasuki ",StringComparison.Ordinal))return false;
+        string target=value[7..].Trim();
+        if(target.StartsWith("nomor ",StringComparison.Ordinal))
+        {wire="possess-index:"+target[6..];return TryWire(wire);}
+        string app=Normalize(target);
+        if(app.Length==0)return false;
+        wire="possess-app:"+app;return true;
+    }
+    internal static int[] Matches(CapriAceWindow[] windows,string app)
+    {
+        var indices=new List<int>();
+        for(int i=0;i<windows.Length;i++)if(windows[i].App==app)indices.Add(i);
+        return indices.ToArray();
+    }
+    internal static bool Same(CapriAceWindow expected,CapriAceWindow current)=>
+        expected.Handle!=IntPtr.Zero && expected.Handle==current.Handle && expected.Pid!=0 && expected.Pid==current.Pid &&
+        expected.Thread!=0 && expected.Thread==current.Thread && expected.App==current.App;
+    internal static bool ListFresh(long now,long at)=>at>=0 && now>=at && now-at<ListLifetimeMs;
+}
