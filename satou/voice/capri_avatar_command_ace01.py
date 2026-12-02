@@ -356,6 +356,8 @@ _NATURAL_ALIASES = {
     "tersenyumlah": "senyum",
     "buat wajah senang": "senyum",
     "ekspresi senang": "senyum",
+    "marah": "coba marah",
+    "sedih": "wajah sedih",
     "ekspresi marah": "coba marah",
     "buat wajah marah": "coba marah",
     "tertawalah": "tertawa",
@@ -412,8 +414,9 @@ def normalize_avatar_intent(text: str) -> str:
                 if normalize_possession(target):
                     value = "rasuki " + target
                 break
-        if value.startswith("pilih nomor "):
-            value = "rasuki nomor " + value[12:].strip()
+        if value.startswith(("pilih nomor ", "rasuki nomor ")):
+            number = value.split("nomor ", 1)[1].strip()
+            value = "rasuki nomor " + str(_COUNTS.get(number, number))
         if value.startswith("loncat "):
             value = "lompat " + value[7:]
         if value.startswith("melompat "):
