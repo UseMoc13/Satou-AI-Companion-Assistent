@@ -38,6 +38,63 @@ public sealed partial class AvatarForm
     private Rectangle possessionCaptionArea;
     private long possessionAmbientNext=-1,possessionAmbientUntil=-1;
     private int possessionAmbientKind,possessionPeekStep;
+    private Rectangle possessionBorderWindow;
+    private Rectangle[]? possessionBorderEdges;
+    private readonly System.Collections.Generic.Dictionary<Rectangle,CapriPossessionBorderOverlay> possessionBorderSurfaces=new();
+
+    private void ClosePossessionBorder()
+    {
+        foreach(var surface in possessionBorderSurfaces.Values) surface.Dispose();
+        possessionBorderSurfaces.Clear();
+        possessionBorderEdges=null;
+    }
+
+    private bool TickPossessionBorder(long elapsed)
+    {
+        if(possessionTarget==IntPtr.Zero || liveFace==null ||
+            (CompanionWindowSurfaces.ForegroundIsFullscreen() &&
+             CompanionWindowSurfaces.ForegroundHandle()!=possessionTarget)) return false;
+        var edges=CapriPossessionPolicy.BorderStrips(possessionBorderWindow,possessionCaptionArea);
+        if(edges.Length==0) return false;
+        if(possessionBorderEdges!=null && !System.Linq.Enumerable.SequenceEqual(possessionBorderEdges,edges))
+            return false; // cancel rather than churn native DIBs during resize/drag
+        possessionBorderEdges=edges;
+        var own=PossessionTravelUiCovers();
+        try
+        {
+            foreach(var edge in edges)
+            {
+                var covers=new System.Collections.Generic.List<Rectangle>(
+                    CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,edge));
+                foreach(var rect in own)
+                {
+                    var clip=Rectangle.Intersect(rect,edge);
+                    if(clip.Width>0 && clip.Height>0)
+                    { clip.Offset(-edge.Left,-edge.Top); covers.Add(clip); }
+                }
+                var faceClip=Rectangle.Intersect(liveFace.Bounds,edge);
+                if(faceClip.Width>0 && faceClip.Height>0)
+                { faceClip.Offset(-edge.Left,-edge.Top); covers.Add(faceClip); }
+                var fragments=CapriPossessionPolicy.VisibleFragments(edge.Size,covers.ToArray());
+                if(fragments.Length==0)
+                {
+                    if(possessionBorderSurfaces.TryGetValue(edge,out var hidden)) hidden.Hide();
+                    continue;
+                }
+                if(!possessionBorderSurfaces.TryGetValue(edge,out var surface))
+                {
+                    surface=new CapriPossessionBorderOverlay(edge);
+                    possessionBorderSurfaces.Add(edge,surface);
+                }
+                if(!surface.Present(elapsed,modeOptions.Intensity,fragments)) return false;
+                if(!surface.Visible) surface.Show(this);
+            }
+            return true;
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+            System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
+        { return false; }
+    }
     private CapriFaceCaptionOptions measuredCaptionOptions;
     private CapriFaceCaptionOptions ActiveLiveCaption => CapriPossessionPolicy.ActiveCaption(possessionTarget!=IntPtr.Zero,liveCaptionOptions,modeOptions.PossessedCaption);
 
@@ -47,7 +104,8 @@ public sealed partial class AvatarForm
             !possessionEntering && possessionFxStarted<0 && possessionReleaseAt<0,
             voicePhase=="idle",liveFace!=null && CapriPossessionPolicy.FullyExposed(liveFace.Size,possessionFragments),motionMode=="static");
         int next=possessionAmbientKind;
-        if(!allowed || (!modeOptions.MultiEye && !modeOptions.Peek))
+        int count=CapriPossessionPolicy.AmbientCount(modeOptions.MultiEye,modeOptions.Peek,modeOptions.BorderGlitch);
+        if(!allowed || count==0)
         { next=0; possessionAmbientNext=possessionAmbientUntil=-1; }
         else if(next!=0 && now>=possessionAmbientUntil)
         { next=0; possessionAmbientNext=-1; }
@@ -55,8 +113,15 @@ public sealed partial class AvatarForm
         {
             if(possessionAmbientNext<0) possessionAmbientNext=now+sceneRandom.Next(CapriPossessionPolicy.AmbientWaitMinMs,CapriPossessionPolicy.AmbientWaitMaxMs+1);
             else if(now>=possessionAmbientNext)
-            { next=CapriPossessionPolicy.ChooseAmbient(modeOptions.MultiEye,modeOptions.Peek,sceneRandom.Next(2)); possessionAmbientUntil=now+CapriPossessionPolicy.AmbientHoldMs; }
+            { next=CapriPossessionPolicy.ChooseAmbient(modeOptions.MultiEye,modeOptions.Peek,modeOptions.BorderGlitch,sceneRandom.Next(count));
+                possessionAmbientUntil=now+CapriPossessionPolicy.AmbientDuration(next); }
         }
+        if(next==3)
+        {
+            if(!TickPossessionBorder(now-(possessionAmbientUntil-CapriPossessionPolicy.BorderHoldMs)))
+            { next=0; possessionAmbientNext=possessionAmbientUntil=-1; ClosePossessionBorder(); }
+        }
+        else if(possessionBorderEdges!=null) ClosePossessionBorder();
         int direction=liveFace!=null && CapriPossessionPolicy.Center(liveFace.Bounds).X<
             CapriPossessionPolicy.Center(possessionCaptionArea).X ? -1 : 1;
         int step=next==2 ? CapriPossessionPolicy.PeekStep(now-(possessionAmbientUntil-CapriPossessionPolicy.AmbientHoldMs),direction) : 0;
@@ -148,6 +213,9 @@ public sealed partial class AvatarForm
 
     private void StartPossessionEffect(long now,bool exiting,string? chosen=null)
     {
+        ClosePossessionBorder();
+        possessionAmbientKind=possessionPeekStep=0;
+        possessionAmbientNext=possessionAmbientUntil=-1;
         possessionFxStarted=now;
         possessionFxExit=exiting;
         possessionFxEffect=chosen ?? CapriAvatarModePolicy.ResolveEffect(modeOptions.Effect,
@@ -165,6 +233,8 @@ public sealed partial class AvatarForm
         possessionOriginalBounds=Rectangle.Empty;
         possessionLastAnchor=Rectangle.Empty;
         possessionCaptionArea=Rectangle.Empty;
+        possessionBorderWindow=Rectangle.Empty;
+        ClosePossessionBorder();
         possessionAmbientNext=possessionAmbientUntil=-1;
         possessionAmbientKind=possessionPeekStep=0;
         possessionRedraw=false;
@@ -203,6 +273,7 @@ public sealed partial class AvatarForm
         {
             possessionReleaseAt=Environment.TickCount64+CapriPossessionPolicy.ReleaseSettleMs;
             settingsPanel.Hide();
+            ClosePossessionBorder();
             CloseLiveSubtitle();
             PossessionTravelLog("settings-hidden-release-queued",true);
             return LiveFaceStatus();
@@ -371,6 +442,7 @@ public sealed partial class AvatarForm
             return false;
         }
         possessionLastAnchor=bounds;
+        possessionBorderWindow=window;
         possessionCaptionArea=CapriPossessionPolicy.CaptionArea(window,Screen.FromRectangle(window).WorkingArea);
         if(possessionEntering)
         {
