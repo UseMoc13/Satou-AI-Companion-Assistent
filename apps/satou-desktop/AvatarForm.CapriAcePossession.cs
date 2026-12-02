@@ -59,7 +59,11 @@ public sealed partial class AvatarForm
         if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return Finish("BLOCKED · CAPRI_INACTIVE");
         if(!aceEnabled)return Finish("BLOCKED · CONTROL_OFF");
         if(wire=="possess-list")return AceWindowList(source);
-        if(wire=="possess-active")return ExecuteAvatarCommand("possess",source);
+        if(wire=="possess-active")
+        {
+            string result=ExecuteAvatarCommand("possess",source);
+            return AceConversation(source)?CapriAceNaturalPolicy.Reply(result,"possess-active"):result;
+        }
         if(acePossessionPending.HasValue || acePossessionAttaching.HasValue)return Finish("BLOCKED · SELECTION_ACTIVE");
         var mode=AceMode();
         if(mode==CapriAvatarCommandMode.Possessed)return Finish("BLOCKED · lepaskan possession dahulu; transfer di ACE-04B.");
