@@ -130,6 +130,36 @@ internal static class CapriAceNaturalPolicy
         ["lirik kanan"]="lihat ke kanan",
         ["lirik ke kanan"]="lihat ke kanan"
     };
+    internal const string PrefixReminder="Awali perintah tindakan dengan Capri, lalu tulis perintahnya. Belum ada aksi yang dijalankan.";
+    internal static bool Addressed(string? text)
+    {
+        if(string.IsNullOrWhiteSpace(text)||text.Length>500)return false;
+        foreach(char c in text)if(char.IsControl(c))return false;
+        string value=text.Trim();
+        return (value.StartsWith("capri,",StringComparison.OrdinalIgnoreCase)||value.StartsWith("capri ",StringComparison.OrdinalIgnoreCase)) && value[6..].Trim().Length>0;
+    }
+    internal static bool ExplicitAvatar(string text)=>text.Trim().Equals("/avatar",StringComparison.OrdinalIgnoreCase)||
+        text.TrimStart().StartsWith("/avatar ",StringComparison.OrdinalIgnoreCase);
+    internal static IEnumerable<KeyValuePair<string,string>> DiscoveryAliases=>Aliases;
+    // Pure classifier; no dispatch, permissions or foreground lookup.
+    // The addressed candidate is used only to detect a missing prefix.
+    internal static bool KnownAvatar(string text,bool possessed)
+    {
+        if(string.IsNullOrWhiteSpace(text)||text.Length>160)return false;
+        foreach(char c in text)if(char.IsControl(c))return false;
+        if(text.TrimEnd().EndsWith("?",StringComparison.Ordinal))return false;
+        string candidate=Addressed(text)||ExplicitAvatar(text)?text:"Capri, "+text.Trim();
+        string natural=Normalize(candidate);
+        bool Known(string value)
+        {
+            if(CapriAceWindowControlPolicy.TryParse(value,out var wire) &&
+                CapriAceWindowControlPolicy.TryWire(wire,out var action,out var app) &&
+                (possessed||app=="current"||CapriAceWindowControlPolicy.IsGeometry(action)))return true;
+            return CapriAcePossessionPolicy.TryParse(value,out _) || CapriAceFacePolicy.TryParse(value,out _) ||
+                CapriBodySequencePolicy.TryParse(value,out _) || CapriAvatarCommandPolicy.TryParse(value,out _,out _);
+        }
+        return Known(candidate)||(natural!=candidate && Known(natural));
+    }
     internal static string Normalize(string text)
     {
         if(string.IsNullOrWhiteSpace(text)||text.Length>160)return text;

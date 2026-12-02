@@ -83,3 +83,7 @@ Owner retest 59f7c778: 2689 managed/41 Python PASS, build/startup PASS, manual U
 
 ## ACE-04C1.1B selection hotfix
 Owner retest d70bf428: 2699 managed/41 Python PASS, build/startup PASS; recommendation click failed to populate input. Native mouse activation suppression at popup/list, natural row selection before native focus handling, shared validated draft-only selection for mouse and keyboard, deferred outside-focus dismissal. 5 new managed checks target 2704, Python 41 unchanged. Native event ordering requires owner retest. No changes to command execution or permissions.
+
+
+## ACE-04C1.2A — Addressed command boundary candidate
+Owner retest 0ffd3028: managed 2704, Python 41, build/startup PASS; manual popup selection pending. Shared natural prefix detection, strict live ACE typed/reviewed voice and recognized CIAE typed/reviewed voice boundaries. Known unaddressed actions receive a local reminder, no execution. Slash, explicit UI tools, task stop, active numbered possession choices retained. CIAE contextual action requests require prefix, suggestions and capability questions remain read-only. Expanded local examples and ACE normalizer aliases; no dynamic registered catalog yet. Named CIAE/ACE voice scope parity, other routes and audio completion pending. Targets 2719 managed/45 ACE Python. Native and broader CIAE tests not run.

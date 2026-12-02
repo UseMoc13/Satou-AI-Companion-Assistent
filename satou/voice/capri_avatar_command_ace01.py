@@ -391,6 +391,18 @@ _NATURAL_ALIASES = {
 }
 
 
+PREFIX_REMINDER = "Awali perintah tindakan dengan Capri, lalu tulis perintahnya. Belum ada aksi yang dijalankan."
+
+
+def command_addressed(text: str) -> bool:
+    if not isinstance(text, str) or not text.strip() or len(text) > 500:
+        return False
+    if any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in text):
+        return False
+    value = text.strip()
+    return value.lower().startswith(("capri,", "capri ")) and bool(value[6:].strip())
+
+
 def normalize_avatar_intent(text: str) -> str:
     if not isinstance(text, str) or not text.strip() or len(text) > 160:
         return text
@@ -527,3 +539,22 @@ def recognize_window_action(text: str, *, explicit_voice: bool = False) -> str |
         app = window_app(target)
     wire = "window:" + _WINDOW_VERBS[verb] + ":" + app
     return wire if valid_window_action(wire) else None
+
+
+def resolve_avatar_intent(text: str, *, detect_only: bool = False) -> str | None:
+    """Reviewed natural ACE request; detect_only must never dispatch."""
+    if not isinstance(text, str) or not text.strip() or len(text) > 160:
+        return None
+    if any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in text):
+        return None
+    if text.rstrip().endswith("?"):
+        return None
+    if not command_addressed(text):
+        if not detect_only:
+            return None
+        text = "Capri, " + text.strip()
+    natural = normalize_avatar_intent(text)
+    return (recognize_window_action(text, explicit_voice=True) or recognize_possession(text)
+            or recognize_face(text) or recognize_plan(text) or recognize(text)
+            or recognize_window_action(natural, explicit_voice=True) or recognize_possession(natural)
+            or recognize_face(natural) or recognize_plan(natural) or recognize(natural))

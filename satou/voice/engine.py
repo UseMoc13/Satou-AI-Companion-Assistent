@@ -440,12 +440,9 @@ class VoiceEngine:
             # action; this path does not use a model, tools, or Groq.
             if (getattr(self.settings, "character_id", "") == "capri"
                     and self._visual_feed is not None):
-                from satou.voice.capri_avatar_command_ace01 import recognize as recognize_avatar, recognize_plan, recognize_face, recognize_possession, normalize_avatar_intent, recognize_window_action
+                from satou.voice.capri_avatar_command_ace01 import resolve_avatar_intent
                 reviewed = confirmed_text if confirmed_text is not None else transcript
-                natural = normalize_avatar_intent(reviewed)
-                avatar_action = recognize_window_action(reviewed, explicit_voice=True) or recognize_possession(reviewed) or recognize_face(reviewed) or recognize_plan(reviewed) or recognize_avatar(reviewed)
-                if avatar_action is None:
-                    avatar_action = recognize_possession(natural) or recognize_face(natural) or recognize_plan(natural) or recognize_avatar(natural)
+                avatar_action = resolve_avatar_intent(reviewed)
                 if avatar_action is not None:
                     if confirmed_text is None:
                         if getattr(self.settings, "voice_confirmation", True):
@@ -465,8 +462,9 @@ class VoiceEngine:
                 from satou.voice.capri_desktop_suite_voice_h36 import recognize, respond
                 from satou.tools.ciae_working_context import current as current_context
                 task_context = current_context(self)
-                recognized = (recognize(self.settings, transcript, context=task_context)
-                              if task_context is not None else recognize(self.settings, transcript))
+                reviewed = confirmed_text if confirmed_text is not None else transcript
+                recognized = (recognize(self.settings, reviewed, context=task_context)
+                              if task_context is not None else recognize(self.settings, reviewed))
                 if confirmed_text is not None or not getattr(self.settings,"voice_confirmation",True):
                     self._ciae_context=None
                 if recognized is not None:

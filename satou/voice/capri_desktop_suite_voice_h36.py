@@ -21,7 +21,10 @@ def recognize(settings, text, *, context=None):
                                    trusted_gui=True,research=False)
     if capability is not None:
         return ("explain",capability)
+    from satou.voice.capri_avatar_command_ace01 import command_addressed, resolve_avatar_intent, PREFIX_REMINDER
     intent,suggestion,adaptive,contextual = runtime_with_context(settings,text,context)
+    if not command_addressed(text) and ((intent is not None and not suggestion) or resolve_avatar_intent(text,detect_only=True) is not None):
+        return ("explain",PREFIX_REMINDER)
     if intent is not None:
         if intent.tool_id not in SPECS and getattr(settings, "capri_suite_voice", "off") != "h36-suite-v1":
             return None

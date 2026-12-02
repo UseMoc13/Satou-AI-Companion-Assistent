@@ -212,6 +212,11 @@ def try_route(engine, ident, text, feed, *, research):
     from satou.tools.ciae_working_context import current as current_context, clarification, VERSION as CONTEXT_VERSION
     context=current_context(engine)
     intent, suggestion, adaptive, contextual = runtime_with_context(settings,text,context)
+    if (getattr(settings,"character_id","")=="capri" and intent is not None and not suggestion):
+        from satou.voice.capri_avatar_command_ace01 import command_addressed, PREFIX_REMINDER
+        if not command_addressed(text):
+            _reply(feed,ident,PREFIX_REMINDER)
+            return True
     if (intent is None and getattr(settings,"character_id","")=="capri"
             and getattr(settings,"capri_context_route","off")==CONTEXT_VERSION):
         question=clarification(text)

@@ -2316,3 +2316,20 @@ Check(!CapriCommandSuggestionPolicy.TrySelectDraft("halo",ace041bEntry,out _),"A
 Check(!CapriCommandSuggestionPolicy.TrySelectDraft("Capri,",ace041bEntry with {Kind="tool"},out _),"ACE04C1.1B not tool authority");
 Check(!CapriCommandSuggestionPolicy.TrySelectDraft("Capri,",null,out var ace041bEmpty) && ace041bEmpty=="","ACE04C1.1B missing row");
 Console.WriteLine($"ACE-04C1.1B recommendation draft selection policy: {passed}/{passed} PASS");
+
+Check(CapriAceNaturalPolicy.Addressed("CAPRI, joget"),"ACE04C1.2A comma prefix");
+Check(CapriAceNaturalPolicy.Addressed("Capri joget"),"ACE04C1.2A speech prefix");
+Check(!CapriAceNaturalPolicy.Addressed("Capricorn joget"),"ACE04C1.2A no substring");
+Check(!CapriAceNaturalPolicy.Addressed("Capri,"),"ACE04C1.2A no empty action");
+Check(!CapriAceNaturalPolicy.Addressed("Capri,\njoget"),"ACE04C1.2A no control");
+Check(CapriAceNaturalPolicy.ExplicitAvatar("/avatar stop"),"ACE04C1.2A trusted slash retained");
+Check(CapriAceNaturalPolicy.KnownAvatar("tolong joget",false),"ACE04C1.2A missing prefix known");
+Check(CapriAceNaturalPolicy.KnownAvatar("geser ke kiri",true),"ACE04C1.2A geometry recognized");
+Check(!CapriAceNaturalPolicy.KnownAvatar("perbesar firefox",false),"ACE04C1.2A named CIAE outside possession");
+Check(CapriAceNaturalPolicy.KnownAvatar("perbesar firefox",true),"ACE04C1.2A named ACE in possession");
+Check(!CapriAceNaturalPolicy.KnownAvatar("tolong joget?",false),"ACE04C1.2A question");
+Check(!CapriAceNaturalPolicy.KnownAvatar("jangan joget",false),"ACE04C1.2A negation");
+Check(!CapriAceNaturalPolicy.KnownAvatar("halo",false),"ACE04C1.2A ordinary chat");
+Check(CapriCommandSuggestionPolicy.Search("Capri, tersenyumlah").Any(x=>x.Id=="Capri, senyum"),"ACE04C1.2A shared alias discovery");
+Check(CapriCommandSuggestionPolicy.Search("Capri, clipboard").Any(x=>x.Id=="Capri, baca clipboard"),"ACE04C1.2A expanded PC drafts");
+Console.WriteLine($"ACE-04C1.2A addressed command boundary policy: {passed}/{passed} PASS");

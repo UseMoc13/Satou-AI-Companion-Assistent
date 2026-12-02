@@ -33,7 +33,12 @@ internal static class CapriCommandSuggestionPolicy
         ("PC Control · Notepad",new[]{"buka notepad"}),
         ("PC Control · Kalkulator",new[]{"buka kalkulator"}),
         ("PC Control · Browser",new[]{"buka firefox","buka youtube di firefox"}),
-        ("PC Control · Status",new[]{"cek status komputerku","cek status agent desktop"})
+        ("PC Control · Status",new[]{"cek status komputerku","cek status agent desktop"}),
+        ("PC Control · Inventory",new[]{"aplikasi apa saja yang terbuka","daftar jendela terbuka","cek jendela aktif","hitung aplikasi dan jendela"}),
+        ("PC Control · UI",new[]{"lihat UI notepad","baca isi notepad","hitung elemen UI notepad"}),
+        ("PC Control · Monitor",new[]{"daftar monitor"}),
+        ("PC Control · Clipboard",new[]{"baca clipboard","kosongkan clipboard"}),
+        ("PC Control · Pengaturan",new[]{"buka pengaturan PC Control"})
     };
     internal static bool TryQuery(string? text,out string term)
     {
@@ -74,7 +79,9 @@ internal static class CapriCommandSuggestionPolicy
     {
         if(!TryQuery(text,out string term))return Array.Empty<CapriSlashCatalog.Entry>();
         var groups=Extra.Concat(CapriAvatarCommandPolicy.Catalog.Select(x=>("Avatar · "+x.Label,x.Aliases)))
-            .Concat(CapriAceFacePolicy.Catalog.Select(x=>("Face · "+x.Label,x.Aliases)));
+            .Concat(CapriAceFacePolicy.Catalog.Select(x=>("Face · "+x.Label,x.Aliases)))
+            .Concat(CapriAceNaturalPolicy.DiscoveryAliases.GroupBy(x=>x.Value,StringComparer.Ordinal)
+                .Select(g=>("Alias · "+g.Key,g.Select(x=>x.Key).Prepend(g.Key).Distinct().ToArray())));
         // Empty prefix is a browsable catalog, one canonical draft per group.
         // After typing, show matching alternatives, not eight near-duplicates.
         if(term.Length==0)

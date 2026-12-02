@@ -44,9 +44,10 @@ public sealed partial class AvatarForm
     }
     private string? TryAvatarChat(string text)
     {
-        if(aceChoiceOpen && (text.Trim().ToLowerInvariant().TrimEnd('.','!') is "batal" or "batalkan" or "cancel"))
+        string choiceText=CapriAceNaturalPolicy.Addressed(text)?text.Trim()[6..].Trim():text;
+        if(aceChoiceOpen && (choiceText.Trim().ToLowerInvariant().TrimEnd('.','!') is "batal" or "batalkan" or "cancel"))
         {aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;SpeakAceAction("cancelled");return "Oke, pemilihan jendelanya kubatalkan.";}
-        if(aceChoiceOpen && CapriAceNaturalPolicy.TryChoice(text,out int number))
+        if(aceChoiceOpen && CapriAceNaturalPolicy.TryChoice(choiceText,out int number))
         {
             if(!aceEnabled || !MoodSessionActive){aceChoiceOpen=false;return "Pemilihan jendela sudah dibatalkan.";}
             if(!CapriAcePossessionPolicy.ListFresh(Environment.TickCount64,aceWindowListAt))
@@ -58,8 +59,20 @@ public sealed partial class AvatarForm
         // A new topic dismisses the contextual prompt; bare numbers outside
         // that prompt are ordinary conversation, not executable commands.
         aceChoiceOpen=false;
-        if((AceMode()==CapriAvatarCommandMode.Possessed || text.TrimStart().StartsWith("/avatar window:",StringComparison.OrdinalIgnoreCase)) &&
-            CapriAceWindowControlPolicy.TryParse(text,out var windowWire))return ExecuteAceWindow(windowWire,"chat");
+        bool addressed=CapriAceNaturalPolicy.Addressed(text);
+        bool slashCommand=CapriAceNaturalPolicy.ExplicitAvatar(text);
+        bool possessed=AceMode()==CapriAvatarCommandMode.Possessed;
+        if(!addressed && !slashCommand)
+        {
+            if(CapriAceNaturalPolicy.KnownAvatar(text,possessed))return CapriAceNaturalPolicy.PrefixReminder;
+            return null; // preserve ordinary chat and CIAE routing
+        }
+        if(!slashCommand && text.TrimEnd().EndsWith("?",StringComparison.Ordinal))return null;
+        if(CapriAceWindowControlPolicy.TryParse(text,out var windowWire) &&
+            CapriAceWindowControlPolicy.TryWire(windowWire,out var windowAction,out var windowApp) &&
+            (possessed || text.TrimStart().StartsWith("/avatar window:",StringComparison.OrdinalIgnoreCase) ||
+             windowApp=="current" || CapriAceWindowControlPolicy.IsGeometry(windowAction)))
+            return ExecuteAceWindow(windowWire,"chat");
         // Outside possession, retain CIAE's ordinary named-window routing.
         // A known misspelling of Notepad must not turn into force-kill advice.
         if(AceMode()!=CapriAvatarCommandMode.Possessed &&
