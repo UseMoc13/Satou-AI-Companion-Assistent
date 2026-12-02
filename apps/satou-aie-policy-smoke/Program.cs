@@ -2167,4 +2167,10 @@ Check(CapriAceNaturalPolicy.Reply("BLOCKED · TARGET_CHANGED","possess-index:2")
 Check(CapriAceNaturalPolicy.Reply("BLOCKED · CONTROL_OFF","dance").Contains("Settings"),"ACE04A1 natural permission guard");
 Check(CapriAceNaturalPolicy.Reply("REQUESTED · transition","release").Contains("keluar"),"ACE04A1 natural release");
 Check(CapriAceNaturalPolicy.Reply("QUEUED · 0/3","sequence").Contains("satu per satu"),"ACE04A1 natural queued not completed");
+Check(CapriAceNaturalPolicy.TryChoice("yang kedua",out ace04a1Number) && ace04a1Number==2,"ACE04A1 contextual ordinal");
+Check(CapriAcePossessionPolicy.Resolution(true,1)=="UNIQUE","ACE04A1 complete single target");
+Check(CapriAcePossessionPolicy.Resolution(true,2)=="MULTIPLE","ACE04A1 genuine ambiguity");
+Check(CapriAcePossessionPolicy.Resolution(false,1)=="INCOMPLETE","ACE04A1 incomplete single is not ambiguity");
+Check(CapriAcePossessionPolicy.Resolution(false,0)=="INCOMPLETE","ACE04A1 incomplete zero not missing");
+Check(CapriAcePossessionPolicy.Resolution(true,0)=="MISSING","ACE04A1 complete no matches");
 Console.WriteLine($"ACE-04A1 natural avatar intent and contextual dialogue policy: {passed}/{passed} PASS");
