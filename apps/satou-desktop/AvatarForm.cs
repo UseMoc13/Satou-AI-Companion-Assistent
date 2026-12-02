@@ -514,6 +514,7 @@ public sealed partial class AvatarForm : Form
         }
         else
             Text = CapriPreviewIdentityPolicy.PreviewWindowTitle(packId);
+        aceEnabled=CapriAvatarControlPreferences.Load(root);
         moodEngine.Initialize(CapriMoodTuning.Load(root),MoodSessionActive,Environment.TickCount64);
         mischief.Configure(CapriMischiefTuning.Load(root),Environment.TickCount64);
         var primaryArea = Screen.PrimaryScreen?.WorkingArea
@@ -545,6 +546,7 @@ public sealed partial class AvatarForm : Form
         capriHoverTimer.Tick += (_, _) => {
             TickCapriHover();
             TickAceVoice();
+            TickAcePlan();
             FollowCapriGuidedChoices();
         };
         capriHoverTimer.Start();
@@ -3673,6 +3675,7 @@ public sealed partial class AvatarForm : Form
     private void TickScene(long now)
     {
         GuardMischiefAvatarRoute();
+        if(aceBodyPlan!=null && aceStepState=="route" && (!AcePlanSafe() || !AceTargetStillValid())) CancelAcePlan("ROUTE_GUARD",true);
         if(actualMotionStarted>=0 && actualMotionMode==CapriMischiefMode.Body) return;
         // Rejection owns only the avatar transition. Recheck before moving it.
         if (patEscape && !CanPresentPatReaction(allowOwnVoice: true)) ClearPatReaction();
@@ -3776,6 +3779,7 @@ public sealed partial class AvatarForm : Form
                     Location = sceneTeleportDestination;
                     lastFacingDirection = sceneAfterFacing;
                 }
+                if(aceBodyPlan!=null && aceStepState=="route" && aceRouteToken==sceneTeleportStartedAt) aceRouteCompleted=aceRouteToken;
                 string next = sceneAfterTeleport;
                 bool wasAmbient = sceneTeleportAmbient;
                 bool floatAfter = sceneAfterFloating;
@@ -4902,7 +4906,7 @@ public sealed partial class AvatarForm : Form
         if (nextName != characterName)
         {
             moodEngine.SetEnabled(false,Environment.TickCount64);
-            mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); aceEnabled=false; aceVoicePending=null; acePriorityUntil=-1;
+            mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); CancelAcePlan("SESSION_CHANGED",false); aceVoicePending=null; acePriorityUntil=-1;
             if(exclusiveFace) StopLiveFace("character-switch");
             try
             {
@@ -5328,7 +5332,7 @@ public sealed partial class AvatarForm : Form
             if (characterName != previewCharacter)
             {
                 moodEngine.SetEnabled(false,Environment.TickCount64);
-                mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); aceEnabled=false; aceVoicePending=null; acePriorityUntil=-1;
+                mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); CancelAcePlan("SESSION_CHANGED",false); aceVoicePending=null; acePriorityUntil=-1;
                 characterName = previewCharacter;
                 chatPanel?.SwitchCharacter(previewCharacter);
                 chatPanel?.ApplyCapriNightCityTheme(dockPrefs.Theme);
@@ -5972,7 +5976,7 @@ public sealed partial class AvatarForm : Form
                     if(!root.TryGetProperty("request_id",out var commandId) || commandId.ValueKind!=JsonValueKind.String ||
                        !payload.TryGetProperty("action",out var commandAction) || commandAction.ValueKind!=JsonValueKind.String) continue;
                     string reviewedId=commandId.GetString() ?? "", reviewedAction=commandAction.GetString() ?? "";
-                    if(!CapriAvatarCommandPolicy.VoiceId(reviewedId) || !CapriAvatarCommandPolicy.TryId(reviewedAction,out _)) continue;
+                    if(!CapriAvatarCommandPolicy.VoiceId(reviewedId) || !(CapriAvatarCommandPolicy.TryId(reviewedAction,out _) || CapriBodySequencePolicy.TryWire(reviewedAction,out _))) continue;
                     if(!closing && !IsDisposed && IsHandleCreated)
                         BeginInvoke((Action)(()=>QueueAceVoice(reviewedId,reviewedAction)));
                     continue;
@@ -6555,7 +6559,7 @@ public sealed partial class AvatarForm : Form
         if (closing) return;
         closing = true;
         moodEngine.SetEnabled(false,Environment.TickCount64);
-        mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); aceEnabled=false; aceVoicePending=null; acePriorityUntil=-1;
+        mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); CancelAcePlan("SESSION_CHANGED",false); aceVoicePending=null; acePriorityUntil=-1;
         animation.Stop();
         if (bridge == null) return;
         try
