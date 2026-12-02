@@ -21,6 +21,20 @@ public sealed partial class AvatarForm
     private string possessionNotice="";
     private Rectangle[]? possessionFragments;
     private bool possessionFallback;
+    private long possessionFxStarted=-1;
+    private bool possessionFxExit;
+    private string possessionFxEffect="fade";
+    private byte possessionPaintAlpha=255;
+
+    private void StartPossessionEffect(long now,bool exiting,string? chosen=null)
+    {
+        possessionFxStarted=now;
+        possessionFxExit=exiting;
+        possessionFxEffect=chosen ?? CapriAvatarModePolicy.ResolveEffect(modeOptions.Effect,
+            modeOptions.Effect=="random" ? sceneRandom.Next(3) : 0);
+        possessionRedraw=true;
+        CloseLiveSubtitle();
+    }
 
     private void ResetPossession()
     {
@@ -32,11 +46,16 @@ public sealed partial class AvatarForm
         possessionNotice="";
         possessionFragments=null;
         possessionFallback=false;
+        possessionFxStarted=-1;
+        possessionFxExit=false;
+        possessionFxEffect="fade";
+        possessionPaintAlpha=255;
     }
 
     private string BeginPossessionSelection()
     {
         if(possessionTarget!=IntPtr.Zero) return "Lepaskan target sebelumnya terlebih dahulu.";
+        if(possessionFxStarted>=0) return "Tunggu efek transisi wajah selesai.";
         if(!exclusiveFace || liveFace is not {Visible:true,IsDisposed:false} ||
             !CapriAvatarModePolicy.CanRefresh(Environment.TickCount64-modeStartedAt,modeReturning,
                 modeFaceAlpha,true,modeOptions.PhaseMs) || !CanShowLiveFace())
@@ -46,7 +65,16 @@ public sealed partial class AvatarForm
         return "Pilih jendela aplikasi biasa dalam 3 detik. Hanya jendela foreground yang diikat.";
     }
 
-    private string ReleasePossession() => ReleasePossessionToFace("manual");
+    private string ReleasePossession()
+    {
+        if(possessionTarget==IntPtr.Zero || liveFace is not {Visible:true,IsDisposed:false})
+            return ReleasePossessionToFace("manual");
+        if(possessionFxExit) return LiveFaceStatus();
+        // Do not jump from a partially revealed frame back to full alpha.
+        if(possessionFxStarted>=0) return ReleasePossessionToFace("manual");
+        StartPossessionEffect(Environment.TickCount64,true);
+        return LiveFaceStatus();
+    }
 
     private string ReleasePossessionToFace(string reason)
     {
@@ -64,6 +92,7 @@ public sealed partial class AvatarForm
                 Rectangle.Empty,dockBounds,out original) || original.Size!=liveFace.Size)
             { StopLiveFace("possession-release-no-space"); return LiveFaceStatus(); }
         }
+        string? exitEffect=possessionFxExit ? possessionFxEffect : null;
         ResetPossession();
         possessionFallback=true;
         possessionNotice=reason=="manual" ? "" : "Target dilepas; kembali ke Floating Face.";
@@ -71,6 +100,7 @@ public sealed partial class AvatarForm
         liveFace.Location=original.Location;
         liveFace.TopMost=TopMost;
         possessionRedraw=true;
+        if(reason=="manual") StartPossessionEffect(Environment.TickCount64,false,exitEffect);
         CloseLiveSubtitle();
         Program.LogDesktopLifecycle("aie-possession-release");
         return LiveFaceStatus();
@@ -102,11 +132,14 @@ public sealed partial class AvatarForm
                 liveFace.Hide();
                 liveFace.Location=destination.Location;
                 liveFace.TopMost=true;
-                possessionRedraw=true;
+                StartPossessionEffect(now,false);
                 CloseLiveSubtitle();
                 Program.LogDesktopLifecycle("aie-possession-attach");
             }
         }
+        if(possessionFxExit && possessionFxStarted>=0 &&
+            CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,modeOptions.PhaseMs,true).Finished)
+        { ReleasePossessionToFace("manual"); return false; }
         if(possessionTarget==IntPtr.Zero)
         {
             // When a minimized/closed target exposes a different fullscreen
@@ -287,7 +320,7 @@ public sealed partial class AvatarForm
         if(!exclusiveFace) { StopLiveFace(); return LiveFaceStatus(); }
         if(modeReturning) return LiveFaceStatus();
         possessionSelectAt=-1;
-        if(possessionTarget!=IntPtr.Zero || possessionFallback)
+        if(possessionTarget!=IntPtr.Zero || possessionFallback || possessionFxStarted>=0)
         { StopLiveFace("possession-body-return"); return LiveFaceStatus(); }
         if(Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)
         { StopLiveFace("switch-cancelled"); return LiveFaceStatus(); }
@@ -359,7 +392,7 @@ public sealed partial class AvatarForm
     {
         string captionText=livePatCaption.VisibleText(Environment.TickCount64,voicePhase);
         if (captionText.Length==0) captionText=liveCaption.Text;
-        if (liveFace == null || possessionTarget!=IntPtr.Zero || (exclusiveFace && (modeReturning || modeFaceAlpha<255)) ||
+        if (liveFace == null || possessionTarget!=IntPtr.Zero || possessionFxStarted>=0 || (exclusiveFace && (modeReturning || modeFaceAlpha<255)) ||
             voicePhase != "speaking" || !liveCaptionOptions.Enabled ||
             string.IsNullOrWhiteSpace(captionText))
         { liveCaptionBlocked=false; CloseLiveSubtitle(); return; }
@@ -496,6 +529,10 @@ public sealed partial class AvatarForm
         if(Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)
             return "TRANSITION · menuju Floating Face.";
         if(possessionSelectAt>=0) return "POSSESSED MODE · pilih jendela dalam 3 detik.";
+        if(possessionFxStarted>=0) return possessionFxExit
+            ? "TRANSITION · keluar dari Possessed Mode."
+            : possessionTarget!=IntPtr.Zero ? "TRANSITION · wajah terbentuk pada target."
+            : "TRANSITION · kembali ke Floating Face.";
         if(possessionTarget!=IntPtr.Zero) return liveFace.Visible
             ? "POSSESSED MODE · target terikat · click-through."
             : "POSSESSED MODE · target terikat, wajah tertutup.";
@@ -512,8 +549,8 @@ public sealed partial class AvatarForm
             return "Pengaturan wajah tidak valid.";
         if(!CapriAvatarModePolicy.TryOptions(payload.Split(','),out var transformOptions))
             return "Pengaturan efek transformasi tidak valid.";
-        if(possessionTarget!=IntPtr.Zero || possessionSelectAt>=0)
-            return "Lepaskan atau batalkan Possessed Mode sebelum memperbarui wajah.";
+        if(possessionTarget!=IntPtr.Zero || possessionSelectAt>=0 || possessionFxStarted>=0)
+            return "Lepaskan atau selesaikan transisi Possessed Mode sebelum memperbarui wajah.";
         bool refreshing=exclusiveFace;
         if (refreshing && !CapriAvatarModePolicy.CanRefresh(
             Environment.TickCount64-modeStartedAt,modeReturning,modeFaceAlpha,
@@ -655,6 +692,17 @@ public sealed partial class AvatarForm
                     if(!liveFace.Visible && !deferredShow) liveFace.Show(this);
                     bool alphaChanged=modeFaceAlpha!=transitionFrame.FaceAlpha;
                     modeFaceAlpha=transitionFrame.FaceAlpha;
+                    byte renderAlpha=modeFaceAlpha;
+                    string renderEffect=modeEffect;
+                    if(possessionFxStarted>=0)
+                    {
+                        var fx=CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,
+                            modeOptions.PhaseMs,possessionFxExit);
+                        renderAlpha=fx.Alpha;
+                        renderEffect=possessionFxEffect;
+                        if(fx.Finished && !possessionFxExit) possessionFxStarted=-1;
+                    }
+                    alphaChanged |= possessionPaintAlpha!=renderAlpha;
                     TickLiveSubtitle();
                     if (tracking && gazeMode == "occasional" && now >= gazeEnd)
                     {
@@ -692,8 +740,9 @@ public sealed partial class AvatarForm
                     if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged && !possessionRedraw) return;
                     var image = liveEyeFrames?.Get(desired);
                     var lips = liveEyeFrames?.GetMouth(desiredMouth);
-                    if (image == null || lips == null || !liveFace.Present(image, lips,modeFaceAlpha,modeEffect,modeOptions.Intensity,possessionFragments))
+                    if (image == null || lips == null || !liveFace.Present(image, lips,renderAlpha,renderEffect,modeOptions.Intensity,possessionFragments))
                     { StopLiveFace("frame-render"); return; }
+                    possessionPaintAlpha=renderAlpha;
                     possessionRedraw=false;
                     if(deferredShow) liveFace.Show(this);
                     currentEye = desired;
