@@ -510,7 +510,7 @@ internal sealed partial class SettingsForm
             liveStatus.Text=aieProbeCommand?.Invoke("face-possession-release") ?? "Tidak tersedia."));
         panel.Controls.Add(liveStatus);
         panel.Controls.Add(TextLine("POSSESSED LIFECYCLE · pemeriksaan lokal",40,true));
-        var possessionHealth=TextLine("Baca status resource setelah transisi selesai. Tidak membaca isi jendela.",112);
+        var possessionHealth=TextLine("Baca status resource setelah transisi selesai. Tidak membaca isi jendela.",156);
         panel.Controls.Add(MakeButton("Baca diagnostik lifecycle & overlay",(_,_) =>
             possessionHealth.Text=aieProbeCommand?.Invoke("face-possession-diagnostics") ?? "Tidak tersedia."));
         panel.Controls.Add(possessionHealth);
@@ -522,6 +522,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(TextLine("Possessed Mode · visual-only, mengikuti target walau bukan foreground. Mischief, Music dan Task Reaction belum aktif; mood internal tidak mengubah ekspresi idle; konteks ucapan memberi aksen sementara.", 68));
         panel.Controls.Add(TextLine("DYNAMIC MOOD · Internal State",40,true));
         panel.Controls.Add(TextLine("Bobot mood internal tidak mengganti wajah idle. Auto Expression tetap Calm dengan gaze/blink dan aksen ucapan. Head pat/rub yang diterima dan awal recording/processing memberi bobot lokal saat mood ON; cooldown bersama 3 detik. Tidak membaca isi percakapan.",120));
+        panel.Controls.Add(TextLine("Mood Ambient (Possessed saja): Happy/Playful cenderung jeda pendek, Focused/Sleepy jeda panjang, Curious lebih sering Peek. Tetap dalam interval dan pilihan efek yang kamu aktifkan. Mood OFF/Calm = acak normal. Diagnostik lifecycle menunjukkan jeda dan pilihan terakhir (bukan bukti render).",132));
         var moodStatus=TextLine("Membaca status mood sesi...",136);
         void MoodCommand(string action)
         {
