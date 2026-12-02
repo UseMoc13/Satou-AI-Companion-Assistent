@@ -863,3 +863,24 @@ Check(CapriPossessionPolicy.TryBounds(new(0,0,1920,1080),possessionWork,clipSize
 Check(CapriPossessionPolicy.TryBounds(possessionWork,possessionWork,clipSize,System.Drawing.Rectangle.Empty,out var maximizedAnchor) &&
     possessionWork.Contains(maximizedAnchor),"maximized geometry anchor");
 Console.WriteLine($"AIE-04B2 persistent possession: {passed}/{passed} PASS");
+
+foreach(int possessionPhaseMs in new[]{300,450,600})
+{
+    var revealStart=CapriPossessionPolicy.EffectFrame(0,possessionPhaseMs,false);
+    var revealEnd=CapriPossessionPolicy.EffectFrame(possessionPhaseMs,possessionPhaseMs,false);
+    var exitStart=CapriPossessionPolicy.EffectFrame(0,possessionPhaseMs,true);
+    var exitEnd=CapriPossessionPolicy.EffectFrame(possessionPhaseMs,possessionPhaseMs,true);
+    Check(revealStart.Alpha==0 && !revealStart.Finished,"possession reveal starts transparent");
+    Check(revealEnd.Alpha==255 && revealEnd.Finished,"possession reveal ends opaque");
+    Check(exitStart.Alpha==255 && !exitStart.Finished,"possession exit starts opaque");
+    Check(exitEnd.Alpha==0 && exitEnd.Finished,"possession exit ends transparent");
+    Check(CapriPossessionPolicy.EffectFrame(-1,possessionPhaseMs,false).Alpha==0,"negative time clamped");
+    Check(CapriPossessionPolicy.EffectFrame(possessionPhaseMs*3,possessionPhaseMs,false).Alpha==255,"late tick completes");
+    Check(Enumerable.Range(0,10).All(k=>CapriPossessionPolicy.EffectFrame(k*possessionPhaseMs/10,possessionPhaseMs,false).Alpha <=
+        CapriPossessionPolicy.EffectFrame((k+1)*possessionPhaseMs/10,possessionPhaseMs,false).Alpha),"reveal monotonic");
+    Check(Enumerable.Range(0,10).All(k=>CapriPossessionPolicy.EffectFrame(k*possessionPhaseMs/10,possessionPhaseMs,true).Alpha >=
+        CapriPossessionPolicy.EffectFrame((k+1)*possessionPhaseMs/10,possessionPhaseMs,true).Alpha),"exit monotonic");
+}
+Check(CapriPossessionPolicy.EffectFrame(300,0,false)==((byte)255,true),"invalid duration defaults safely");
+Check(CapriPossessionPolicy.EffectFrame(150,300,true).Alpha==128,"exit midpoint");
+Console.WriteLine($"AIE-04B3 possession materialization: {passed}/{passed} PASS");
