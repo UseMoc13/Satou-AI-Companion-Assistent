@@ -1290,6 +1290,18 @@ class VisualVoiceFeed:
             "request_id": "face-caption", "payload": {"text": text[:12000]}},
             ensure_ascii=False, separators=(",", ":")))
 
+    def publish_reviewed_avatar_command(self, request_id: str, action: str) -> None:
+        """Fixed action enum from the reviewed VoiceEngine path, never model text."""
+        from satou.voice.capri_avatar_command_ace01 import ACTIONS
+        if (type(request_id) is not str or
+                re.fullmatch(r"ace-[a-f0-9]{32}", request_id) is None or
+                type(action) is not str or action not in ACTIONS):
+            return
+        self._enqueue(_VoiceToolChoice(json.dumps({
+            "version": 1, "type": "avatar.command.reviewed",
+            "request_id": request_id, "payload": {"action": action},
+        }, ensure_ascii=False, separators=(",", ":"))))
+
     def publish_voice_text(self, kind: str, request_id: str, text: str) -> None:
         """One-way subtitle display, never executable input or approval."""
         if kind not in {"voice.preview", "voice.question", "voice.partial"}:
