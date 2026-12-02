@@ -1906,3 +1906,61 @@ try
 }
 finally { if(System.IO.Directory.Exists(root06G)) System.IO.Directory.Delete(root06G,true); }
 Console.WriteLine($"AIE-06G advanced effect profiles policy: {passed}/{passed} PASS");
+
+
+Check(CapriMischiefLifecyclePolicy.Owners(false,false,false,false)==0,"idle owns nothing");
+Check(CapriMischiefLifecyclePolicy.Owners(true,false,false,false)==1,"cue owner");
+Check(CapriMischiefLifecyclePolicy.Owners(false,true,false,false)==1,"countdown owner");
+Check(CapriMischiefLifecyclePolicy.Owners(false,false,true,false)==1,"motion owner");
+Check(CapriMischiefLifecyclePolicy.Owners(false,false,false,true)==1,"native route owner");
+Check(CapriMischiefLifecyclePolicy.Owners(true,true,true,true)==4,"owner count");
+Check(CapriMischiefLifecyclePolicy.ResourceIssue(false,false,false,false,0,false)=="","idle clean");
+Check(CapriMischiefLifecyclePolicy.ResourceIssue(true,false,false,false,0,true)=="","cue clean");
+Check(CapriMischiefLifecyclePolicy.ResourceIssue(false,true,false,false,0,true)=="","pending clean");
+Check(CapriMischiefLifecyclePolicy.ResourceIssue(false,false,true,false,2,true)=="","bounded surfaces");
+Check(CapriMischiefLifecyclePolicy.ResourceIssue(false,false,false,true,0,true)=="","route clean");
+Check(CapriMischiefLifecyclePolicy.ResourceIssue(true,true,false,false,0,true)=="multiple-owners","exclusive owners");
+Check(CapriMischiefLifecyclePolicy.ResourceIssue(false,false,true,false,3,true)=="surface-limit","surface cap");
+Check(CapriMischiefLifecyclePolicy.ResourceIssue(false,false,false,false,1,false)=="orphan-surface","orphan detection");
+Check(CapriMischiefLifecyclePolicy.ResourceIssue(false,false,false,false,0,true)=="orphan-watchdog","no idle timer");
+Check(CapriMischiefLifecyclePolicy.ResourceIssue(false,true,false,false,0,false)=="missing-watchdog","owner needs watchdog");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(1000,0,true,true,true,true,true,false,true)=="","manual countdown admitted");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(2499,0,true,true,true,true,true,false,true)=="","countdown deadline");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(2500,0,true,true,true,true,true,false,true)=="WATCHDOG_TIMEOUT","countdown timeout");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(3499,0,true,true,true,true,true,false,false)=="","manual bounded motion");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(3500,0,true,true,true,true,true,false,false)=="WATCHDOG_TIMEOUT","motion timeout");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(2999,0,true,false,false,true,true,true,false)=="","automatic lease valid");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(3000,0,true,false,false,true,true,false,false)=="LEASE_EXPIRED","automatic lease expiry");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(10,0,false,true,true,true,true,false,false)=="SESSION_INACTIVE","session loss");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(10,0,true,true,true,false,true,false,false)=="MODE_CHANGED_OR_HIDDEN","mode loss");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(10,0,true,true,true,true,false,false,false)=="ACTIVITY_CHANGED","activity priority");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(10,0,true,true,false,true,true,false,false)=="SETTINGS_CONTEXT_CHANGED","preview owner closed");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(10,0,true,false,true,true,true,true,false)=="SETTINGS_CONTEXT_CHANGED","automatic paused by Settings");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(10,-1,true,true,true,true,true,false,false)=="INVALID_CLOCK","invalid start");
+Check(CapriMischiefLifecyclePolicy.WatchBlock(9,10,true,true,true,true,true,false,false)=="INVALID_CLOCK","backward clock");
+var finalScheduler06H=new CapriMischiefScheduler();
+Check(finalScheduler06H.LifecycleIssue()=="","startup lifecycle clean");
+Check(finalScheduler06H.Configure(new CapriMischiefTuning(5,5,5,5,511),0),"final scheduler configure");
+finalScheduler06H.SetEnabled(true,0);
+Check(finalScheduler06H.LifecycleIssue()=="","enabled waiting clean");
+finalScheduler06H.Tick(0,CapriMischiefMode.Face,true,0,0,CapriMood.Playful,CapriMischiefProfiles.Default);
+Check(finalScheduler06H.DueAt==5000 && finalScheduler06H.LifecycleIssue()=="","pending scheduler clean");
+finalScheduler06H.Tick(5000,CapriMischiefMode.Face,true,0,0,CapriMood.Playful,CapriMischiefProfiles.Default);
+Check(finalScheduler06H.Active!=CapriMischiefEvent.None && finalScheduler06H.LifecycleIssue()=="","active scheduler clean");
+finalScheduler06H.Cancel(5001,"manual-stop");
+Check(finalScheduler06H.Active==CapriMischiefEvent.None && finalScheduler06H.CooldownUntil==10001 && finalScheduler06H.LifecycleIssue()=="","cancel releases lease");
+finalScheduler06H.SetEnabled(false,5002);
+Check(finalScheduler06H.LifecycleIssue()=="" && finalScheduler06H.DueAt==-1 && finalScheduler06H.ActiveUntil==-1 && finalScheduler06H.CooldownUntil==-1,"disable clears all scheduling state");
+for(int round06H=0;round06H<32;round06H++)
+{
+    long start06H=100000+round06H*20000L;
+    var current06H=round06H%2==0?CapriMischiefMode.Body:CapriMischiefMode.Face;
+    finalScheduler06H.SetEnabled(true,start06H);
+    finalScheduler06H.Tick(start06H,current06H,true,0,round06H,CapriMood.Playful,CapriMischiefProfiles.Default);
+    finalScheduler06H.Tick(start06H+5000,current06H,true,0,round06H,CapriMood.Playful,CapriMischiefProfiles.Default);
+    bool selected06H=finalScheduler06H.Active!=CapriMischiefEvent.None && CapriMischiefScheduler.Supports(current06H,finalScheduler06H.Active) && finalScheduler06H.LifecycleIssue()=="";
+    finalScheduler06H.Cancel(start06H+5001,"stress-stop");
+    finalScheduler06H.SetEnabled(false,start06H+5002);
+    Check(selected06H && finalScheduler06H.LifecycleIssue()=="" && finalScheduler06H.Active==CapriMischiefEvent.None && finalScheduler06H.ActiveUntil==-1 && finalScheduler06H.DueAt==-1,"repeated selection stop cleanup "+round06H);
+}
+Console.WriteLine($"AIE-06H mischief lifecycle and finalization policy: {passed}/{passed} PASS");
