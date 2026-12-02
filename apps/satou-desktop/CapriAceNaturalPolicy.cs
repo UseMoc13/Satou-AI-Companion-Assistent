@@ -12,6 +12,8 @@ internal static class CapriAceNaturalPolicy
     {
         ["ubah ke body"]="jadi body",
         ["ubah ke mode body"]="jadi body",
+        ["pindah ke mode body"]="jadi body",
+        ["ganti mode ke body"]="jadi body",
         ["berubah jadi body"]="jadi body",
         ["ganti ke mode body"]="jadi body",
         ["kembali ke body"]="jadi body",
@@ -23,6 +25,8 @@ internal static class CapriAceNaturalPolicy
         ["keluarkan tubuhmu"]="jadi body",
         ["ubah ke face"]="jadi face",
         ["ubah ke mode face"]="jadi face",
+        ["pindah ke mode face"]="jadi face",
+        ["ganti mode ke face"]="jadi face",
         ["ubah ke floating face"]="jadi face",
         ["ganti ke mode face"]="jadi face",
         ["ganti ke floating face"]="jadi face",
@@ -86,10 +90,12 @@ internal static class CapriAceNaturalPolicy
         ["masuk ke jendela aktif"]="rasuki jendela aktif",
         ["rasuki window aktif"]="rasuki jendela aktif",
         ["possess jendela aktif"]="rasuki jendela aktif",
-        ["masuk ke mode possessed"]="rasuki jendela aktif",
-        ["jadi possessed"]="rasuki jendela aktif",
-        ["mode possessed"]="rasuki jendela aktif",
-        ["ubah ke mode possessed"]="rasuki jendela aktif",
+        ["masuk ke mode possessed"]="daftar jendela",
+        ["jadi possessed"]="daftar jendela",
+        ["mode possessed"]="daftar jendela",
+        ["ubah ke mode possessed"]="daftar jendela",
+        ["ganti ke mode possessed"]="daftar jendela",
+        ["pindah ke mode possessed"]="daftar jendela",
         ["tampilkan daftar jendela"]="daftar jendela",
         ["lihat daftar target possession"]="daftar jendela",
         ["daftar aplikasi untuk dirasuki"]="daftar jendela",
@@ -137,7 +143,7 @@ internal static class CapriAceNaturalPolicy
             if(value.StartsWith(prefix,StringComparison.Ordinal)){value=value[prefix.Length..].Trim();polite=true;break;}
         // Bare possession verbs and an explicit polite request are admitted;
         // ordinary unaddressed conversation remains untouched.
-        if(!addressed&&!polite&&!Regex.IsMatch(value,@"^(rasuki|possess|masuk ke jendela|pindah ke mode|ubah ke mode|ganti ke mode|pilih nomor) "))return text;
+        if(!addressed&&!polite&&!Regex.IsMatch(value,@"^(rasuki|possess|masuk ke jendela|pindah ke mode|ubah ke mode|ganti ke mode|ganti mode ke|pilih nomor) "))return text;
         if(value.EndsWith("?",StringComparison.Ordinal)&&!polite)return text;
         value=value.TrimEnd('.','!','?').Trim();
         value=Regex.Replace(value,@" +"," ");
