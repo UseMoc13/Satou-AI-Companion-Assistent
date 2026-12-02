@@ -1,0 +1,33 @@
+# Capri Avatar Control Engine (ACE) — roadmap agreed 2026-12-02
+
+Owner agreed to expand avatar commands, Body poses, Floating Face expression/illusion control, Possessed Mode direct transfer and window control, and animated mass window actions before AIE-07. Baseline AIE-06 accepted at 83300892, 2377/2377; documented baseline 4f1517bb1ee40a1e1fefad0c60ad3cf16c1edce7. ACE implementation remains isolated on feature branches until owner acceptance.
+
+| Milestone | Scope |
+|---|---|
+| ACE-01 | Avatar Command Foundation: local catalog, explicit natural intent, slash/chat/voice after review, mode guard, manual consent, Settings and preview |
+| ACE-02 | Advanced Body Control: targeted movement/perch, duration, repeat, bounded action sequence |
+| ACE-03 | Floating Face Expansion: eye/mouth controls, expressions, multi eye, digital accessories, morph/fragment/scan/dissolve/echo and presets; fixed anchor invariant |
+| ACE-04A | Possession Command & Target Selection: exact app/active window/context resolution, ambiguity handling |
+| ACE-04B | Window Transfer Engine: direct transfer while possessed, previous target, visual travel, fallback |
+| ACE-04C | Physical Window Control: explicit move/resize/maximize/minimize/restore/snap/monitor/focus using CIAE authority |
+| ACE-04D | Possessed Window Reaction: geometry and focus changes, cursor proximity, resize, minimize, close recovery |
+| ACE-04E | Possessed Mischief: shake, dodge, breathing, heartbeat, glitch, visual-only default |
+| ACE-04F | Autonomous Possession: follow active, random authorized transfer, patrol, task-based transfer; default OFF |
+| ACE-04G | Advanced Visual & Physics: multi-eye, corruption, surveillance eye (no camera), living window, ghost and bounded visual physics; real movement separately opt-in |
+| ACE-04H | Mass Window Interaction & Animation: verified sequential close/minimize/restore/maximize, exclusions, sequential possession/clone/digital wave/domino/collapse/sweep, stop and partial reporting |
+| ACE-04I | Window Layout & Undo: grid/cascade/split/stack/monitor transfer; reversible geometry snapshots and identity checks |
+| ACE-04J | Advanced Possessed Customization & Final QA: per-effect preferences, permission separation, preview, lifecycle/checkpoint |
+| ACE-05 | Avatar Action Intelligence: multi-step planner, contextual target, capability registry, completion verification and priorities |
+| ACE-06 | Customization & Preview: categories, palette, favorites, shortcuts, optional gesture bindings and choreography presets |
+| ACE-07 | Final QA & Checkpoint, cross-feature regression and consolidated release candidate |
+
+## Non-negotiable design constraints
+- Fixed standalone Floating Face anchor; only detached visual projections may move. Explicit mode switch/possession is separate.
+- Local avatar command dispatch does not grant desktop/CIAE/cloud tools. Model can eventually propose structured actions but cannot grant permissions or manufacture results. Voice is reviewed by human F8.
+- Window mutation uses separately approved CIAE path; automatic physical/window transfer default OFF; explicit per-window identity checks, exclude system/Capri windows, stop on manual takeover. No screenshots or content needed for geometric overlays.
+- Mass close requires one explicit confirmation for a frozen list of eligible windows (including exclusions). Use normal close, never force kill or automatically discard unsaved changes. If save prompt/unsaved state is unknown, stop or skip safely, report partial. Restore minimized windows differs from reopening closed apps; closed documents/session not guaranteed recoverable.
+- Every sequential step waits for verified completion or bounded timeout. Animation never proves success. Preserve user changes during undo; no automatic restore over new user movement.
+- Settings grouped by category, direct previews, saved checkpoints/docs, owner Windows QA before each acceptance.
+- After ACE-07 resume AIE-07 Task Reaction, AIE-08 Music Interaction, AIE-09 Startup & Proactive Dialogue, AIE Final QA, then Visual Effect Engine / Sound Effect Engine / Emotional Voice / Personality & Memory.
+
+ACE-01 candidate adds 22 commands, 53 exact aliases, local session consent default OFF, read-only help/status, F8-reviewed voice IPC with bounded queue, shared Settings/radial/chat dispatcher. No arbitrary target resolution, sequence, mass operations, new face expressions, or physical window controls yet.
