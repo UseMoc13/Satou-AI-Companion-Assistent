@@ -242,6 +242,15 @@ internal static class CapriMischiefLandingPolicy
 internal static class CapriMischiefMotionPolicy
 {
     internal const int FaceMs=600, ChaseMs=1800, TickMs=33;
+    internal const int ProjectionMs=1500, ProjectionFadeMs=300;
+    internal static (byte Home,byte Echo) ProjectionAlpha(long elapsed)
+    {
+        double t=Math.Clamp(Math.Min(elapsed,ProjectionMs-(double)elapsed)/ProjectionFadeMs,0,1);
+        byte echo=(byte)Math.Round(255*t);
+        return ((byte)(255-echo),echo);
+    }
+    internal static bool ProjectionAllowed(System.Drawing.Rectangle home,System.Drawing.Rectangle echo) =>
+        home.Width>0 && home.Height>0 && echo.Size==home.Size && !home.IntersectsWith(echo);
     internal static byte FaceAlpha(long elapsed)
     {
         double t=Math.Clamp(elapsed/(double)FaceMs,0,1);
