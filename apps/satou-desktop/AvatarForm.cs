@@ -3667,6 +3667,7 @@ public sealed partial class AvatarForm : Form
     private void TickScene(long now)
     {
         GuardMischiefAvatarRoute();
+        if(actualMotionStarted>=0 && actualMotionMode==CapriMischiefMode.Body) return;
         // Rejection owns only the avatar transition. Recheck before moving it.
         if (patEscape && !CanPresentPatReaction(allowOwnVoice: true)) ClearPatReaction();
         if (TickDropRest(now)) return;
@@ -5321,7 +5322,7 @@ public sealed partial class AvatarForm : Form
             if (characterName != previewCharacter)
             {
                 moodEngine.SetEnabled(false,Environment.TickCount64);
-                mischief.SetEnabled(false,Environment.TickCount64);
+                mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefAvatarTeleport();
                 characterName = previewCharacter;
                 chatPanel?.SwitchCharacter(previewCharacter);
                 chatPanel?.ApplyCapriNightCityTheme(dockPrefs.Theme);
@@ -5361,6 +5362,7 @@ public sealed partial class AvatarForm : Form
     {
         StopWalk();
         if (!AnimationPolicy.IsValid(value) || motionMode == value) return;
+        StopMischiefAvatarTeleport();
         if(exclusiveFace && value=="static") StopLiveFace("focus-mode");
         // Switch the render policy BEFORE ending an exit; RecallOut can
         // immediately start a return entrance and must see Static already.
@@ -5428,7 +5430,7 @@ public sealed partial class AvatarForm : Form
             fps = Math.Max(fps, 24);
             cadencePhase = "speaking";
         }
-        if (sceneTeleportStartedAt >= 0)
+        if (sceneTeleportStartedAt >= 0 || (actualMotionStarted>=0 && actualMotionMode==CapriMischiefMode.Body))
         {
             fps = 30;
             cadencePhase = "speaking";
@@ -6537,7 +6539,7 @@ public sealed partial class AvatarForm : Form
         if (closing) return;
         closing = true;
         moodEngine.SetEnabled(false,Environment.TickCount64);
-        mischief.SetEnabled(false,Environment.TickCount64);
+        mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefAvatarTeleport();
         animation.Stop();
         if (bridge == null) return;
         try
