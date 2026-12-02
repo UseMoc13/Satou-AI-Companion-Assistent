@@ -29,7 +29,7 @@ public sealed partial class AvatarForm
         if(Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)
         { StopLiveFace("switch-cancelled"); return LiveFaceStatus(); }
         modeReturning=true;
-        modeEffect=CapriAvatarModePolicy.ResolveEffect(modeOptions.Effect,sceneRandom.Next(3));
+        modeEffect=CapriAvatarModePolicy.ResolveEffect(modeOptions.Effect,modeOptions.Effect=="random" ? sceneRandom.Next(3) : 0);
         modeStartedAt=Environment.TickCount64;
         CloseLiveSubtitle();
         return LiveFaceStatus();
@@ -264,7 +264,7 @@ public sealed partial class AvatarForm
                 modePaintBody=!refreshing;
                 modeFaceAlpha=refreshing ? (byte)255 : (byte)0;
                 modeOptions=transformOptions;
-                modeEffect=CapriAvatarModePolicy.ResolveEffect(modeOptions.Effect,sceneRandom.Next(3));
+                modeEffect=CapriAvatarModePolicy.ResolveEffect(modeOptions.Effect,modeOptions.Effect=="random" ? sceneRandom.Next(3) : 0);
                 modeStartedAt=refreshing ? started-modeOptions.TotalMs : started;
                 if(refreshing) liveFace.Show(this);
                 CancelHeadPat();
