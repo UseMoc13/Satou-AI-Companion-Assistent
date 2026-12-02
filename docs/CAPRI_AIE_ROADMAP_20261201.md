@@ -61,3 +61,7 @@ The owner restated the previously agreed roadmap after AIE-04A2 polish acceptanc
 | AIE Finalization — Consolidated QA | Planned: comprehensive Windows native owner QA, Python/CIAE/H36 baseline regression, accessibility/reduced effects, performance, cleanup, checkpoint. |
 
 Checkpoint for accepted polish: checkpoint/aie-04a2-1230-owner-pass-20261202 (exact tested commit fc85ab8d5346de6515b89b8c62b4c9c2d026e6ba). Existing CS0649 and RequestsDependencyWarning remain. No full fresh consolidated regression claimed. Visual Effect Engine, Sound Effect Engine, Emotional Voice, Personality & Memory remain subsequent roadmaps, distinct from basic AIE transformation hooks.
+
+## AIE-04A2B candidate — 2026-12-02
+
+Optional face-only scanline, segmented glitch, pixel dissolve and random mode, bounded duration/detail, existing body fade and exclusive modes. Old preferences compatible. Interaction scope preserves existing click-through, dock, voice/subtitle and recovery; no new input handling. Native QA and 1373 expected managed checks pending. See CAPRI_AIE_04A2B_20261202.md. AIE-04B remains next after owner acceptance; canonical numbering above unchanged.
