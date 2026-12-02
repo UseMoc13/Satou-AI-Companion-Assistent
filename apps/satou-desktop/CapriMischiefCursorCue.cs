@@ -18,6 +18,8 @@ internal sealed class CapriMischiefCursorCue : Form
     private readonly Rectangle area;
     private Point anchor;
     private const int Side = 144;
+    internal int PaintCount {get;private set;}
+    internal string EndReason {get;private set;}="stopped";
     internal CapriMischiefCursorCue(CapriMischiefMode mode, CapriMischiefEvent kind, Func<bool> allowed)
     {
         this.mode = mode; this.kind = kind; this.allowed = allowed;
@@ -34,10 +36,12 @@ internal sealed class CapriMischiefCursorCue : Form
         Place(0);
         timer.Tick += (_, _) => {
             long elapsed = Environment.TickCount64 - started;
-            if (!CapriMischiefCursorPolicy.WithinLease(elapsed) || !allowed())
-            { Dispose(); return; }
+            if (!CapriMischiefCursorPolicy.WithinLease(elapsed))
+            { EndReason="completed"; Dispose(); return; }
+            if (!allowed())
+            { EndReason="guard-blocked"; Dispose(); return; }
             if (kind == CapriMischiefEvent.CursorChase) anchor = Cursor.Position;
-            if (!area.Contains(anchor)) { Dispose(); return; }
+            if (!area.Contains(anchor)) { EndReason="monitor-boundary"; Dispose(); return; }
             Place(elapsed);
             Invalidate();
         };
@@ -70,6 +74,7 @@ internal sealed class CapriMischiefCursorCue : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
+        if(PaintCount<int.MaxValue) PaintCount++;
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         double t = Math.Clamp((Environment.TickCount64 - started) / (double)CapriMischiefCursorPolicy.DurationMs, 0, 1);
