@@ -9,7 +9,7 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Avatar Control");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Avatar Control // ACE-04A · Possession Target Selection",40,true));
+        panel.Controls.Add(TextLine("Avatar Control // ACE-04A1 · Natural Avatar Intent",40,true));
         panel.Controls.Add(TextLine("Izin lokal tersimpan hingga dinonaktifkan. Default ON sesuai preferensi pengguna; OFF tersimpan. Mengaktifkan pose manual melalui ACE; tidak mengaktifkan event otomatis, akses file, tool CIAE atau izin Groq.",100));
         var status=TextLine("Membaca status...",185);
         void Status(string command="ace-status")
@@ -19,6 +19,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Baca status / hasil terakhir",(_,_)=>Status()));
         panel.Controls.Add(status);
         panel.Controls.Add(TextLine("POSSESSED · TARGET SELECTION",38,true));
+        panel.Controls.Add(TextLine("Chat: tolong masuk ke aplikasi Firefox; Capri, jadi possessed; balas angka saat daftar ditawarkan. Voice: pilih nomor dua setelah review F8. Status teknis tetap di Settings.",105));
         var targetInput=new TextBox {Text="firefox",Width=240,MaxLength=48};
         DarkNative(targetInput);
         panel.Controls.Add(SettingRow("Nama aplikasi","Nama proses lokal, mis. firefox, notepad, chrome, explorer.",targetInput,88));
