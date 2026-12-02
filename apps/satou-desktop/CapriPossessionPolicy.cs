@@ -10,6 +10,19 @@ internal static class CapriPossessionPolicy
     internal const int Margin=16;
     internal const int ReleaseSettleMs=250;
     internal static bool ReleaseReady(long deadline,long now) => deadline>=0 && now>=deadline;
+    // Exit is a local desktop recall, not a live attachment. Ordinary
+    // focus changes or source occlusion must not cancel this explicit FX.
+    internal static bool ExitRouteSafe(bool foregroundFullscreen,bool foregroundIsTarget) =>
+        !foregroundFullscreen || foregroundIsTarget;
+    internal static float RecoveryProgress(long elapsed,int phaseMs) =>
+        TravelProgress(elapsed,phaseMs);
+    internal static byte RevealAtProgress(float progress)
+    {
+        double t=Math.Clamp((progress-.68f)/.32f,0f,1f);
+        return (byte)Math.Round(255*t*t*(3-2*t));
+    }
+    internal static bool AnimateTargetLoss(bool minimized,bool entering,bool alreadyExiting) =>
+        minimized && !entering && !alreadyExiting;
 
     // A local ribbons gather/reform is meaningful even at the same anchor.
     // Other route styles require actual displacement.
@@ -19,7 +32,7 @@ internal static class CapriPossessionPolicy
         if(staticMotion) return "static-motion";
         if(style is not ("electric" or "glitch" or "electric-glitch" or "capri-glitch" or "capri-ribbons"))
             return "style-off";
-        if(!sourceVisible) return "source-covered";
+        if(!sourceVisible && !manualExit) return "source-covered";
         if(!destinationExposed) return "destination-covered";
         if(!safeForeground) return "foreground-unsafe";
         if(from.Width<=0 || from.Height<=0 || to.Width<=0 || to.Height<=0) return "invalid-bounds";
@@ -60,8 +73,7 @@ internal static class CapriPossessionPolicy
     internal static byte SynchronizedReveal(long elapsed,int phaseMs)
     {
         float progress=SynchronizedProgress(elapsed,phaseMs,false);
-        double t=Math.Clamp((progress-.68f)/.32f,0f,1f);
-        return (byte)Math.Round(255*t*t*(3-2*t));
+        return RevealAtProgress(progress);
     }
     internal static bool ManualTravelSource(Size size,Rectangle[] externalCovers) =>
         VisibleFragments(size,externalCovers).Length>0;
