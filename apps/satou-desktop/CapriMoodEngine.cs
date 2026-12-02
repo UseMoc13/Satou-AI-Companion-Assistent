@@ -1,17 +1,65 @@
 using System;
 using System.Globalization;
+using System.IO;
+using System.Text;
 
 namespace Satou.Desktop;
 
 // Session-only simulated presentation state. No authorization or model inputs.
 internal enum CapriMood { Calm, Happy, Playful, Curious, Focused, Sleepy }
 internal enum CapriMoodEvent { AcceptedPat, AcceptedRub, RecordingStarted, ProcessingStarted }
+// Persist preferences only, never current weights, event counters or timestamps.
+internal readonly record struct CapriMoodTuning(bool StartupEnabled,bool AmbientEnabled,int Sensitivity,
+    int DecayIntervalMs,int EventCooldownMs,int PatBoost,int RubBoost,int RecordingBoost,int ProcessingBoost)
+{
+    internal static CapriMoodTuning Default => new(false,true,100,2000,3000,40,40,30,30);
+    internal bool Valid => Sensitivity is >=50 and <=200 && DecayIntervalMs is >=500 and <=10000 &&
+        EventCooldownMs is >=1000 and <=10000 && PatBoost is >=0 and <=100 &&
+        RubBoost is >=0 and <=100 && RecordingBoost is >=0 and <=100 && ProcessingBoost is >=0 and <=100;
+    internal int Scale(int boost) => Math.Clamp((boost*Sensitivity+50)/100,0,100);
+    internal string Format() => FormattableString.Invariant(
+        $"{(StartupEnabled?1:0)},{(AmbientEnabled?1:0)},{Sensitivity},{DecayIntervalMs},{EventCooldownMs},{PatBoost},{RubBoost},{RecordingBoost},{ProcessingBoost}");
+    internal static bool TryParse(string text,out CapriMoodTuning tuning)
+    {
+        tuning=Default;
+        if(text.Length is <1 or >96) return false;
+        var p=text.Split(',');
+        if(p.Length!=9 || p[0] is not ("0" or "1") || p[1] is not ("0" or "1")) return false;
+        var values=new int[7];
+        for(int i=0;i<values.Length;i++)
+            if(!int.TryParse(p[i+2],NumberStyles.None,CultureInfo.InvariantCulture,out values[i])) return false;
+        var parsed=new CapriMoodTuning(p[0]=="1",p[1]=="1",values[0],values[1],values[2],values[3],values[4],values[5],values[6]);
+        if(!parsed.Valid) return false;
+        tuning=parsed; return true;
+    }
+    internal static string PathFor(string root) => Path.Combine(root,"workspace","avatar","capri-mood-v1.txt");
+    internal static CapriMoodTuning Load(string? root)
+    {
+        if(string.IsNullOrWhiteSpace(root)) return Default;
+        try
+        {
+            string path=PathFor(root);
+            if(!CapriHeadPatPreferences.SafePath(path)) return Default;
+            using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+            if(stream.Length is <1 or >96) return Default;
+            var bytes=new byte[(int)stream.Length];
+            stream.ReadExactly(bytes);
+            return TryParse(Encoding.ASCII.GetString(bytes),out var parsed)?parsed:Default;
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        { return Default; }
+    }
+    internal static bool Save(string? root,CapriMoodTuning tuning) =>
+        !string.IsNullOrWhiteSpace(root) && tuning.Valid && CapriHeadPatPreferences.SaveText(PathFor(root),tuning.Format());
+}
 internal sealed class CapriMoodEngine
 {
     internal const int MaxWeight=100, EventBoost=40, DecayMs=2000, CooldownMs=3000;
     private readonly int[] weights=new int[6];
     private long lastDecay=-1,lastEvent=-1;
     internal bool Enabled {get;private set;}
+    internal CapriMoodTuning Tuning {get;private set;}=CapriMoodTuning.Default;
+    internal bool AmbientInfluence => Enabled && Tuning.AmbientEnabled;
     internal int LocalEventCount {get;private set;}
     internal CapriMoodEvent? LastLocalEvent {get;private set;}
     internal int Weight(CapriMood mood) => Enum.IsDefined(mood) ?
@@ -35,6 +83,20 @@ internal sealed class CapriMoodEngine
         if(!active) SetEnabled(false,now);
         else Tick(now);
     }
+    internal bool Configure(CapriMoodTuning tuning,long now)
+    {
+        if(!tuning.Valid || now<0 || now<lastDecay) return false;
+        Tick(now);
+        if(Tuning.DecayIntervalMs!=tuning.DecayIntervalMs) lastDecay=now;
+        Tuning=tuning;
+        return true;
+    }
+    // Startup preference is applied only by the new avatar session constructor.
+    internal void Initialize(CapriMoodTuning tuning,bool active,long now)
+    {
+        if(!Configure(tuning,now)) return;
+        SetEnabled(active && tuning.StartupEnabled,now);
+    }
     internal void SetEnabled(bool enabled,long now)
     {
         if(Enabled==enabled) return;
@@ -54,11 +116,11 @@ internal sealed class CapriMoodEngine
         if(!Enabled || now<0) return;
         if(lastDecay<0) { lastDecay=now; return; }
         if(now<lastDecay) return;
-        long steps=(now-lastDecay)/DecayMs;
+        long steps=(now-lastDecay)/Tuning.DecayIntervalMs;
         if(steps==0) return;
         int loss=(int)Math.Min(MaxWeight,steps);
         for(int i=1;i<weights.Length;i++) weights[i]=Math.Max(0,weights[i]-loss);
-        lastDecay+=steps*DecayMs;
+        lastDecay+=steps*Tuning.DecayIntervalMs;
     }
     // Shared bounded cooldown: preview and trusted local events cannot stack
     // without limit. No model text, tool result or inferred user emotion.
@@ -74,10 +136,10 @@ internal sealed class CapriMoodEngine
     {
         var (mood,boost)=kind switch
         {
-            CapriMoodEvent.AcceptedPat=>(CapriMood.Happy,40),
-            CapriMoodEvent.AcceptedRub=>(CapriMood.Playful,40),
-            CapriMoodEvent.RecordingStarted=>(CapriMood.Curious,30),
-            CapriMoodEvent.ProcessingStarted=>(CapriMood.Focused,30),
+            CapriMoodEvent.AcceptedPat=>(CapriMood.Happy,Tuning.PatBoost),
+            CapriMoodEvent.AcceptedRub=>(CapriMood.Playful,Tuning.RubBoost),
+            CapriMoodEvent.RecordingStarted=>(CapriMood.Curious,Tuning.RecordingBoost),
+            CapriMoodEvent.ProcessingStarted=>(CapriMood.Focused,Tuning.ProcessingBoost),
             _=>(CapriMood.Calm,0)
         };
         if(!Boost(mood,boost,now)) return false;
@@ -88,10 +150,10 @@ internal sealed class CapriMoodEngine
     private bool Boost(CapriMood mood,int boost,long now)
     {
         if(!Enabled || now<0 || !Enum.IsDefined(mood) || mood==CapriMood.Calm ||
-            now<lastDecay || (lastEvent>=0 && now-lastEvent<CooldownMs)) return false;
+            boost<=0 || now<lastDecay || (lastEvent>=0 && now-lastEvent<Tuning.EventCooldownMs)) return false;
         Tick(now);
         int i=(int)mood;
-        weights[i]=Math.Min(MaxWeight,weights[i]+boost);
+        weights[i]=Math.Min(MaxWeight,weights[i]+Tuning.Scale(boost));
         lastEvent=now;
         return true;
     }
