@@ -37,7 +37,7 @@ public sealed partial class AvatarForm
     private Rectangle possessionLastAnchor;
     private Rectangle possessionCaptionArea;
     private long possessionAmbientNext=-1,possessionAmbientUntil=-1;
-    private int possessionAmbientKind;
+    private int possessionAmbientKind,possessionPeekStep;
     private CapriFaceCaptionOptions measuredCaptionOptions;
     private CapriFaceCaptionOptions ActiveLiveCaption => CapriPossessionPolicy.ActiveCaption(possessionTarget!=IntPtr.Zero,liveCaptionOptions,modeOptions.PossessedCaption);
 
@@ -57,7 +57,11 @@ public sealed partial class AvatarForm
             else if(now>=possessionAmbientNext)
             { next=CapriPossessionPolicy.ChooseAmbient(modeOptions.MultiEye,modeOptions.Peek,sceneRandom.Next(2)); possessionAmbientUntil=now+CapriPossessionPolicy.AmbientHoldMs; }
         }
-        if(next!=possessionAmbientKind) { possessionAmbientKind=next; possessionRedraw=true; }
+        int direction=liveFace!=null && CapriPossessionPolicy.Center(liveFace.Bounds).X<
+            CapriPossessionPolicy.Center(possessionCaptionArea).X ? -1 : 1;
+        int step=next==2 ? CapriPossessionPolicy.PeekStep(now-(possessionAmbientUntil-CapriPossessionPolicy.AmbientHoldMs),direction) : 0;
+        if(next!=possessionAmbientKind || step!=possessionPeekStep)
+        { possessionAmbientKind=next; possessionPeekStep=step; possessionRedraw=true; }
     }
 
     private void PossessionTravelLog(string code,bool exiting)
@@ -162,7 +166,7 @@ public sealed partial class AvatarForm
         possessionLastAnchor=Rectangle.Empty;
         possessionCaptionArea=Rectangle.Empty;
         possessionAmbientNext=possessionAmbientUntil=-1;
-        possessionAmbientKind=0;
+        possessionAmbientKind=possessionPeekStep=0;
         possessionRedraw=false;
         possessionNotice="";
         possessionFragments=null;
@@ -614,7 +618,7 @@ public sealed partial class AvatarForm
 
     private void NoteLiveCaption(string id, string text, bool direct = false)
     {
-        if (liveFace == null || !ActiveLiveCaption.Enabled ||
+        if (liveFace == null || (!liveCaptionOptions.Enabled && modeOptions.PossessedCaption?.Enabled!=true) ||
             voicePhase is not ("processing" or "speaking")) return;
         if (direct && livePatCaption.Owned(Environment.TickCount64)) return;
         if (direct) liveCaption.Direct(text); else liveCaption.Note(id,text);
@@ -1019,7 +1023,7 @@ public sealed partial class AvatarForm
                     if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged && !possessionRedraw) return;
                     var image = liveEyeFrames?.Get(desired);
                     var lips = liveEyeFrames?.GetMouth(desiredMouth);
-                    if (image == null || lips == null || !liveFace.Present(image, lips,renderAlpha,renderEffect,modeOptions.Intensity,possessionFragments,possessionAmbientKind))
+                    if (image == null || lips == null || !liveFace.Present(image, lips,renderAlpha,renderEffect,modeOptions.Intensity,possessionFragments,possessionAmbientKind,possessionPeekStep))
                     { StopLiveFace("frame-render"); return; }
                     possessionPaintAlpha=renderAlpha;
                     possessionRedraw=false;
