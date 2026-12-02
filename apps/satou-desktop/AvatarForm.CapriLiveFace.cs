@@ -660,6 +660,7 @@ public sealed partial class AvatarForm
     }
     private CapriLiveEyeFrames? liveEyeFrames;
     private CapriLiveSubtitleOverlay? liveSubtitle;
+    private readonly CapriSpeechAccent speechAccent=new();
     private CapriFaceCaptionOptions liveCaptionOptions;
     private readonly CapriFaceCaptionPolicy liveCaption = new();
     private string shownCaption = "";
@@ -707,6 +708,7 @@ public sealed partial class AvatarForm
 
     private void ClearLiveCaption()
     {
+        speechAccent.Reset();
         liveCaption.Clear();
         livePatCaption.Clear();
         liveCaptionBlocked=false;
@@ -939,6 +941,9 @@ public sealed partial class AvatarForm
         var dockBounds = dock is { Visible: true } ? dock.Bounds : Rectangle.Empty;
         if (!CapriFaceExpressionPolicy.TryLiveBounds(work, width, corner,
             Rectangle.Empty, dockBounds, out var bounds)) return "Tidak ada ruang aman; kecilkan ukuran.";
+        // Auto Expression uses an animated neutral base. Manual selection
+        // remains intact in preferences and is restored when Auto is OFF.
+        (eye,mouth)=CapriFaceExpressionPolicy.AutomaticBase(eye,mouth,captionOptions.AutoExpression);
         CapriLiveEyeFrames? frames = CapriLiveEyeFrames.TryCreate(FindProjectRoot(),
             eye, mouth, offset, flip, panel, gaze, blink, mouthMode, bounds.Size, captionOptions.AutoExpression);
         if (frames == null) return "Aset wajah/animasi tidak tersedia atau tidak valid.";
@@ -1116,8 +1121,8 @@ public sealed partial class AvatarForm
                     bool moodSettled=transitionFrame.Finished && !modeReturning &&
                         possessionSelectAt<0 && possessionReleaseAt<0 && possessionFxStarted<0 &&
                         !possessionEntering && !patEscape;
-                    cue=CapriFaceExpressionPolicy.MoodCue(cue,captionOptions.AutoExpression,
-                        moodEngine.Enabled,moodSettled,voicePhase,moodEngine.Dominant);
+                    cue=CapriSpeechAccent.Select(cue,captionOptions.AutoExpression,
+                        moodSettled,voicePhase,speechAccent.Current(now));
                     var active = CapriFaceExpressionPolicy.PresentationFace(eye,mouth,cue);
                     bool activityOverride = cue != "base";
                     int desired = CapriFaceExpressionPolicy.ResolveEye(active.Eye, liveFace.Bounds,
