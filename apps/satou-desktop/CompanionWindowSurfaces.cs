@@ -191,7 +191,7 @@ internal static class CompanionWindowSurfaces
     internal static bool TryAceWindow(IntPtr handle,out CapriAceWindow window)
     {
         window=default;
-        if(!TryPossessionTarget(handle,out uint pid,out uint thread,out var bounds))return false;
+        if(!TryPossessionTarget(handle,out uint pid,out uint thread,out var bounds) || bounds.Width<160 || bounds.Height<120 || GetWindow(handle,4)!=IntPtr.Zero)return false;
         try
         {
             using var process=System.Diagnostics.Process.GetProcessById(checked((int)pid));
