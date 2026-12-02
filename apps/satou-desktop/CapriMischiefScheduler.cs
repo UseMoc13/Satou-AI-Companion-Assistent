@@ -28,8 +28,13 @@ internal sealed class CapriMischiefScheduler
     internal long CooldownUntil {get;private set;}=-1;
     private long lastTick=-1;
     private CapriMischiefMode mode;
-    internal static bool InputQuiet(bool available,uint now,uint last) =>
-        available && unchecked(now-last)>=IdleMs;
+    internal static bool InputQuiet(bool available,uint now,uint last)
+    {
+        uint elapsed=unchecked(now-last);
+        // Reject implausible future/stale timestamps instead of treating them
+        // as quiet. The ordinary 32-bit tick wrap remains supported.
+        return available && elapsed>=IdleMs && elapsed<=int.MaxValue;
+    }
     internal static CapriMischiefEvent Choose(CapriMischiefMode mode,int roll)
     {
         var choices=mode switch { CapriMischiefMode.Body=>BodyEvents,
