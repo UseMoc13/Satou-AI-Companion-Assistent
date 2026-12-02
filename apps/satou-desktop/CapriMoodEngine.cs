@@ -83,9 +83,20 @@ internal sealed class CapriMoodEngine
         if(!active) SetEnabled(false,now);
         else Tick(now);
     }
+    private bool CanConfigure(CapriMoodTuning tuning,long now) =>
+        tuning.Valid && now>=0 && now>=lastDecay && now>=lastEvent;
+
+    // UI thread only: validate before touching disk, then apply exactly the
+    // persisted tuning. No partial runtime update on a failed local write.
+    internal string SaveConfiguration(string? root,CapriMoodTuning tuning,long now)
+    {
+        if(!CanConfigure(tuning,now)) return "INVALID";
+        if(!CapriMoodTuning.Save(root,tuning)) return "SAVE_FAILED";
+        return Configure(tuning,now) ? "SAVED" : "INVALID";
+    }
     internal bool Configure(CapriMoodTuning tuning,long now)
     {
-        if(!tuning.Valid || now<0 || now<lastDecay) return false;
+        if(!CanConfigure(tuning,now)) return false;
         Tick(now);
         if(Tuning.DecayIntervalMs!=tuning.DecayIntervalMs) lastDecay=now;
         Tuning=tuning;
@@ -156,6 +167,34 @@ internal sealed class CapriMoodEngine
         weights[i]=Math.Min(MaxWeight,weights[i]+Tuning.Scale(boost));
         lastEvent=now;
         return true;
+    }
+    // Invariant snapshot only; no native resource, voice or OS permission test.
+    internal string LifecycleIssue(bool sessionActive)
+    {
+        if(!Tuning.Valid) return "invalid-tuning";
+        if(Enabled && !sessionActive) return "inactive-session";
+        if(weights[0]!=0) return "calm-storage";
+        for(int i=1;i<weights.Length;i++)
+            if(weights[i]<0 || weights[i]>MaxWeight) return "weight-bound";
+        if(LocalEventCount<0 || (LocalEventCount==0)!=(LastLocalEvent==null) ||
+            (LastLocalEvent.HasValue && !Enum.IsDefined(LastLocalEvent.Value))) return "event-counter";
+        if(!Enabled)
+        {
+            if(LocalEventCount!=0 || lastEvent!=-1) return "off-event-state";
+            for(int i=1;i<weights.Length;i++)
+                if(weights[i]!=0) return "off-weight-state";
+        }
+        if(Enabled && lastDecay<0) return "missing-decay-clock";
+        if(LocalEventCount>0 && lastEvent<0) return "missing-event-clock";
+        return "";
+    }
+    internal string HealthSnapshot(bool sessionActive)
+    {
+        string issue=LifecycleIssue(sessionActive);
+        return $"Mood lifecycle: {(issue.Length==0?"OK":issue)}\r\n"+
+            $"Sesi={(sessionActive?"Capri":"inactive")} · Mood={(Enabled?"ON":"OFF")} · Startup={(Tuning.StartupEnabled?"ON":"OFF")}\r\n"+
+            $"Ambient bias={(sessionActive && AmbientInfluence?"ON":"OFF")} · Tuning={(Tuning.Valid?"valid":"invalid")}\r\n"+
+            $"Sensitivity={Tuning.Sensitivity}% · Decay={Tuning.DecayIntervalMs}ms · Cooldown={Tuning.EventCooldownMs}ms";
     }
     internal string Snapshot()
     {
