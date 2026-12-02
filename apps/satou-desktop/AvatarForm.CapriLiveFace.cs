@@ -146,6 +146,9 @@ public sealed partial class AvatarForm
             PossessionTravelLog("travel-"+reason,possessionTravelIsExit);
             old.Dispose();
         }
+        possessionTravelDestination=possessionTravelSource=Rectangle.Empty;
+        possessionTravelForeground=IntPtr.Zero;
+        possessionTravelVisibleFrame=possessionTravelIsExit=false;
     }
 
     private void BeginPossessionTravel(Rectangle from,Rectangle to,bool sourceVisible,bool exposed,bool safe,bool manualExit=false)
@@ -276,6 +279,9 @@ public sealed partial class AvatarForm
             possessionReleaseAt=Environment.TickCount64+CapriPossessionPolicy.ReleaseSettleMs;
             settingsPanel.Hide();
             ClosePossessionBorder();
+            possessionAmbientNext=possessionAmbientUntil=-1;
+            possessionAmbientKind=possessionPeekStep=0;
+            possessionRedraw=true;
             CloseLiveSubtitle();
             PossessionTravelLog("settings-hidden-release-queued",true);
             return LiveFaceStatus();
@@ -295,7 +301,7 @@ public sealed partial class AvatarForm
         if(!CompanionWindowSurfaces.TryPossessionTarget(possessionTarget,out uint pid,out uint thread,out var window) ||
             !CapriPossessionPolicy.SameTarget(possessionPid,possessionThread,pid,thread) ||
             !PossessionBounds(window,out var departure))
-            return ReleasePossessionToFace(CompanionWindowSurfaces.AttachedWindowMinimized(possessionTarget)
+            return ReleasePossessionToFace(CompanionWindowSurfaces.PossessionTargetMinimized(possessionTarget,possessionPid,possessionThread)
                 ? "target-minimized" : "target-lost");
         if(!TryPossessionReturnBounds(out var destination))
             return ReleasePossessionToFace("manual");
@@ -439,7 +445,7 @@ public sealed partial class AvatarForm
             !CapriPossessionPolicy.SameTarget(possessionPid,possessionThread,currentPid,currentThread) ||
             !PossessionBounds(window,out var bounds))
         {
-            bool minimized=CompanionWindowSurfaces.AttachedWindowMinimized(possessionTarget);
+            bool minimized=CompanionWindowSurfaces.PossessionTargetMinimized(possessionTarget,possessionPid,possessionThread);
             ReleasePossessionToFace(minimized ? "target-minimized" : "target-lost");
             return false;
         }
@@ -869,6 +875,26 @@ public sealed partial class AvatarForm
             if(Visible && !closing && reason!="avatar-closing")
             { RefreshDock(); UpdateAnimationCadence(); Invalidate(); }
         }
+    }
+
+    private string PossessionDiagnostics()
+    {
+        bool face=liveFace is {IsDisposed:false};
+        bool timer=liveFaceTimer!=null;
+        bool attached=possessionTarget!=IntPtr.Zero;
+        bool selecting=possessionSelectAt>=0;
+        bool queued=possessionReleaseAt>=0;
+        bool transition=possessionFxStarted>=0;
+        bool travel=possessionTravel!=null;
+        bool subtitle=liveSubtitle is {IsDisposed:false};
+        int borders=possessionBorderSurfaces.Count;
+        string issue=CapriPossessionPolicy.LifecycleIssue(face,timer,attached,selecting,queued,
+            transition,possessionTravelIsExit,travel,possessionAmbientKind,borders,subtitle);
+        string health=issue.Length==0 ? "OK" : issue;
+        Program.LogDesktopLifecycle("aie-possession-health-"+health);
+        return $"Lifecycle: {health}\r\nFace={(face?1:0)} · Timer={(timer?1:0)} · Target={(attached?1:0)}\r\n"+
+            $"Selection={(selecting?1:0)} · Release={(queued?1:0)} · Transition={(transition?1:0)}\r\n"+
+            $"Travel={(travel?1:0)} · Subtitle={(subtitle?1:0)} · Border={borders}/4 · Ambient={possessionAmbientKind}";
     }
 
     private string LiveFaceStatus()
