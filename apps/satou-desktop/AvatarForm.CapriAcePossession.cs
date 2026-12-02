@@ -66,7 +66,12 @@ public sealed partial class AvatarForm
         }
         if(acePossessionPending.HasValue || acePossessionAttaching.HasValue)return Finish("BLOCKED · SELECTION_ACTIVE");
         var mode=AceMode();
-        if(mode==CapriAvatarCommandMode.Possessed)return Finish("BLOCKED · lepaskan possession dahulu; transfer di ACE-04B.");
+        if(mode==CapriAvatarCommandMode.Possessed)
+        {
+            if(wire.StartsWith("possess-app:",StringComparison.Ordinal) && CurrentAceWindow(out var existing) && existing.App==wire[12..])
+                return "Aku sudah berada di "+existing.App+".";
+            return Finish("BLOCKED · lepaskan possession dahulu; transfer di ACE-04B.");
+        }
         if(mode is not (CapriAvatarCommandMode.Body or CapriAvatarCommandMode.Face) || AceBusy() || aceBodyPlan!=null)
             return Finish("BLOCKED · MODE_OR_ACTIVITY");
         CapriAceWindow candidate;
