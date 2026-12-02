@@ -17,7 +17,7 @@ internal readonly record struct CapriFacePreferences(int Preset, string Payload)
     internal static bool TryParse(string value, out CapriFacePreferences result)
     {
         result = Default;
-        if (value.Length is < 1 or > 160) return false;
+        if (value.Length is < 1 or > 240) return false;
         var parts = value.Split('|');
         if (parts.Length != 2 ||
             !int.TryParse(parts[0],NumberStyles.None,CultureInfo.InvariantCulture,out int preset) ||
@@ -37,7 +37,7 @@ internal readonly record struct CapriFacePreferences(int Preset, string Payload)
             var path = PathFor(root);
             if (!CapriHeadPatPreferences.SafePath(path)) return Default;
             using var stream = new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
-            if (stream.Length is < 1 or > 160) return Default;
+            if (stream.Length is < 1 or > 240) return Default;
             var bytes = new byte[(int)stream.Length];
             stream.ReadExactly(bytes);
             return TryParse(Encoding.ASCII.GetString(bytes),out var saved) ? saved : Default;
