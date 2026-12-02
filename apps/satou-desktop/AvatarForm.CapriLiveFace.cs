@@ -1164,6 +1164,7 @@ public sealed partial class AvatarForm
                     var image = liveEyeFrames?.Get(desired);
                     var lips = liveEyeFrames?.GetMouth(desiredMouth);
                     if(image==null || lips==null) { StopLiveFace("frame-render"); return; }
+                    var baseImage=image; var baseLips=lips;
                     bool aceVisual=aceFaceCache!=null;
                     var aceFrame=AceFaceFrame(now);
                     if(aceVisual)
@@ -1174,7 +1175,7 @@ public sealed partial class AvatarForm
                     renderAlpha=ActualMischiefFaceAlpha(now,renderAlpha,image,lips);
                     alphaChanged |= possessionPaintAlpha!=renderAlpha;
                     if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged && !possessionRedraw && !aceVisual && !aceFaceDirty) return;
-                    if (!liveFace.Present(image, lips,renderAlpha,renderEffect,modeOptions.Intensity,possessionFragments,possessionAmbientKind,possessionPeekStep,aceFrame,aceFaceWink?.Get(CapriFaceExpressionPolicy.BlinkEye)))
+                    if (!liveFace.Present(image, lips,renderAlpha,renderEffect,modeOptions.Intensity,possessionFragments,possessionAmbientKind,possessionPeekStep,aceFrame,aceFaceWink?.Get(CapriFaceExpressionPolicy.BlinkEye),baseImage,baseLips))
                     { StopLiveFace("frame-render"); return; }
                     if(aceVisual && !aceFacePresented) {aceFacePresented=true;aceLastResult=aceFaceId+" · PRESENTED";}
                     aceFaceDirty=false;
