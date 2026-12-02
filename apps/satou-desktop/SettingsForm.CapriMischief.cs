@@ -9,10 +9,20 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Mischief & Random Interaction");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06G · Advanced Customization",38,true));
+        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06H · Lifecycle & Finalization",38,true));
         var sections=new System.Collections.Generic.List<int>();
         var sectionChoice=MakeChoice(new[]{"All sections","Effect Profiles","Dynamic Mood","Movement & Exploration","Digital Illusions","Peek & Hide","Cursor Interaction","Quick Visual Preview","Scheduler & Permissions","Scheduler Settings","Preview Lab"},1);
         panel.Controls.Add(SettingRow("Kategori Mischief","Pilih kelompok pengaturan atau preview.",sectionChoice,84));
+        var healthStatus=TextLine("Lifecycle: belum diperiksa.",160);
+        void RefreshHealth()
+        {
+            if(!healthStatus.IsDisposed) healthStatus.Text=aieProbeCommand?.Invoke("mischief-health") ?? "UNAVAILABLE";
+        }
+        panel.Controls.Add(MakeButton("Baca Lifecycle & Resource Health",(_,_)=>RefreshHealth()));
+        panel.Controls.Add(MakeButton("■ Stop semua efek / countdown",(_,_)=>{aieProbeCommand?.Invoke("mischief-cancel");RefreshHealth();}));
+        panel.Controls.Add(healthStatus);
+        page.VisibleChanged+=(_,_)=>{if(page.Visible) RefreshHealth();};
+        RefreshHealth();
         sections.Add(panel.Controls.Count);
         panel.Controls.Add(TextLine("ADVANCED EFFECT PROFILES · Body / Face",38,true));
         panel.Controls.Add(TextLine("Profil terpisah per mode dan efek. Simpan sebelum preview. Weight 0 mematikan pemilihan otomatis untuk mode itu; preview manual tetap tersedia. Master, izin dan guard tetap berlaku.",100));
@@ -317,7 +327,7 @@ internal sealed partial class SettingsForm
             }
             finally {panel.ResumeLayout(true);}
         }
-        sectionChoice.SelectedIndexChanged+=(_,_)=>FilterSections();
+        sectionChoice.SelectedIndexChanged+=(_,_)=>{aieProbeCommand?.Invoke("mischief-visual-stop");FilterSections();RefreshHealth();};
         FilterSections();
         return page;
     }
