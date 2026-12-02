@@ -9,7 +9,81 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Mischief & Random Interaction");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06F · Dynamic Mood Integration",38,true));
+        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06G · Advanced Customization",38,true));
+        panel.Controls.Add(TextLine("ADVANCED EFFECT PROFILES · Body / Face",38,true));
+        panel.Controls.Add(TextLine("Profil terpisah per mode dan efek. Simpan sebelum preview. Weight 0 mematikan pemilihan otomatis untuk mode itu; preview manual tetap tersedia. Master, izin dan guard tetap berlaku.",100));
+        var customMode=MakeChoice(new[]{"Body","Face"},0);
+        var customKind=MakeChoice(new[]{"CursorTeleport"},0);
+        var customWeight=Number(0,200,100);
+        var customDuration=Number(50,120,100);
+        var customStrength=Number(25,100,100);
+        var customSpeed=Number(50,150,100);
+        var customCount=Number(1,2,2);
+        var customAccent=MakeChoice(new[]{"Pink","Green","Cyan"},0);
+        var customMood=Number(0,100,100);
+        var customStatus=TextLine("Membaca profil...",94);
+        CapriMischiefMode ProfileMode()=>customMode.SelectedIndex==1?CapriMischiefMode.Face:CapriMischiefMode.Body;
+        bool TryProfileKind(out CapriMischiefEvent kind)=>Enum.TryParse(customKind.SelectedItem?.ToString(),out kind) &&
+            CapriMischiefScheduler.Supports(ProfileMode(),kind);
+        bool profileLoaded=false;
+        void SetProfile(CapriMischiefEffectProfile v)
+        {
+            customWeight.Value=v.Weight; customDuration.Value=v.Duration;
+            customStrength.Value=v.Strength;customSpeed.Value=v.ChaseSpeed;
+            customCount.Value=v.Count;customAccent.SelectedIndex=v.Accent;customMood.Value=v.Mood;
+        }
+        void LoadProfile()
+        {
+            profileLoaded=false;
+            if(!TryProfileKind(out var kind)) return;
+            string result=aieProbeCommand?.Invoke("mischief-profile-get:"+ProfileMode()+":"+kind) ?? "UNAVAILABLE";
+            if(!CapriMischiefEffectProfile.TryParse(result,out var v)) {customStatus.Text="BLOCKED · "+result;return;}
+            SetProfile(v);profileLoaded=true;
+            bool body=ProfileMode()==CapriMischiefMode.Body;
+            customDuration.Enabled=!(body && kind==CapriMischiefEvent.CursorTeleport);
+            customStrength.Enabled=!(body && kind is (CapriMischiefEvent.CursorTeleport or CapriMischiefEvent.CursorChase or CapriMischiefEvent.Pose));
+            customSpeed.Enabled=body && kind==CapriMischiefEvent.CursorChase;
+            customCount.Enabled=kind==CapriMischiefEvent.Clone || (!body && kind==CapriMischiefEvent.Explore);
+            customAccent.Enabled=kind is CapriMischiefEvent.FakeCursor or CapriMischiefEvent.Glitch;
+            customStatus.Text="Profil tersimpan · "+ProfileMode()+" / "+kind+" · "+v.Format();
+        }
+        void RefreshKinds()
+        {
+            customKind.Items.Clear();
+            foreach(var kind in Enum.GetValues<CapriMischiefEvent>())
+                if(CapriMischiefScheduler.Supports(ProfileMode(),kind)) customKind.Items.Add(kind.ToString());
+            if(customKind.Items.Count>0) customKind.SelectedIndex=0;
+        }
+        void SaveProfile()
+        {
+            if(!profileLoaded || !TryProfileKind(out var kind)) {customStatus.Text="BLOCKED · profil belum terbaca";return;}
+            var v=new CapriMischiefEffectProfile((int)customWeight.Value,(int)customDuration.Value,(int)customStrength.Value,
+                (int)customSpeed.Value,(int)customCount.Value,Math.Max(0,customAccent.SelectedIndex),(int)customMood.Value);
+            string result=aieProbeCommand?.Invoke("mischief-profile-save:"+ProfileMode()+":"+kind+":"+v.Format()) ?? "UNAVAILABLE";
+            customStatus.Text=result=="SAVED"?"SAVED · "+ProfileMode()+" / "+kind+" · "+v.Format():"BLOCKED · "+result;
+        }
+        panel.Controls.Add(SettingRow("Mode","Profil Body dan Floating Face independen.",customMode,84));
+        panel.Controls.Add(SettingRow("Efek","Hanya kandidat yang kompatibel.",customKind,84));
+        panel.Controls.Add(SettingRow("Weight (%)","0–200; bobot relatif, bukan probabilitas absolut.",customWeight,92));
+        panel.Controls.Add(SettingRow("Duration (%)","50–120; Body teleport native mengikuti timing lama.",customDuration,92));
+        panel.Controls.Add(SettingRow("Strength (%)","25–100; opacity/visual, hop height atau travel distance.",customStrength,92));
+        panel.Controls.Add(SettingRow("Chase speed (%)","50–150; hanya Body Cursor Chase.",customSpeed,92));
+        panel.Controls.Add(SettingRow("Clone / echo count","1–2; maksimal dua proyeksi aman.",customCount,92));
+        panel.Controls.Add(SettingRow("Accent","Pink / Green / Cyan; Fake Cursor dan Glitch.",customAccent,92));
+        panel.Controls.Add(SettingRow("Mood influence (%)","0–100; kekuatan bias untuk kandidat ini.",customMood,92));
+        panel.Controls.Add(MakeButton("Simpan profil efek",(_,_)=>SaveProfile()));
+        panel.Controls.Add(MakeButton("Reset profil ini ke default",(_,_)=>{SetProfile(CapriMischiefEffectProfile.Default);SaveProfile();}));
+        panel.Controls.Add(MakeButton("▶ Preview profil tersimpan · mode aktif",(_,_)=>{
+            if(!profileLoaded || !TryProfileKind(out var kind)) return;
+            string result=aieProbeCommand?.Invoke("mischief-profile-preview:"+ProfileMode()+":"+kind) ?? "UNAVAILABLE";
+            customStatus.Text=result=="QUEUED"?"QUEUED · preview memakai profil tersimpan.": "BLOCKED · "+result;
+        }));
+        panel.Controls.Add(MakeButton("Baca hasil preview profil",(_,_)=>customStatus.Text=aieProbeCommand?.Invoke("mischief-actual-status") ?? "UNAVAILABLE"));
+        panel.Controls.Add(MakeButton("■ Stop preview profil",(_,_)=>customStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
+        panel.Controls.Add(customStatus);
+        customMode.SelectedIndexChanged+=(_,_)=>RefreshKinds();
+        customKind.SelectedIndexChanged+=(_,_)=>LoadProfile();
+        RefreshKinds();
         panel.Controls.Add(TextLine("DYNAMIC MOOD INTEGRATION",36,true));
         panel.Controls.Add(TextLine("Mood engine AIE-05 dan Ambient Influence harus ON. Bias sesi default ON; Mischief master tetap OFF saat startup. Mood hanya mengubah bobot dan jeda, bukan izin.",84));
         var moodStatus=TextLine("Membaca mood...",96);
