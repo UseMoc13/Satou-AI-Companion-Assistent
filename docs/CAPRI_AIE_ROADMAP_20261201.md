@@ -65,3 +65,7 @@ Checkpoint for accepted polish: checkpoint/aie-04a2-1230-owner-pass-20261202 (ex
 ## AIE-04A2B candidate — 2026-12-02
 
 Optional face-only scanline, segmented glitch, pixel dissolve and random mode, bounded duration/detail, existing body fade and exclusive modes. Old preferences compatible. Interaction scope preserves existing click-through, dock, voice/subtitle and recovery; no new input handling. Native QA and 1373 expected managed checks pending. See CAPRI_AIE_04A2B_20261202.md. AIE-04B remains next after owner acceptance; canonical numbering above unchanged.
+
+## AIE-04A2C candidate — 2026-12-02
+
+AIE-04A2B accepted at 87ffa648 (1373/1373 managed, 14/14 manual, native build PASS); checkpoint/aie-04a2b-1373-owner-pass-20261202. Owner requested existing recall/teleport effects directed body-to-face and face-to-body, with native leave/arrive sprites. AIE-04A2C candidate implements this reuse with existing preferences and fallback, expected 1399 managed checks pending Windows QA. See CAPRI_AIE_04A2C_20261202.md. Next remains AIE-04B Possessed Mode after acceptance; canonical sequence unchanged.
