@@ -19,6 +19,8 @@ public sealed partial class AvatarForm
     private Rectangle possessionOriginalBounds;
     private bool possessionRedraw;
     private string possessionNotice="";
+    private Rectangle[]? possessionFragments;
+    private bool possessionFallback;
 
     private void ResetPossession()
     {
@@ -28,6 +30,8 @@ public sealed partial class AvatarForm
         possessionOriginalBounds=Rectangle.Empty;
         possessionRedraw=false;
         possessionNotice="";
+        possessionFragments=null;
+        possessionFallback=false;
     }
 
     private string BeginPossessionSelection()
@@ -42,7 +46,9 @@ public sealed partial class AvatarForm
         return "Pilih jendela aplikasi biasa dalam 3 detik. Hanya jendela foreground yang diikat.";
     }
 
-    private string ReleasePossession()
+    private string ReleasePossession() => ReleasePossessionToFace("manual");
+
+    private string ReleasePossessionToFace(string reason)
     {
         possessionSelectAt=-1;
         if(possessionTarget==IntPtr.Zero)
@@ -51,9 +57,16 @@ public sealed partial class AvatarForm
         { StopLiveFace("possession-surface-lost"); return LiveFaceStatus(); }
         var original=possessionOriginalBounds;
         var work=Screen.FromRectangle(original).WorkingArea;
-        if(!work.Contains(original) || (dock is {Visible:true} && original.IntersectsWith(dock.Bounds)))
-        { StopLiveFace("possession-release-no-space"); return LiveFaceStatus(); }
+        var dockBounds=dock is {Visible:true} ? dock.Bounds : Rectangle.Empty;
+        if(!work.Contains(original) || original.IntersectsWith(dockBounds))
+        {
+            if(!CapriFaceExpressionPolicy.TryLiveBounds(work,liveFace.Width,0,
+                Rectangle.Empty,dockBounds,out original) || original.Size!=liveFace.Size)
+            { StopLiveFace("possession-release-no-space"); return LiveFaceStatus(); }
+        }
         ResetPossession();
+        possessionFallback=true;
+        possessionNotice=reason=="manual" ? "" : "Target dilepas; kembali ke Floating Face.";
         liveFace.Hide();
         liveFace.Location=original.Location;
         liveFace.TopMost=TopMost;
@@ -74,7 +87,7 @@ public sealed partial class AvatarForm
         {
             possessionSelectAt=-1;
             IntPtr candidate=CompanionWindowSurfaces.ForegroundHandle();
-            if(modeReturning || !CanShowLiveFace() ||
+            if(modeReturning || !CanShowLiveFace(allowFullscreen:true) ||
                 !CompanionWindowSurfaces.TryPossessionTarget(candidate,out uint pid,out uint thread,out var targetBounds) ||
                 !PossessionBounds(targetBounds,out var destination) ||
                 CompanionWindowSurfaces.RestOcclusionRects(candidate,destination).Length!=0)
@@ -83,6 +96,7 @@ public sealed partial class AvatarForm
             {
                 possessionOriginalBounds=liveFace.Bounds;
                 possessionTarget=candidate;
+                possessionFallback=false;
                 possessionPid=pid; possessionThread=thread;
                 possessionNotice="";
                 liveFace.Hide();
@@ -93,18 +107,41 @@ public sealed partial class AvatarForm
                 Program.LogDesktopLifecycle("aie-possession-attach");
             }
         }
-        if(possessionTarget==IntPtr.Zero) return true;
+        if(possessionTarget==IntPtr.Zero)
+        {
+            // When a minimized/closed target exposes a different fullscreen
+            // app, keep the floating mode alive but do not overlay that app.
+            if(possessionFallback && CompanionWindowSurfaces.ForegroundIsFullscreen())
+            {
+                if(liveFace.Visible) liveFace.Hide();
+                CloseLiveSubtitle();
+                possessionRedraw=true;
+                return false;
+            }
+            possessionFallback=false;
+            return true;
+        }
         if(!CompanionWindowSurfaces.TryPossessionTarget(possessionTarget,out uint currentPid,out uint currentThread,out var window) ||
             !CapriPossessionPolicy.SameTarget(possessionPid,possessionThread,currentPid,currentThread) ||
             !PossessionBounds(window,out var bounds))
-        { StopLiveFace("possession-target-lost"); return false; }
-        bool foreground=CompanionWindowSurfaces.ForegroundHandle()==possessionTarget;
-        bool ownCovered=(settingsPanel is {Visible:true,IsDisposed:false} && settingsPanel.Bounds.IntersectsWith(bounds)) ||
-            (chatPanel is {Visible:true,IsDisposed:false} && chatPanel.Bounds.IntersectsWith(bounds)) ||
-            (capriComposer is {Visible:true,IsDisposed:false} && capriComposer.Bounds.IntersectsWith(bounds)) ||
-            (capriAnswerBox is {Visible:true,IsDisposed:false} && capriAnswerBox.Bounds.IntersectsWith(bounds));
-        bool covered=foreground && (ownCovered || CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,bounds).Length!=0);
-        if(!CapriPossessionPolicy.MayDisplay(foreground,covered))
+        { ReleasePossessionToFace("target-lost"); return false; }
+        var covers=new System.Collections.Generic.List<Rectangle>(
+            CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,bounds));
+        foreach(Form? form in new Form?[]{settingsPanel,chatPanel,capriComposer,capriAnswerBox,capriHoverBar})
+        {
+            if(form is not {Visible:true,IsDisposed:false}) continue;
+            var intersection=Rectangle.Intersect(bounds,form.Bounds);
+            if(intersection.Width<=0 || intersection.Height<=0) continue;
+            intersection.Offset(-bounds.Left,-bounds.Top);
+            covers.Add(intersection);
+        }
+        var fragments=CapriPossessionPolicy.VisibleFragments(bounds.Size,covers.ToArray());
+        if(possessionFragments==null || !System.Linq.Enumerable.SequenceEqual(possessionFragments,fragments))
+        {
+            possessionFragments=fragments;
+            possessionRedraw=true;
+        }
+        if(fragments.Length==0)
         {
             if(liveFace.Visible) liveFace.Hide();
             CloseLiveSubtitle();
@@ -373,9 +410,11 @@ public sealed partial class AvatarForm
         finally { candidate?.Dispose(); }
     }
 
-    private CapriInteractionContext LiveFaceContext(bool running)
+    private CapriInteractionContext LiveFaceContext(bool running,bool allowFullscreen=false)
     {
-        var context=AieLocalContext() with {Fullscreen=CompanionWindowSurfaces.ForegroundIsFullscreen()};
+        bool keepPossession=running && (possessionTarget!=IntPtr.Zero || possessionSelectAt>=0 || possessionFallback);
+        var context=AieLocalContext() with {Fullscreen=!allowFullscreen && !keepPossession &&
+            CompanionWindowSurfaces.ForegroundIsFullscreen()};
         if (!running) return context;
         long now=Environment.TickCount64;
         // Keep only the verified bounded head/recovery press and the
@@ -386,9 +425,9 @@ public sealed partial class AvatarForm
             Math.Max(headPatPressAt,livePatPressAt),dragMoved,ownEscape);
     }
 
-    private bool CanShowLiveFace() =>
+    private bool CanShowLiveFace(bool allowFullscreen=false) =>
         WindowState != FormWindowState.Minimized &&
-        CapriAvatarModePolicy.CanStart(LiveFaceContext(false),restVisualSuppressed,Opacity,exclusiveFace);
+        CapriAvatarModePolicy.CanStart(LiveFaceContext(false,allowFullscreen),restVisualSuppressed,Opacity,exclusiveFace);
 
     private string RunningLiveFaceGuard() =>
         WindowState == FormWindowState.Minimized ? "minimized" :
@@ -459,7 +498,7 @@ public sealed partial class AvatarForm
         if(possessionSelectAt>=0) return "POSSESSED MODE · pilih jendela dalam 3 detik.";
         if(possessionTarget!=IntPtr.Zero) return liveFace.Visible
             ? "POSSESSED MODE · target terikat · click-through."
-            : "POSSESSED MODE · tersembunyi sampai target foreground.";
+            : "POSSESSED MODE · target terikat, wajah tertutup.";
         return "FLOATING FACE · aktif sampai dikembalikan · click-through."+
             (possessionNotice.Length==0 ? "" : " · "+possessionNotice);
     }
@@ -653,7 +692,7 @@ public sealed partial class AvatarForm
                     if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged && !possessionRedraw) return;
                     var image = liveEyeFrames?.Get(desired);
                     var lips = liveEyeFrames?.GetMouth(desiredMouth);
-                    if (image == null || lips == null || !liveFace.Present(image, lips,modeFaceAlpha,modeEffect,modeOptions.Intensity))
+                    if (image == null || lips == null || !liveFace.Present(image, lips,modeFaceAlpha,modeEffect,modeOptions.Intensity,possessionFragments))
                     { StopLiveFace("frame-render"); return; }
                     possessionRedraw=false;
                     if(deferredShow) liveFace.Show(this);
