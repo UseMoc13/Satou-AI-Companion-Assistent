@@ -818,3 +818,29 @@ Check(CapriAvatarModePolicy.TryOptions(transformPayload.Split(','),out var oldPe
 Check(!CapriFaceExpressionPolicy.TryParsePresentation(transformPayload+",101",out _,out _,out _),"chance invalid payload");
 Check(!CapriFaceExpressionPolicy.TryParsePresentation(transformPayload+",-1",out _,out _,out _),"negative chance invalid payload");
 Console.WriteLine($"AIE-04A2D random body landing: {passed}/{passed} PASS");
+
+var possessionWindow=new System.Drawing.Rectangle(100,100,800,600);
+var possessionWork=new System.Drawing.Rectangle(0,0,1920,1040);
+var possessionSize=new System.Drawing.Size(240,216);
+Check(CapriPossessionPolicy.TryBounds(possessionWindow,possessionWork,possessionSize,System.Drawing.Rectangle.Empty,out var possBounds) &&
+    possBounds==new System.Drawing.Rectangle(644,116,240,216),"possession right anchor");
+Check(CapriPossessionPolicy.TryBounds(possessionWindow,possessionWork,possessionSize,possBounds,out var possLeft) &&
+    possLeft==new System.Drawing.Rectangle(116,116,240,216),"possession dock fallback");
+Check(!CapriPossessionPolicy.TryBounds(possessionWindow,possessionWork,possessionSize,possessionWindow,out _),"possession dock conflict");
+Check(!CapriPossessionPolicy.TryBounds(new(100,100,250,230),possessionWork,possessionSize,System.Drawing.Rectangle.Empty,out _),"possession small target");
+Check(CapriPossessionPolicy.TryBounds(new(1800,100,500,600),new(0,0,2400,1040),possessionSize,System.Drawing.Rectangle.Empty,out var possMoved) &&
+    possMoved.X==2044,"possession moved target");
+Check(CapriPossessionPolicy.TryBounds(new(-800,100,600,500),new(-1920,0,1920,1040),possessionSize,System.Drawing.Rectangle.Empty,out var possNegative) &&
+    possNegative.X==-456,"negative monitor");
+Check(!CapriPossessionPolicy.TryBounds(new(1900,100,500,600),possessionWork,possessionSize,System.Drawing.Rectangle.Empty,out _),"offscreen target");
+Check(!CapriPossessionPolicy.TryBounds(possessionWindow,possessionWork,new(481,200),System.Drawing.Rectangle.Empty,out _),"bounded face size");
+Check(!CapriPossessionPolicy.TryBounds(possessionWindow,possessionWork,new(0,200),System.Drawing.Rectangle.Empty,out _),"invalid face size");
+Check(CapriPossessionPolicy.SameTarget(10,20,10,20),"target identity");
+Check(!CapriPossessionPolicy.SameTarget(10,20,11,20),"different process");
+Check(!CapriPossessionPolicy.SameTarget(10,20,10,21),"different thread");
+Check(!CapriPossessionPolicy.SameTarget(0,0,0,0),"unknown identity");
+Check(CapriPossessionPolicy.MayDisplay(true,false),"foreground visible");
+Check(!CapriPossessionPolicy.MayDisplay(false,false),"background hidden");
+Check(!CapriPossessionPolicy.MayDisplay(true,true),"occlusion hidden");
+Check(!CapriPossessionPolicy.MayDisplay(false,true),"background occluded hidden");
+Console.WriteLine($"AIE-04B1 possession foundation: {passed}/{passed} PASS");
