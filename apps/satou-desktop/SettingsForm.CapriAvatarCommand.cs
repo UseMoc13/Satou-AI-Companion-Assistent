@@ -27,7 +27,7 @@ internal sealed partial class SettingsForm
             var app=CapriAcePossessionPolicy.Normalize(targetInput.Text);
             targetResult.Text=app.Length==0?"INVALID · nama aplikasi":aieProbeCommand?.Invoke("ace-possession:possess-app:"+app) ?? "UNAVAILABLE";
         }));
-        var targetNumber=MakeChoice(Array.ConvertAll(System.Linq.Enumerable.Range(1,64).ToArray(),x=>x.ToString()),0);
+        var targetNumber=MakeChoice(Array.ConvertAll(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Range(1,64)),x=>x.ToString()),0);
         panel.Controls.Add(SettingRow("Nomor target","Nomor sesuai daftar terakhir (60 detik).",targetNumber,80));
         panel.Controls.Add(MakeButton("▶ Rasuki nomor target",(_,_)=>targetResult.Text=aieProbeCommand?.Invoke("ace-possession:possess-index:"+(targetNumber.SelectedIndex+1)) ?? "UNAVAILABLE"));
         panel.Controls.Add(MakeButton("Pilih foreground dalam 3 detik (Face)",(_,_)=>targetResult.Text=aieProbeCommand?.Invoke("ace-possession:possess-active") ?? "UNAVAILABLE"));
