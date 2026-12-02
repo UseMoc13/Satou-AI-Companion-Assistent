@@ -77,7 +77,7 @@ public sealed partial class AvatarForm
         {
             var list=CompanionWindowSurfaces.AceWindows(out bool complete);
             var matches=CapriAcePossessionPolicy.Matches(list,wire[12..]);
-            aceChoiceOpen=false;
+            aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;
             if(!complete || matches.Length!=1)
             {
                 // Only the requested app appears in a named selection.
