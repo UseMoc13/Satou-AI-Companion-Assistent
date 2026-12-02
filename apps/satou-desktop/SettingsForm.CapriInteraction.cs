@@ -522,8 +522,18 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(TextLine("Possessed Mode · visual-only, mengikuti target walau bukan foreground. Mischief, Music dan Task Reaction belum aktif; mood internal tidak mengubah ekspresi idle; konteks ucapan memberi aksen sementara.", 68));
         panel.Controls.Add(TextLine("DYNAMIC MOOD · Internal State",40,true));
         panel.Controls.Add(TextLine("Bobot mood internal tidak mengganti wajah idle. Auto Expression tetap Calm dengan gaze/blink dan aksen ucapan. Head pat/rub yang diterima dan awal recording/processing memberi bobot lokal saat mood ON; cooldown bersama 3 detik. Tidak membaca isi percakapan.",120));
-        var moodStatus=TextLine("OFF · simulasi mood sesi.",136);
-        void MoodCommand(string action) => moodStatus.Text=aieProbeCommand?.Invoke(action) ?? "Tidak tersedia.";
+        var moodStatus=TextLine("Membaca status mood sesi...",136);
+        void MoodCommand(string action)
+        {
+            if(!moodStatus.IsDisposed)
+                moodStatus.Text=aieProbeCommand?.Invoke(action) ?? "Tidak tersedia.";
+        }
+        // Settings is a view, not the owner of the mood session. Every reopen
+        // samples actual engine state without enabling/resetting the engine.
+        page.VisibleChanged += (_,_)=> { if(page.Visible) MoodCommand("mood-status"); };
+        EventHandler refreshMoodOnActivation=(_,_)=> { if(!page.IsDisposed && page.Visible) MoodCommand("mood-status"); };
+        Activated += refreshMoodOnActivation;
+        page.Disposed += (_,_)=> Activated -= refreshMoodOnActivation;
         panel.Controls.Add(MakeButton("Aktifkan simulasi mood",(_,_)=>MoodCommand("mood-enable")));
         panel.Controls.Add(MakeButton("OFF / bersihkan mood",(_,_)=>MoodCommand("mood-disable")));
         foreach(var sample in new[]{"happy","playful","curious","focused","sleepy"})
@@ -534,8 +544,10 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Baca bobot mood",(_,_)=>MoodCommand("mood-status")));
         panel.Controls.Add(MakeButton("Reset ke Calm",(_,_)=>MoodCommand("mood-reset")));
         panel.Controls.Add(moodStatus);
+        panel.Controls.Add(TextLine("Mood tetap ON selama sesi Capri meskipun Settings ditutup atau mode avatar berubah. OFF hanya lewat tombol OFF, karakter tidak aktif, atau sesi berakhir. Restart mulai OFF.",88));
+        MoodCommand("mood-status");
         panel.Controls.Add(TextLine("RUNTIME DIAGNOSTIC", 36, true));
-        panel.Controls.Add(TextLine("Uji lifecycle sesi ini saja, tanpa animasi, kontrol desktop, atau model. OFF saat Settings ditutup.", 76));
+        panel.Controls.Add(TextLine("Uji lease diagnostik terpisah (bukan Dynamic Mood), tanpa animasi, kontrol desktop, atau model. Lease OFF saat Settings ditutup.", 76));
         var probeStatus = TextLine("OFF · diagnostik sesi.", 52);
         var probeEnabled = new CheckBox { Text = "Aktifkan diagnostik sesi", AutoSize = true, ForeColor = Foreground, BackColor = Surface };
         void Command(string action)
