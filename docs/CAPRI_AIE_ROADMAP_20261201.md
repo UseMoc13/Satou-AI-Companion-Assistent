@@ -54,7 +54,7 @@ The owner restated the previously agreed roadmap after AIE-04A2 polish acceptanc
 | AIE-04A2 — Transformation Effects & Interaction | Settled refresh polish sub-batch owner accepted at fc85ab8d (1230/1230 managed, 10/10 manual, Windows build PASS). Additional transformation effects/interaction scope not yet accepted or implemented by that batch. Next: define/complete remaining scope without changing exclusive Body/Floating Face modes; suggested optional visual-only entry/exit effects and safe interaction/recall polish. |
 | AIE-04B — Possessed Mode | Owner accepted: B1–B5 complete, 1713/1713 managed and 8/8 final manual checks PASS at e1a7b84c. Visual-only window attachment, teleport, independent subtitles, ambient effects and cleanup. |
 | AIE-05 — Dynamic Mood System | Owner accepted: 05A–05F complete, 1974/1974 managed and 6/6 final manual PASS at 6c3ae809. No guilt or affection penalty, no authorization change. |
-| AIE-06 — Mischief & Random Interaction | In progress (06A/A1 owner accepted; 06A2 dedicated settings and shadow preview candidate): bounded local visual-only random scenes, teleport near cursor, fake cursor/peek/hop, per-event toggles and cooldowns; real OS window/cursor mutations separate experimental opt-ins subject to prior safety conditions. Mood is not authorization. |
+| AIE-06 — Mischief & Random Interaction | In progress (06A/A1 owner accepted; 06A2 owner accepted; 06B1 native cursor cue candidate): bounded local visual-only random scenes, teleport near cursor, fake cursor/peek/hop, per-event toggles and cooldowns; real OS window/cursor mutations separate experimental opt-ins subject to prior safety conditions. Mood is not authorization. |
 | AIE-07 — Task Reaction | Planned: trusted CIAE lifecycle/results only; distinguish pending, working, unverified, verified, failed; no new permissions or routing. |
 | AIE-08 — Music Interaction | Planned: supported local Windows media session, user-controlled transport, music perch/dance where appropriate; no microphone or lyrics extraction. |
 | AIE-09 — Startup & Proactive Dialogue | Planned: varied local startup greeting/event comments, optional occasional conversation starter, text/voice settings, cooldown and busy suppression; no automatic microphone or unnecessary cloud requests. |
@@ -173,3 +173,8 @@ Owner requests continuation after AIE-06 scope discussion. Local default-OFF ses
 ## AIE-06A2 candidate — 2026-12-02
 
 06A1 accepted at cba9f935 (2003/2003 managed, 6/6 manual, Windows build PASS), checkpoint/aie-06a1-2003-owner-pass-20261202. Owner requests separate Settings category and preview for faster QA. 06A2 moves controls into Capri-only Mischief / Random, adds persisted bounded scheduler timing and candidate toggles, isolated immediate mode/event selection preview. Expected 2041 checks pending Windows QA. Preview is not an animation; 06B–E add native previews with effects. 06G retains advanced tuning consolidation; canonical sequence otherwise unchanged. See CAPRI_AIE_06A2_20261202.md.
+
+
+## AIE-06A2 accepted / AIE-06B1 candidate — 2026-12-02
+
+06A2 accepted at d5c9be31 (2041/2041 managed, M01–M06 PASS, Windows build PASS), checkpoint/aie-06a2-2041-owner-pass-20261202. 06B1 initial native cursor cue and isolated visual preview: Body/Face teleport cue, Body chase cue, bounded click-through overlay and cancellation, no actual avatar/pointer relocation. Expected 2060 checks pending Windows build and native QA. See CAPRI_AIE_06B1_20261202.md. AIE-06B remains in progress; 06C–H and canonical sequence unchanged.
