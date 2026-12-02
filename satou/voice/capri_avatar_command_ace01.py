@@ -422,7 +422,7 @@ def normalize_avatar_intent(text: str) -> str:
                 break
         if value.startswith(("pilih nomor ", "rasuki nomor ")):
             number = value.split("nomor ", 1)[1].strip()
-            value = "rasuki nomor " + str(_COUNTS.get(number, number))
+            value = "rasuki nomor " + str({**_COUNTS, "pertama": 1, "kedua": 2, "ketiga": 3, "keempat": 4, "kelima": 5}.get(number, number))
         if value.startswith("loncat "):
             value = "lompat " + value[7:]
         if value.startswith("melompat "):
