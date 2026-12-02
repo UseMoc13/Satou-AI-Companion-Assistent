@@ -9,6 +9,13 @@ public sealed partial class AvatarForm
 {
     private readonly CapriMischiefScheduler mischief=new();
     private readonly Random mischiefRandom=new();
+    private bool mischiefMoodBias=true;
+    private CapriMood? EffectiveMischiefMood() =>
+        CapriMischiefMoodPolicy.Resolve(MoodSessionActive,mischiefMoodBias,moodEngine.AmbientInfluence,moodEngine.Dominant);
+    private string MischiefMoodStatus() =>
+        $"Mood engine={(moodEngine.Enabled?"ON":"OFF")} · Ambient={(moodEngine.AmbientInfluence?"ON":"OFF")}\r\n"+
+        $"Mischief mood bias={(mischiefMoodBias?"ON":"OFF")} · Profil efektif={EffectiveMischiefMood()?.ToString() ?? "Uniform"}\r\n"+
+        $"Profil pilihan terakhir={mischief.LastSelectionMood?.ToString() ?? "Uniform / none"} · Kandidat={mischief.LastChoice}";
     private long nextMischiefSample=-1;
     private CapriMischiefCursorCue? mischiefCue;
     private string mischiefCueStatus="idle";
@@ -39,6 +46,26 @@ public sealed partial class AvatarForm
     {
         long now=Environment.TickCount64;
         if(!MoodSessionActive) { mischief.SetEnabled(false,now); actualMischiefAuto=false; StopMischiefAvatarTeleport(); }
+        if(command=="mischief-mood-status") return MischiefMoodStatus();
+        if(command=="mischief-mood-on" || command=="mischief-mood-off")
+        {
+            if(!MoodSessionActive || pendingCharacterSwitch!=null) return "CAPRI_INACTIVE";
+            mischiefMoodBias=command=="mischief-mood-on";
+            return MischiefMoodStatus();
+        }
+        if(command.StartsWith("mischief-mood-preview:",StringComparison.Ordinal))
+        {
+            string[] fields=command["mischief-mood-preview:".Length..].Split(':');
+            if(fields.Length!=2 || !Enum.TryParse<CapriMischiefMode>(fields[0],out var mode) ||
+                mode is not (CapriMischiefMode.Body or CapriMischiefMode.Face)) return "INVALID";
+            CapriMood? profile=null;
+            if(fields[1]!="Uniform")
+            {
+                if(!Enum.TryParse<CapriMood>(fields[1],out var mood) || !Enum.IsDefined(mood)) return "INVALID";
+                profile=mood;
+            }
+            return CapriMischiefScheduler.MoodProfile(mode,mischief.Tuning,profile);
+        }
         if(command=="mischief-tuning") return mischief.Tuning.Format();
         if(command.StartsWith("mischief-tuning-save:",StringComparison.Ordinal))
         {
@@ -95,7 +122,7 @@ public sealed partial class AvatarForm
             case "mischief-status": break;
             default: return "Perintah mischief tidak dikenal.";
         }
-        return mischief.Snapshot().Replace("Mischief shadow:","Mischief:").Replace("tanpa efek / aksi desktop","cursor + Peek & Hide + illusions + exploration AIE-06E; tanpa aksi desktop")+"\r\nActual="+actualMischiefStatus+" · auto movement="+(actualMischiefAuto?"ON":"OFF")+"\r\nVisual="+mischiefCueStatus+(settingsPanel?.Visible==true?" · otomatis dijeda selama Settings terbuka":"");
+        return mischief.Snapshot().Replace("Mischief shadow:","Mischief:").Replace("tanpa efek / aksi desktop","cursor + Peek & Hide + illusions + exploration + mood bias AIE-06F; tanpa aksi desktop")+"\r\nActual="+actualMischiefStatus+" · auto movement="+(actualMischiefAuto?"ON":"OFF")+"\r\n"+MischiefMoodStatus()+"\r\nVisual="+mischiefCueStatus+(settingsPanel?.Visible==true?" · otomatis dijeda selama Settings terbuka":"");
     }
     private void TickMischief(long now)
     {
@@ -107,10 +134,12 @@ public sealed partial class AvatarForm
         var current=CurrentMischiefMode();
         bool eligible=MischiefCueEligible(now,current) && settingsPanel?.Visible!=true && MischiefQuietDesktop();
         int before=mischief.Selections;
-        // Cursor events use the explicit session opt-in; other events remain shadow.
+        // Read the existing local mood; never feed scheduler outcomes back into mood.
+        var mood=EffectiveMischiefMood();
+        int total=CapriMischiefScheduler.MoodTotal(current,mischief.Tuning,mood);
         mischief.Tick(now,current,eligible,
             mischiefRandom.Next((mischief.Tuning.MaxSeconds-mischief.Tuning.MinSeconds)*1000+1),
-            mischiefRandom.Next(2520));
+            mischiefRandom.Next(Math.Max(1,total)),mood);
         if(mischief.Selections!=before && mischief.Active==CapriMischiefEvent.Peek)
             StartActualMischief(current,mischief.Active,false,(CapriPeekKind)mischiefRandom.Next(3));
         else if(mischief.Selections!=before && CapriMischiefIllusionPolicy.Supports(current,mischief.Active))
