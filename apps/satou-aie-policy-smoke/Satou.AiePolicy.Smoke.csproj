@@ -18,5 +18,6 @@
     <Compile Include="../satou-desktop/CapriAvatarModePolicy.cs" Link="CapriAvatarModePolicy.cs" />
     <Compile Include="../satou-desktop/CapriPossessionPolicy.cs" Link="CapriPossessionPolicy.cs" />
     <Compile Include="../satou-desktop/CapriMoodEngine.cs" Link="CapriMoodEngine.cs" />
+    <Compile Include="../satou-desktop/CapriSpeechAccent.cs" Link="CapriSpeechAccent.cs" />
   </ItemGroup>
 </Project>
