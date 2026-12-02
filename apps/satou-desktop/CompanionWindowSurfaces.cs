@@ -186,6 +186,43 @@ internal static class CompanionWindowSurfaces
         { return false; }
     }
 
+    // Explicit local ACE target selection only. Process image basename,
+    // identity and geometry; never titles, document contents or screenshots.
+    internal static bool TryAceWindow(IntPtr handle,out CapriAceWindow window)
+    {
+        window=default;
+        if(!TryPossessionTarget(handle,out uint pid,out uint thread,out var bounds))return false;
+        try
+        {
+            using var process=System.Diagnostics.Process.GetProcessById(checked((int)pid));
+            string raw=process.ProcessName.ToLowerInvariant();
+            string app=CapriAcePossessionPolicy.Normalize(raw);
+            if(app.Length==0 || app!=raw)return false;
+            window=new CapriAceWindow(handle,pid,thread,app,bounds);
+            return true;
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+            System.ComponentModel.Win32Exception or NotSupportedException or OverflowException){return false;}
+    }
+    internal static CapriAceWindow[] AceWindows(out bool complete)
+    {
+        var list=new List<CapriAceWindow>();
+        int visited=0;bool limited=false;
+        try
+        {
+            bool ok=EnumWindows((handle,_)=>{
+                if(++visited>256){limited=true;return false;}
+                if(!TryAceWindow(handle,out var candidate))return true;
+                if(list.Count>=CapriAcePossessionPolicy.MaxCandidates){limited=true;return false;}
+                list.Add(candidate);return true;
+            },IntPtr.Zero);
+            complete=ok && !limited;
+        }
+        catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException or
+            System.ComponentModel.Win32Exception){complete=false;}
+        return list.ToArray();
+    }
+
     internal static IntPtr ForegroundHandle()
     {
         try { return GetForegroundWindow(); }
