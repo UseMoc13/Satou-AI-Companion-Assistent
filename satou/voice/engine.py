@@ -440,9 +440,12 @@ class VoiceEngine:
             # action; this path does not use a model, tools, or Groq.
             if (getattr(self.settings, "character_id", "") == "capri"
                     and self._visual_feed is not None):
-                from satou.voice.capri_avatar_command_ace01 import recognize as recognize_avatar, recognize_plan, recognize_face, recognize_possession
+                from satou.voice.capri_avatar_command_ace01 import recognize as recognize_avatar, recognize_plan, recognize_face, recognize_possession, normalize_avatar_intent
                 reviewed = confirmed_text if confirmed_text is not None else transcript
+                natural = normalize_avatar_intent(reviewed)
                 avatar_action = recognize_possession(reviewed) or recognize_face(reviewed) or recognize_plan(reviewed) or recognize_avatar(reviewed)
+                if avatar_action is None:
+                    avatar_action = recognize_possession(natural) or recognize_face(natural) or recognize_plan(natural) or recognize_avatar(natural)
                 if avatar_action is not None:
                     if confirmed_text is None:
                         if getattr(self.settings, "voice_confirmation", True):
