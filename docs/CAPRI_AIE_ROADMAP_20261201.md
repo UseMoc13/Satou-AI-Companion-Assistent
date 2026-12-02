@@ -73,3 +73,7 @@ AIE-04A2B accepted at 87ffa648 (1373/1373 managed, 14/14 manual, native build PA
 ## AIE-04A2D candidate — 2026-12-02
 
 AIE-04A2C accepted at c2eca691 (1399/1399 managed, 10/10 manual, build PASS); checkpoint/aie-04a2c-1399-owner-pass-20261202. Owner requests probabilistic perch on body return and matching native arrival/departure. AIE-04A2D adds configurable chance (default 50), validated dock seat, matching perch_arrive/perch_leave, existing travel FX and safe idle fallback. Native QA and expected 1419 cumulative checks pending. See CAPRI_AIE_04A2D_20261202.md. Next remains AIE-04B; canonical numbering unchanged.
+
+## AIE-04A2 closed / AIE-04B1 candidate — 2026-12-02
+
+AIE-04A2D accepted (1419/1419 managed, 10/10 manual, Windows build PASS), checkpoint/aie-04a2d-1419-owner-pass-20261202. All transformation sub-batches complete. AIE-04B1 visual-only possession foundation candidate: explicit foreground HWND selection, fixed-size face anchor, follow, conservative foreground/occlusion hide, release and target-loss recovery. 1436 expected managed checks pending Windows QA. See CAPRI_AIE_04B1_20261202.md. Further possession polish before AIE-05. Roadmap sequence unchanged; Body Integration stays superseded. CIAE browser unverified and slow audio noted separately, not a new AIE failure.
