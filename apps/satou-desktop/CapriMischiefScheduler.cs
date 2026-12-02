@@ -68,6 +68,7 @@ internal sealed class CapriMischiefScheduler
     internal CapriMischiefTuning Tuning {get;private set;}=CapriMischiefTuning.Default;
     internal CapriMischiefEvent Active {get;private set;}
     internal CapriMischiefEvent LastChoice {get;private set;}
+    internal CapriMood? LastSelectionMood {get;private set;}
     internal int Selections {get;private set;}
     internal string Reason {get;private set;}="off";
     internal long DueAt {get;private set;}=-1;
@@ -101,6 +102,46 @@ internal sealed class CapriMischiefScheduler
     }
     internal static bool Supports(CapriMischiefMode mode,CapriMischiefEvent kind) =>
         Array.IndexOf(Choices(mode),kind)>=0;
+    // Weight only already enabled, representation-compatible events.
+    internal static int MoodTotal(CapriMischiefMode mode,CapriMischiefTuning tuning,CapriMood? mood)
+    {
+        if(!tuning.Valid) return 0;
+        int total=0;
+        foreach(var kind in Choices(mode))
+            if(tuning.Allows(kind)) total+=CapriMischiefMoodPolicy.Weight(mood,kind);
+        return total;
+    }
+    internal static CapriMischiefEvent ChooseMood(CapriMischiefMode mode,int roll,CapriMischiefTuning tuning,CapriMood? mood)
+    {
+        if(!mood.HasValue || !Enum.IsDefined(mood.Value)) return Choose(mode,roll,tuning);
+        int total=MoodTotal(mode,tuning,mood);
+        if(total<=0) return CapriMischiefEvent.None;
+        int index=Math.Max(0,roll)%total;
+        foreach(var kind in Choices(mode))
+        {
+            if(!tuning.Allows(kind)) continue;
+            int weight=CapriMischiefMoodPolicy.Weight(mood,kind);
+            if(index<weight) return kind;
+            index-=weight;
+        }
+        return CapriMischiefEvent.None;
+    }
+    internal static string MoodProfile(CapriMischiefMode mode,CapriMischiefTuning tuning,CapriMood? mood)
+    {
+        int total=MoodTotal(mode,tuning,mood);
+        if(total==0) return "Tidak ada kandidat aktif untuk mode ini.";
+        var result=new StringBuilder();
+        result.AppendLine($"Mode={mode} · Profil={mood?.ToString() ?? "Uniform"}");
+        result.AppendLine("Bobot relatif kandidat tersimpan (sebelum guard runtime):");
+        foreach(var kind in Choices(mode))
+        {
+            if(!tuning.Allows(kind)) continue;
+            int weight=CapriMischiefMoodPolicy.Weight(mood,kind);
+            result.AppendLine(FormattableString.Invariant($"{kind}: {weight}/{total} ({100.0*weight/total:0.0}%)"));
+        }
+        result.Append("Interval tetap dalam batas pengaturan; izin dan guard tidak berubah.");
+        return result.ToString();
+    }
     // Preview is intentionally isolated from live scheduler and native effects.
     internal static string Preview(CapriMischiefTuning tuning,CapriMischiefMode mode,CapriMischiefEvent kind)
     {
@@ -134,6 +175,7 @@ internal sealed class CapriMischiefScheduler
         if(Enabled==enabled) return;
         Enabled=enabled;
         Active=LastChoice=CapriMischiefEvent.None;
+        LastSelectionMood=null;
         DueAt=ActiveUntil=CooldownUntil=-1;
         Selections=0; mode=CapriMischiefMode.None; lastTick=Math.Max(0,now);
         Reason=enabled?"waiting":"off";
@@ -147,7 +189,7 @@ internal sealed class CapriMischiefScheduler
         CooldownUntil=Math.Max(CooldownUntil,Add(now,Tuning.CooldownSeconds*1000));
         Reason=reason;
     }
-    internal void Tick(long now,CapriMischiefMode current,bool eligible,int waitRoll,int eventRoll)
+    internal void Tick(long now,CapriMischiefMode current,bool eligible,int waitRoll,int eventRoll,CapriMood? mood=null)
     {
         if(!Enabled || now<0 || now<lastTick) return;
         lastTick=now;
@@ -169,11 +211,12 @@ internal sealed class CapriMischiefScheduler
         if(now<CooldownUntil) { Reason="cooldown"; return; }
         if(DueAt<0)
         {
-            DueAt=Add(now,Tuning.MinSeconds*1000+Math.Clamp(waitRoll,0,(Tuning.MaxSeconds-Tuning.MinSeconds)*1000));
+            DueAt=Add(now,Tuning.MinSeconds*1000+CapriMischiefMoodPolicy.WaitOffset(mood,waitRoll,(Tuning.MaxSeconds-Tuning.MinSeconds)*1000));
             Reason="waiting"; return;
         }
         if(now<DueAt) return;
-        Active=LastChoice=Choose(current,eventRoll,Tuning);
+        Active=LastChoice=ChooseMood(current,eventRoll,Tuning,mood);
+        LastSelectionMood=mood.HasValue && Enum.IsDefined(mood.Value)?mood:null;
         ActiveUntil=Add(now,LeaseMs); DueAt=-1;
         if(Selections<int.MaxValue) Selections++;
         Reason="shadow-selected";
@@ -410,5 +453,43 @@ internal static class CapriMischiefExplorePolicy
         int slot=EchoMs/count;
         long local=elapsed-index*slot;
         return (byte)Math.Round(210*Math.Clamp(Math.Min(local,slot-(double)local)/250,0,1));
+    }
+}
+
+
+// AIE-06F local simulated mood biases selection only. All supported enabled
+// effects retain nonzero weight; no mood creates permissions or alters leases.
+internal static class CapriMischiefMoodPolicy
+{
+    internal static CapriMood? Resolve(bool sessionActive,bool sessionBias,bool ambientInfluence,CapriMood mood) =>
+        sessionActive && sessionBias && ambientInfluence && Enum.IsDefined(mood) ? mood : null;
+    internal static int Weight(CapriMood? mood,CapriMischiefEvent kind)
+    {
+        if((int)kind<1 || (int)kind>9) return 0;
+        return mood switch
+        {
+            CapriMood.Happy => kind is CapriMischiefEvent.Hop or CapriMischiefEvent.Pose ? 5 :
+                kind is CapriMischiefEvent.CursorTeleport or CapriMischiefEvent.Clone ? 3 : 2,
+            CapriMood.Playful => kind is CapriMischiefEvent.FakeCursor or CapriMischiefEvent.Clone or CapriMischiefEvent.Glitch ? 5 :
+                kind is CapriMischiefEvent.Peek or CapriMischiefEvent.CursorChase ? 4 : 2,
+            CapriMood.Curious => kind is CapriMischiefEvent.Explore or CapriMischiefEvent.Peek ? 5 :
+                kind is CapriMischiefEvent.CursorTeleport or CapriMischiefEvent.CursorChase ? 4 : 2,
+            CapriMood.Focused => kind is CapriMischiefEvent.Pose or CapriMischiefEvent.Peek ? 4 : 1,
+            CapriMood.Sleepy => kind==CapriMischiefEvent.Peek ? 5 : kind==CapriMischiefEvent.Pose ? 3 : 1,
+            _ => 1
+        };
+    }
+    internal static int WaitOffset(CapriMood? mood,int roll,int span)
+    {
+        int max=Math.Max(0,span);
+        int value=Math.Clamp(roll,0,max);
+        return mood switch
+        {
+            CapriMood.Playful => (int)(value*0.5),
+            CapriMood.Happy or CapriMood.Curious => (int)(value*0.75),
+            CapriMood.Focused => max/2+value/2,
+            CapriMood.Sleepy => max-max/4+value/4,
+            _ => value
+        };
     }
 }
