@@ -125,3 +125,7 @@ B4C accepted at 712db43f (1667/1667 managed, 8/8 manual, build PASS), checkpoint
 ## AIE-04B5 candidate — 2026-12-02
 
 B4C1 accepted at 19fcbbd4 (1693/1693 managed, 6/6 manual, Windows build PASS), checkpoint/aie-04b4c1-1693-owner-pass-20261202. B5 hardens target minimize identity, clears disposed route state and queued-release ambient resources, and exposes read-only lifecycle ownership diagnostics plus targeted resource/transition QA. Expected 1713 checks pending Windows owner QA. See CAPRI_AIE_04B5_20261202.md. No new visual scope. Next AIE-05 after B5 acceptance; full Python/CIAE/H36 regression remains in AIE Finalization, canonical sequence unchanged.
+
+## AIE-04B accepted / AIE-05A candidate — 2026-12-02
+
+B5 accepted at e1a7b84c (1713/1713 managed PASS, 8/8 manual PASS, Windows build PASS), checkpoint/aie-04b5-1713-owner-pass-20261202. Screenshots show healthy attachment and detached floating snapshots. Possessed Mode complete; quantitative resource data not supplied, comprehensive regression remains in AIE Finalization. AIE-05A adds default-OFF session-only simulated mood weights, bounded synthetic events, cooldown and decay to Calm, read/reset Settings diagnostics. No actual expression, voice, ambient or authorization integration yet. Expected 1745 checks pending Windows owner QA. See CAPRI_AIE_05A_20261202.md. Next B expression integration, C trusted interactions, D ambient behavior, E settings, F finalization. Main milestone order unchanged.
