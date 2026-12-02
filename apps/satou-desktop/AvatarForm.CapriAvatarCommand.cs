@@ -257,6 +257,11 @@ public sealed partial class AvatarForm
             {
                 if(behavior.IsCapriPlayfulActive(now))return;
                 if(now<aceHoldUntil){CancelAcePlan("HOP_INTERRUPTED",true);return;}
+                aceStepState="hop-cooldown";aceHoldUntil+=650;return;
+            }
+            if(aceStepState=="hop-cooldown")
+            {
+                if(now<aceHoldUntil)return;
                 AceStepDone();return;
             }
             if(aceStepState=="walk")
