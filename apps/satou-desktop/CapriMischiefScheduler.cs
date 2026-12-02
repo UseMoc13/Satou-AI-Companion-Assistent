@@ -57,7 +57,7 @@ internal sealed class CapriMischiefScheduler
         CooldownMs=30000, IdleMs=5000;
     private static readonly CapriMischiefEvent[] BodyEvents={
         CapriMischiefEvent.CursorTeleport,CapriMischiefEvent.CursorChase,
-        CapriMischiefEvent.Hop,CapriMischiefEvent.Pose
+        CapriMischiefEvent.Hop,CapriMischiefEvent.Pose,CapriMischiefEvent.Peek
     };
     private static readonly CapriMischiefEvent[] FaceEvents={
         CapriMischiefEvent.CursorTeleport,CapriMischiefEvent.Peek,CapriMischiefEvent.FakeCursor
@@ -275,4 +275,52 @@ internal static class CapriMischiefMotionPolicy
     }
     internal static bool AutoAllowed(bool enabled,bool settingsOpen,bool quiet,bool leaseMatches) =>
         enabled && !settingsOpen && quiet && leaseMatches;
+}
+
+
+// AIE-06C: detached edge projection and local hide, never moves Face home.
+internal enum CapriPeekKind { Screen, Window, Hide }
+internal enum CapriPeekEdge { Left, Right, Top, Bottom }
+internal static class CapriMischiefPeekPolicy
+{
+    internal const int DurationMs=2400, RevealMs=400;
+    internal static bool Supports(CapriMischiefMode mode) =>
+        mode is CapriMischiefMode.Body or CapriMischiefMode.Face;
+    internal static double Reveal(long elapsed) =>
+        Math.Clamp(Math.Min(elapsed,DurationMs-(double)elapsed)/RevealMs,0,1);
+    internal static byte HomeAlpha(long elapsed) =>
+        (byte)Math.Round(255*(1-Reveal(elapsed)));
+    internal static System.Drawing.Rectangle Clip(System.Drawing.Size size,CapriPeekEdge edge,long elapsed)
+    {
+        double fraction=.65*Reveal(elapsed);
+        int w=(int)Math.Round(size.Width*fraction),h=(int)Math.Round(size.Height*fraction);
+        return edge switch {
+            CapriPeekEdge.Left=>new(0,0,w,size.Height),
+            CapriPeekEdge.Right=>new(size.Width-w,0,w,size.Height),
+            CapriPeekEdge.Top=>new(0,0,size.Width,h),
+            _=>new(0,size.Height-h,size.Width,h)
+        };
+    }
+    internal static bool TryTarget(System.Drawing.Rectangle work,System.Drawing.Rectangle edgeArea,
+        System.Drawing.Size size,System.Drawing.Rectangle home,System.Drawing.Rectangle dock,
+        System.Drawing.Rectangle settings,System.Drawing.Point pointer,int roll,
+        out System.Drawing.Rectangle target,out CapriPeekEdge edge)
+    {
+        target=System.Drawing.Rectangle.Empty; edge=CapriPeekEdge.Left;
+        var area=System.Drawing.Rectangle.Intersect(work,edgeArea);
+        if(size.Width<=0 || size.Height<=0 || area.Width<size.Width || area.Height<size.Height) return false;
+        var options=new System.Drawing.Rectangle[]{
+            new(area.Left,area.Top+(area.Height-size.Height)/2,size.Width,size.Height),
+            new(area.Right-size.Width,area.Top+(area.Height-size.Height)/2,size.Width,size.Height),
+            new(area.Left+(area.Width-size.Width)/2,area.Top,size.Width,size.Height),
+            new(area.Left+(area.Width-size.Width)/2,area.Bottom-size.Height,size.Width,size.Height)};
+        for(int i=0;i<4;i++)
+        {
+            int index=(Math.Max(0,roll)%4+i)%4;
+            var candidate=options[index];
+            if(!candidate.IntersectsWith(home) && CapriMischiefMotionPolicy.Safe(work,candidate,pointer,dock,settings))
+            {target=candidate;edge=(CapriPeekEdge)index;return true;}
+        }
+        return false;
+    }
 }
