@@ -204,3 +204,35 @@ internal static class CapriMischiefCursorPolicy
         bool enabled, bool leaseMatches, bool quiet) =>
         eligible && (preview ? settingsOpen : !settingsOpen && enabled && leaseMatches && quiet);
 }
+
+
+// Actual avatar landing, distinct from the detached visual cue.
+internal static class CapriMischiefLandingPolicy
+{
+    internal const int PreviewDelayMs=1500;
+    internal const int PointerGap=32;
+    internal static bool TryLanding(System.Drawing.Rectangle work,System.Drawing.Size size,
+        System.Drawing.Point pointer,System.Drawing.Rectangle dock,System.Drawing.Rectangle settings,
+        out System.Drawing.Point result)
+    {
+        result=System.Drawing.Point.Empty;
+        if(size.Width<=0 || size.Height<=0 || size.Width>work.Width || size.Height>work.Height ||
+            !work.Contains(pointer)) return false;
+        var avoid=new System.Drawing.Rectangle(pointer.X-PointerGap,pointer.Y-PointerGap,PointerGap*2+1,PointerGap*2+1);
+        var candidates=new[]{
+            new System.Drawing.Point(pointer.X+PointerGap+1,pointer.Y-size.Height/2),
+            new System.Drawing.Point(pointer.X-PointerGap-size.Width,pointer.Y-size.Height/2),
+            new System.Drawing.Point(pointer.X-size.Width/2,pointer.Y-PointerGap-size.Height),
+            new System.Drawing.Point(pointer.X-size.Width/2,pointer.Y+PointerGap+1)};
+        foreach(var p in candidates)
+        {
+            var at=new System.Drawing.Point(Math.Clamp(p.X,work.Left,work.Right-size.Width),
+                Math.Clamp(p.Y,work.Top,work.Bottom-size.Height));
+            var rect=new System.Drawing.Rectangle(at,size);
+            if(work.Contains(rect) && !rect.IntersectsWith(avoid) &&
+                !rect.IntersectsWith(dock) && !rect.IntersectsWith(settings))
+            {result=at;return true;}
+        }
+        return false;
+    }
+}
