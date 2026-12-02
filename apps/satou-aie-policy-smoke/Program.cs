@@ -1611,3 +1611,34 @@ Check(!CapriMischiefLandingPolicy.TryLanding(work06B2,body06B2,pointer06B2,empty
 Check(CapriMischiefLandingPolicy.TryLanding(work06B2,body06B2,pointer06B2,new System.Drawing.Rectangle(533,240,120,220),empty06B2,out landing06B2) && landing06B2.X==348,"dock alternative");
 Check(CapriMischiefLandingPolicy.PreviewDelayMs==1500,"explicit target delay");
 Console.WriteLine($"AIE-06B2A actual avatar landing policy: {passed}/{passed} PASS");
+
+
+Check(CapriMischiefMotionPolicy.FaceAlpha(-1)==255,"face fade clamps before start");
+Check(CapriMischiefMotionPolicy.FaceAlpha(0)==255,"face departure opaque");
+Check(CapriMischiefMotionPolicy.FaceAlpha(150)==128,"face fade halfway out");
+Check(CapriMischiefMotionPolicy.FaceAlpha(300)==0,"face midpoint invisible");
+Check(CapriMischiefMotionPolicy.FaceAlpha(450)==128,"face fade halfway in");
+Check(CapriMischiefMotionPolicy.FaceAlpha(600)==255,"face arrival opaque");
+Check(CapriMischiefMotionPolicy.FaceAlpha(10000)==255,"face fade clamps after end");
+var from06BFull=new System.Drawing.Point(10,20);
+var to06BFull=new System.Drawing.Point(110,20);
+Check(CapriMischiefMotionPolicy.Step(from06BFull,to06BFull,12)==new System.Drawing.Point(22,20),"bounded horizontal chase");
+Check(CapriMischiefMotionPolicy.Step(to06BFull,from06BFull,12)==new System.Drawing.Point(98,20),"bounded reverse chase");
+Check(CapriMischiefMotionPolicy.Step(from06BFull,new System.Drawing.Point(10,120),12)==new System.Drawing.Point(10,32),"bounded vertical chase");
+Check(CapriMischiefMotionPolicy.Step(from06BFull,new System.Drawing.Point(13,24),12)==new System.Drawing.Point(13,24),"no overshoot");
+Check(CapriMischiefMotionPolicy.Step(from06BFull,to06BFull,0)==from06BFull,"zero movement");
+Check(CapriMischiefMotionPolicy.Step(from06BFull,from06BFull,12)==from06BFull,"stable target");
+var safe06BFull=new System.Drawing.Rectangle(533,240,120,220);
+Check(CapriMischiefMotionPolicy.Safe(work06B2,safe06BFull,pointer06B2,empty06B2,empty06B2),"safe cursor clearance");
+Check(!CapriMischiefMotionPolicy.Safe(work06B2,new System.Drawing.Rectangle(532,240,120,220),pointer06B2,empty06B2,empty06B2),"unsafe pointer clearance");
+Check(!CapriMischiefMotionPolicy.Safe(work06B2,new System.Drawing.Rectangle(950,240,120,220),pointer06B2,empty06B2,empty06B2),"offscreen path");
+Check(!CapriMischiefMotionPolicy.Safe(work06B2,safe06BFull,pointer06B2,safe06BFull,empty06B2),"dock obstruction");
+Check(!CapriMischiefMotionPolicy.Safe(work06B2,safe06BFull,pointer06B2,empty06B2,safe06BFull),"settings obstruction");
+Check(!CapriMischiefMotionPolicy.Safe(work06B2,empty06B2,pointer06B2,empty06B2,empty06B2),"empty surface");
+Check(CapriMischiefMotionPolicy.AutoAllowed(true,false,true,true),"auto movement admitted");
+Check(!CapriMischiefMotionPolicy.AutoAllowed(false,false,true,true),"auto disabled");
+Check(!CapriMischiefMotionPolicy.AutoAllowed(true,true,true,true),"auto settings open");
+Check(!CapriMischiefMotionPolicy.AutoAllowed(true,false,false,true),"auto input cancels");
+Check(!CapriMischiefMotionPolicy.AutoAllowed(true,false,true,false),"auto lease lost");
+Check(CapriMischiefMotionPolicy.FaceMs==600 && CapriMischiefMotionPolicy.ChaseMs==1800,"bounded presentation durations");
+Console.WriteLine($"AIE-06B2 full cursor interaction policy: {passed}/{passed} PASS");
