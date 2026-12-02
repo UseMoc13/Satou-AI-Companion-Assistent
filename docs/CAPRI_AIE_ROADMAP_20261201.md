@@ -89,3 +89,7 @@ B2 accepted at b637bf44 (1448/1448 managed, 12/12 manual, build PASS), checkpoin
 ## AIE-04B3A candidate — 2026-12-02
 
 B3 accepted at 1487b8cb (1474/1474 managed, 12/12 manual, Windows build PASS), checkpoint/aie-04b3-1474-owner-pass-20261202. B3A adds source dissolve, optional directed existing teleport FX and destination reveal in both directions; B2 loss and clipping retained. Expected 1501 checks pending native QA. See CAPRI_AIE_04B3A_20261202.md. Next B4 multi-eye, peek and subtitle, B5 finalization; no main roadmap renumbering.
+
+## AIE-04B3B candidate — 2026-12-02
+
+B3A owner QA 1501/1501 managed, 11/12 manual PASS, M02 FAIL. Owner notes missing exit route and disconnected dissolve. checkpoint/aie-04b3a-1501-owner-partial-20261202. B3B synchronizes existing FX gather and departure, retains path across hidden relocation, delays destination reveal toward reform, and avoids own Settings visibility veto on manual release while clipping route against local UI. Expected 1528 checks pending native QA. See CAPRI_AIE_04B3B_20261202.md. B4 remains planned; main roadmap unchanged.
