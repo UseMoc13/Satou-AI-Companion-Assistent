@@ -175,7 +175,7 @@ internal static class CapriAceNaturalPolicy
         string value=text.Trim().ToLowerInvariant().TrimEnd('.','!').Trim();
         foreach(string prefix in new[]{"yang nomor ","pilih nomor ","nomor ","pilih ","yang "})
             if(value.StartsWith(prefix,StringComparison.Ordinal)){value=value[prefix.Length..].Trim();break;}
-        value=value switch {"satu"=>"1","dua"=>"2","tiga"=>"3","empat"=>"4","lima"=>"5",_=>value};
+        value=value switch {"satu" or "pertama"=>"1","dua" or "kedua"=>"2","tiga" or "ketiga"=>"3","empat" or "keempat"=>"4","lima" or "kelima"=>"5",_=>value};
         return Regex.IsMatch(value,@"^[0-9]{1,2}$") && int.TryParse(value,out number);
     }
     internal static string Reply(string result,string action)
