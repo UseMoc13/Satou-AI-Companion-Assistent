@@ -165,3 +165,7 @@ B5 accepted at e1a7b84c (1713/1713 managed PASS, 8/8 manual PASS, Windows build 
 ## AIE-06A candidate — 2026-12-02
 
 Owner requests continuation after AIE-06 scope discussion. Local default-OFF session-only shadow scheduler on existing ticks, Body and standalone Face candidates, idle/fullscreen/activity guards, bounded wait/lease/cooldown, no new rendering or OS actions. Expected 2003 managed checks pending Windows QA. See CAPRI_AIE_06A_20261202.md. Proposed sub-batches B cursor interaction, C peek/hide, D fake cursor/clone/glitch, E movement/scene, F mood integration, G settings/preview, H finalization. Existing legacy Random Events and Possessed ambient unchanged until actual effect ownership integration. Canonical AIE-07–09 and consolidated finalization order unchanged.
+
+## AIE-06A1 build hotfix — 2026-12-02
+
+06A at 22a09450: 2003/2003 managed PASS, desktop build blocked by CS0103 (incorrect possession transition field name). Corrected to possessionFxStarted in the existing guard. No feature expansion; 2003 checks and Windows build/manual retest pending. AIE-06B deferred until 06A acceptance. See CAPRI_AIE_06A_20261202.md.
