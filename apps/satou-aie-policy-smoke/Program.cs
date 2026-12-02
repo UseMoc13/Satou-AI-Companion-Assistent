@@ -1514,4 +1514,5 @@ Check(!mischief06A.Enabled && mischief06A.Selections==0 && mischief06A.DueAt==-1
 mischief06A.SetEnabled(true,141003);
 mischief06A.Tick(141003,CapriMischiefMode.None,true,0,0);
 Check(mischief06A.DueAt==-1 && mischief06A.Active==CapriMischiefEvent.None,"possession excluded");
+Check(!CapriMischiefScheduler.InputQuiet(true,1000,1001),"future input timestamp blocked");
 Console.WriteLine($"AIE-06A random interaction foundation: {passed}/{passed} PASS");
