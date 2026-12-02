@@ -10,6 +10,7 @@ public sealed partial class AvatarForm
     private long acePriorityUntil=-1;
     private string aceLastResult="Belum ada perintah.";
     private (string Id,string Action,long Expires)? aceVoicePending;
+    private CapriAceWindow? aceVoiceWindowTarget;
     private readonly Queue<string> aceVoiceHistory=new();
     private readonly HashSet<string> aceVoiceSeen=new(StringComparer.Ordinal);
     private CapriAvatarCommandMode AceMode() =>
@@ -165,6 +166,8 @@ public sealed partial class AvatarForm
         aceVoiceHistory.Enqueue(id);
         while(aceVoiceHistory.Count>64) aceVoiceSeen.Remove(aceVoiceHistory.Dequeue());
         if(aceVoicePending.HasValue) {ShowSurfaceHint("Avatar command sebelumnya masih menunggu.");return;}
+        aceVoiceWindowTarget=null;
+        if(CapriAceWindowControlPolicy.TryWire(action,out _,out _) && CurrentAceWindow(out var current))aceVoiceWindowTarget=current;
         aceVoicePending=(id,action,Environment.TickCount64+6000);
     }
     private void TickAceVoice()
@@ -178,7 +181,12 @@ public sealed partial class AvatarForm
         {aceVoicePending=null;aceLastResult=p.Action+" · voice · EXPIRED";return;}
         if(voicePhase!="idle" || guiMicCaptureActive || pendingMicRequestId!=null) return;
         aceVoicePending=null;
-        string result=CapriBodySequencePolicy.TryWire(p.Action,out var steps)?StartAcePlan(steps,"voice"):ExecuteAvatarCommand(p.Action,"voice");
+        var expectedWindow=aceVoiceWindowTarget;aceVoiceWindowTarget=null;
+        string result;
+        if(CapriAceWindowControlPolicy.TryWire(p.Action,out _,out _) &&
+            (!expectedWindow.HasValue || !CurrentAceWindow(out var current) || !CapriAcePossessionPolicy.Same(expectedWindow.Value,current)))
+            result="Jendela yang kurasuki sudah berubah atau belum tersedia. Ucapkan perintahnya lagi setelah target siap.";
+        else result=CapriBodySequencePolicy.TryWire(p.Action,out var steps)?StartAcePlan(steps,"voice"):ExecuteAvatarCommand(p.Action,"voice");
         result=CapriAceNaturalPolicy.Reply(result,p.Action);
         chatPanel?.ShowLocalAvatarVoiceResult("/avatar "+p.Action,result);
         ShowSurfaceHint(result);
