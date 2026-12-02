@@ -265,7 +265,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(TextLine("MOUTH", 30, true));
         panel.Controls.Add(mouth);
         panel.Controls.Add(TextLine("FLOATING FACE MODE", 36, true));
-        panel.Controls.Add(TextLine("Mode wajah tanpa timeout. Tubuh fade-out, wajah fade-in. Chat/mic tetap aktif; summon dock atau tombol Body Mode untuk kembali. Konflik prioritas mengembalikan tubuh.", 112));
+        panel.Controls.Add(TextLine("Mode wajah tanpa timeout. Tubuh fade-out, wajah fade-in. Perbarui wajah saat idle tanpa kembali ke tubuh. Summon dock atau Body Mode untuk kembali. Konflik prioritas mengembalikan tubuh.", 112));
         var liveWidth = Number(120, 480, 20, FaceNumber(5));
         var liveCorner = MakeChoice(new[] {"Kanan atas", "Kiri atas", "Kanan bawah", "Kiri bawah", "Tengah kanan", "Tengah kiri"}, FaceNumber(6));
         string[] gazeModes = {"off","occasional","continuous"};
