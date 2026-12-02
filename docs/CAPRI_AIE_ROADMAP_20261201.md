@@ -183,3 +183,8 @@ Owner requests continuation after AIE-06 scope discussion. Local default-OFF ses
 ## AIE-06B1.1 corrective candidate — 2026-12-02
 
 06B1 owner: 2060/2060 managed PASS, Windows build/startup PASS, visual testing blocked; checkpoint/aie-06b1-2060-owner-partial-20261202. Move quick native preview to top, isolate manual demo from automatic pose/idle/mask, add owner z-order and paint callback diagnostics; keep automatic guards and safety limits. Expected 2067 checks pending Windows retest. 06B2 deferred until visual acceptance. See CAPRI_AIE_06B1_20261202.md.
+
+
+## AIE-06B1.1 accepted / AIE-06B2A candidate — 2026-12-02
+
+06B1.1 owner accepted quick visual preview at 0173cff7 (2067/2067 managed, M01–M04 PASS, native build/startup PASS), checkpoint/aie-06b1-1-2067-owner-pass-20261202. 06B2A adds explicit actual avatar teleport preview, safe cursor-adjacent landing and existing Body native teleport, standalone Face relocation, cancellation and diagnostics. Expected 2079 checks pending Windows QA. Actual chase and automatic avatar movement remain deferred to subsequent 06B batch; canonical sequence unchanged. See CAPRI_AIE_06B2A_20261202.md.
