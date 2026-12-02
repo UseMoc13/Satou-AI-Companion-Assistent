@@ -104,7 +104,7 @@ public sealed partial class AvatarForm
         // Cursor events use the explicit session opt-in; other events remain shadow.
         mischief.Tick(now,current,eligible,
             mischiefRandom.Next((mischief.Tuning.MaxSeconds-mischief.Tuning.MinSeconds)*1000+1),
-            mischiefRandom.Next(12));
+            mischiefRandom.Next(60));
         if(mischief.Selections!=before && mischief.Active==CapriMischiefEvent.Peek)
             StartActualMischief(current,mischief.Active,false,(CapriPeekKind)mischiefRandom.Next(3));
         else if(mischief.Selections!=before && CapriMischiefCursorPolicy.Supports(current,mischief.Active))
@@ -276,7 +276,7 @@ public sealed partial class AvatarForm
         StopMischiefCue();
         var timer=new System.Windows.Forms.Timer {Interval=CapriMischiefLandingPolicy.PreviewDelayMs};
         actualMischiefTimer=timer;
-        actualMischiefStatus="waiting · move mouse outside Settings";
+        actualMischiefStatus=kind==CapriMischiefEvent.Peek ? "waiting · "+peek : "waiting · move mouse outside Settings";
         timer.Tick+=(_,_)=>{
             if(actualMischiefTimer!=timer) return;
             actualMischiefTimer=null;
