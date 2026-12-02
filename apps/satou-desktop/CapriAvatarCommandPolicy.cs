@@ -78,3 +78,92 @@ internal static class CapriAvatarCommandPolicy
         return true;
     }
 }
+
+
+// Standing consent is scoped only to ACE avatar actions, never OS tools.
+internal static class CapriAvatarControlPreferences
+{
+    internal static string PathFor(string root)=>System.IO.Path.Combine(root,"workspace","avatar","capri-avatar-control-v1.txt");
+    internal static bool Load(string? root)
+    {
+        if(string.IsNullOrWhiteSpace(root)) return false;
+        try
+        {
+            string path=PathFor(root);
+            if(!CapriHeadPatPreferences.SafePath(path)) return false;
+            using var stream=new System.IO.FileStream(path,System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.Read);
+            if(stream.Length!=4) return false;
+            Span<byte> bytes=stackalloc byte[4];stream.ReadExactly(bytes);
+            return bytes.SequenceEqual("true"u8);
+        }
+        catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {return false;}
+    }
+    internal static bool Save(string? root,bool enabled)=>!string.IsNullOrWhiteSpace(root) &&
+        CapriHeadPatPreferences.SaveText(PathFor(root),enabled?"true":"false");
+}
+internal readonly record struct CapriBodyStep(string Id,int Seconds);
+internal static class CapriBodySequencePolicy
+{
+    internal const int MaxSteps=8, MaxSeconds=15, StepTimeoutMs=12000, TotalTimeoutMs=120000;
+    internal static bool Timed(string id)=>id is "dance" or "sleep";
+    internal static bool IsTarget(string id)=>id is "perch-target" or "lay-target" or "cursor";
+    internal static bool Valid(CapriBodyStep step)
+    {
+        bool known=IsTarget(step.Id) || (CapriAvatarCommandPolicy.TryId(step.Id,out var cmd) && cmd.Mode==CapriAvatarCommandMode.Body && step.Id!="face");
+        return known && (step.Seconds==0 || (Timed(step.Id) && step.Seconds>=1 && step.Seconds<=MaxSeconds));
+    }
+    internal static bool TryWire(string? wire,out CapriBodyStep[] steps)
+    {
+        steps=Array.Empty<CapriBodyStep>();
+        if(string.IsNullOrEmpty(wire) || wire.Length>256 || !wire.StartsWith("plan:",StringComparison.Ordinal)) return false;
+        var parts=wire[5..].Split(';');
+        if(parts.Length<1 || parts.Length>MaxSteps) return false;
+        var list=new List<CapriBodyStep>();
+        foreach(string part in parts)
+        {
+            var fields=part.Split(',');
+            if(fields.Length!=2 || !int.TryParse(fields[1],System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int seconds)) return false;
+            var step=new CapriBodyStep(fields[0],seconds);
+            if(!Valid(step)) return false;
+            list.Add(step);
+        }
+        steps=list.ToArray();return true;
+    }
+    internal static string Wire(CapriBodyStep[] steps)=>"plan:"+string.Join(";",Array.ConvertAll(steps,x=>x.Id+","+x.Seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    internal static bool TryParse(string? text,out CapriBodyStep[] steps)
+    {
+        steps=Array.Empty<CapriBodyStep>();
+        if(string.IsNullOrWhiteSpace(text) || text.Length>160) return false;
+        foreach(char c in text) if(char.IsControl(c)) return false;
+        string value=text.Trim().ToLowerInvariant().TrimEnd('.').Trim();
+        bool slash=value.StartsWith("/avatar sequence ",StringComparison.Ordinal);
+        if(slash) value=value[17..].Trim();
+        else if(value.StartsWith("capri,",StringComparison.Ordinal)||value.StartsWith("capri ",StringComparison.Ordinal)) value=value[6..].Trim();
+        else return false;
+        var parts=value.Split(" lalu ",StringSplitOptions.None);
+        var list=new List<CapriBodyStep>();
+        bool advanced=slash||parts.Length>1;
+        foreach(string raw in parts)
+        {
+            string part=raw.Trim();int seconds=0,repeat=1;
+            var duration=System.Text.RegularExpressions.Regex.Match(part,@"^(.+) selama ([0-9]{1,2}) detik$");
+            if(duration.Success) {part=duration.Groups[1].Value;seconds=int.Parse(duration.Groups[2].Value,System.Globalization.CultureInfo.InvariantCulture);if(seconds<1||seconds>MaxSeconds)return false;advanced=true;}
+            var times=System.Text.RegularExpressions.Regex.Match(part,@"^(.+) (1|2|3|4|5|satu|dua|tiga|empat|lima) kali$");
+            if(times.Success)
+            {
+                if(seconds!=0)return false;
+                part=times.Groups[1].Value;repeat=times.Groups[2].Value switch {"satu"=>1,"dua"=>2,"tiga"=>3,"empat"=>4,"lima"=>5,_=>int.Parse(times.Groups[2].Value,System.Globalization.CultureInfo.InvariantCulture)};advanced=true;
+            }
+            string id=part switch {"duduk di jendela ini" or "perch-target"=>"perch-target","berbaring di jendela ini" or "lay-target"=>"lay-target","dekat mouse" or "sini dekat mouse" or "cursor"=>"cursor",_=>""};
+            if(id.Length>0) advanced=true;
+            else if(slash && CapriAvatarCommandPolicy.TryId(part,out var direct)) id=direct.Id;
+            else if(CapriAvatarCommandPolicy.TryParse("Capri, "+part,out var parsed,out _)) id=parsed.Id;
+            var step=new CapriBodyStep(id,seconds);
+            if(!Valid(step) || (repeat>1 && id!="hop") || list.Count+repeat>MaxSteps) return false;
+            for(int i=0;i<repeat;i++) list.Add(step);
+        }
+        if(!advanced||list.Count==0)return false;
+        steps=list.ToArray();return true;
+    }
+}
