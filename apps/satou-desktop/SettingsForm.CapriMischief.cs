@@ -8,7 +8,10 @@ internal sealed partial class SettingsForm
     private Panel BuildCapriMischief()
     {
         var page=NewPage("Mischief & Random Interaction");
-        var panel=Stack(page);
+        // Explicit logical visibility: Control.Visible is false for every
+        // child while its parent page is hidden, even for the selected section.
+        var filteredOut=new System.Collections.Generic.HashSet<Control>();
+        var panel=Stack(page,child=>!filteredOut.Contains(child));
         panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06H · Lifecycle & Finalization",38,true));
         var sections=new System.Collections.Generic.List<int>();
         var sectionChoice=MakeChoice(new[]{"All sections","Effect Profiles","Dynamic Mood","Movement & Exploration","Digital Illusions","Peek & Hide","Cursor Interaction","Quick Visual Preview","Scheduler & Permissions","Scheduler Settings","Preview Lab"},1);
@@ -319,15 +322,27 @@ internal sealed partial class SettingsForm
             panel.SuspendLayout();
             try
             {
+                // Reset the previous category's offset before changing extent.
+                panel.AutoScrollPosition=System.Drawing.Point.Empty;
+                filteredOut.Clear();
                 for(int i=0;i<sections.Count;i++)
                 {
                     int end=i+1<sections.Count?sections[i+1]:panel.Controls.Count;
-                    for(int j=sections[i];j<end;j++) panel.Controls[j].Visible=selected<=0 || selected==i+1;
+                    bool show=selected<=0 || selected==i+1;
+                    for(int j=sections[i];j<end;j++)
+                    {
+                        var child=panel.Controls[j];
+                        if(!show) filteredOut.Add(child);
+                        child.Visible=show;
+                    }
                 }
             }
             finally {panel.ResumeLayout(true);}
+            panel.PerformLayout();
+            panel.AutoScrollPosition=System.Drawing.Point.Empty;
         }
         sectionChoice.SelectedIndexChanged+=(_,_)=>{aieProbeCommand?.Invoke("mischief-visual-stop");FilterSections();RefreshHealth();};
+        page.VisibleChanged+=(_,_)=>{if(page.Visible) {panel.PerformLayout();panel.AutoScrollPosition=System.Drawing.Point.Empty;}};
         FilterSections();
         return page;
     }
