@@ -1103,3 +1103,33 @@ foreach(int borderDetail in new[]{1,2,3})
 }
 Check(CapriPossessionPolicy.BorderSegments(System.Drawing.Size.Empty,0,1).Length==0,"empty segment surface");
 Console.WriteLine($"AIE-04B4C window border glitch: {passed}/{passed} PASS");
+
+string tunedBorderPayload=splitCaptionPayload+",1,2000,3,120,4,12,112233,AABBCC";
+Check(CapriAvatarModePolicy.TryOptions(tunedBorderPayload.Split(','),out var tunedBorderMode) &&
+    tunedBorderMode.EffectiveBorder==new CapriBorderTuning(2000,3,120,4,12,0x112233,0xAABBCC),"custom effect tuning");
+Check(CapriFacePreferences.TryParse("0|"+tunedBorderPayload,out _),"custom tuning persistence");
+Check(borderMode.EffectiveBorder==CapriBorderTuning.Default,"legacy tuning default");
+Check(oldBorderMode.EffectiveBorder==CapriBorderTuning.Default,"older tuning default");
+Check(!CapriAvatarModePolicy.TryOptions((splitCaptionPayload+",1,499,3,120,4,12,112233,AABBCC").Split(','),out _),"duration minimum");
+Check(!CapriAvatarModePolicy.TryOptions((splitCaptionPayload+",1,2501,3,120,4,12,112233,AABBCC").Split(','),out _),"duration maximum");
+Check(!CapriAvatarModePolicy.TryOptions((splitCaptionPayload+",1,2000,4,120,4,12,112233,AABBCC").Split(','),out _),"detail maximum");
+Check(!CapriAvatarModePolicy.TryOptions((splitCaptionPayload+",1,2000,3,221,4,12,112233,AABBCC").Split(','),out _),"opacity maximum");
+Check(!CapriAvatarModePolicy.TryOptions((splitCaptionPayload+",1,2000,3,29,4,12,112233,AABBCC").Split(','),out _),"opacity minimum");
+Check(!CapriAvatarModePolicy.TryOptions((splitCaptionPayload+",1,2000,3,120,13,12,112233,AABBCC").Split(','),out _),"reversed interval");
+Check(!CapriAvatarModePolicy.TryOptions((splitCaptionPayload+",1,2000,3,120,3,12,112233,AABBCC").Split(','),out _),"interval minimum");
+Check(!CapriAvatarModePolicy.TryOptions((splitCaptionPayload+",1,2000,3,120,4,61,112233,AABBCC").Split(','),out _),"interval maximum");
+Check(!CapriAvatarModePolicy.TryOptions((splitCaptionPayload+",1,2000,3,120,4,12,GG2233,AABBCC").Split(','),out _),"invalid hex");
+Check(!CapriBorderTuning.TryRgb("11223344",out _),"reject alpha in RGB");
+Check(CapriBorderTuning.TryRgb("000000",out int borderBlack) && borderBlack==0,"black valid");
+Check(CapriBorderTuning.TryRgb("ffffff",out int borderWhite) && borderWhite==0xFFFFFF,"white valid");
+Check(CapriBorderTuning.Default.EffectiveDetail(2)==2 && tunedBorderMode.EffectiveBorder.EffectiveDetail(1)==3,"detail inheritance and override");
+Check(CapriPossessionPolicy.AmbientDuration(3,tunedBorderMode.EffectiveBorder)==2000,"custom border duration");
+Check(CapriPossessionPolicy.AmbientDuration(2,tunedBorderMode.EffectiveBorder)==1400,"peek duration retained");
+Check(CapriPossessionPolicy.AmbientDelay(tunedBorderMode.EffectiveBorder,0)==4000,"minimum delay");
+Check(CapriPossessionPolicy.AmbientDelay(tunedBorderMode.EffectiveBorder,8000)==12000,"maximum delay");
+Check(CapriPossessionPolicy.AmbientDelay(tunedBorderMode.EffectiveBorder,9000)==12000,"delay clamped");
+Check(CapriPossessionPolicy.AmbientDelay(tunedBorderMode.EffectiveBorder with {MinSeconds=12},0)==12000,"fixed interval");
+Check(CapriPossessionPolicy.BorderAlpha(1000,tunedBorderMode.EffectiveBorder)==120,"custom peak opacity");
+Check(CapriPossessionPolicy.BorderAlpha(0,tunedBorderMode.EffectiveBorder)==0 && CapriPossessionPolicy.BorderAlpha(2000,tunedBorderMode.EffectiveBorder)==0,"custom envelope endpoints");
+Check(CapriPossessionPolicy.BorderSegments(new(800,8),1000,3,2000).SequenceEqual(CapriPossessionPolicy.BorderSegments(new(800,8),500,3,1000)),"normalized segment travel");
+Console.WriteLine($"AIE-04B4C1 border effect customization: {passed}/{passed} PASS");
