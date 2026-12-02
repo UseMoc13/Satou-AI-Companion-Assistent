@@ -441,7 +441,7 @@ class VoiceEngine:
             if (getattr(self.settings, "character_id", "") == "capri"
                     and self._visual_feed is not None):
                 from satou.voice.capri_avatar_command_ace01 import recognize as recognize_avatar
-                avatar_action = recognize_avatar(transcript)
+                avatar_action = recognize_avatar(confirmed_text if confirmed_text is not None else transcript)
                 if avatar_action is not None:
                     if confirmed_text is None:
                         if getattr(self.settings, "voice_confirmation", True):
