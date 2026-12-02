@@ -1191,3 +1191,34 @@ moodProbe05A.Tick(280000);
 Check(moodProbe05A.Dominant==CapriMood.Calm && moodProbe05A.Weight(CapriMood.Focused)==20,"tie calm");
 Check(moodProbe05A.Snapshot().Contains("Simulasi lokal: Calm"),"local snapshot");
 Console.WriteLine($"AIE-05A mood foundation: {passed}/{passed} PASS");
+
+foreach(var moodCase05B in new[]{
+    (CapriMood.Happy,"mood-happy","eyes_happy.png","mouth_smile.png"),
+    (CapriMood.Playful,"mood-playful","eyes_smug.png","mouth_grin.png"),
+    (CapriMood.Curious,"mood-curious","eyes_surprised.png","mouth_round.png"),
+    (CapriMood.Focused,"mood-focused","eyes_squint.png","mouth_half.png"),
+    (CapriMood.Sleepy,"mood-sleepy","eyes_sleepy.png","mouth_closed.png")})
+{
+    string moodCue05B=CapriFaceExpressionPolicy.MoodCue("base",true,true,true,"idle",moodCase05B.Item1);
+    Check(moodCue05B==moodCase05B.Item2,"idle mood cue");
+    var moodPair05B=CapriFaceExpressionPolicy.PresentationFace(5,1,moodCue05B);
+    Check(CapriFaceExpressionPolicy.TryPair(moodPair05B.Eye,moodPair05B.Mouth,out var moodEyes05B,out var moodMouth05B) &&
+        moodEyes05B==moodCase05B.Item3 && moodMouth05B==moodCase05B.Item4,"mood assets valid");
+    Check(CapriFaceExpressionPolicy.PresentationEyes(5,1,true,true,true,true).Contains(moodPair05B.Eye),"mood eye preloaded");
+    Check(CapriFaceExpressionPolicy.PresentationMouths(5,1,"off",true,true).Contains(moodPair05B.Mouth),"mood mouth preloaded");
+}
+Check(CapriFaceExpressionPolicy.MoodCue("base",true,true,true,"idle",CapriMood.Calm)=="base","calm restores configured face");
+Check(CapriFaceExpressionPolicy.MoodCue("base",true,false,true,"idle",CapriMood.Happy)=="base","mood off");
+Check(CapriFaceExpressionPolicy.MoodCue("base",false,true,true,"idle",CapriMood.Happy)=="base","auto expression off");
+Check(CapriFaceExpressionPolicy.MoodCue("base",true,true,false,"idle",CapriMood.Happy)=="base","unsettled face");
+foreach(string moodPhase05B in new[]{"recording","confirming","processing","speaking","unknown"})
+    Check(CapriFaceExpressionPolicy.MoodCue("base",true,true,true,moodPhase05B,CapriMood.Happy)=="base","nonidle mood suppressed");
+foreach(string moodPriority05B in new[]{"pat-happy","pat-reject","pat-warning","thinking-long","processing","recording","confirming"})
+    Check(CapriFaceExpressionPolicy.MoodCue(moodPriority05B,true,true,true,"idle",CapriMood.Playful)==moodPriority05B,"existing cue wins");
+Check(CapriFaceExpressionPolicy.MoodCue("base",true,true,true,"idle",(CapriMood)999)=="base","invalid mood fallback");
+Check(CapriFaceExpressionPolicy.PresentationEyes(5,1,true,true,false,true).SequenceEqual(
+    CapriFaceExpressionPolicy.PresentationEyes(5,1,true,true,false)),"manual eye cache unchanged");
+Check(CapriFaceExpressionPolicy.PresentationMouths(5,1,"off",false,true).Length==1,"manual mouth cache unchanged");
+Check(CapriFaceExpressionPolicy.PresentationEyes(5,1,true,true,true,true).Length<=22,"bounded mood eye cache");
+Check(CapriFaceExpressionPolicy.PresentationMouths(5,1,"chunk",true,true).Length<=13,"bounded mood mouth cache");
+Console.WriteLine($"AIE-05B mood expression integration: {passed}/{passed} PASS");
