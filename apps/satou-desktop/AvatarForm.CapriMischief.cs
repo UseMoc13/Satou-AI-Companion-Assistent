@@ -10,6 +10,12 @@ public sealed partial class AvatarForm
     private readonly CapriMischiefScheduler mischief=new();
     private readonly Random mischiefRandom=new();
     private bool mischiefMoodBias=true;
+    private CapriMischiefProfiles? mischiefProfiles;
+    private CapriMischiefProfiles MischiefProfiles=>mischiefProfiles ??= CapriMischiefProfiles.Load(FindProjectRoot());
+    private CapriMischiefEffectProfile activeMischiefProfile=CapriMischiefEffectProfile.Default;
+    private long MischiefElapsed(long now)=>activeMischiefProfile.Elapsed(now-actualMotionStarted);
+    private Color MischiefAccent()=>activeMischiefProfile.Accent switch
+    { 1=>Color.MediumSpringGreen,2=>Color.DeepSkyBlue,_=>Color.FromArgb(255,55,157) };
     private CapriMood? EffectiveMischiefMood() =>
         CapriMischiefMoodPolicy.Resolve(MoodSessionActive,mischiefMoodBias,moodEngine.AmbientInfluence,moodEngine.Dominant);
     private string MischiefMoodStatus() =>
@@ -46,6 +52,32 @@ public sealed partial class AvatarForm
     {
         long now=Environment.TickCount64;
         if(!MoodSessionActive) { mischief.SetEnabled(false,now); actualMischiefAuto=false; StopMischiefAvatarTeleport(); }
+        if(command.StartsWith("mischief-profile-",StringComparison.Ordinal))
+        {
+            if(!MoodSessionActive || pendingCharacterSwitch!=null) return "CAPRI_INACTIVE";
+            string[] fields=command.Split(':');
+            if(fields.Length<3 || !Enum.TryParse<CapriMischiefMode>(fields[1],out var mode) ||
+                !Enum.TryParse<CapriMischiefEvent>(fields[2],out var kind) ||
+                !CapriMischiefScheduler.Supports(mode,kind)) return "UNSUPPORTED";
+            if(fields[0]=="mischief-profile-get" && fields.Length==3)
+                return MischiefProfiles.Get(mode,kind).Format();
+            if(fields[0]=="mischief-profile-save" && fields.Length==4)
+            {
+                if(!CapriMischiefEffectProfile.TryParse(fields[3],out var profile)) return "INVALID";
+                var updated=MischiefProfiles.With(mode,kind,profile);
+                if(!updated.Save(FindProjectRoot())) return "SAVE_FAILED";
+                StopMischiefCue();
+                mischiefProfiles=updated;
+                mischief.Cancel(now,"effect-profile-changed");
+                return "SAVED";
+            }
+            if(fields[0]=="mischief-profile-preview" && fields.Length==3)
+            {
+                if(CurrentMischiefMode()!=mode) return "MODE_CHANGED_OR_HIDDEN";
+                return QueueMischiefAvatarTeleport(kind);
+            }
+            return "INVALID";
+        }
         if(command=="mischief-mood-status") return MischiefMoodStatus();
         if(command=="mischief-mood-on" || command=="mischief-mood-off")
         {
@@ -64,7 +96,7 @@ public sealed partial class AvatarForm
                 if(!Enum.TryParse<CapriMood>(fields[1],out var mood) || !Enum.IsDefined(mood)) return "INVALID";
                 profile=mood;
             }
-            return CapriMischiefScheduler.MoodProfile(mode,mischief.Tuning,profile);
+            return CapriMischiefScheduler.MoodProfile(mode,mischief.Tuning,profile,MischiefProfiles);
         }
         if(command=="mischief-tuning") return mischief.Tuning.Format();
         if(command.StartsWith("mischief-tuning-save:",StringComparison.Ordinal))
@@ -122,7 +154,7 @@ public sealed partial class AvatarForm
             case "mischief-status": break;
             default: return "Perintah mischief tidak dikenal.";
         }
-        return mischief.Snapshot().Replace("Mischief shadow:","Mischief:").Replace("tanpa efek / aksi desktop","cursor + Peek & Hide + illusions + exploration + mood bias AIE-06F; tanpa aksi desktop")+"\r\nActual="+actualMischiefStatus+" · auto movement="+(actualMischiefAuto?"ON":"OFF")+"\r\n"+MischiefMoodStatus()+"\r\nVisual="+mischiefCueStatus+(settingsPanel?.Visible==true?" · otomatis dijeda selama Settings terbuka":"");
+        return mischief.Snapshot().Replace("Mischief shadow:","Mischief:").Replace("tanpa efek / aksi desktop","cursor + Peek & Hide + illusions + exploration + profiles AIE-06G; tanpa aksi desktop")+"\r\nActual="+actualMischiefStatus+" · auto movement="+(actualMischiefAuto?"ON":"OFF")+"\r\n"+MischiefMoodStatus()+"\r\nVisual="+mischiefCueStatus+(settingsPanel?.Visible==true?" · otomatis dijeda selama Settings terbuka":"");
     }
     private void TickMischief(long now)
     {
@@ -136,10 +168,10 @@ public sealed partial class AvatarForm
         int before=mischief.Selections;
         // Read the existing local mood; never feed scheduler outcomes back into mood.
         var mood=EffectiveMischiefMood();
-        int total=CapriMischiefScheduler.MoodTotal(current,mischief.Tuning,mood);
+        int total=CapriMischiefScheduler.MoodTotal(current,mischief.Tuning,mood,MischiefProfiles);
         mischief.Tick(now,current,eligible,
             mischiefRandom.Next((mischief.Tuning.MaxSeconds-mischief.Tuning.MinSeconds)*1000+1),
-            mischiefRandom.Next(Math.Max(1,total)),mood);
+            mischiefRandom.Next(Math.Max(1,total)),mood,MischiefProfiles);
         if(mischief.Selections!=before && mischief.Active==CapriMischiefEvent.Peek)
             StartActualMischief(current,mischief.Active,false,(CapriPeekKind)mischiefRandom.Next(3));
         else if(mischief.Selections!=before && CapriMischiefIllusionPolicy.Supports(current,mischief.Active))
@@ -216,7 +248,7 @@ public sealed partial class AvatarForm
         StopMischiefCue();
         try
         {
-            var cue=new CapriMischiefCursorCue(mode,kind,Allowed);
+            var cue=new CapriMischiefCursorCue(mode,kind,Allowed,MischiefProfiles.Get(mode,kind));
             mischiefCue=cue;
             cue.Disposed+=(_,_)=>{
                 if(mischiefCue==cue) { mischiefCue=null; mischiefCueStatus=cue.EndReason+" · paint="+cue.PaintCount; }
@@ -350,6 +382,7 @@ public sealed partial class AvatarForm
         actualMischiefManual=manual;
         actualMotionKind=kind;
         actualMotionMode=expected;
+        activeMischiefProfile=MischiefProfiles.Get(expected,kind);
         try
         {
             string guard=ActualMischiefBlock(expected);
@@ -406,13 +439,13 @@ public sealed partial class AvatarForm
         string block=ActualMischiefBlock(CapriMischiefMode.Body);
         if(block.Length!=0 || scenePose!="idle" || microGlitchStartedAt>=0)
         { EndActualMotion("cancelled · "+(block.Length!=0?block:"POSE_BUSY")); return; }
-        if(now-actualMotionStarted>=CapriMischiefMotionPolicy.ChaseMs)
+        if(MischiefElapsed(now)>=CapriMischiefMotionPolicy.ChaseMs)
         { EndActualMotion("body chase completed"); return; }
         Point pointer=Cursor.Position;
         var work=Screen.FromPoint(pointer).WorkingArea;
         if(!work.Contains(Bounds) || !CapriMischiefLandingPolicy.TryLanding(work,Size,pointer,ActualDockBounds(),ActualSettingsBounds(),out var at))
         { EndActualMotion("cancelled · NO_SAFE_LANDING"); return; }
-        var next=CapriMischiefMotionPolicy.Step(Location,at,12);
+        var next=CapriMischiefMotionPolicy.Step(Location,at,activeMischiefProfile.Step);
         if(!CapriMischiefMotionPolicy.Safe(work,new Rectangle(next,Size),pointer,ActualDockBounds(),ActualSettingsBounds()))
         { EndActualMotion("cancelled · PATH_BLOCKED"); return; }
         Location=next;
@@ -428,7 +461,7 @@ public sealed partial class AvatarForm
         string block=ActualMischiefBlock(CapriMischiefMode.Face);
         if(block.Length!=0 || liveFace==null || liveFace.IsDisposed || liveFace.Bounds!=actualFaceAnchor)
         { EndActualMotion("cancelled · "+(block.Length!=0?block:"ANCHOR_CHANGED")); return normal; }
-        long elapsed=now-actualMotionStarted;
+        long elapsed=MischiefElapsed(now);
         if(elapsed>=CapriMischiefMotionPolicy.ProjectionMs)
         { EndActualMotion("face projection completed · anchor unchanged"); return normal; }
         var target=new Rectangle(actualFaceDestination,actualFaceAnchor.Size);
@@ -447,9 +480,9 @@ public sealed partial class AvatarForm
                     actualFaceProjection.Show(owner);
                 else actualFaceProjection.Show(this);
             }
-            if(!actualFaceProjection.Present(image,lips,Math.Min(normal,echoAlpha)))
+            if(!actualFaceProjection.Present(image,lips,Math.Min(normal,activeMischiefProfile.Alpha(echoAlpha))))
             { EndActualMotion("failed · PROJECTION_RENDER"); return normal; }
-            return Math.Min(normal,homeAlpha);
+            return Math.Min(normal,(byte)(255-activeMischiefProfile.Alpha((byte)(255-homeAlpha))));
         }
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception
             or ExternalException or OutOfMemoryException)
@@ -490,7 +523,7 @@ public sealed partial class AvatarForm
     {
         string block=ActualMischiefBlock(mode);
         if(block.Length!=0) return block;
-        if(now-actualMotionStarted>=CapriMischiefPeekPolicy.DurationMs) return "COMPLETE";
+        if(MischiefElapsed(now)>=CapriMischiefPeekPolicy.DurationMs) return "COMPLETE";
         Rectangle current=mode==CapriMischiefMode.Face ? liveFace!.Bounds : Bounds;
         if(current!=actualPeekHome) return "ANCHOR_CHANGED";
         if(mode==CapriMischiefMode.Body && (scenePose!="idle" || microGlitchStartedAt>=0)) return "POSE_BUSY";
@@ -513,11 +546,11 @@ public sealed partial class AvatarForm
         {
             bool fresh=bodyPeekProjection==null;
             if(fresh) bodyPeekProjection=new CapriMischiefPeekOverlay(actualPeekTarget);
-            var clip=CapriMischiefPeekPolicy.Clip(actualPeekTarget.Size,actualPeekEdge,now-actualMotionStarted);
+            var clip=CapriMischiefPeekPolicy.Clip(actualPeekTarget.Size,actualPeekEdge,MischiefElapsed(now));
             if(!bodyPeekProjection!.Present(clip,g=>desktopAnimations!=null && desktopAnimations.DrawStanding(g,
                 behaviorPreferences.CapriDesktopPose,"idle","idle",behaviorPreferences.EnableBlink,
-                now-actualMotionStarted,-1,avatarHeight,actualPeekTarget.Width,actualPeekTarget.Height,-1,null,
-                flipHorizontal:AvatarWalkController.FlipStanding(lastFacingDirection))))
+                MischiefElapsed(now),-1,avatarHeight,actualPeekTarget.Width,actualPeekTarget.Height,-1,null,
+                flipHorizontal:AvatarWalkController.FlipStanding(lastFacingDirection)),activeMischiefProfile.Alpha(255)))
             { EndActualMotion("failed · BODY_PEEK_RENDER"); return; }
             if(fresh)
             {
@@ -533,7 +566,7 @@ public sealed partial class AvatarForm
     {
         if(actualMotionStarted<0 || actualMotionMode!=CapriMischiefMode.Body ||
             actualMotionKind!=CapriMischiefEvent.Peek || actualPeekKind!=CapriPeekKind.Hide) return;
-        int height=(int)Math.Round(Height*(CapriMischiefPeekPolicy.HomeAlpha(now-actualMotionStarted)/255.0));
+        int height=(int)Math.Round(Height*((byte)(255-activeMischiefProfile.Alpha((byte)(255-CapriMischiefPeekPolicy.HomeAlpha(MischiefElapsed(now)))))/255.0));
         g.SetClip(new Rectangle(0,0,Width,height),System.Drawing.Drawing2D.CombineMode.Intersect);
     }
     private byte TickMischiefFacePeek(long now,byte normal,Bitmap image,Bitmap lips)
@@ -541,13 +574,13 @@ public sealed partial class AvatarForm
         string block=PeekRuntimeBlock(CapriMischiefMode.Face,now);
         if(block.Length!=0) { FinishMischiefPeek(block); return normal; }
         if(actualPeekKind==CapriPeekKind.Hide)
-            return Math.Min(normal,CapriMischiefPeekPolicy.HomeAlpha(now-actualMotionStarted));
+            return Math.Min(normal,(byte)(255-activeMischiefProfile.Alpha((byte)(255-CapriMischiefPeekPolicy.HomeAlpha(MischiefElapsed(now))))));
         try
         {
             bool fresh=actualFaceProjection==null;
             if(fresh) actualFaceProjection=new CapriLiveFaceOverlay(actualPeekTarget,true);
-            var clip=CapriMischiefPeekPolicy.Clip(actualPeekTarget.Size,actualPeekEdge,now-actualMotionStarted);
-            if(!actualFaceProjection!.Present(image,lips,normal,visibleFragments:new[]{clip}))
+            var clip=CapriMischiefPeekPolicy.Clip(actualPeekTarget.Size,actualPeekEdge,MischiefElapsed(now));
+            if(!actualFaceProjection!.Present(image,lips,activeMischiefProfile.Alpha(normal),visibleFragments:new[]{clip}))
             { EndActualMotion("failed · FACE_PEEK_RENDER"); return normal; }
             if(fresh)
             {
@@ -572,7 +605,7 @@ public sealed partial class AvatarForm
         if(kind==CapriMischiefEvent.Glitch)
             illusionTargets=new[]{illusionHome};
         else if(kind==CapriMischiefEvent.Clone)
-            illusionTargets=CapriMischiefIllusionPolicy.CloneTargets(work,illusionHome,dockRect,settings,pointer,mischiefRandom.Next(4));
+            illusionTargets=CapriMischiefIllusionPolicy.CloneTargets(work,illusionHome,dockRect,settings,pointer,mischiefRandom.Next(4),activeMischiefProfile.Count);
         else if(CapriMischiefLandingPolicy.TryLanding(work,new Size(112,80),pointer,dockRect,settings,out var at,illusionHome))
             illusionTargets=new[]{new Rectangle(at,new Size(112,80))};
         else illusionTargets=Array.Empty<Rectangle>();
@@ -589,7 +622,7 @@ public sealed partial class AvatarForm
     {
         string block=ActualMischiefBlock(mode);
         if(block.Length!=0) { EndActualMotion("cancelled · "+block); return; }
-        long elapsed=now-actualMotionStarted;
+        long elapsed=MischiefElapsed(now);
         if(elapsed>=CapriMischiefIllusionPolicy.DurationMs)
         { EndActualMotion("illusion completed · home unchanged"); return; }
         Rectangle current=mode==CapriMischiefMode.Face ? liveFace!.Bounds : Bounds;
@@ -631,7 +664,7 @@ public sealed partial class AvatarForm
                         var points=new[]{p,new Point(p.X,p.Y+24),new Point(p.X+7,p.Y+17),
                             new Point(p.X+13,p.Y+26),new Point(p.X+17,p.Y+23),
                             new Point(p.X+11,p.Y+14),new Point(p.X+23,p.Y+14)};
-                        using var fill=new SolidBrush(Color.FromArgb(245,255,55,157));
+                        using var fill=new SolidBrush(Color.FromArgb(245,MischiefAccent()));
                         using var outline=new Pen(Color.White,1.5f);
                         g.FillPolygon(fill,points); g.DrawPolygon(outline,points);
                         using var font=new Font("Segoe UI",8,FontStyle.Bold);
@@ -648,9 +681,9 @@ public sealed partial class AvatarForm
                         try
                         {
                             g.SetClip(new Rectangle(0,y,size.Width,h),System.Drawing.Drawing2D.CombineMode.Intersect);
-                            g.TranslateTransform(CapriMischiefIllusionPolicy.BandOffset(band,elapsed),0);
+                            g.TranslateTransform(CapriMischiefIllusionPolicy.BandOffset(band,elapsed)*activeMischiefProfile.Strength/100.0f,0);
                             ok &= DrawArt(g);
-                            using var tint=new SolidBrush(Color.FromArgb(40,255,55,157));
+                            using var tint=new SolidBrush(Color.FromArgb(40,MischiefAccent()));
                             g.FillRectangle(tint,0,y,size.Width,h);
                         }
                         finally { g.Restore(state); }
@@ -658,7 +691,7 @@ public sealed partial class AvatarForm
                     return ok;
                 }
                 if(!surface.Present(new Rectangle(Point.Empty,size),Draw,
-                    actualMotionKind==CapriMischiefEvent.Clone ? (byte)Math.Min(210,(int)alpha) : alpha))
+                    activeMischiefProfile.Alpha(actualMotionKind==CapriMischiefEvent.Clone ? (byte)Math.Min(210,(int)alpha) : alpha)))
                 { EndActualMotion("failed · ILLUSION_RENDER"); return; }
                 if(fresh)
                 {
@@ -682,7 +715,7 @@ public sealed partial class AvatarForm
         var settings=ActualSettingsBounds();
         if(mode==CapriMischiefMode.Face)
         {
-            illusionTargets=CapriMischiefIllusionPolicy.CloneTargets(exploreWork,exploreHome,dockRect,settings,pointer,mischiefRandom.Next(4));
+            illusionTargets=CapriMischiefIllusionPolicy.CloneTargets(exploreWork,exploreHome,dockRect,settings,pointer,mischiefRandom.Next(4),activeMischiefProfile.Count);
             if(illusionTargets.Length==0)
             { actualMischiefStatus="blocked · NO_SAFE_EXPLORATION"; return; }
         }
@@ -705,11 +738,11 @@ public sealed partial class AvatarForm
                 { actualMischiefStatus="blocked · FLOATING_BODY_OR_PERMISSION_REQUIRED"; return; }
                 if(kind==CapriMischiefEvent.Hop)
                 {
-                    var peak=new Rectangle(CapriMischiefExplorePolicy.Hop(exploreLast,CapriMischiefExplorePolicy.HopMs/2),Size);
+                    var peak=new Rectangle(CapriMischiefExplorePolicy.Hop(exploreLast,CapriMischiefExplorePolicy.HopMs/2,activeMischiefProfile.Scale(CapriMischiefExplorePolicy.HopHeight)),Size);
                     if(!CapriMischiefExplorePolicy.PathSafe(exploreWork,exploreHome,peak,pointer,dockRect,settings))
                     { actualMischiefStatus="blocked · HOP_PATH_UNSAFE"; return; }
                 }
-                else if(!CapriMischiefExplorePolicy.TryTravel(exploreWork,exploreHome,pointer,dockRect,settings,mischiefRandom.Next(4),out exploreTarget))
+                else if(!CapriMischiefExplorePolicy.TryTravel(exploreWork,exploreHome,pointer,dockRect,settings,mischiefRandom.Next(4),out exploreTarget,activeMischiefProfile.Scale(CapriMischiefExplorePolicy.MoveDistance)))
                 { actualMischiefStatus="blocked · NO_SAFE_EXPLORATION"; return; }
                 capriGravity.LockFloating();
             }
@@ -724,10 +757,10 @@ public sealed partial class AvatarForm
         if(block.Length!=0 || scenePose!="idle" || microGlitchStartedAt>=0 ||
             Location!=exploreLast || Size!=exploreHome.Size || Screen.FromRectangle(Bounds).WorkingArea!=exploreWork)
         { EndActualMotion("cancelled · "+(block.Length!=0?block:"BODY_CHANGED")); return; }
-        long elapsed=now-actualMotionStarted;
+        long elapsed=MischiefElapsed(now);
         int duration=actualMotionKind==CapriMischiefEvent.Hop ? CapriMischiefExplorePolicy.HopMs :
             actualMotionKind==CapriMischiefEvent.Pose ? CapriMischiefExplorePolicy.PoseMs : CapriMischiefExplorePolicy.MoveMs;
-        var next=actualMotionKind==CapriMischiefEvent.Hop ? CapriMischiefExplorePolicy.Hop(exploreHome.Location,elapsed) :
+        var next=actualMotionKind==CapriMischiefEvent.Hop ? CapriMischiefExplorePolicy.Hop(exploreHome.Location,elapsed,activeMischiefProfile.Scale(CapriMischiefExplorePolicy.HopHeight)) :
             actualMotionKind==CapriMischiefEvent.Explore ? CapriMischiefExplorePolicy.Travel(exploreHome.Location,exploreTarget,elapsed) : Location;
         if(!CapriMischiefExplorePolicy.PathSafe(exploreWork,Bounds,new Rectangle(next,Size),Cursor.Position,ActualDockBounds(),ActualSettingsBounds()))
         { EndActualMotion("cancelled · PATH_UNSAFE"); return; }
@@ -739,7 +772,7 @@ public sealed partial class AvatarForm
     {
         if(actualMotionStarted<0 || actualMotionMode!=CapriMischiefMode.Body ||
             actualMotionKind!=CapriMischiefEvent.Pose || desktopAnimations==null || explorePoseClip.Length==0) return false;
-        return desktopAnimations.Draw(g,explorePoseClip,Math.Max(0,now-actualMotionStarted),
+        return desktopAnimations.Draw(g,explorePoseClip,MischiefElapsed(now),
             avatarHeight,Width,Height,flipHorizontal:AvatarWalkController.FlipStanding(lastFacingDirection));
     }
     private void TickMischiefExploreFace(long now,Bitmap image,Bitmap lips)
@@ -748,7 +781,7 @@ public sealed partial class AvatarForm
         if(block.Length!=0 || liveFace==null || liveFace.IsDisposed || liveFace.Bounds!=exploreHome ||
             Screen.FromRectangle(exploreHome).WorkingArea!=exploreWork)
         { EndActualMotion("cancelled · "+(block.Length!=0?block:"ANCHOR_CHANGED")); return; }
-        long elapsed=now-actualMotionStarted;
+        long elapsed=MischiefElapsed(now);
         if(elapsed>=CapriMischiefExplorePolicy.EchoMs)
         { EndActualMotion("face exploration completed · anchor unchanged"); return; }
         foreach(var target in illusionTargets)
@@ -763,7 +796,7 @@ public sealed partial class AvatarForm
             for(int i=0;i<illusionSurfaces.Count;i++)
             {
                 var surface=illusionSurfaces[i];
-                byte alpha=CapriMischiefExplorePolicy.EchoAlpha(elapsed,i,illusionSurfaces.Count);
+                byte alpha=activeMischiefProfile.Alpha(CapriMischiefExplorePolicy.EchoAlpha(elapsed,i,illusionSurfaces.Count));
                 var rect=new Rectangle(Point.Empty,surface.Size);
                 if(!surface.Present(rect,g=>{g.DrawImage(image,rect);g.DrawImage(lips,rect);return true;},alpha))
                 { EndActualMotion("failed · EXPLORATION_RENDER"); return; }
