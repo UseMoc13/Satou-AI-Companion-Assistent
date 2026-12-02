@@ -501,13 +501,18 @@ internal sealed partial class SettingsForm
         }));
         panel.Controls.Add(TextLine("Satu efek idle pada satu waktu. Berhenti saat bicara/transisi atau wajah tertutup. Border dibatalkan jika target bergerak. Terapkan via Aktifkan / perbarui Floating Face.",100));
         panel.Controls.Add(TextLine("Aktifkan Floating Face, lalu pilih target dan klik jendela normal dalam 3 detik. Wajah mengikuti jendela termasuk maximize; bagian yang tertutup aplikasi lain disembunyikan. Tidak mengontrol aplikasi.",112));
-        panel.Controls.Add(TextLine("Efek masuk/keluar memakai Transformation Effect, Duration, Detail dan efek teleport Capri. Perjalanan opsional; pemulihan target hilang tetap langsung.",80));
+        panel.Controls.Add(TextLine("Efek masuk/keluar memakai Transformation Effect, Duration, Detail dan efek teleport Capri. Minimize memakai recall jika aman; close tetap pemulihan langsung.",80));
         panel.Controls.Add(MakeButton("Pilih target Possessed Mode (3 detik)", (_,_) =>
             liveStatus.Text=aieProbeCommand?.Invoke("face-possession-select") ?? "Tidak tersedia."));
         panel.Controls.Add(TextLine("Lepaskan target: Settings disembunyikan saat animasi keluar agar jalur terlihat. Buka kembali lewat dock setelah selesai.",76));
         panel.Controls.Add(MakeButton("Lepaskan target / batalkan pemilihan", (_,_) =>
             liveStatus.Text=aieProbeCommand?.Invoke("face-possession-release") ?? "Tidak tersedia."));
         panel.Controls.Add(liveStatus);
+        panel.Controls.Add(TextLine("POSSESSED LIFECYCLE · pemeriksaan lokal",40,true));
+        var possessionHealth=TextLine("Baca status resource setelah transisi selesai. Tidak membaca isi jendela.",112);
+        panel.Controls.Add(MakeButton("Baca diagnostik lifecycle & overlay",(_,_) =>
+            possessionHealth.Text=aieProbeCommand?.Invoke("face-possession-diagnostics") ?? "Tidak tersedia."));
+        panel.Controls.Add(possessionHealth);
 
         page.VisibleChanged += (_, _) => {
             if (!page.Visible) { Clear(); if (!status.IsDisposed) status.Text = "Preview belum dimuat."; }
