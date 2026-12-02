@@ -103,6 +103,8 @@ internal static class CapriAceNaturalPolicy
         ["tersenyumlah"]="senyum",
         ["buat wajah senang"]="senyum",
         ["ekspresi senang"]="senyum",
+        ["marah"]="coba marah",
+        ["sedih"]="wajah sedih",
         ["ekspresi marah"]="coba marah",
         ["buat wajah marah"]="coba marah",
         ["tertawalah"]="tertawa",
@@ -151,7 +153,8 @@ internal static class CapriAceNaturalPolicy
                 if(CapriAcePossessionPolicy.Normalize(target).Length>0)value="rasuki "+target;
                 break;
             }
-            if(value.StartsWith("pilih nomor ",StringComparison.Ordinal))value="rasuki nomor "+value[12..].Trim();
+            if(value.StartsWith("pilih nomor ",StringComparison.Ordinal) && TryChoice(value,out int number))value="rasuki nomor "+number;
+            else if(value.StartsWith("rasuki nomor ",StringComparison.Ordinal) && TryChoice(value[7..],out int chosen))value="rasuki nomor "+chosen;
             if(value.StartsWith("loncat ",StringComparison.Ordinal))value="lompat "+value[7..];
             if(value.StartsWith("melompat ",StringComparison.Ordinal))value="lompat "+value[9..];
             if(value.StartsWith("joget ",StringComparison.Ordinal))value="menari "+value[6..];
