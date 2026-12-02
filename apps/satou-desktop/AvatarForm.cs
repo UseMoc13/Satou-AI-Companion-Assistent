@@ -626,6 +626,7 @@ public sealed partial class AvatarForm : Form
                 Program.LogDesktopLifecycle("avatar_hidden");
                 StopLiveFace("avatar-hidden");
                 aieProbe.Cancel();
+                mischief.Cancel(Environment.TickCount64,"avatar-hidden");
                 headPatPressAt = -1;
                 ClearPatReaction();
                 headPatTolerance.Reset();
