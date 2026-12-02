@@ -8,6 +8,21 @@ internal static class CapriPossessionPolicy
 {
     internal const int SelectDelayMs=3000;
     internal const int Margin=16;
+    internal const int AmbientWaitMinMs=8000, AmbientWaitMaxMs=16000, AmbientHoldMs=1400;
+    internal static CapriFaceCaptionOptions ActiveCaption(bool possessed,CapriFaceCaptionOptions floating,
+        CapriFaceCaptionOptions? separate) => possessed && separate.HasValue ? separate.Value : floating;
+    internal static bool AmbientAllowed(bool attached,bool settled,bool idle,bool exposed,bool staticMotion) =>
+        attached && settled && idle && exposed && !staticMotion;
+    internal static int ChooseAmbient(bool multi,bool peek,int roll) =>
+        multi && peek ? (roll%2==0 ? 1 : 2) : multi ? 1 : peek ? 2 : 0;
+    internal static Rectangle AmbientMain(Size size,int kind)
+    {
+        if(kind==1) return new(size.Width/8,0,size.Width*3/4,size.Height*3/4);
+        if(kind==2) return new(size.Width/4,0,size.Width,size.Height);
+        return new(Point.Empty,size);
+    }
+    internal static Rectangle AmbientEyes(Size size) =>
+        new(size.Width/3,size.Height/2,size.Width/3,size.Height/3);
     internal const int ReleaseSettleMs=250;
     internal static bool ReleaseReady(long deadline,long now) => deadline>=0 && now>=deadline;
     // Exit is a local desktop recall, not a live attachment. Ordinary
