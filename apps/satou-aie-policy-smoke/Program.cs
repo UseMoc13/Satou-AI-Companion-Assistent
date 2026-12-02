@@ -2048,3 +2048,48 @@ try
 }
 finally {if(System.IO.Directory.Exists(ace02Root)) System.IO.Directory.Delete(ace02Root,true);}
 Console.WriteLine($"ACE-02 advanced Body control policy: {passed}/{passed} PASS");
+
+
+Check(CapriAceFacePolicy.Catalog.Length==27,"ACE03 face action count");
+Check(CapriAceFacePolicy.TryParse("Capri, senyum dong.",out var faceSmile03) && faceSmile03.Id=="face-smile","ACE03 natural expression");
+Check(CapriAceFacePolicy.TryParse("/avatar face-scan",out var faceScan03) && faceScan03.Effect=="scan","ACE03 slash");
+Check(!CapriAceFacePolicy.TryParse("senyum",out _),"ACE03 prefix required");
+Check(!CapriAceFacePolicy.TryParse("Capri, jangan senyum",out _),"ACE03 no negation");
+Check(!CapriAceFacePolicy.TryParse("Capri, senyum?",out _),"ACE03 no question");
+Check(!CapriAceFacePolicy.TryParse("Capri, senyum lalu tidur",out _),"ACE03 no cross action");
+Check(!CapriAceFacePolicy.TryParse("Capri, senyum\n",out _),"ACE03 control input");
+Check(!CapriAceFacePolicy.TryParse("/avatar face-invalid",out _),"ACE03 unknown");
+Check(CapriAceFacePolicy.Block(true,true,true,true)=="","ACE03 admitted");
+Check(CapriAceFacePolicy.Block(false,true,true,true)=="CONTROL_OFF","ACE03 standing consent");
+Check(CapriAceFacePolicy.Block(true,false,true,true)=="CAPRI_INACTIVE","ACE03 session");
+Check(CapriAceFacePolicy.Block(true,true,false,true)=="MODE_UNSUPPORTED","ACE03 standalone only");
+Check(CapriAceFacePolicy.Block(true,true,true,false)=="BUSY","ACE03 activity guard");
+Check(CapriAceFacePolicy.TryId("face-look-left",out var faceLeft03),"ACE03 gaze catalog");
+int faceNeutral03=CapriFaceExpressionPolicy.NeutralEye;
+int faceMouth03=Array.IndexOf(CapriFaceExpressionPolicy.Mouths,"mouth_closed.png");
+var facePair03=CapriAceFacePolicy.Pair(faceLeft03,faceNeutral03,faceMouth03,false);
+Check(CapriFaceExpressionPolicy.Eyes[facePair03.Eye]=="eyes_look_left.png" && facePair03.Mouth==faceMouth03,"ACE03 gaze preserves base mouth");
+Check(CapriFaceExpressionPolicy.Eyes[CapriAceFacePolicy.Pair(faceLeft03,faceNeutral03,faceMouth03,true).Eye]=="eyes_look_right.png","ACE03 mirrored gaze");
+Check(CapriAceFacePolicy.TryId("face-reset",out var faceReset03) && faceReset03.Duration==0 && CapriAceFacePolicy.Pair(faceReset03,faceNeutral03,faceMouth03,false)==(faceNeutral03,faceMouth03),"ACE03 reset base");
+var faceFrame03=new CapriAceFaceFrame("dissolve",0,2000);
+Check(faceFrame03.Active && faceFrame03.Progress==0 && CapriAceFacePolicy.Pulse(faceFrame03)==0,"ACE03 frame start");
+Check(!((faceFrame03 with {Elapsed=-1}).Active),"ACE03 negative elapsed");
+Check(!(faceFrame03 with {Elapsed=2000}).Active,"ACE03 lease expires");
+Check(!default(CapriAceFaceFrame).Active,"ACE03 default inactive");
+Check(Math.Abs(CapriAceFacePolicy.Pulse(faceFrame03 with {Elapsed=1000})-1)<.0001,"ACE03 midpoint pulse");
+Check(CapriAceFacePolicy.TileVisible(0,faceFrame03),"ACE03 dissolve initial visibility");
+Check(!CapriAceFacePolicy.TileVisible(0,faceFrame03 with {Elapsed=1000}),"ACE03 dissolve midpoint");
+Check(CapriAceFacePolicy.TileVisible(0,faceFrame03 with {Elapsed=2000}),"ACE03 dissolve restores");
+Check(CapriAceFacePolicy.BandShift(1,faceFrame03,480)==0,"ACE03 no initial shift");
+Check(Math.Abs(CapriAceFacePolicy.BandShift(2,faceFrame03 with {Elapsed=1000},480))<=12,"ACE03 bounded shift");
+Check(CapriAceFacePolicy.BandShift(1,faceFrame03 with {Elapsed=2000},480)==0,"ACE03 expired shift");
+foreach(var faceEntry03 in CapriAceFacePolicy.Catalog)
+{
+    var pair03=CapriAceFacePolicy.Pair(faceEntry03,faceNeutral03,faceMouth03,false);
+    Check(CapriFaceExpressionPolicy.TryPair(pair03.Eye,pair03.Mouth,out _,out _) &&
+        faceEntry03.Duration>=0 && faceEntry03.Duration<=5000 &&
+        CapriAceFacePolicy.TryParse("/avatar "+faceEntry03.Id,out var faceSlash03) && faceSlash03.Id==faceEntry03.Id &&
+        Array.TrueForAll(faceEntry03.Aliases,x=>CapriAceFacePolicy.TryParse("Capri, "+x,out var faceAlias03) && faceAlias03.Id==faceEntry03.Id),
+        "ACE03 catalog asset and alias "+faceEntry03.Id);
+}
+Console.WriteLine($"ACE-03 Floating Face expansion policy: {passed}/{passed} PASS");
