@@ -176,12 +176,16 @@ internal static class CapriAceNaturalPolicy
     {
         if(result.StartsWith("BLOCKED",StringComparison.Ordinal))
         {
+            if(result.Contains("lepaskan possession"))return "Aku masih merasuki jendela ini. Minta aku keluar dulu sebelum memilih jendela lain.";
+            if(result.Contains("kedaluwarsa"))return "Daftar jendelanya sudah kedaluwarsa atau nomornya tidak valid. Minta daftar baru, ya.";
+            if(result.Contains("TARGET_CHANGED"))return "Jendelanya sudah berubah atau hilang. Pilih target lagi, ya.";
             if(result.Contains("CONTROL_OFF"))return "Kontrol avatarku sedang dimatikan. Aktifkan dulu di Settings.";
             if(result.Contains("MODE_UNSUPPORTED"))return "Aksi itu tidak tersedia di modeku sekarang. Ubah mode avatar dulu, ya.";
             if(result.Contains("LOCK"))return "Gerakanku sedang dikunci. Lepaskan kuncinya dulu.";
             return "Aku belum bisa melakukan itu sekarang. Coba lagi setelah aktivitas atau transisiku selesai.";
         }
         if(result.StartsWith("NOT_STARTED",StringComparison.Ordinal)||result.StartsWith("NOT_VERIFIED",StringComparison.Ordinal))return "Aku belum berhasil menjalankan aksi itu.";
+        if(result.StartsWith("PENDING",StringComparison.Ordinal) && (action is "possess" or "possess-active"))return "Oke, pilih jendela yang ingin kurasuki dalam tiga detik.";
         if(result.StartsWith("QUEUED",StringComparison.Ordinal))return "Oke, aku lakukan urutannya satu per satu.";
         if(result.StartsWith("STOP_REQUESTED",StringComparison.Ordinal))return "Oke, aku hentikan aksi avatarku.";
         if(result.StartsWith("ALREADY",StringComparison.Ordinal))return "Aku sudah berada di mode itu.";
