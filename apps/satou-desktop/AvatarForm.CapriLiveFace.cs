@@ -276,6 +276,7 @@ public sealed partial class AvatarForm
 
     private string BeginPossessionSelection()
     {
+        StopMischiefAvatarTeleport();
         if(possessionTarget!=IntPtr.Zero) return "Lepaskan target sebelumnya terlebih dahulu.";
         if(possessionFxStarted>=0) return "Tunggu efek transisi wajah selesai.";
         if(!exclusiveFace || liveFace is not {Visible:true,IsDisposed:false} ||
@@ -663,6 +664,7 @@ public sealed partial class AvatarForm
 
     private string RequestBodyMode()
     {
+        StopMischiefAvatarTeleport();
         if(!exclusiveFace) { StopLiveFace(); return LiveFaceStatus(); }
         if(modeReturning) return LiveFaceStatus();
         possessionSelectAt=-1;
@@ -848,6 +850,7 @@ public sealed partial class AvatarForm
 
     private void StopLiveFace(string reason = "manual", bool preserveBodyHidden = false)
     {
+        StopMischiefAvatarTeleport();
         if(liveFace != null || liveFaceTimer != null)
         {
             lastLiveFaceStop=reason;
@@ -1114,6 +1117,7 @@ public sealed partial class AvatarForm
                         if(!possessionFxExit && CapriPossessionPolicy.RevealFinished(
                             now-possessionFxStarted,modeOptions.PhaseMs,possessionRecoveryTravel)) possessionFxStarted=-1;
                     }
+                    renderAlpha=ActualMischiefFaceAlpha(now,renderAlpha);
                     alphaChanged |= possessionPaintAlpha!=renderAlpha;
                     TickPossessionAmbient(now);
                     TickLiveSubtitle();
