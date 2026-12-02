@@ -69,3 +69,7 @@ Optional face-only scanline, segmented glitch, pixel dissolve and random mode, b
 ## AIE-04A2C candidate — 2026-12-02
 
 AIE-04A2B accepted at 87ffa648 (1373/1373 managed, 14/14 manual, native build PASS); checkpoint/aie-04a2b-1373-owner-pass-20261202. Owner requested existing recall/teleport effects directed body-to-face and face-to-body, with native leave/arrive sprites. AIE-04A2C candidate implements this reuse with existing preferences and fallback, expected 1399 managed checks pending Windows QA. See CAPRI_AIE_04A2C_20261202.md. Next remains AIE-04B Possessed Mode after acceptance; canonical sequence unchanged.
+
+## AIE-04A2D candidate — 2026-12-02
+
+AIE-04A2C accepted at c2eca691 (1399/1399 managed, 10/10 manual, build PASS); checkpoint/aie-04a2c-1399-owner-pass-20261202. Owner requests probabilistic perch on body return and matching native arrival/departure. AIE-04A2D adds configurable chance (default 50), validated dock seat, matching perch_arrive/perch_leave, existing travel FX and safe idle fallback. Native QA and expected 1419 cumulative checks pending. See CAPRI_AIE_04A2D_20261202.md. Next remains AIE-04B; canonical numbering unchanged.
