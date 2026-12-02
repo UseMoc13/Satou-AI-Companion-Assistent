@@ -13,6 +13,64 @@ public sealed partial class AvatarForm
     private byte modeFaceAlpha;
     private CapriTransformOptions modeOptions=CapriTransformOptions.Default;
     private string modeEffect="fade";
+    private DockTransitOverlay? modeTravel;
+    private string modeBodyClip="";
+    private string modeBodyPose="idle";
+    private int modeBodyFacing;
+
+    private void CloseModeTravel()
+    {
+        var old=modeTravel;
+        modeTravel=null;
+        if(old!=null) old.Dispose();
+    }
+
+    private void BeginModeTravel(bool returning,Rectangle faceBounds)
+    {
+        CloseModeTravel();
+        modeBodyClip="";
+        modeBodyPose=returning ? "idle" : sceneSeated ? scenePose : "idle";
+        modeBodyFacing=lastFacingDirection;
+        if(motionMode=="static" || desktopAnimations==null || packId!="capri-desktop") return;
+        string style=DockTransitPolicy.RandomTeleportStyle(behaviorPreferences,packId);
+        if(style=="off") return;
+        modeBodyClip=CapriAvatarModePolicy.BodyTransitionClip(returning,modeBodyPose,desktopAnimations.HasClip);
+        var faceAnchor=new Point(faceBounds.Left+faceBounds.Width/2,faceBounds.Top+faceBounds.Height/2);
+        var home=returning ? HomeLocation() : Location;
+        var bodyAnchor=new Point(home.X+Width/2,home.Y+Height-Math.Max(24,avatarHeight/2));
+        if(!CapriAvatarModePolicy.TravelStyle(style)) return;
+        Point from=returning ? faceAnchor : bodyAnchor;
+        Point to=returning ? bodyAnchor : faceAnchor;
+        try
+        {
+            var screen=SystemInformation.VirtualScreen;
+            if(DockTransitPolicy.BoundsFor(from,to,screen,DockTransitPolicy.OverlayPadding(style)).IsEmpty) return;
+            modeTravel=new DockTransitOverlay(from,to,screen,packId,style,behaviorPreferences,TopMost);
+            if(modeTravel.SetProgress(0)) modeTravel.Show(); else CloseModeTravel();
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+            System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
+        { CloseModeTravel(); }
+    }
+
+    private bool DrawModeBody(Graphics g,long now)
+    {
+        if(!exclusiveFace || !modePaintBody || desktopAnimations==null || modeBodyClip.Length==0) return false;
+        string clip=modeBodyClip;
+        bool seated=modeBodyPose is "perch" or "laydown";
+        if(seated) clip=CapriSurfaceTeleportPolicy.RenderClip(clip,modeBodyFacing,desktopAnimations.HasClip);
+        try
+        {
+            return desktopAnimations.Draw(g,clip,0L,
+                seated ? ClipDisplayHeight(clip,modeBodyPose) : avatarHeight,Width,Height,
+                flipHorizontal: seated ? CapriPerchFacingPolicy.FlipPerch(modeBodyFacing) :
+                    AvatarWalkController.FlipStanding(modeBodyFacing),
+                holdFrame: CapriAvatarModePolicy.BodyTransitionFrame(now-modeStartedAt,modeOptions.PhaseMs,modeReturning));
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+            System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
+        { return false; }
+    }
 
     private void PrepareBodyReturn()
     {
@@ -31,6 +89,7 @@ public sealed partial class AvatarForm
         modeReturning=true;
         modeEffect=CapriAvatarModePolicy.ResolveEffect(modeOptions.Effect,modeOptions.Effect=="random" ? sceneRandom.Next(3) : 0);
         modeStartedAt=Environment.TickCount64;
+        if(liveFace!=null) BeginModeTravel(true,liveFace.Bounds);
         CloseLiveSubtitle();
         return LiveFaceStatus();
     }
@@ -184,6 +243,8 @@ public sealed partial class AvatarForm
             modePaintBody=true;
             modeFaceAlpha=0;
         }
+        CloseModeTravel();
+        modeBodyClip="";
         ClearLiveCaption();
         liveCaptionOptions = default;
         liveHappyPatUntil = livePatPressAt = livePatEscapeUntil = -1;
@@ -283,6 +344,7 @@ public sealed partial class AvatarForm
                 emoteMenu?.Close();
                 surfaceHint.Hide(this);
                 RefreshDock();
+                if(!refreshing) BeginModeTravel(false,bounds);
                 Program.LogDesktopLifecycle(refreshing ? "aie-mode-floating-refresh" : "aie-mode-floating-start");
                 bool tracking = gaze && CapriFaceExpressionPolicy.CanTrack(eye);
                 bool blinking = blink && CapriFaceExpressionPolicy.CanBlink(eye);
@@ -317,10 +379,16 @@ public sealed partial class AvatarForm
                         if (liveFace.TopMost != TopMost) liveFace.TopMost = TopMost;
                     }
                     var transitionFrame=CapriAvatarModePolicy.Sample(now-modeStartedAt,modeReturning,modeOptions.PhaseMs);
+                    if(modeTravel!=null)
+                    {
+                        float progress=Math.Clamp((now-modeStartedAt)/(float)modeOptions.TotalMs,0f,1f);
+                        if(transitionFrame.Finished || !modeTravel.SetProgress(progress)) CloseModeTravel();
+                    }
                     if (!modeReturning && !modeBodyCleared && transitionFrame.FaceVisible)
                     {
                         Opacity=0;
                         modePaintBody=false;
+                        modeBodyClip="";
                         modeBodyCleared=true;
                         StopScene(false);
                         Opacity=0;
@@ -340,6 +408,7 @@ public sealed partial class AvatarForm
                         Invalidate();
                         if(paintBody) Update(); // paint while still transparent
                     }
+                    if(modePaintBody && modeBodyClip.Length>0) Invalidate();
                     if(Math.Abs(Opacity-transitionFrame.BodyAlpha)>.001) Opacity=transitionFrame.BodyAlpha;
                     if(!transitionFrame.FaceVisible) return;
                     if(!liveFace.Visible) liveFace.Show(this);
