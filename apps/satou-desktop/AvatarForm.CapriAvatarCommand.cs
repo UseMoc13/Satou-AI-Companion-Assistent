@@ -20,6 +20,7 @@ public sealed partial class AvatarForm
     private string AceStatus()=>$"Avatar Control={(aceEnabled?"ON":"OFF")} · Mode={AceMode()} · Pose={scenePose}\r\n"+
         $"Voice pending={(aceVoicePending.HasValue?"YES":"NO")} · Manual priority={(AcePriority(Environment.TickCount64)?"ON":"OFF")}\r\n"+
         $"Sequence: {acePlanStatus}\r\nPossession: {acePossessionStatus}\r\n"+
+        $"Possessed Window Control={(aceWindowControlEnabled?"ON":"OFF")} · {aceWindowStatus}\r\n"+
         $"Last: {aceLastResult}";
     private string? TryAvatarChat(string text)
     {
@@ -37,6 +38,8 @@ public sealed partial class AvatarForm
         // A new topic dismisses the contextual prompt; bare numbers outside
         // that prompt are ordinary conversation, not executable commands.
         aceChoiceOpen=false;
+        if((AceMode()==CapriAvatarCommandMode.Possessed || text.TrimStart().StartsWith("/avatar window:",StringComparison.OrdinalIgnoreCase)) &&
+            CapriAceWindowControlPolicy.TryParse(text,out var windowWire))return ExecuteAceWindow(windowWire,"chat");
         string natural=CapriAceNaturalPolicy.Normalize(text);
         string? Parse(string input)
         {
@@ -52,6 +55,8 @@ public sealed partial class AvatarForm
     private string AceSettingsCommand(string command)
     {
         if(command=="ace-status") return AceStatus();
+        if(command=="ace-window-enable")return AceWindowPermission(true);
+        if(command=="ace-window-disable")return AceWindowPermission(false);
         if(command=="ace-enable")
         {
             if(!MoodSessionActive || pendingCharacterSwitch!=null) return "CAPRI_INACTIVE";
@@ -61,7 +66,7 @@ public sealed partial class AvatarForm
         if(command=="ace-disable")
         {
             if(!CapriAvatarControlPreferences.Save(FindProjectRoot(),false)) return "SAVE_FAILED · izin tidak berubah.";
-            AbortAcePossession("CONTROL_OFF");possessionSelectAt=-1;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;
+            CancelAceWindowObservation("CONTROL_OFF");AbortAcePossession("CONTROL_OFF");possessionSelectAt=-1;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;
             ClearAceFace("CONTROL_OFF");CancelAcePlan("CONTROL_OFF",true);aceEnabled=false;aceVoicePending=null;acePriorityUntil=-1;return AceStatus();
         }
         if(command=="ace-possession-list") return ExecuteAcePossession("possess-list","settings");
@@ -88,6 +93,7 @@ public sealed partial class AvatarForm
     private string ExecuteAvatarCommand(string id,string source)
     {
         string Finish(string result) {aceLastResult=id+" · "+source+" · "+result;return result;}
+        if(CapriAceWindowControlPolicy.TryWire(id,out _,out _))return ExecuteAceWindow(id,source);
         if(CapriAcePossessionPolicy.TryWire(id)) return ExecuteAcePossession(id,source);
         if((acePossessionPending.HasValue || acePossessionAttaching.HasValue) && id is not ("stop" or "help" or "status")) return Finish("BLOCKED · POSSESSION_PENDING");
         if(CapriAceFacePolicy.TryId(id,out var face)) return ExecuteAceFace(face,source);
@@ -98,11 +104,11 @@ public sealed partial class AvatarForm
         string block=CapriAvatarCommandPolicy.Block(command,mode,aceEnabled,session,
             id is "help" or "status" or "stop" ? false : AceBusy());
         if(block.Length!=0) return Finish("BLOCKED · "+block);
-        if(id=="help") return CapriAvatarCommandPolicy.Help()+"\r\n\r\nFLOATING FACE\r\n"+CapriAceFacePolicy.Help()+"\r\n\r\nPOSSESSION\r\n/avatar possess-list\r\n/avatar possess-app:firefox\r\n/avatar possess-index:1";
+        if(id=="help") return CapriAvatarCommandPolicy.Help()+"\r\n\r\nFLOATING FACE\r\n"+CapriAceFacePolicy.Help()+"\r\n\r\nPOSSESSION\r\n/avatar possess-list\r\n/avatar possess-app:firefox\r\n/avatar possess-index:1\r\n/avatar window:maximize:current\r\n/avatar window:minimize:current\r\n/avatar window:restore:current\r\n/avatar window:close:current";
         if(id=="status") return AceStatus();
         if(id=="stop")
         {
-            AbortAcePossession("USER_STOP");ClearAceFace("USER_STOP");CancelAcePlan("USER_STOP",true);aceVoicePending=null;acePriorityUntil=-1;
+            CancelAceWindowObservation("USER_STOP");AbortAcePossession("USER_STOP");ClearAceFace("USER_STOP");CancelAcePlan("USER_STOP",true);aceVoicePending=null;acePriorityUntil=-1;
             mischief.Cancel(Environment.TickCount64,"avatar-command-stop");StopMischiefCue();
             possessionSelectAt=-1;
             if(!exclusiveFace && !dragging && !transit.Active && !dockExit.Active)
@@ -154,7 +160,7 @@ public sealed partial class AvatarForm
     private void QueueAceVoice(string id,string action)
     {
         if(!MoodSessionActive || !voiceReady || pendingCharacterSwitch!=null ||
-            !CapriAvatarCommandPolicy.VoiceId(id) || !(CapriAvatarCommandPolicy.TryId(action,out _) || CapriAceFacePolicy.TryId(action,out _) || CapriAcePossessionPolicy.TryWire(action) || CapriBodySequencePolicy.TryWire(action,out _))
+            !CapriAvatarCommandPolicy.VoiceId(id) || !(CapriAvatarCommandPolicy.TryId(action,out _) || CapriAceFacePolicy.TryId(action,out _) || CapriAcePossessionPolicy.TryWire(action) || CapriAceWindowControlPolicy.TryWire(action,out _,out _) || CapriBodySequencePolicy.TryWire(action,out _))
             || !aceVoiceSeen.Add(id)) return;
         aceVoiceHistory.Enqueue(id);
         while(aceVoiceHistory.Count>64) aceVoiceSeen.Remove(aceVoiceHistory.Dequeue());
@@ -163,7 +169,7 @@ public sealed partial class AvatarForm
     }
     private void TickAceVoice()
     {
-        if(!MoodSessionActive) {CancelAcePossession("SESSION_INACTIVE");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_INACTIVE");CancelAcePlan("SESSION_INACTIVE",false);aceVoicePending=null;acePriorityUntil=-1;return;}
+        if(!MoodSessionActive) {CancelAceWindowObservation("SESSION_INACTIVE");CancelAcePossession("SESSION_INACTIVE");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_INACTIVE");CancelAcePlan("SESSION_INACTIVE",false);aceVoicePending=null;acePriorityUntil=-1;return;}
         if(!aceVoicePending.HasValue) return;
         var p=aceVoicePending.Value;
         if(!MoodSessionActive || pendingCharacterSwitch!=null || closing)
