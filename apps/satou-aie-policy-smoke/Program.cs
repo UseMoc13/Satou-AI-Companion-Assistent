@@ -1133,3 +1133,25 @@ Check(CapriPossessionPolicy.BorderAlpha(1000,tunedBorderMode.EffectiveBorder)==1
 Check(CapriPossessionPolicy.BorderAlpha(0,tunedBorderMode.EffectiveBorder)==0 && CapriPossessionPolicy.BorderAlpha(2000,tunedBorderMode.EffectiveBorder)==0,"custom envelope endpoints");
 Check(CapriPossessionPolicy.BorderSegments(new(800,8),1000,3,2000).SequenceEqual(CapriPossessionPolicy.BorderSegments(new(800,8),500,3,1000)),"normalized segment travel");
 Console.WriteLine($"AIE-04B4C1 border effect customization: {passed}/{passed} PASS");
+
+Check(CapriPossessionPolicy.LifecycleIssue(false,false,false,false,false,false,false,false,0,0,false)=="","body has no resources");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,false,false,false,false,false,false,0,0,false)=="","floating settled");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,false,true,false,false,false,false,0,0,false)=="","selection pending");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,true,false,false,true,false,true,0,0,false)=="","entry route");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,true,false,false,false,false,false,3,4,false)=="","four border strips");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,true,false,true,false,false,false,0,0,false)=="","queued release");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,true,false,false,true,true,true,0,0,false)=="","attached exit");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,false,false,false,true,true,true,0,0,false)=="","detached recall");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,true,false,false,false,false,false,0,0,true)=="","speaking caption");
+Check(CapriPossessionPolicy.LifecycleIssue(true,false,false,false,false,false,false,false,0,0,false)=="face-timer-mismatch","missing timer");
+Check(CapriPossessionPolicy.LifecycleIssue(false,false,false,false,false,false,false,false,0,1,false)=="orphan-without-face","orphan border");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,true,true,false,false,false,false,0,0,false)=="selection-attached","overlapping selection");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,false,false,true,false,false,false,0,0,false)=="release-without-target","orphan queued release");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,true,false,false,false,false,false,3,5,false)=="border-limit","border cap");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,true,false,false,false,false,false,4,0,false)=="ambient-invalid","unknown effect");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,false,false,false,false,false,false,2,0,false)=="ambient-without-target","orphan ambient");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,true,false,false,false,false,false,1,2,false)=="border-without-effect","stale strip");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,true,false,false,false,true,true,0,0,false)=="travel-without-transition","stale route");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,false,false,false,true,false,true,0,0,false)=="entry-route-without-target","orphan entry");
+Check(CapriPossessionPolicy.LifecycleIssue(true,true,true,false,false,true,true,true,0,0,true)=="subtitle-during-transition","stale caption");
+Console.WriteLine($"AIE-04B5 possession lifecycle finalization: {passed}/{passed} PASS");
