@@ -6,6 +6,15 @@ namespace Satou.Desktop;
 public sealed partial class AvatarForm
 {
     private bool aceWindowControlEnabled;
+    private void SpeakAceAction(string cue)
+    {
+        if(!CapriAceActionVoicePolicy.Valid(cue) || !MoodSessionActive || closing ||
+            pendingCharacterSwitch!=null || !voiceReady || voicePhase!="idle")return;
+        WriteGuiPacket(System.Text.Json.JsonSerializer.Serialize(new {
+            version=1,type="avatar.action.voice",request_id="acevoice-"+Guid.NewGuid().ToString("N"),
+            payload=new {cue}
+        }),512);
+    }
     private (CapriAceWindow Target,string Action,long Deadline,string? Receipt)? aceWindowOperation;
     private string aceWindowStatus="IDLE";
     private int aceWindowReplyVariant;
@@ -33,7 +42,7 @@ public sealed partial class AvatarForm
     private string ExecuteAceWindow(string wire,string source)
     {
         if(!CapriAceWindowControlPolicy.TryWire(wire,out string action,out string app))return "Perintah jendela itu belum kukenal.";
-        string Finish(string status,string reply){aceWindowStatus=status;aceLastResult=wire+" · "+source+" · "+status;return reply;}
+        string Finish(string status,string reply){aceWindowStatus=status;aceLastResult=wire+" · "+source+" · "+status;if(AceConversation(source))SpeakAceAction(CapriAceActionVoicePolicy.Window(status,action));return reply;}
         if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return Finish("BLOCKED · CAPRI_INACTIVE","Capri belum siap.");
         if(AceMode()!=CapriAvatarCommandMode.Possessed)return Finish("BLOCKED · NO_POSSESSION","Aku belum merasuki jendela. Pilih target possession dulu, ya.");
         if(!CurrentAceWindow(out var target))return Finish("BLOCKED · TARGET_CHANGED","Jendela yang kurasuki sudah berubah atau hilang.");
@@ -92,7 +101,11 @@ public sealed partial class AvatarForm
             "close"=>"Jendela "+op.Target.App+" sudah tertutup.",
             _=>"Aksi selesai."
         }:op.Action=="close"?"Jendelanya belum terverifikasi tertutup. Jika ada dialog penyimpanan, selesaikan sendiri, ya.":"Aku belum bisa memastikan perubahan jendela "+op.Target.App+".";
-        if(op.Receipt!=null)chatPanel?.CompleteLocalAvatarPossession(op.Receipt,reply);
+        if(op.Receipt!=null)
+        {
+            chatPanel?.CompleteLocalAvatarPossession(op.Receipt,reply);
+            SpeakAceAction(CapriAceActionVoicePolicy.Window(aceWindowStatus,op.Action));
+        }
         ShowSurfaceHint(reply);
     }
 }
