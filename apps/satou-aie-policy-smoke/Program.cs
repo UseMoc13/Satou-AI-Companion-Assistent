@@ -2093,3 +2093,43 @@ foreach(var faceEntry03 in CapriAceFacePolicy.Catalog)
         "ACE03 catalog asset and alias "+faceEntry03.Id);
 }
 Console.WriteLine($"ACE-03 Floating Face expansion policy: {passed}/{passed} PASS");
+
+
+Check(CapriAcePossessionPolicy.TryParse("Capri, rasuki Firefox.",out var ace04Firefox) && ace04Firefox=="possess-app:firefox","ACE04A named app");
+Check(CapriAcePossessionPolicy.TryParse("Capri rasuki Google Chrome",out var ace04Chrome) && ace04Chrome=="possess-app:chrome","ACE04A Chrome alias");
+Check(CapriAcePossessionPolicy.TryParse("Capri, rasuki Microsoft Edge",out var ace04Edge) && ace04Edge=="possess-app:msedge","ACE04A Edge alias");
+Check(CapriAcePossessionPolicy.TryParse("Capri, rasuki File Explorer",out var ace04Explorer) && ace04Explorer=="possess-app:explorer","ACE04A Explorer alias");
+Check(CapriAcePossessionPolicy.TryParse("Capri, rasuki Kalkulator",out var ace04Calc) && ace04Calc=="possess-app:calculatorapp","ACE04A Calculator alias");
+Check(CapriAcePossessionPolicy.TryParse("Capri, rasuki notepad.exe",out var ace04Note) && ace04Note=="possess-app:notepad","ACE04A executable basename");
+Check(CapriAcePossessionPolicy.TryParse("Capri, daftar jendela",out var ace04List) && ace04List=="possess-list","ACE04A list");
+Check(CapriAcePossessionPolicy.TryParse("Capri, rasuki jendela aktif",out var ace04Active) && ace04Active=="possess-active","ACE04A foreground");
+Check(CapriAcePossessionPolicy.TryParse("Capri, rasuki nomor 2",out var ace04Number) && ace04Number=="possess-index:2","ACE04A numbered selection");
+Check(CapriAcePossessionPolicy.TryParse("/avatar possess-app:firefox",out var ace04Slash) && ace04Slash=="possess-app:firefox","ACE04A slash");
+Check(!CapriAcePossessionPolicy.TryParse("rasuki firefox",out _),"ACE04A no implicit command");
+Check(!CapriAcePossessionPolicy.TryParse("Capri, jangan rasuki firefox",out _),"ACE04A no negation");
+Check(!CapriAcePossessionPolicy.TryParse("Capri, rasuki firefox?",out _),"ACE04A no question");
+Check(!CapriAcePossessionPolicy.TryParse("Capri, rasuki semua",out _),"ACE04A no mass possession");
+Check(!CapriAcePossessionPolicy.TryParse("Capri, rasuki firefox lalu notepad",out _),"ACE04A no sequence");
+Check(!CapriAcePossessionPolicy.TryParse("Capri, rasuki jendela ini",out _),"ACE04A legacy picker remains");
+Check(!CapriAcePossessionPolicy.TryParse("Capri, rasuki taskmgr",out _),"ACE04A system exclusions");
+Check(!CapriAcePossessionPolicy.TryWire("possess-app:../notepad"),"ACE04A no path");
+Check(!CapriAcePossessionPolicy.TryWire("possess-app:firefox.exe"),"ACE04A canonical wire");
+Check(!CapriAcePossessionPolicy.TryWire("possess-index:0"),"ACE04A zero index");
+Check(!CapriAcePossessionPolicy.TryWire("possess-index:65"),"ACE04A index cap");
+Check(CapriAcePossessionPolicy.TryWire("possess-index:64"),"ACE04A max index");
+Check(!CapriAcePossessionPolicy.TryWire("possess-index:001"),"ACE04A index size");
+Check(CapriAcePossessionPolicy.ListFresh(60000,1),"ACE04A fresh list");
+Check(!CapriAcePossessionPolicy.ListFresh(60001,1),"ACE04A expired list");
+Check(!CapriAcePossessionPolicy.ListFresh(0,1),"ACE04A backwards clock");
+var ace04Win=new CapriAceWindow(new IntPtr(11),12,13,"firefox",new System.Drawing.Rectangle(0,0,800,600));
+var ace04Second=ace04Win with {Handle=new IntPtr(22)};
+var ace04Third=ace04Win with {App="notepad",Handle=new IntPtr(33)};
+Check(CapriAcePossessionPolicy.Matches(new[]{ace04Win,ace04Second,ace04Third},"firefox").Length==2,"ACE04A ambiguous app");
+Check(CapriAcePossessionPolicy.Matches(new[]{ace04Win,ace04Second,ace04Third},"notepad")[0]==2,"ACE04A exact app match");
+Check(CapriAcePossessionPolicy.Matches(new[]{ace04Win},"fire").Length==0,"ACE04A no substring match");
+Check(CapriAcePossessionPolicy.Same(ace04Win,ace04Win with {Bounds=new System.Drawing.Rectangle(10,10,700,500)}),"ACE04A same identity after move");
+Check(!CapriAcePossessionPolicy.Same(ace04Win,ace04Second),"ACE04A different handle");
+Check(!CapriAcePossessionPolicy.Same(ace04Win,ace04Win with {Pid=99}),"ACE04A PID changed");
+Check(!CapriAcePossessionPolicy.Same(ace04Win,ace04Win with {Thread=99}),"ACE04A thread changed");
+Check(!CapriAcePossessionPolicy.Same(ace04Win,ace04Win with {App="chrome"}),"ACE04A process changed");
+Console.WriteLine($"ACE-04A possession command and target selection policy: {passed}/{passed} PASS");
