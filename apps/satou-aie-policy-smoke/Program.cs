@@ -996,3 +996,40 @@ Check(!CapriPossessionPolicy.CaptionExposed(new(0,0,100,50),possessedCaptionArea
 Check(!CapriPossessionPolicy.CaptionExposed(System.Drawing.Rectangle.Empty,possessedCaptionArea,Array.Empty<System.Drawing.Rectangle>(),Array.Empty<System.Drawing.Rectangle>()),"empty caption rejected");
 Check(!CapriPossessionPolicy.CaptionExposed(possessedCaptionRect,possessedCaptionArea,Enumerable.Repeat(new System.Drawing.Rectangle(0,0,1,1),257).ToArray(),Array.Empty<System.Drawing.Rectangle>()),"bounded external cover count");
 Console.WriteLine($"AIE-04B4A possessed subtitle: {passed}/{passed} PASS");
+
+var placementPayload=transformPayload+",75";
+Check(CapriAvatarModePolicy.TryOptions(placementPayload.Split(','),out var legacyPlacement) &&
+    legacyPlacement.PossessedCaptionPlacement=="screen","legacy preferences default screen");
+foreach(string captionPlacement in new[]{"screen","inherit","window"})
+{
+    string payload=placementPayload+","+captionPlacement;
+    Check(CapriAvatarModePolicy.TryOptions(payload.Split(','),out var parsedPlacement) &&
+        parsedPlacement.PossessedCaptionPlacement==captionPlacement,"placement parsed");
+    Check(CapriFacePreferences.TryParse("0|"+payload,out _),"placement persistence");
+}
+Check(!CapriFaceExpressionPolicy.TryParsePresentation(placementPayload+",bad",out _,out _,out _),"invalid placement rejected");
+var screenCaptionOptions=possessedCaptionOptions with {OffsetX=100,OffsetY=-30};
+var effectiveScreen=CapriPossessionPolicy.CaptionOptions("screen",screenCaptionOptions);
+Check(effectiveScreen.Position=="bottom-center" && effectiveScreen.OffsetX==0 && effectiveScreen.OffsetY==0 &&
+    effectiveScreen.Style==screenCaptionOptions.Style,"screen bottom ignores position offsets only");
+Check(CapriPossessionPolicy.CaptionOptions("inherit",screenCaptionOptions)==screenCaptionOptions,"inherit preserves original settings");
+Check(CapriPossessionPolicy.CaptionOptions("window",screenCaptionOptions)==screenCaptionOptions,"window preserves settings");
+Check(CapriPossessionPolicy.TryCaptionBounds("screen",possessedCaptionWork,possessedCaptionFace,possessedCaptionFace,
+    possessedCaptionOptions,64,System.Drawing.Rectangle.Empty,System.Drawing.Rectangle.Empty,out var screenCaptionRect) &&
+    screenCaptionRect.X==780 && screenCaptionRect.Bottom==1026,"screen bottom center");
+var captionDock=new System.Drawing.Rectangle(700,990,520,50);
+Check(CapriPossessionPolicy.TryCaptionBounds("screen",possessedCaptionWork,possessedCaptionFace,possessedCaptionFace,
+    possessedCaptionOptions,64,System.Drawing.Rectangle.Empty,captionDock,out var aboveDockCaption) &&
+    aboveDockCaption.Bottom<=captionDock.Top && !aboveDockCaption.IntersectsWith(captionDock),"screen caption above dock");
+var priorFaceAnchor=new System.Drawing.Rectangle(100,100,240,216);
+Check(CapriPossessionPolicy.TryCaptionBounds("inherit",possessedCaptionWork,priorFaceAnchor,possessedCaptionFace,
+    possessedCaptionOptions,64,System.Drawing.Rectangle.Empty,System.Drawing.Rectangle.Empty,out var inheritedCaption) &&
+    inheritedCaption.Top==priorFaceAnchor.Bottom+possessedCaptionOptions.Gap,"inherit original face anchor");
+Check(CapriPossessionPolicy.TryCaptionBounds("window",possessedCaptionArea,possessedCaptionFace,possessedCaptionFace,
+    possessedCaptionOptions,64,System.Drawing.Rectangle.Empty,System.Drawing.Rectangle.Empty,out var windowCaption) &&
+    possessedCaptionArea.Contains(windowCaption),"window option retained");
+Check(!CapriPossessionPolicy.TryCaptionBounds("inherit",possessedCaptionWork,priorFaceAnchor,inheritedCaption,
+    possessedCaptionOptions,64,System.Drawing.Rectangle.Empty,System.Drawing.Rectangle.Empty,out _),"avoid current face overlap");
+Check(!CapriPossessionPolicy.TryCaptionBounds("screen",possessedCaptionWork,possessedCaptionFace,possessedCaptionFace,
+    possessedCaptionOptions with {Style="off"},64,System.Drawing.Rectangle.Empty,System.Drawing.Rectangle.Empty,out _),"off respected");
+Console.WriteLine($"AIE-04B4A1 subtitle placement: {passed}/{passed} PASS");
