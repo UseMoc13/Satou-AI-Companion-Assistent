@@ -55,6 +55,11 @@ internal static class CapriAcePossessionPolicy
         for(int i=0;i<windows.Length;i++)if(windows[i].App==app)indices.Add(i);
         return indices.ToArray();
     }
+    internal static string Resolution(bool complete,int matches)
+    {
+        if(!complete)return "INCOMPLETE";
+        return matches switch {0=>"MISSING",1=>"UNIQUE",_=>"MULTIPLE"};
+    }
     internal static bool Same(CapriAceWindow expected,CapriAceWindow current)=>
         expected.Handle!=IntPtr.Zero && expected.Handle==current.Handle && expected.Pid!=0 && expected.Pid==current.Pid &&
         expected.Thread!=0 && expected.Thread==current.Thread && expected.App==current.App;
