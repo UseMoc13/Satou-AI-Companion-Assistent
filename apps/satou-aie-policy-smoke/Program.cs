@@ -1964,3 +1964,42 @@ for(int round06H=0;round06H<32;round06H++)
     Check(selected06H && finalScheduler06H.LifecycleIssue()=="" && finalScheduler06H.Active==CapriMischiefEvent.None && finalScheduler06H.ActiveUntil==-1 && finalScheduler06H.DueAt==-1,"repeated selection stop cleanup "+round06H);
 }
 Console.WriteLine($"AIE-06H mischief lifecycle and finalization policy: {passed}/{passed} PASS");
+
+
+Check(CapriAvatarCommandPolicy.Catalog.Length==22,"ACE catalog count");
+Check(CapriAvatarCommandPolicy.TryParse("/avatar",out var aceHelp,out bool aceSlash) && aceSlash && aceHelp.Id=="help","slash catalog");
+Check(CapriAvatarCommandPolicy.TryParse("/avatar dance",out var aceDance,out aceSlash) && aceSlash && aceDance.Id=="dance","slash action");
+Check(CapriAvatarCommandPolicy.TryParse("Capri, coba menari.",out var aceNatural,out aceSlash) && !aceSlash && aceNatural.Id=="dance","natural explicit command");
+Check(CapriAvatarCommandPolicy.TryParse("CAPRI hadap ke kiri",out var aceLeft,out _) && aceLeft.Id=="face-left","case normalized");
+Check(!CapriAvatarCommandPolicy.TryParse("menari",out _,out _),"no implicit unprefixed command");
+Check(!CapriAvatarCommandPolicy.TryParse("Capri, jangan menari",out _,out _),"negation not action");
+Check(!CapriAvatarCommandPolicy.TryParse("Capri, menari?",out _,out _),"question not action");
+Check(!CapriAvatarCommandPolicy.TryParse("Capri, menari lalu tidur",out _,out _),"sequence not admitted in foundation");
+Check(!CapriAvatarCommandPolicy.TryParse("Capri, tutup semua jendela",out _,out _),"no physical window action");
+Check(!CapriAvatarCommandPolicy.TryParse("/avatar close",out _,out aceSlash) && aceSlash,"unknown explicit slash rejected");
+Check(!CapriAvatarCommandPolicy.TryParse("/avatar\ndance",out _,out _),"control input rejected");
+Check(!CapriAvatarCommandPolicy.TryParse(new string('a',161),out _,out _),"bounded input");
+Check(CapriAvatarCommandPolicy.TryId("possess",out var acePossess) && acePossess.Mode==CapriAvatarCommandMode.Face,"possession requires standalone Face");
+Check(CapriAvatarCommandPolicy.TryId("release",out var aceRelease) && aceRelease.Mode==CapriAvatarCommandMode.Possessed,"release mode");
+Check(CapriAvatarCommandPolicy.Block(aceDance,CapriAvatarCommandMode.Body,true,true,false)=="","manual action allowed");
+Check(CapriAvatarCommandPolicy.Block(aceDance,CapriAvatarCommandMode.Body,false,true,false)=="CONTROL_OFF","explicit opt-in required");
+Check(CapriAvatarCommandPolicy.Block(aceDance,CapriAvatarCommandMode.Body,true,false,false)=="CAPRI_INACTIVE","inactive session blocked");
+Check(CapriAvatarCommandPolicy.Block(aceDance,CapriAvatarCommandMode.Body,true,true,true)=="BUSY","activity guard");
+Check(CapriAvatarCommandPolicy.Block(aceDance,CapriAvatarCommandMode.Face,true,true,false)=="MODE_UNSUPPORTED","no face physical pose");
+Check(CapriAvatarCommandPolicy.Block(acePossess,CapriAvatarCommandMode.Possessed,true,true,false)=="MODE_UNSUPPORTED","no implicit transfer");
+Check(CapriAvatarCommandPolicy.Block(aceRelease,CapriAvatarCommandMode.Possessed,true,true,false)=="","release allowed");
+Check(CapriAvatarCommandPolicy.Block(aceHelp,CapriAvatarCommandMode.Hidden,false,true,true)=="","read-only help always available in active Capri");
+Check(CapriAvatarCommandPolicy.TryId("stop",out var aceStop) && CapriAvatarCommandPolicy.Block(aceStop,CapriAvatarCommandMode.Body,true,true,true)=="","local stop admitted during busy");
+Check(CapriAvatarCommandPolicy.Block(aceStop,CapriAvatarCommandMode.Body,false,true,true)=="CONTROL_OFF","stop command requires opt-in");
+Check(CapriAvatarCommandPolicy.TryId("body",out var aceBody) && CapriAvatarCommandPolicy.Block(aceBody,CapriAvatarCommandMode.Hidden,true,true,false)=="AVATAR_HIDDEN","no unexpected summon");
+Check(CapriAvatarCommandPolicy.VoiceId("ace-"+new string('a',32)),"reviewed voice id");
+Check(!CapriAvatarCommandPolicy.VoiceId("ace-"+new string('a',31)),"short voice id rejected");
+Check(!CapriAvatarCommandPolicy.VoiceId("ace-"+new string('G',32)),"invalid voice id rejected");
+Check(!CapriAvatarCommandPolicy.VoiceId("chat-"+new string('a',32)),"display packet id rejected");
+foreach(var aceEntry in CapriAvatarCommandPolicy.Catalog)
+{
+    Check(CapriAvatarCommandPolicy.TryParse("/avatar "+aceEntry.Id,out var bySlash,out _) && bySlash.Id==aceEntry.Id &&
+        Array.TrueForAll(aceEntry.Aliases,alias=>CapriAvatarCommandPolicy.TryParse("Capri, "+alias,out var byAlias,out _) && byAlias.Id==aceEntry.Id),
+        "ACE catalog route parity "+aceEntry.Id);
+}
+Console.WriteLine($"ACE-01 avatar command foundation policy: {passed}/{passed} PASS");
