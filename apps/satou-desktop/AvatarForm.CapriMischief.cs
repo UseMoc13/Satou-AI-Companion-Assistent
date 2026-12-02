@@ -86,7 +86,7 @@ public sealed partial class AvatarForm
             case "mischief-status": break;
             default: return "Perintah mischief tidak dikenal.";
         }
-        return mischief.Snapshot().Replace("Mischief shadow:","Mischief:").Replace("tanpa efek / aksi desktop","cursor cue AIE-06B1.1; kandidat lain shadow; tanpa aksi desktop")+"\r\nActual="+actualMischiefStatus+" · auto movement="+(actualMischiefAuto?"ON":"OFF")+"\r\nVisual="+mischiefCueStatus+(settingsPanel?.Visible==true?" · otomatis dijeda selama Settings terbuka":"");
+        return mischief.Snapshot().Replace("Mischief shadow:","Mischief:").Replace("tanpa efek / aksi desktop","cursor AIE-06B2; kandidat lain shadow; tanpa aksi desktop")+"\r\nActual="+actualMischiefStatus+" · auto movement="+(actualMischiefAuto?"ON":"OFF")+"\r\nVisual="+mischiefCueStatus+(settingsPanel?.Visible==true?" · otomatis dijeda selama Settings terbuka":"");
     }
     private void TickMischief(long now)
     {
@@ -98,7 +98,7 @@ public sealed partial class AvatarForm
         var current=CurrentMischiefMode();
         bool eligible=MischiefCueEligible(now,current) && settingsPanel?.Visible!=true && MischiefQuietDesktop();
         int before=mischief.Selections;
-        // Only a bounded visual cue is dispatched; other events remain shadow.
+        // Cursor events use the explicit session opt-in; other events remain shadow.
         mischief.Tick(now,current,eligible,
             mischiefRandom.Next((mischief.Tuning.MaxSeconds-mischief.Tuning.MinSeconds)*1000+1),
             mischiefRandom.Next(12));
@@ -192,7 +192,10 @@ public sealed partial class AvatarForm
     private void StopMischiefAvatarTeleport()
     {
         bool owned=actualMischiefBodyRoute>=0 || actualMotionStarted>=0;
+        bool wasChase=actualMotionStarted>=0 && actualMotionMode==CapriMischiefMode.Body;
         actualMotionStarted=-1;
+        if(owned) actualMischiefStatus="cancelled";
+        if(wasChase && !closing) UpdateAnimationCadence();
         if(owned && !actualMischiefManual) mischief.Cancel(Environment.TickCount64,"actual-ended");
         var pending=actualMischiefTimer;
         actualMischiefTimer=null;
@@ -224,6 +227,7 @@ public sealed partial class AvatarForm
         else if(!MoodSessionActive || pendingCharacterSwitch!=null || context.VoiceBusy || context.GestureActive || context.DesktopTaskActive || context.Dragging ||
             !CapriMischiefMotionPolicy.AutoAllowed(mischief.Enabled && actualMischiefAuto,settingsPanel?.Visible==true,MischiefQuietDesktop(),mischief.Active==actualMotionKind && Environment.TickCount64<mischief.ActiveUntil)) return "AUTO_GUARD";
         if(CompanionWindowSurfaces.ForegroundIsFullscreen()) return "FULLSCREEN";
+        if(chatPanel?.Visible==true || capriComposer?.Visible==true || capriAnswerBox?.Visible==true || radialMenu?.Visible==true) return "LOCAL_UI_BUSY";
         if(CurrentMischiefMode()!=expected || expected==CapriMischiefMode.None) return "MODE_CHANGED_OR_HIDDEN";
         var local=AieLocalContext();
         if(local.FocusMode || stayTeleport || (actualMotionKind==CapriMischiefEvent.CursorChase && stayWalking)) return "MOTION_LOCK";
@@ -342,6 +346,7 @@ public sealed partial class AvatarForm
         {
             liveFace.Location=actualFaceDestination;
             actualFaceMoved=true;
+            return 0;
         }
         if(elapsed>=CapriMischiefMotionPolicy.FaceMs)
         { EndActualMotion("face teleport completed"); return normal; }
