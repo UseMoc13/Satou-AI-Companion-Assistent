@@ -69,6 +69,9 @@ public sealed partial class AvatarForm
         }
         if(command=="mischief-actual-teleport") return QueueMischiefAvatarTeleport();
         if(command=="mischief-actual-chase") return QueueMischiefAvatarTeleport(CapriMischiefEvent.CursorChase);
+        if(command=="mischief-peek-screen") return QueueMischiefAvatarTeleport(CapriMischiefEvent.Peek,CapriPeekKind.Screen);
+        if(command=="mischief-peek-window") return QueueMischiefAvatarTeleport(CapriMischiefEvent.Peek,CapriPeekKind.Window);
+        if(command=="mischief-peek-hide") return QueueMischiefAvatarTeleport(CapriMischiefEvent.Peek,CapriPeekKind.Hide);
         if(command=="mischief-actual-auto-status") return actualMischiefAuto?"ON":"OFF";
         if(command=="mischief-actual-auto-on") { if(!MoodSessionActive) return "CAPRI_INACTIVE"; actualMischiefAuto=true; return "ON"; }
         if(command=="mischief-actual-auto-off") { actualMischiefAuto=false; StopMischiefAvatarTeleport(); return "OFF"; }
@@ -86,7 +89,7 @@ public sealed partial class AvatarForm
             case "mischief-status": break;
             default: return "Perintah mischief tidak dikenal.";
         }
-        return mischief.Snapshot().Replace("Mischief shadow:","Mischief:").Replace("tanpa efek / aksi desktop","cursor AIE-06B fixed face anchor; kandidat lain shadow; tanpa aksi desktop")+"\r\nActual="+actualMischiefStatus+" · auto movement="+(actualMischiefAuto?"ON":"OFF")+"\r\nVisual="+mischiefCueStatus+(settingsPanel?.Visible==true?" · otomatis dijeda selama Settings terbuka":"");
+        return mischief.Snapshot().Replace("Mischief shadow:","Mischief:").Replace("tanpa efek / aksi desktop","cursor + Peek & Hide AIE-06C; kandidat lain shadow; tanpa aksi desktop")+"\r\nActual="+actualMischiefStatus+" · auto movement="+(actualMischiefAuto?"ON":"OFF")+"\r\nVisual="+mischiefCueStatus+(settingsPanel?.Visible==true?" · otomatis dijeda selama Settings terbuka":"");
     }
     private void TickMischief(long now)
     {
@@ -102,7 +105,9 @@ public sealed partial class AvatarForm
         mischief.Tick(now,current,eligible,
             mischiefRandom.Next((mischief.Tuning.MaxSeconds-mischief.Tuning.MinSeconds)*1000+1),
             mischiefRandom.Next(12));
-        if(mischief.Selections!=before && CapriMischiefCursorPolicy.Supports(current,mischief.Active))
+        if(mischief.Selections!=before && mischief.Active==CapriMischiefEvent.Peek)
+            StartActualMischief(current,mischief.Active,false,(CapriPeekKind)mischiefRandom.Next(3));
+        else if(mischief.Selections!=before && CapriMischiefCursorPolicy.Supports(current,mischief.Active))
         {
             if(actualMischiefAuto) StartActualMischief(current,mischief.Active,false);
             else StartMischiefCue(current,mischief.Active,false);
@@ -188,6 +193,12 @@ public sealed partial class AvatarForm
     private Point actualFaceDestination;
     private Rectangle actualFaceAnchor;
     private CapriLiveFaceOverlay? actualFaceProjection;
+    private CapriMischiefPeekOverlay? bodyPeekProjection;
+    private CapriPeekKind actualPeekKind;
+    private CapriPeekEdge actualPeekEdge;
+    private Rectangle actualPeekHome,actualPeekTarget,actualPeekWindowBounds;
+    private IntPtr actualPeekWindow;
+    private uint actualPeekPid,actualPeekThread;
     private string actualMischiefStatus="idle";
 
     private void StopMischiefAvatarTeleport()
@@ -198,6 +209,11 @@ public sealed partial class AvatarForm
         var projection=actualFaceProjection;
         actualFaceProjection=null;
         if(projection!=null) projection.Dispose();
+        var bodyProjection=bodyPeekProjection;
+        bodyPeekProjection=null;
+        if(bodyProjection!=null) bodyProjection.Dispose();
+        actualPeekWindow=IntPtr.Zero;
+        if(wasChase && !closing) Invalidate();
         if(owned) actualMischiefStatus="cancelled";
         if(wasChase && !closing) UpdateAnimationCadence();
         if(owned && !actualMischiefManual) mischief.Cancel(Environment.TickCount64,"actual-ended");
@@ -229,7 +245,7 @@ public sealed partial class AvatarForm
             if(preview.Length!=0) return preview;
         }
         else if(!MoodSessionActive || pendingCharacterSwitch!=null || context.VoiceBusy || context.GestureActive || context.DesktopTaskActive || context.Dragging ||
-            !CapriMischiefMotionPolicy.AutoAllowed(mischief.Enabled && actualMischiefAuto,settingsPanel?.Visible==true,MischiefQuietDesktop(),mischief.Active==actualMotionKind && Environment.TickCount64<mischief.ActiveUntil)) return "AUTO_GUARD";
+            !CapriMischiefMotionPolicy.AutoAllowed(mischief.Enabled && (actualMischiefAuto || actualMotionKind==CapriMischiefEvent.Peek),settingsPanel?.Visible==true,MischiefQuietDesktop(),mischief.Active==actualMotionKind && Environment.TickCount64<mischief.ActiveUntil)) return "AUTO_GUARD";
         if(CompanionWindowSurfaces.ForegroundIsFullscreen()) return "FULLSCREEN";
         if(chatPanel?.Visible==true || capriComposer?.Visible==true || capriAnswerBox?.Visible==true || radialMenu?.Visible==true) return "LOCAL_UI_BUSY";
         if(CurrentMischiefMode()!=expected || expected==CapriMischiefMode.None) return "MODE_CHANGED_OR_HIDDEN";
@@ -248,7 +264,7 @@ public sealed partial class AvatarForm
             !(sceneSeated && scenePose is ("perch" or "laydown"))) return "POSE_BUSY";
         return "";
     }
-    private string QueueMischiefAvatarTeleport(CapriMischiefEvent kind=CapriMischiefEvent.CursorTeleport)
+    private string QueueMischiefAvatarTeleport(CapriMischiefEvent kind=CapriMischiefEvent.CursorTeleport,CapriPeekKind peek=CapriPeekKind.Screen)
     {
         var expected=CurrentMischiefMode();
         // The button itself may be releasing a mouse click; check input again
@@ -256,7 +272,7 @@ public sealed partial class AvatarForm
         string block=MischiefPreviewBlock();
         if(block.Length!=0) return block;
         if(expected==CapriMischiefMode.None) return "MODE_CHANGED_OR_HIDDEN";
-        if(!CapriMischiefCursorPolicy.Supports(expected,kind)) return "UNSUPPORTED";
+        if(!(kind==CapriMischiefEvent.Peek ? CapriMischiefPeekPolicy.Supports(expected) : CapriMischiefCursorPolicy.Supports(expected,kind))) return "UNSUPPORTED";
         StopMischiefCue();
         var timer=new System.Windows.Forms.Timer {Interval=CapriMischiefLandingPolicy.PreviewDelayMs};
         actualMischiefTimer=timer;
@@ -265,14 +281,14 @@ public sealed partial class AvatarForm
             if(actualMischiefTimer!=timer) return;
             actualMischiefTimer=null;
             timer.Stop(); timer.Dispose();
-            StartActualMischief(expected,kind,true);
+            StartActualMischief(expected,kind,true,peek);
         };
         timer.Start();
         return "QUEUED";
     }
     private Rectangle ActualDockBounds()=>dock is {Visible:true,IsDisposed:false} ? dock.Bounds : Rectangle.Empty;
     private Rectangle ActualSettingsBounds()=>settingsPanel is {Visible:true,IsDisposed:false} ? settingsPanel.Bounds : Rectangle.Empty;
-    private void StartActualMischief(CapriMischiefMode expected,CapriMischiefEvent kind,bool manual)
+    private void StartActualMischief(CapriMischiefMode expected,CapriMischiefEvent kind,bool manual,CapriPeekKind peek=CapriPeekKind.Screen)
     {
         actualMischiefManual=manual;
         actualMotionKind=kind;
@@ -281,6 +297,7 @@ public sealed partial class AvatarForm
         {
             string guard=ActualMischiefBlock(expected);
             if(guard.Length!=0) { actualMischiefStatus="blocked · "+guard; return; }
+            if(kind==CapriMischiefEvent.Peek) { StartMischiefPeek(expected,peek); return; }
             Point pointer=Cursor.Position;
             var work=Screen.FromPoint(pointer).WorkingArea;
             var size=expected==CapriMischiefMode.Face ? liveFace!.Size : Size;
@@ -324,6 +341,7 @@ public sealed partial class AvatarForm
     private void TickActualBodyChase(long now)
     {
         if(actualMotionStarted<0 || actualMotionMode!=CapriMischiefMode.Body) return;
+        if(actualMotionKind==CapriMischiefEvent.Peek) { TickMischiefBodyPeek(now); return; }
         string block=ActualMischiefBlock(CapriMischiefMode.Body);
         if(block.Length!=0 || scenePose!="idle" || microGlitchStartedAt>=0)
         { EndActualMotion("cancelled · "+(block.Length!=0?block:"POSE_BUSY")); return; }
@@ -343,6 +361,7 @@ public sealed partial class AvatarForm
     private byte ActualMischiefFaceAlpha(long now,byte normal,Bitmap image,Bitmap lips)
     {
         if(actualMotionStarted<0 || actualMotionMode!=CapriMischiefMode.Face) return normal;
+        if(actualMotionKind==CapriMischiefEvent.Peek) return TickMischiefFacePeek(now,normal,image,lips);
         string block=ActualMischiefBlock(CapriMischiefMode.Face);
         if(block.Length!=0 || liveFace==null || liveFace.IsDisposed || liveFace.Bounds!=actualFaceAnchor)
         { EndActualMotion("cancelled · "+(block.Length!=0?block:"ANCHOR_CHANGED")); return normal; }
@@ -371,6 +390,111 @@ public sealed partial class AvatarForm
         }
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception
             or ExternalException or OutOfMemoryException)
+        { EndActualMotion("failed · "+ex.GetType().Name); return normal; }
+    }
+    private void StartMischiefPeek(CapriMischiefMode mode,CapriPeekKind kind)
+    {
+        if(!CapriMischiefPeekPolicy.Supports(mode) ||
+            (mode==CapriMischiefMode.Body && (scenePose!="idle" || desktopAnimations==null)))
+        { actualMischiefStatus="blocked · PEEK_REQUIRES_IDLE_AVATAR"; return; }
+        actualPeekKind=kind;
+        actualPeekHome=mode==CapriMischiefMode.Face ? liveFace!.Bounds : Bounds;
+        var screen=Screen.FromRectangle(actualPeekHome);
+        var work=screen.WorkingArea;
+        actualPeekWindow=IntPtr.Zero;
+        if(kind!=CapriPeekKind.Hide)
+        {
+            Rectangle edgeArea=work;
+            if(kind==CapriPeekKind.Window)
+            {
+                if(!CompanionWindowSurfaces.TryFindVisibleWindow(screen,actualPeekHome.Size,
+                    Math.Min(avatarHeight,actualPeekHome.Height),out actualPeekWindow,out _,actualPeekHome.Location) ||
+                    !CompanionWindowSurfaces.TryPossessionTarget(actualPeekWindow,out actualPeekPid,out actualPeekThread,out actualPeekWindowBounds) ||
+                    CompanionWindowSurfaces.AttachedWindowFillsDisplay(actualPeekWindow))
+                { actualMischiefStatus="blocked · NO_SAFE_WINDOW"; return; }
+                edgeArea=actualPeekWindowBounds;
+            }
+            if(!CapriMischiefPeekPolicy.TryTarget(work,edgeArea,actualPeekHome.Size,actualPeekHome,
+                ActualDockBounds(),ActualSettingsBounds(),Cursor.Position,mischiefRandom.Next(4),
+                out actualPeekTarget,out actualPeekEdge))
+            { actualMischiefStatus="blocked · NO_SAFE_PEEK_EDGE"; return; }
+        }
+        actualMotionStarted=Environment.TickCount64;
+        actualMischiefStatus="peek started · "+mode+" / "+kind;
+        if(mode==CapriMischiefMode.Body) { UpdateAnimationCadence(); Invalidate(); }
+    }
+    private string PeekRuntimeBlock(CapriMischiefMode mode,long now)
+    {
+        string block=ActualMischiefBlock(mode);
+        if(block.Length!=0) return block;
+        if(now-actualMotionStarted>=CapriMischiefPeekPolicy.DurationMs) return "COMPLETE";
+        Rectangle current=mode==CapriMischiefMode.Face ? liveFace!.Bounds : Bounds;
+        if(current!=actualPeekHome) return "ANCHOR_CHANGED";
+        if(mode==CapriMischiefMode.Body && (scenePose!="idle" || microGlitchStartedAt>=0)) return "POSE_BUSY";
+        if(actualPeekKind==CapriPeekKind.Hide) return "";
+        if(actualPeekWindow!=IntPtr.Zero &&
+            (!CompanionWindowSurfaces.TryPossessionTarget(actualPeekWindow,out uint pid,out uint thread,out var rect) ||
+             pid!=actualPeekPid || thread!=actualPeekThread || rect!=actualPeekWindowBounds ||
+             CompanionWindowSurfaces.AttachedWindowFillsDisplay(actualPeekWindow))) return "WINDOW_CHANGED";
+        return CapriMischiefMotionPolicy.Safe(Screen.FromRectangle(actualPeekTarget).WorkingArea,actualPeekTarget,
+            Cursor.Position,ActualDockBounds(),ActualSettingsBounds()) ? "" : "PEEK_UNSAFE";
+    }
+    private void FinishMischiefPeek(string block) =>
+        EndActualMotion(block=="COMPLETE" ? "peek completed · home unchanged" : "cancelled · "+block);
+    private void TickMischiefBodyPeek(long now)
+    {
+        string block=PeekRuntimeBlock(CapriMischiefMode.Body,now);
+        if(block.Length!=0) { FinishMischiefPeek(block); return; }
+        if(actualPeekKind==CapriPeekKind.Hide) { Invalidate(); return; }
+        try
+        {
+            bool fresh=bodyPeekProjection==null;
+            if(fresh) bodyPeekProjection=new CapriMischiefPeekOverlay(actualPeekTarget);
+            var clip=CapriMischiefPeekPolicy.Clip(actualPeekTarget.Size,actualPeekEdge,now-actualMotionStarted);
+            if(!bodyPeekProjection!.Present(clip,g=>desktopAnimations!=null && desktopAnimations.DrawStanding(g,
+                behaviorPreferences.CapriDesktopPose,"idle","idle",behaviorPreferences.EnableBlink,
+                now-actualMotionStarted,-1,avatarHeight,actualPeekTarget.Width,actualPeekTarget.Height,-1,null,
+                flipHorizontal:AvatarWalkController.FlipStanding(lastFacingDirection))))
+            { EndActualMotion("failed · BODY_PEEK_RENDER"); return; }
+            if(fresh)
+            {
+                if(actualMischiefManual && settingsPanel is {Visible:true,IsDisposed:false} owner) bodyPeekProjection.Show(owner);
+                else bodyPeekProjection.Show(this);
+            }
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or ExternalException or
+            System.ComponentModel.Win32Exception or OutOfMemoryException)
+        { EndActualMotion("failed · "+ex.GetType().Name); }
+    }
+    private void ApplyMischiefBodyHide(Graphics g,long now)
+    {
+        if(actualMotionStarted<0 || actualMotionMode!=CapriMischiefMode.Body ||
+            actualMotionKind!=CapriMischiefEvent.Peek || actualPeekKind!=CapriPeekKind.Hide) return;
+        int height=(int)Math.Round(Height*(CapriMischiefPeekPolicy.HomeAlpha(now-actualMotionStarted)/255.0));
+        g.SetClip(new Rectangle(0,0,Width,height),System.Drawing.Drawing2D.CombineMode.Intersect);
+    }
+    private byte TickMischiefFacePeek(long now,byte normal,Bitmap image,Bitmap lips)
+    {
+        string block=PeekRuntimeBlock(CapriMischiefMode.Face,now);
+        if(block.Length!=0) { FinishMischiefPeek(block); return normal; }
+        if(actualPeekKind==CapriPeekKind.Hide)
+            return Math.Min(normal,CapriMischiefPeekPolicy.HomeAlpha(now-actualMotionStarted));
+        try
+        {
+            bool fresh=actualFaceProjection==null;
+            if(fresh) actualFaceProjection=new CapriLiveFaceOverlay(actualPeekTarget,true);
+            var clip=CapriMischiefPeekPolicy.Clip(actualPeekTarget.Size,actualPeekEdge,now-actualMotionStarted);
+            if(!actualFaceProjection!.Present(image,lips,normal,visibleFragments:new[]{clip}))
+            { EndActualMotion("failed · FACE_PEEK_RENDER"); return normal; }
+            if(fresh)
+            {
+                if(actualMischiefManual && settingsPanel is {Visible:true,IsDisposed:false} owner) actualFaceProjection.Show(owner);
+                else actualFaceProjection.Show(this);
+            }
+            return normal; // primary Face stays visible at its fixed anchor during edge projections
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or ExternalException or
+            System.ComponentModel.Win32Exception or OutOfMemoryException)
         { EndActualMotion("failed · "+ex.GetType().Name); return normal; }
     }
     // Called before the existing body route advances. Never restore an old
