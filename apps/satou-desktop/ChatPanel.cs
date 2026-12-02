@@ -83,6 +83,7 @@ internal sealed class ChatPanel : Form
     private readonly Button compactButton;
     private bool compactInput;
     private int? compactWidth;
+    private Point? compactLocation;
     private readonly Label compactDragHandle;
     private readonly TableLayoutPanel compactComposerLayout;
     private readonly Form suggestionPopup;
@@ -548,7 +549,10 @@ internal sealed class ChatPanel : Form
                 Math.Clamp(compactWindowStart.Y+mouse.Y-compactDragStart.Y,work.Top,Math.Max(work.Top,work.Bottom-Height)));
             TouchInteraction();
         };
-        compactDragHandle.MouseUp+=(_,_)=>{compactDragHandle.Capture=false;anchorBottom=Bottom;};
+        compactDragHandle.MouseUp+=(_,_)=>{compactDragHandle.Capture=false;anchorBottom=Bottom;compactLocation=Location;};
+        compactDragHandle.MouseCaptureChanged+=(_,_)=>{
+            if(compactInput && Visible && !compactDragHandle.Capture)compactLocation=Location;
+        };
         composerLayout.Controls.Add(compactDragHandle,4,0);
         composer.Controls.Add(composerLayout);
 
@@ -602,7 +606,16 @@ internal sealed class ChatPanel : Form
         input.Enter+=(_,_)=>RefreshSlashSuggestions();
         LocationChanged+=(_,_)=>{if(suggestionPopup.Visible)PositionSuggestionPopup();};
         SizeChanged+=(_,_)=>{if(suggestionPopup.Visible)PositionSuggestionPopup();};
-        VisibleChanged+=(_,_)=>{if(!Visible)CloseSlashSuggestions();};
+        VisibleChanged+=(_,_)=>{
+            if(!Visible)
+            {
+                if(compactInput){compactWidth=Width;compactLocation=Location;}
+                compactDragHandle.Capture=false;
+                if(resizing)FinishManualResize();
+                CloseSlashSuggestions();
+            }
+            else if(IsCapriPanel)ApplyCapriPanelMode();
+        };
         Deactivate+=(_,_)=>{
             if(!suggestionPopup.Visible)return;
             // Defer the outside-focus decision until native activation settles.
@@ -954,8 +967,11 @@ internal sealed class ChatPanel : Form
         mainLayout.RowStyles[0].Height=compactInput?0:38;
         answerBody.Visible=!compactInput;
         compactButton.Visible=capri && view.Input;
-        compactDragHandle.Visible=compactInput && capri && view.Input;
-        compactComposerLayout.ColumnStyles[4].Width=compactDragHandle.Visible?24:0;
+        // Control.Visible is effective visibility (false when the parent
+        // is hidden). Derive both properties from logical panel state.
+        int gripWidth=CapriChatPanelModePolicy.CompactGripWidth(capri,view.Input,compactInput);
+        compactDragHandle.Visible=gripWidth>0;
+        compactComposerLayout.ColumnStyles[4].Width=gripWidth;
         if(!view.Input)CloseSlashSuggestions();
         mainLayout.PerformLayout();
     }
@@ -977,6 +993,7 @@ internal sealed class ChatPanel : Form
         else
         {
             compactWidth=Width;
+            compactLocation=Location;
             compactInput=false;
             MinimumSize=compactPreviousMinimum;
             Height=Math.Max(MinimumSize.Height,compactPreviousHeight);
@@ -2306,7 +2323,7 @@ internal sealed class ChatPanel : Form
         resizing = false;
         Capture = false;
         anchorBottom = Bottom;
-        if(compactInput){compactWidth=Width;FitWindow();return;}
+        if(compactInput){compactWidth=Width;compactLocation=Location;FitWindow();return;}
         bool vertical = (resizeEdges & 12) != 0;
         bool adaptive = preferences.SizeMode == "adaptive" && !showAll &&
             !(IsCapriPanel && capriHistoryView);
@@ -2387,12 +2404,19 @@ internal sealed class ChatPanel : Form
         var x = Math.Clamp(preferred, area.Left, Math.Max(area.Left, area.Right - Width));
         var y = Math.Clamp(above ? avatar.Top - Height - 8 : avatar.Top,
             area.Top, Math.Max(area.Top, area.Bottom - Height));
+        if(compactInput && compactLocation is Point saved)
+        {
+            var savedArea=Screen.FromPoint(saved).WorkingArea;
+            x=Math.Clamp(saved.X,savedArea.Left,Math.Max(savedArea.Left,savedArea.Right-Width));
+            y=Math.Clamp(saved.Y,savedArea.Top,Math.Max(savedArea.Top,savedArea.Bottom-Height));
+        }
         Location = new Point(x, y);
         anchorBottom = Bottom;
         TopMost = avatar.TopMost;
         passiveShow = !activate;
         try { if (!Visible) Show(owner ?? avatar); }
         finally { passiveShow = false; }
+        if(IsCapriPanel)ApplyCapriPanelMode(); // reapply logical grip after parent becomes visible
         FitWindow();
         if (activate)
         {

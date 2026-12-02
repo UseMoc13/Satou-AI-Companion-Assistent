@@ -12,6 +12,9 @@ internal static class CapriChatPanelModePolicy
             ? new Layout(false, true, !answerHistory, answerHistory)
             : new Layout(true, false, true, false);
 
+    internal static int CompactGripWidth(bool isCapri,bool input,bool compact)=>
+        isCapri && input && compact?24:0;
+
     // The All Chat toggle is inside the read-only history viewer only.
     // "Semua" shows every answer in order; "Single" restores pagination.
     internal static bool ShowAnswerNavigation(bool isCapri,

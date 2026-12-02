@@ -4,8 +4,95 @@ namespace Satou.Desktop;
 
 internal static class CapriAceActionVoicePolicy
 {
-    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","avatar-stop"};
+    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","avatar-stop","avatar-dance-a","avatar-dance-b","avatar-hop-a","avatar-hop-b","avatar-face-a","avatar-face-b","avatar-motion-a","avatar-motion-b","avatar-body-a","avatar-body-b","avatar-floating-a","avatar-floating-b","avatar-sequence-a","avatar-sequence-b","avatar-mode-already","avatar-control-off","avatar-mode-blocked","avatar-locked","avatar-failed","avatar-release-a","avatar-release-b","avatar-reset","avatar-busy","avatar-dance-c","avatar-hop-c","avatar-face-c","avatar-motion-c"};
     internal static bool Valid(string cue)=>Array.IndexOf(Cues,cue)>=0;
+    // Finite text/voice pairs, mirrored exactly by the Python bank.
+    internal static string Phrase(string cue)=>cue switch
+    {
+        "attached"=>"Aku sudah masuk ke jendelanya.",
+        "already-attached"=>"Aku sudah berada di jendela itu.",
+        "choose"=>"Pilih jendela yang kamu inginkan, ya.",
+        "missing"=>"Aku belum menemukan jendelanya. Tampilkan dulu, ya.",
+        "permission"=>"Izin kontrol jendelanya belum aktif.",
+        "mismatch"=>"Itu bukan jendela yang sedang kurasuki.",
+        "busy"=>"Aku masih sibuk. Coba lagi sebentar.",
+        "no-target"=>"Aku belum merasuki jendela. Pilih target dulu, ya.",
+        "changed"=>"Jendelanya berubah atau sudah tidak tersedia.",
+        "cancelled"=>"Oke, kubatalkan.",
+        "unverified"=>"Aku belum bisa memastikan hasil aksinya.",
+        "close-unverified"=>"Jendelanya belum tertutup. Periksa dialog penyimpanan, ya.",
+        "maximize"=>"Sudah, jendelanya sekarang maksimal.",
+        "minimize"=>"Sudah, jendelanya diminimalkan.",
+        "restore"=>"Sudah, ukuran jendelanya kembali normal.",
+        "close"=>"Sudah, jendelanya tertutup.",
+        "already"=>"Jendelanya sudah dalam keadaan yang kamu minta.",
+        "foreground"=>"Pilih jendela yang ingin kurasuki.",
+        "transfer-blocked"=>"Aku masih merasuki jendela ini. Minta aku keluar dulu.",
+        "geometry"=>"Sudah, jendelanya kuatur sesuai permintaan.",
+        "action-received"=>"Oke, perintah avatarmu kuterima.",
+        "avatar-info"=>"Informasinya ada di chat, ya.",
+        "avatar-stop"=>"Oke, aksi avatarnya kuhentikan.",
+        "avatar-dance-a"=>"Ayo, aku coba menari!",
+        "avatar-dance-b"=>"Oke, lihat nih, aku mau joget.",
+        "avatar-hop-a"=>"Hop! Aku coba lompat.",
+        "avatar-hop-b"=>"Siap, satu lompatan!",
+        "avatar-face-a"=>"Hehe, aku coba ekspresinya.",
+        "avatar-face-b"=>"Oke, lihat wajahku.",
+        "avatar-motion-a"=>"Baik, aku coba gerakannya.",
+        "avatar-motion-b"=>"Oke, aku bergerak dulu.",
+        "avatar-body-a"=>"Oke, aku kembali ke bentuk tubuhku.",
+        "avatar-body-b"=>"Baik, aku coba berubah ke mode Body.",
+        "avatar-floating-a"=>"Oke, aku berubah jadi wajah saja.",
+        "avatar-floating-b"=>"Aku coba kembali jadi wajah melayang.",
+        "avatar-sequence-a"=>"Oke, aku lakukan urutannya satu per satu.",
+        "avatar-sequence-b"=>"Baik, aku mulai dari langkah pertama.",
+        "avatar-mode-already"=>"Aku sudah berada di mode itu.",
+        "avatar-control-off"=>"Kontrol avatarku sedang dimatikan. Aktifkan dulu di Settings.",
+        "avatar-mode-blocked"=>"Aksi itu tidak tersedia di modeku sekarang. Ubah mode avatar dulu, ya.",
+        "avatar-locked"=>"Gerakanku sedang dikunci. Lepaskan kuncinya dulu.",
+        "avatar-failed"=>"Aku belum berhasil menjalankan aksi itu.",
+        "avatar-release-a"=>"Baik, aku coba keluar dari jendela ini.",
+        "avatar-release-b"=>"Oke, aku coba lepaskan possession.",
+        "avatar-reset"=>"Oke, ekspresi asli kupulihkan.",
+        "avatar-busy"=>"Aku belum bisa melakukan itu sekarang. Coba lagi setelah aktivitas atau transisiku selesai.",
+        "avatar-dance-c"=>"Aku coba joget sebentar, ya.",
+        "avatar-hop-c"=>"Oke, aku coba melompat.",
+        "avatar-face-c"=>"Aku coba ekspresi itu, ya.",
+        "avatar-motion-c"=>"Aku coba lakukan gerakan itu, ya.",
+        _=>""
+    };
+    internal readonly record struct Feedback(string Text,string Cue);
+    internal static Feedback SelectLocal(string status,string action,int variant)
+    {
+        string fallback=CapriAceNaturalPolicy.Reply(status,action);
+        string old=Local(status,action);
+        string cue=old;
+        int slot=(variant&int.MaxValue)%3;
+        string Pick(string group)=>"avatar-"+group+(slot==1?"-b":"-a");
+        if(old=="avatar-info")return new Feedback(Phrase(old)+"\r\n\r\n"+fallback,old);
+        if(old=="already")cue="avatar-mode-already";
+        else if(old=="permission")cue="avatar-control-off";
+        else if(old=="busy")
+            cue=status.Contains("MODE_UNSUPPORTED")?"avatar-mode-blocked":status.Contains("LOCK")?"avatar-locked":"avatar-busy";
+        else if(old=="unverified")cue="avatar-failed";
+        else if(old=="action-received")
+        {
+            if(action=="body")cue=Pick("body");
+            else if(action=="face")cue=Pick("floating");
+            else if(action=="release")cue=Pick("release");
+            else if(action=="sequence" || action.StartsWith("plan:",StringComparison.Ordinal))cue=Pick("sequence");
+            else if(action=="face-reset")cue="avatar-reset";
+            else
+            {
+                string group=action=="dance"?"dance":action=="hop"?"hop":action.StartsWith("face-",StringComparison.Ordinal) &&
+                    action is not ("face-left" or "face-right")?"face":"motion";
+                // One of three expressive acknowledgements is intentionally silent.
+                if(slot==2)return new Feedback(Phrase("avatar-"+group+"-c"),"");
+                cue=Pick(group);
+            }
+        }
+        return cue.Length==0?new Feedback(fallback,""):new Feedback(Phrase(cue),cue);
+    }
     internal static string Window(string status,string action)
     {
         if(status.StartsWith("PENDING",StringComparison.Ordinal))return "";

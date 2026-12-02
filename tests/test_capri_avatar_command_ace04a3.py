@@ -11,7 +11,7 @@ class ActionVoiceTests(unittest.TestCase):
                 "request_id": "acevoice-" + "a"*32, "payload": {"cue": cue}}
 
     def test_all_cues(self):
-        self.assertEqual(len(PHRASES), 23)
+        self.assertEqual(len(PHRASES), 50)
         for cue in PHRASES:
             self.assertEqual(validate_packet(json.dumps(self.packet(cue))),
                              ("acevoice-"+"a"*32, cue))
@@ -28,6 +28,8 @@ class ActionVoiceTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "apps/satou-desktop/CapriAceActionVoicePolicy.cs").read_text(encoding="utf-8")
         bank = re.search(r"Cues=\{([^}]+)\}", source).group(1)
         self.assertEqual(set(re.findall(r'"([^"]+)"', bank)), set(PHRASES))
+        pairs = dict(re.findall(r'"([^"]+)"=>"([^"]+)"', source))
+        self.assertEqual({key: pairs[key] for key in PHRASES}, PHRASES)
 
     def test_no_arbitrary_cache(self):
         self.assertIsNone(cache_path("user transcript", object()))

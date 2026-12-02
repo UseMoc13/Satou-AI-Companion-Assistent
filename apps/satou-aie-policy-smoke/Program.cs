@@ -2222,7 +2222,7 @@ finally {if(System.IO.Directory.Exists(ace04a2Root))System.IO.Directory.Delete(a
 Console.WriteLine($"ACE-04A2 contextual possessed window control policy: {passed}/{passed} PASS");
 
 
-Check(CapriAceActionVoicePolicy.Cues.Length==23,"ACE04A3 finite bank");
+Check(CapriAceActionVoicePolicy.Cues.Length==50,"ACE04A3 finite bank");
 Check(!CapriAceActionVoicePolicy.Valid("arbitrary text"),"ACE04A3 reject arbitrary speech");
 Check(CapriAceActionVoicePolicy.Window("PENDING · maximize","maximize")=="","ACE04A3 no pending success audio");
 Check(CapriAceActionVoicePolicy.Window("VERIFIED · maximize","maximize")=="maximize","ACE04A3 verified maximize");
@@ -2333,3 +2333,19 @@ Check(!CapriAceNaturalPolicy.KnownAvatar("halo",false),"ACE04C1.2A ordinary chat
 Check(CapriCommandSuggestionPolicy.Search("Capri, tersenyumlah").Any(x=>x.Id=="Capri, senyum"),"ACE04C1.2A shared alias discovery");
 Check(CapriCommandSuggestionPolicy.Search("Capri, clipboard").Any(x=>x.Id=="Capri, baca clipboard"),"ACE04C1.2A expanded PC drafts");
 Console.WriteLine($"ACE-04C1.2A addressed command boundary policy: {passed}/{passed} PASS");
+
+Check(CapriChatPanelModePolicy.CompactGripWidth(true,true,true)==24,"ACE04C1.2A.1 logical grip");
+Check(CapriChatPanelModePolicy.CompactGripWidth(true,false,true)==0,"ACE04C1.2A.1 history grip hidden");
+Check(CapriChatPanelModePolicy.CompactGripWidth(false,true,true)==0,"ACE04C1.2A.1 legacy grip hidden");
+var aceVoiceA=CapriAceActionVoicePolicy.SelectLocal("STARTED · pose dance","dance",0);
+var aceVoiceB=CapriAceActionVoicePolicy.SelectLocal("STARTED · pose dance","dance",1);
+var aceVoiceSilent=CapriAceActionVoicePolicy.SelectLocal("STARTED · pose dance","dance",2);
+Check(aceVoiceA.Text==CapriAceActionVoicePolicy.Phrase(aceVoiceA.Cue),"ACE04C1.2A.1 shared phrase");
+Check(aceVoiceA.Text!=aceVoiceB.Text && aceVoiceB.Cue!="","ACE04C1.2A.1 alternate");
+Check(aceVoiceSilent.Cue=="" && aceVoiceSilent.Text.Length>0,"ACE04C1.2A.1 expressive silence");
+Check(CapriAceActionVoicePolicy.SelectLocal("BLOCKED · CONTROL_OFF","dance",2).Cue=="avatar-control-off","ACE04C1.2A.1 permission never silent");
+Check(CapriAceActionVoicePolicy.SelectLocal("NOT_STARTED","dance",2).Cue=="avatar-failed","ACE04C1.2A.1 failure never silent");
+Check(CapriAceActionVoicePolicy.SelectLocal("ALREADY · Body","body",0).Cue=="avatar-mode-already","ACE04C1.2A.1 no window phrase for body");
+Check(CapriAceActionVoicePolicy.SelectLocal("QUEUED · plan","plan:dance,3",2).Cue.StartsWith("avatar-sequence-"),"ACE04C1.2A.1 sequence not silent");
+Check(CapriAceActionVoicePolicy.Cues.All(x=>CapriAceActionVoicePolicy.Phrase(x).Length>0),"ACE04C1.2A.1 all phrases");
+Console.WriteLine($"ACE-04C1.2A.1 compact lifecycle and natural feedback policy: {passed}/{passed} PASS");

@@ -119,8 +119,10 @@ public sealed partial class AvatarForm
         }:op.Action=="close"?"Jendelanya belum terverifikasi tertutup. Jika ada dialog penyimpanan, selesaikan sendiri, ya.":"Aku belum bisa memastikan perubahan jendela "+op.Target.App+".";
         if(op.Receipt!=null)
         {
+            string cue=CapriAceActionVoicePolicy.Window(aceWindowStatus,op.Action);
+            if(success && CapriAceActionVoicePolicy.Valid(cue))reply=CapriAceActionVoicePolicy.Phrase(cue);
             chatPanel?.CompleteLocalAvatarPossession(op.Receipt,reply);
-            SpeakAceAction(CapriAceActionVoicePolicy.Window(aceWindowStatus,op.Action));
+            SpeakAceAction(cue);
         }
         ShowSurfaceHint(reply);
     }

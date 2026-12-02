@@ -24,11 +24,12 @@ public sealed partial class AvatarForm
         $"Possessed Window Control={(aceWindowControlEnabled?"ON":"OFF")} · {aceWindowStatus}\r\n"+
         $"Last: {aceLastResult}";
     private (string Cue,long Expires)? aceLocalFeedback;
+    private int aceFeedbackVariant;
     private string AceLocalFeedback(string result,string action)
     {
-        string cue=CapriAceActionVoicePolicy.Local(result,action);
-        if(cue.Length>0)aceLocalFeedback=(cue,Environment.TickCount64+125000);
-        return result;
+        var feedback=CapriAceActionVoicePolicy.SelectLocal(result,action,aceFeedbackVariant++);
+        aceLocalFeedback=feedback.Cue.Length==0?null:(feedback.Cue,Environment.TickCount64+125000);
+        return feedback.Text;
     }
     private void TickAceLocalFeedback()
     {
@@ -44,6 +45,7 @@ public sealed partial class AvatarForm
     }
     private string? TryAvatarChat(string text)
     {
+        aceLocalFeedback=null; // do not speak a stale acknowledgement after a new owner turn
         string choiceText=CapriAceNaturalPolicy.Addressed(text)?text.Trim()[6..].Trim():text;
         if(aceChoiceOpen && (choiceText.Trim().ToLowerInvariant().TrimEnd('.','!') is "batal" or "batalkan" or "cancel"))
         {aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;SpeakAceAction("cancelled");return "Oke, pemilihan jendelanya kubatalkan.";}
@@ -84,11 +86,11 @@ public sealed partial class AvatarForm
         string? Parse(string input)
         {
             if(CapriAcePossessionPolicy.TryParse(input,out var target)) return ExecuteAcePossession(target,"chat");
-            if(CapriAceFacePolicy.TryParse(input,out var face)) return CapriAceNaturalPolicy.Reply(AceLocalFeedback(ExecuteAvatarCommand(face.Id,"chat"),face.Id),face.Id);
-            if(CapriBodySequencePolicy.TryParse(input,out var steps)) return CapriAceNaturalPolicy.Reply(AceLocalFeedback(StartAcePlan(steps,"chat"),"sequence"),"sequence");
+            if(CapriAceFacePolicy.TryParse(input,out var face)) return AceLocalFeedback(ExecuteAvatarCommand(face.Id,"chat"),face.Id);
+            if(CapriBodySequencePolicy.TryParse(input,out var steps)) return AceLocalFeedback(StartAcePlan(steps,"chat"),"sequence");
             if(!CapriAvatarCommandPolicy.TryParse(input,out var command,out bool slash))
                 return slash ? "Perintah avatar itu belum kukenal. Ketik /avatar untuk melihat katalog." : null;
-            return CapriAceNaturalPolicy.Reply(AceLocalFeedback(ExecuteAvatarCommand(command.Id,"chat"),command.Id),command.Id);
+            return AceLocalFeedback(ExecuteAvatarCommand(command.Id,"chat"),command.Id);
         }
         return Parse(text) ?? (natural!=text?Parse(natural):null);
     }
@@ -227,8 +229,8 @@ public sealed partial class AvatarForm
             result="Jendela yang kurasuki sudah berubah atau belum tersedia. Ucapkan perintahnya lagi setelah target siap.";
         else result=CapriBodySequencePolicy.TryWire(p.Action,out var steps)?StartAcePlan(steps,"voice"):ExecuteAvatarCommand(p.Action,"voice");
         if(!CapriAcePossessionPolicy.TryWire(p.Action) && !CapriAceWindowControlPolicy.TryWire(p.Action,out _,out _))
-            AceLocalFeedback(result,p.Action);
-        result=CapriAceNaturalPolicy.Reply(result,p.Action);
+            result=AceLocalFeedback(result,p.Action);
+        else result=CapriAceNaturalPolicy.Reply(result,p.Action);
         chatPanel?.ShowLocalAvatarVoiceResult("/avatar "+p.Action,result);
         ShowSurfaceHint(result);
     }
