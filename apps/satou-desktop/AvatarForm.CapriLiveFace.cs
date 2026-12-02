@@ -1013,6 +1013,7 @@ public sealed partial class AvatarForm
                     try
                     {
                     long now = Environment.TickCount64;
+                    TickMood(now); // body animation tick skips TickAieProbe in exclusive face mode
                     if (liveFace == null || liveFace.IsDisposed)
                     { StopLiveFace("surface-lost"); return; }
                     if (now >= nextGuard)
@@ -1112,6 +1113,11 @@ public sealed partial class AvatarForm
                     string cue = CapriFaceExpressionPolicy.PresentationCue(captionOptions.AutoExpression,
                         voicePhase,now-phaseSince,hint,PatOwnVoice,
                         CapriFaceExpressionPolicy.HappyPatActive(now,liveHappyPatUntil));
+                    bool moodSettled=transitionFrame.Finished && !modeReturning &&
+                        possessionSelectAt<0 && possessionReleaseAt<0 && possessionFxStarted<0 &&
+                        !possessionEntering && !patEscape;
+                    cue=CapriFaceExpressionPolicy.MoodCue(cue,captionOptions.AutoExpression,
+                        moodEngine.Enabled,moodSettled,voicePhase,moodEngine.Dominant);
                     var active = CapriFaceExpressionPolicy.PresentationFace(eye,mouth,cue);
                     bool activityOverride = cue != "base";
                     int desired = CapriFaceExpressionPolicy.ResolveEye(active.Eye, liveFace.Bounds,
