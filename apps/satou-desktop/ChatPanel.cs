@@ -1666,6 +1666,15 @@ internal sealed class ChatPanel : Form
             result.StartsWith("NOT_",StringComparison.Ordinal) || result=="INVALID");
     }
 
+    // Update only the original local possession receipt, never a later
+    // Groq answer or a synthetic new user message.
+    internal void CompleteLocalAvatarPossession(string receipt,string result)
+    {
+        if(IsDisposed || !IsCapriPanel) return;
+        var turn=turns.LastOrDefault(x=>x.Id.StartsWith("chat-ace-",StringComparison.Ordinal) && x.Answer==receipt);
+        if(turn!=null) ShowAnswer(turn.Id,result,false);
+    }
+
     private void SendQuestion(string question, bool clearDraft, bool research = false)
     {
         if (awaitingId != null || characterSwitchPending) return;
