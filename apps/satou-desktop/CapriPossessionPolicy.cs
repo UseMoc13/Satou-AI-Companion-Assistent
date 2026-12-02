@@ -23,5 +23,29 @@ internal static class CapriPossessionPolicy
         if(!left.IntersectsWith(dock)) { bounds=left; return true; }
         return false;
     }
-    internal static bool MayDisplay(bool foreground,bool occluded) => foreground && !occluded;
+    // Occlusion is geometry, not focus. All rectangles are face-local.
+    // Cap fragmentation; a pathological stack fails closed.
+    internal static Rectangle[] VisibleFragments(Size size,Rectangle[] covers)
+    {
+        if(size.Width<=0 || size.Height<=0 || covers.Length>256) return Array.Empty<Rectangle>();
+        var remaining=new System.Collections.Generic.List<Rectangle>{new(Point.Empty,size)};
+        foreach(var cover in covers)
+        {
+            var next=new System.Collections.Generic.List<Rectangle>();
+            foreach(var r in remaining)
+            {
+                var i=Rectangle.Intersect(r,cover);
+                if(i.Width<=0 || i.Height<=0) { next.Add(r); continue; }
+                if(r.Top<i.Top) next.Add(Rectangle.FromLTRB(r.Left,r.Top,r.Right,i.Top));
+                if(i.Bottom<r.Bottom) next.Add(Rectangle.FromLTRB(r.Left,i.Bottom,r.Right,r.Bottom));
+                if(r.Left<i.Left) next.Add(Rectangle.FromLTRB(r.Left,i.Top,i.Left,i.Bottom));
+                if(i.Right<r.Right) next.Add(Rectangle.FromLTRB(i.Right,i.Top,r.Right,i.Bottom));
+            }
+            if(next.Count>128) return Array.Empty<Rectangle>();
+            remaining=next;
+            if(remaining.Count==0) break;
+        }
+        return remaining.ToArray();
+    }
+    internal static bool MayDisplay(bool foreground,bool occluded) => !occluded;
 }
