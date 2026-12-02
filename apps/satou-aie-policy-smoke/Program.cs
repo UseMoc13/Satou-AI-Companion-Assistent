@@ -2003,3 +2003,48 @@ foreach(var aceEntry in CapriAvatarCommandPolicy.Catalog)
         "ACE catalog route parity "+aceEntry.Id);
 }
 Console.WriteLine($"ACE-01 avatar command foundation policy: {passed}/{passed} PASS");
+
+
+Check(CapriBodySequencePolicy.TryParse("Capri, lompat tiga kali",out var ace02Repeat) && ace02Repeat.Length==3 && Array.TrueForAll(ace02Repeat,x=>x.Id=="hop" && x.Seconds==0),"ACE02 repeated hop");
+Check(CapriBodySequencePolicy.TryParse("Capri, lompat dua kali lalu duduk di taskbar",out var ace02Chain) && ace02Chain.Length==3 && ace02Chain[2].Id=="perch-taskbar","ACE02 ordered sequence");
+Check(CapriBodySequencePolicy.TryParse("Capri, menari selama 5 detik lalu berdiri",out var ace02Timed) && ace02Timed.Length==2 && ace02Timed[0]==new CapriBodyStep("dance",5) && ace02Timed[1].Id=="idle","ACE02 timed dance");
+Check(CapriBodySequencePolicy.TryParse("Capri, tidur selama 15 detik lalu bangun",out var ace02Sleep) && ace02Sleep[0].Seconds==15 && ace02Sleep[1].Id=="wake","ACE02 timed sleep");
+Check(CapriBodySequencePolicy.TryParse("Capri, duduk di jendela ini",out var ace02Perch) && ace02Perch[0].Id=="perch-target","ACE02 foreground perch");
+Check(CapriBodySequencePolicy.TryParse("Capri, berbaring di jendela ini",out var ace02Lay) && ace02Lay[0].Id=="lay-target","ACE02 foreground lay");
+Check(CapriBodySequencePolicy.TryParse("Capri, sini dekat mouse",out var ace02Cursor) && ace02Cursor[0].Id=="cursor","ACE02 cursor target");
+Check(CapriBodySequencePolicy.TryParse("/avatar sequence hop lalu dance selama 3 detik",out var ace02Slash) && ace02Slash.Length==2 && ace02Slash[1].Seconds==3,"ACE02 slash sequence");
+Check(CapriBodySequencePolicy.TryWire(CapriBodySequencePolicy.Wire(ace02Chain),out var ace02Round) && CapriBodySequencePolicy.Wire(ace02Round)==CapriBodySequencePolicy.Wire(ace02Chain),"ACE02 wire roundtrip");
+Check(!CapriBodySequencePolicy.TryParse("Capri, menari",out _),"ACE02 preserve single route");
+Check(!CapriBodySequencePolicy.TryParse("Capri, jangan lompat tiga kali",out _),"ACE02 negation rejected");
+Check(!CapriBodySequencePolicy.TryParse("Capri, lompat tiga kali?",out _),"ACE02 question rejected");
+Check(!CapriBodySequencePolicy.TryParse("Capri, lompat enam kali",out _),"ACE02 repeat upper bound");
+Check(!CapriBodySequencePolicy.TryParse("Capri, menari selama 16 detik",out _),"ACE02 duration upper bound");
+Check(!CapriBodySequencePolicy.TryParse("Capri, tidur selama 0 detik",out _),"ACE02 zero duration rejected");
+Check(!CapriBodySequencePolicy.TryParse("Capri, lompat selama 5 detik",out _),"ACE02 duration limited to holdable poses");
+Check(!CapriBodySequencePolicy.TryParse("Capri, menari tiga kali",out _),"ACE02 repeat limited to hop");
+Check(!CapriBodySequencePolicy.TryParse("Capri, lompat lima kali lalu lompat lima kali",out _),"ACE02 total bound");
+Check(!CapriBodySequencePolicy.TryParse("Capri, lompat lalu jadi face",out _),"ACE02 no mode switch in Body plan");
+Check(!CapriBodySequencePolicy.TryParse("Capri, lompat lalu tutup semua jendela",out _),"ACE02 no window mutation");
+Check(!CapriBodySequencePolicy.TryWire("plan:possess,0",out _),"ACE02 no possession action in Body wire");
+Check(!CapriBodySequencePolicy.TryWire("plan:hop,10",out _),"ACE02 bad wire duration");
+Check(!CapriBodySequencePolicy.TryWire("plan:dance,16",out _),"ACE02 wire duration cap");
+Check(!CapriBodySequencePolicy.TryWire("plan:hop,0;",out _),"ACE02 incomplete wire");
+Check(!CapriBodySequencePolicy.TryWire("plan:hop,000",out _),"ACE02 bounded wire integer");
+Check(!CapriBodySequencePolicy.TryWire("plan:hop,-1",out _),"ACE02 negative wire");
+Check(!CapriBodySequencePolicy.TryWire("plan:"+string.Join(";",new[]{"hop,0","hop,0","hop,0","hop,0","hop,0","hop,0","hop,0","hop,0","hop,0"}),out _),"ACE02 wire count cap");
+Check(CapriBodySequencePolicy.TryParse("Capri, lompat lima kali lalu lompat tiga kali",out var ace02Max) && ace02Max.Length==8,"ACE02 exact max");
+Check(CapriBodySequencePolicy.TotalTimeoutMs==120000 && CapriBodySequencePolicy.StepTimeoutMs==12000,"ACE02 bounded wait");
+string ace02Root=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"capri-ace02-"+Guid.NewGuid().ToString("N"));
+try
+{
+    Check(CapriAvatarControlPreferences.Load(ace02Root),"ACE02 default ON requested");
+    Check(CapriAvatarControlPreferences.Save(ace02Root,false),"ACE02 save OFF");
+    Check(!CapriAvatarControlPreferences.Load(ace02Root),"ACE02 persisted OFF");
+    Check(CapriAvatarControlPreferences.Save(ace02Root,true),"ACE02 save ON");
+    Check(CapriAvatarControlPreferences.Load(ace02Root),"ACE02 persisted ON");
+    System.IO.File.WriteAllText(CapriAvatarControlPreferences.PathFor(ace02Root),"bad");
+    Check(!CapriAvatarControlPreferences.Load(ace02Root),"ACE02 malformed fail closed");
+    Check(!CapriAvatarControlPreferences.Load(null) && !CapriAvatarControlPreferences.Save(null,true),"ACE02 no root rejected");
+}
+finally {if(System.IO.Directory.Exists(ace02Root)) System.IO.Directory.Delete(ace02Root,true);}
+Console.WriteLine($"ACE-02 advanced Body control policy: {passed}/{passed} PASS");
