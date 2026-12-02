@@ -6,14 +6,19 @@ public sealed partial class AvatarForm
     private readonly CapriInteractionRuntimeProbe aieProbe = new();
     private readonly CapriMoodEngine moodEngine = new();
 
+    private bool MoodSessionActive => CapriMoodEngine.SessionActive(companionEnabled,
+        packId=="capri-desktop",characterName=="Capri",closing);
+
     private string MoodPreviewCommand(string command)
     {
         long now=Environment.TickCount64;
-        if(!AieLocalContext().CapriActive)
-        {
-            moodEngine.SetEnabled(false,now);
-            return "OFF · Capri tidak aktif.";
-        }
+        bool active=MoodSessionActive;
+        moodEngine.ReconcileSession(active,now);
+        if(!active) return "OFF · Capri tidak aktif.";
+        // Read/disable remains available during a pending switch. A rejected
+        // switch must not discard an otherwise active Capri session.
+        if(pendingCharacterSwitch!=null && command is not ("mood-status" or "mood-disable"))
+            return "Tunggu pergantian karakter selesai.\r\n"+moodEngine.Snapshot();
         switch(command)
         {
             case "mood-enable": moodEngine.SetEnabled(true,now); break;
@@ -142,17 +147,13 @@ public sealed partial class AvatarForm
     {
         // Only existing local admitted interactions/validated voice phase edges.
         // This never participates in permission, consent, or execution policy.
-        if(moodEngine.Enabled && AieLocalContext().CapriActive)
+        if(moodEngine.Enabled && MoodSessionActive && pendingCharacterSwitch==null)
             moodEngine.ApplyLocal(kind,now);
     }
 
     private void TickMood(long now)
     {
-        if(moodEngine.Enabled)
-        {
-            if(!AieLocalContext().CapriActive) moodEngine.SetEnabled(false,now);
-            else moodEngine.Tick(now);
-        }
+        if(moodEngine.Enabled) moodEngine.ReconcileSession(MoodSessionActive,now);
     }
 
     private readonly CapriHeadPatPulse headPatPulse = new();
