@@ -1033,3 +1033,31 @@ Check(!CapriPossessionPolicy.TryCaptionBounds("inherit",possessedCaptionWork,pri
 Check(!CapriPossessionPolicy.TryCaptionBounds("screen",possessedCaptionWork,possessedCaptionFace,possessedCaptionFace,
     possessedCaptionOptions with {Style="off"},64,System.Drawing.Rectangle.Empty,System.Drawing.Rectangle.Empty,out _),"off respected");
 Console.WriteLine($"AIE-04B4A1 subtitle placement: {passed}/{passed} PASS");
+
+string splitCaptionPayload=placementPayload+",screen,round,free,520,22,12,30,-40,right,1,1";
+Check(CapriAvatarModePolicy.TryOptions(splitCaptionPayload.Split(','),out var splitCaptionMode) &&
+    splitCaptionMode.PossessedCaption is {Style:"round",Position:"free",Width:520,Font:22,OffsetX:30,OffsetY:-40,Align:"right"} &&
+    splitCaptionMode.MultiEye && splitCaptionMode.Peek,"split profile options");
+Check(CapriFacePreferences.TryParse("0|"+splitCaptionPayload,out _),"split preferences persistence");
+Check(CapriFaceExpressionPolicy.TryParsePresentation(splitCaptionPayload,out _,out _,out var originalCaption) &&
+    originalCaption!=splitCaptionMode.PossessedCaption,"floating profile unchanged");
+Check(CapriPossessionPolicy.ActiveCaption(false,originalCaption,splitCaptionMode.PossessedCaption)==originalCaption,"floating profile selected");
+Check(CapriPossessionPolicy.ActiveCaption(true,originalCaption,splitCaptionMode.PossessedCaption)==splitCaptionMode.PossessedCaption,"possessed profile selected");
+Check(CapriPossessionPolicy.ActiveCaption(true,originalCaption,null)==originalCaption,"legacy profile fallback");
+Check(!CapriAvatarModePolicy.TryOptions(splitCaptionPayload.Replace(",520,22,",",999,22,").Split(','),out _),"invalid separate width");
+Check(!CapriAvatarModePolicy.TryOptions((splitCaptionPayload[..^1]+"2").Split(','),out _),"invalid ambient toggle");
+Check(CapriPossessionPolicy.AmbientAllowed(true,true,true,true,false),"settled idle ambient");
+Check(!CapriPossessionPolicy.AmbientAllowed(false,true,true,true,false),"floating no ambient");
+Check(!CapriPossessionPolicy.AmbientAllowed(true,false,true,true,false),"transition no ambient");
+Check(!CapriPossessionPolicy.AmbientAllowed(true,true,false,true,false),"voice no ambient");
+Check(!CapriPossessionPolicy.AmbientAllowed(true,true,true,false,false),"covered no ambient");
+Check(!CapriPossessionPolicy.AmbientAllowed(true,true,true,true,true),"static no ambient");
+Check(CapriPossessionPolicy.ChooseAmbient(false,false,0)==0,"effects off");
+Check(CapriPossessionPolicy.ChooseAmbient(true,false,1)==1,"multi only");
+Check(CapriPossessionPolicy.ChooseAmbient(false,true,0)==2,"peek only");
+Check(CapriPossessionPolicy.ChooseAmbient(true,true,0)==1 && CapriPossessionPolicy.ChooseAmbient(true,true,1)==2,"both alternate choice");
+Check(CapriPossessionPolicy.AmbientMain(new(240,216),0)==new System.Drawing.Rectangle(0,0,240,216),"normal geometry");
+Check(CapriPossessionPolicy.AmbientMain(new(240,216),1)==new System.Drawing.Rectangle(30,0,180,162),"multi main geometry");
+Check(CapriPossessionPolicy.AmbientEyes(new(240,216))==new System.Drawing.Rectangle(80,108,80,72),"secondary eye geometry");
+Check(CapriPossessionPolicy.AmbientMain(new(240,216),2).X==60,"peek clipped in surface");
+Console.WriteLine($"AIE-04B4B independent subtitles + ambient interaction: {passed}/{passed} PASS");
