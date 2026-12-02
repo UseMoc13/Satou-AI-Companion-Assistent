@@ -53,7 +53,7 @@ The owner restated the previously agreed roadmap after AIE-04A2 polish acceptanc
 | AIE-04A1 — Floating Face Transformation | Owner accepted, 1222/1222 managed, 16/16 manual. |
 | AIE-04A2 — Transformation Effects & Interaction | Settled refresh polish sub-batch owner accepted at fc85ab8d (1230/1230 managed, 10/10 manual, Windows build PASS). Additional transformation effects/interaction scope not yet accepted or implemented by that batch. Next: define/complete remaining scope without changing exclusive Body/Floating Face modes; suggested optional visual-only entry/exit effects and safe interaction/recall polish. |
 | AIE-04B — Possessed Mode | Owner accepted: B1–B5 complete, 1713/1713 managed and 8/8 final manual checks PASS at e1a7b84c. Visual-only window attachment, teleport, independent subtitles, ambient effects and cleanup. |
-| AIE-05 — Dynamic Mood System | In progress: 05A owner accepted; 05B idle mood expression candidate; real interaction/ambient integration and settings pending. No guilt or affection penalty, no authorization change. |
+| AIE-05 — Dynamic Mood System | In progress: 05A owner accepted; 05B owner accepted; 05B1 contextual speech expression candidate; real interaction/ambient integration and settings pending. No guilt or affection penalty, no authorization change. |
 | AIE-06 — Mischief & Random Interaction | Planned: bounded local visual-only random scenes, teleport near cursor, fake cursor/peek/hop, per-event toggles and cooldowns; real OS window/cursor mutations separate experimental opt-ins subject to prior safety conditions. Mood is not authorization. |
 | AIE-07 — Task Reaction | Planned: trusted CIAE lifecycle/results only; distinguish pending, working, unverified, verified, failed; no new permissions or routing. |
 | AIE-08 — Music Interaction | Planned: supported local Windows media session, user-controlled transport, music perch/dance where appropriate; no microphone or lyrics extraction. |
@@ -133,3 +133,7 @@ B5 accepted at e1a7b84c (1713/1713 managed PASS, 8/8 manual PASS, Windows build 
 ## AIE-05B candidate — 2026-12-02
 
 05A accepted at a081e6e5 (1745/1745 managed, 6/6 manual, build PASS), checkpoint/aie-05a-1745-owner-pass-20261202. 05B adds local idle-only mood expression mapping with Auto Expression opt-in, existing activity/pat/speech priority, cached assets, decay tick in exclusive face, and restores chosen base on Calm/OFF. Expected 1786 checks pending Windows QA. See CAPRI_AIE_05B_20261202.md. Body animation, real events, voice and ambient changes remain out of scope. Next 05C. Canonical sequence unchanged.
+
+## AIE-05B1 candidate — 2026-12-02
+
+05B owner accepted at a2d7f81b (1786/1786 managed, 6/6 manual, Windows build PASS), checkpoint/aie-05b-1786-owner-pass-20261202. Owner requests calm animated base instead of sustained idle mood expressions, contextual speech accents and dock Recall short right-click mode switching. B1 implements neutral auto base, bounded local playback phrase accents with existing lip-sync, and short right-click Body/Face using saved settings; Shift+right hide, long hold emote retained. Expected 1814 checks pending Windows QA. See CAPRI_AIE_05B1_20261202.md. Next 05C; canonical sequence unchanged.
