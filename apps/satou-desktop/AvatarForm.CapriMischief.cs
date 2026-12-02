@@ -66,6 +66,7 @@ public sealed partial class AvatarForm
             if(block.Length!=0) return block;
             return StartMischiefCue(mode,kind,true) ? "VISUAL_STARTED" : "RENDER_FAILED";
         }
+        if(command=="mischief-visual-status") return mischiefCueStatus+(mischiefCue is {IsDisposed:false} activeCue ? " · paint="+activeCue.PaintCount : "");
         if(command=="mischief-visual-stop") { StopMischiefCue(); return "STOPPED"; }
         switch(command)
         {
@@ -154,7 +155,7 @@ public sealed partial class AvatarForm
             var cue=new CapriMischiefCursorCue(mode,kind,Allowed);
             mischiefCue=cue;
             cue.Disposed+=(_,_)=>{
-                if(mischiefCue==cue) { mischiefCue=null; mischiefCueStatus="ended"; }
+                if(mischiefCue==cue) { mischiefCue=null; mischiefCueStatus=cue.EndReason+" · paint="+cue.PaintCount; }
             };
             mischiefCueStatus=preview?"preview":"automatic";
             if(preview && settingsPanel is {Visible:true,IsDisposed:false} owner) cue.Show(owner);
