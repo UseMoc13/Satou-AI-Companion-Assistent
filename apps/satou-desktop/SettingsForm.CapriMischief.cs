@@ -9,8 +9,21 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Mischief & Random Interaction");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06B1",52,true));
-        panel.Controls.Add(TextLine("Cursor Teleport dan Chase menampilkan cue visual sementara. Kandidat lain masih shadow. Preview tidak mengubah mode atau scheduler; tidak menggerakkan kursor maupun avatar.",112));
+        panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06B1.1",38,true));
+        panel.Controls.Add(TextLine("QUICK VISUAL PREVIEW · tes langsung",32,true));
+        panel.Controls.Add(TextLine("Tidak perlu mengaktifkan Mischief, menunggu idle, mengubah pose, atau menyimpan kandidat. Efek muncul di dekat mouse selama 1,8 detik.",60));
+        var quickStatus=TextLine("Pilih salah satu efek untuk diuji.",64);
+        void QuickPreview(string mode,string kind)
+        {
+            string result=aieProbeCommand?.Invoke("mischief-visual:"+mode+":"+kind) ?? "UNAVAILABLE";
+            quickStatus.Text=result=="VISUAL_STARTED" ? "STARTED · "+mode+" / "+kind+" · lihat dekat mouse." : "BLOCKED · "+result;
+        }
+        panel.Controls.Add(MakeButton("▶ Preview Body · Cursor Teleport",(_,_)=>QuickPreview("Body","CursorTeleport")));
+        panel.Controls.Add(MakeButton("▶ Preview Floating Face · Cursor Teleport",(_,_)=>QuickPreview("Face","CursorTeleport")));
+        panel.Controls.Add(MakeButton("▶ Preview Body · Cursor Chase",(_,_)=>QuickPreview("Body","CursorChase")));
+        panel.Controls.Add(MakeButton("■ Hentikan preview",(_,_)=>quickStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
+        panel.Controls.Add(quickStatus);
+        panel.Controls.Add(TextLine("SCHEDULER OTOMATIS · dijeda selama Settings terbuka",40,true));
         var status=TextLine("Membaca status scheduler...",136);
         void Command(string command)
         {
@@ -21,7 +34,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Batalkan kandidat / cooldown",(_,_)=>Command("mischief-cancel")));
         panel.Controls.Add(MakeButton("Baca diagnostik Mischief",(_,_)=>Command("mischief-status")));
         panel.Controls.Add(status);
-        page.VisibleChanged += (_,_)=> {if(page.Visible) Command("mischief-status");};
+        page.VisibleChanged += (_,_)=> {if(page.Visible) Command("mischief-status"); else aieProbeCommand?.Invoke("mischief-visual-stop");};
         EventHandler refresh=(_,_)=>{if(!page.IsDisposed && page.Visible) Command("mischief-status");};
         Activated+=refresh;
         page.Disposed+=(_,_)=>Activated-=refresh;
@@ -80,7 +93,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(saveStatus);
 
         panel.Controls.Add(TextLine("PREVIEW LAB · tes kandidat langsung",44,true));
-        panel.Controls.Add(TextLine("Preview menggunakan konfigurasi tersimpan. Pilih mode simulasi dan kandidat. Tidak harus mengaktifkan shadow, tidak mengubah mode avatar, bobot mood, atau jumlah pilihan otomatis.",104));
+        panel.Controls.Add(TextLine("Simulasi kandidat menggunakan konfigurasi tersimpan. Preview visual terpisah menguji renderer tanpa bergantung pada toggle, pose, atau scheduler.",104));
         var previewMode=MakeChoice(new[]{"Body","Face"},0);
         var previewKind=MakeChoice(labels,0);
         var previewStatus=TextLine("Belum ada preview.",96);
@@ -110,7 +123,7 @@ internal sealed partial class SettingsForm
             previewStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE";
         }));
         panel.Controls.Add(previewStatus);
-        panel.Controls.Add(TextLine("AIE-06B1: cue Body/Face Cursor Teleport dan Body Cursor Chase. Perpindahan avatar asli belum diimplementasikan. Startup tetap OFF; hanya konfigurasi scheduler tersimpan.",104));
+        panel.Controls.Add(TextLine("AIE-06B1.1: cue Body/Face Cursor Teleport dan Body Cursor Chase. Perpindahan avatar asli belum diimplementasikan. Startup tetap OFF; hanya konfigurasi scheduler tersimpan.",104));
         return page;
     }
 }
