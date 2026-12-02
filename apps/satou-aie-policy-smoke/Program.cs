@@ -961,8 +961,11 @@ Check(!CapriPossessionPolicy.AnimateTargetLoss(true,false,true),"existing exit n
 foreach(int recoveryPhase in new[]{300,450,600})
 {
     Check(CapriPossessionPolicy.RecoveryProgress(0,recoveryPhase)==0f,"detached recall begins at gather");
-    Check(CapriPossessionPolicy.RecoveryProgress(recoveryPhase/2,recoveryPhase)==.5f,"detached recall travel");
-    Check(CapriPossessionPolicy.RecoveryProgress(recoveryPhase,recoveryPhase)==1f,"detached recall completes");
+    Check(CapriPossessionPolicy.RecoveryProgress(recoveryPhase,recoveryPhase)==.5f,"detached recall travel");
+    Check(CapriPossessionPolicy.RecoveryProgress(recoveryPhase*2,recoveryPhase)==1f,"detached recall completes");
+    Check(!CapriPossessionPolicy.RevealFinished(recoveryPhase,recoveryPhase,true),"detached recall not cut short");
+    Check(CapriPossessionPolicy.RevealFinished(recoveryPhase*2,recoveryPhase,true),"detached reveal completes");
+    Check(CapriPossessionPolicy.RevealFinished(recoveryPhase,recoveryPhase,false),"entry timing unchanged");
 }
 Check(CapriPossessionPolicy.RevealAtProgress(0)==0,"no premature detached face");
 Check(CapriPossessionPolicy.RevealAtProgress(.5f)==0,"travel before detached face");
