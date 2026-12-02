@@ -1,7 +1,7 @@
 using System;
 namespace Satou.Desktop;
 internal readonly record struct CapriModeFrame(double BodyAlpha,byte FaceAlpha,bool FaceVisible,bool Finished);
-internal readonly record struct CapriTransformOptions(string Effect,int PhaseMs,int Intensity,int PerchChance=50)
+internal readonly record struct CapriTransformOptions(string Effect,int PhaseMs,int Intensity,int PerchChance=50,string PossessedCaptionPlacement="screen")
 {
     internal static CapriTransformOptions Default => new("fade",300,1);
     internal int TotalMs => PhaseMs*2;
@@ -29,12 +29,14 @@ internal static class CapriAvatarModePolicy
     {
         options=CapriTransformOptions.Default;
         if(parts.Length is 17 or 20) return true;
-        if(parts.Length is not (23 or 24) || parts[20] is not ("fade" or "scanline" or "glitch" or "pixel" or "random") ||
+        if(parts.Length is not (23 or 24 or 25) || parts[20] is not ("fade" or "scanline" or "glitch" or "pixel" or "random") ||
             !int.TryParse(parts[21],out int phase) || !ValidPhase(phase) ||
             !int.TryParse(parts[22],out int level) || level is <1 or >3) return false;
         int chance=50;
-        if(parts.Length==24 && (!int.TryParse(parts[23],out chance) || chance is <0 or >100)) return false;
-        options=new(parts[20],phase,level,chance);
+        if(parts.Length>=24 && (!int.TryParse(parts[23],out chance) || chance is <0 or >100)) return false;
+        string placement=parts.Length==25 ? parts[24] : "screen";
+        if(placement is not ("screen" or "inherit" or "window")) return false;
+        options=new(parts[20],phase,level,chance,placement);
         return true;
     }
     internal static string ResolveEffect(string effect,int pick) => effect=="random" ?
