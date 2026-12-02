@@ -8,6 +8,26 @@ internal static class CapriPossessionPolicy
 {
     internal const int SelectDelayMs=3000;
     internal const int Margin=16;
+
+    // Read-only lifecycle snapshot. This checks ownership, not native
+    // visibility, GDI allocation, or proof that pixels reached the screen.
+    internal static string LifecycleIssue(bool face,bool timer,bool attached,bool selecting,bool releaseQueued,
+        bool transition,bool exitRoute,bool travel,int ambient,int borderCount,bool subtitle)
+    {
+        if(face!=timer) return "face-timer-mismatch";
+        if(!face && (attached || selecting || releaseQueued || transition || travel || ambient!=0 || borderCount!=0 || subtitle))
+            return "orphan-without-face";
+        if(selecting && attached) return "selection-attached";
+        if(releaseQueued && !attached) return "release-without-target";
+        if(borderCount<0 || borderCount>4) return "border-limit";
+        if(ambient is <0 or >3) return "ambient-invalid";
+        if(!attached && (ambient!=0 || borderCount!=0)) return "ambient-without-target";
+        if(borderCount!=0 && ambient!=3) return "border-without-effect";
+        if(travel && !transition) return "travel-without-transition";
+        if(travel && !attached && !exitRoute) return "entry-route-without-target";
+        if(subtitle && (transition || releaseQueued)) return "subtitle-during-transition";
+        return "";
+    }
     internal const int AmbientWaitMinMs=8000, AmbientWaitMaxMs=16000, AmbientHoldMs=1400;
     internal static CapriFaceCaptionOptions ActiveCaption(bool possessed,CapriFaceCaptionOptions floating,
         CapriFaceCaptionOptions? separate) => possessed && separate.HasValue ? separate.Value : floating;
