@@ -197,7 +197,7 @@ internal static class CompanionWindowSurfaces
             using var process=System.Diagnostics.Process.GetProcessById(checked((int)pid));
             string raw=process.ProcessName.ToLowerInvariant();
             string app=CapriAcePossessionPolicy.Normalize(raw);
-            if(app.Length==0 || app!=raw)return false;
+            if(app.Length==0)return false;
             window=new CapriAceWindow(handle,pid,thread,app,bounds);
             return true;
         }
