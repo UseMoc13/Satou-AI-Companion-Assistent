@@ -538,12 +538,13 @@ public sealed partial class AvatarForm : Form
             assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
             SendToolRequest, SendToolDecision,
             StartCapriGestureFromPalette, OpenPcControlFromChat,
-            SendReviewedPlannerRequest);
+            SendReviewedPlannerRequest, TryAvatarChat);
         chatPanel.CapriAnswerChanged += OnCapriAnswerChanged;
         chatPanel.CapriSuggestionChoicesReady += ShowCapriSuggestedChoices;
         chatPanel.ApplyCapriNightCityTheme(dockPrefs.Theme);
         capriHoverTimer.Tick += (_, _) => {
             TickCapriHover();
+            TickAceVoice();
             FollowCapriGuidedChoices();
         };
         capriHoverTimer.Start();
@@ -2133,6 +2134,7 @@ public sealed partial class AvatarForm : Form
                         stayTeleport = !stayTeleport;
                         if (stayTeleport) CancelSceneTeleport();
                     }, check: () => stayTeleport, keepOpen: true);
+                Add("Avatar Control", "Daftar perintah avatar", "Katalog lokal dan pengaturan ACE", () => { OpenSettingsPanel(); ShowSurfaceHint("Settings > Avatar Control"); });
                 Pose("Pose dasar", "Berdiri / Idle", "Kembali ke pose berdiri", "idle");
                 if (characterName == "Capri")
                     Pose("Pose dasar", "Lompat jahil", "Reaksi Capri",
@@ -2385,11 +2387,11 @@ public sealed partial class AvatarForm : Form
         !dragging && !walk.Active && walkSettleStartedAt < 0 &&
         pendingCharacterSwitch == null && chatPanel?.CanSwitchCharacter != false;
 
-    private void RunEmoteAction(string action, bool calibrationPreview = false)
+    private void RunEmoteAction(string action, bool calibrationPreview = false, bool avatarCommand = false)
     {
         if (closing) return;
         if(exclusiveFace) { if(action=="hide") QuickRecallHide(); return; }
-        if (!calibrationPreview && !avatarPoseEventsEnabled &&
+        if (!calibrationPreview && !avatarPoseEventsEnabled && !(avatarCommand && aceEnabled && MoodSessionActive) &&
             action is not ("idle" or "hide" or "face-left" or "face-right"))
         {
             ShowSurfaceHint("Pose dan event manual sementara OFF saat mapping aset.");
@@ -3058,7 +3060,7 @@ public sealed partial class AvatarForm : Form
     // path. No app focus/keyboard/tool/voice actions are ever dispatched.
     private bool CanStartAmbient()
     {
-        return MischiefOwners()==0 && companionEnabled &&
+        return MischiefOwners()==0 && !AcePriority(Environment.TickCount64) && companionEnabled &&
             behaviorPreferences.SceneRandomEvents &&
             packId == "capri-desktop" && desktopAnimations != null &&
             Visible && !closing && voicePhase == "idle" &&
@@ -3072,7 +3074,7 @@ public sealed partial class AvatarForm : Form
     // A perched/lying Capri can hop to another valid surface on the next
     // ambient tick without unlocking manual walking or unrelated emotes.
     private bool CanStartAmbientTeleport() =>
-        MischiefOwners()==0 && companionEnabled && behaviorPreferences.SceneRandomEvents &&
+        MischiefOwners()==0 && !AcePriority(Environment.TickCount64) && companionEnabled && behaviorPreferences.SceneRandomEvents &&
         packId == "capri-desktop" && desktopAnimations != null &&
         Visible && !closing && voicePhase == "idle" &&
         !walk.Active && !dragging && motionMode != "static" &&
@@ -4896,7 +4898,7 @@ public sealed partial class AvatarForm : Form
         if (nextName != characterName)
         {
             moodEngine.SetEnabled(false,Environment.TickCount64);
-            mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue();
+            mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); aceEnabled=false; aceVoicePending=null; acePriorityUntil=-1;
             if(exclusiveFace) StopLiveFace("character-switch");
             try
             {
@@ -5322,7 +5324,7 @@ public sealed partial class AvatarForm : Form
             if (characterName != previewCharacter)
             {
                 moodEngine.SetEnabled(false,Environment.TickCount64);
-                mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue();
+                mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); aceEnabled=false; aceVoicePending=null; acePriorityUntil=-1;
                 characterName = previewCharacter;
                 chatPanel?.SwitchCharacter(previewCharacter);
                 chatPanel?.ApplyCapriNightCityTheme(dockPrefs.Theme);
@@ -5961,6 +5963,16 @@ public sealed partial class AvatarForm : Form
                             id, stage, tool)));
                     continue;
                 }
+                if (packetType == "avatar.command.reviewed")
+                {
+                    if(!root.TryGetProperty("request_id",out var commandId) || commandId.ValueKind!=JsonValueKind.String ||
+                       !payload.TryGetProperty("action",out var commandAction) || commandAction.ValueKind!=JsonValueKind.String) continue;
+                    string reviewedId=commandId.GetString() ?? "", reviewedAction=commandAction.GetString() ?? "";
+                    if(!CapriAvatarCommandPolicy.VoiceId(reviewedId) || !CapriAvatarCommandPolicy.TryId(reviewedAction,out _)) continue;
+                    if(!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(()=>QueueAceVoice(reviewedId,reviewedAction)));
+                    continue;
+                }
                 if (packetType == "voice.tool.choice")
                 {
                     // H36-C5 only fixed, local owner-generated enums.
@@ -6539,7 +6551,7 @@ public sealed partial class AvatarForm : Form
         if (closing) return;
         closing = true;
         moodEngine.SetEnabled(false,Environment.TickCount64);
-        mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue();
+        mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); aceEnabled=false; aceVoicePending=null; acePriorityUntil=-1;
         animation.Stop();
         if (bridge == null) return;
         try
