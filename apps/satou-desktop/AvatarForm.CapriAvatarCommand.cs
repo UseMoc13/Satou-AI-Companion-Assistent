@@ -23,6 +23,8 @@ public sealed partial class AvatarForm
         $"Last: {aceLastResult}";
     private string? TryAvatarChat(string text)
     {
+        if(aceChoiceOpen && (text.Trim().ToLowerInvariant().TrimEnd('.','!') is "batal" or "batalkan" or "cancel"))
+        {aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;return "Oke, pemilihan jendelanya kubatalkan.";}
         if(aceChoiceOpen && CapriAceNaturalPolicy.TryChoice(text,out int number))
         {
             if(!aceEnabled || !MoodSessionActive){aceChoiceOpen=false;return "Pemilihan jendela sudah dibatalkan.";}
