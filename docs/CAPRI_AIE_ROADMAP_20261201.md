@@ -53,7 +53,7 @@ The owner restated the previously agreed roadmap after AIE-04A2 polish acceptanc
 | AIE-04A1 — Floating Face Transformation | Owner accepted, 1222/1222 managed, 16/16 manual. |
 | AIE-04A2 — Transformation Effects & Interaction | Settled refresh polish sub-batch owner accepted at fc85ab8d (1230/1230 managed, 10/10 manual, Windows build PASS). Additional transformation effects/interaction scope not yet accepted or implemented by that batch. Next: define/complete remaining scope without changing exclusive Body/Floating Face modes; suggested optional visual-only entry/exit effects and safe interaction/recall polish. |
 | AIE-04B — Possessed Mode | Owner accepted: B1–B5 complete, 1713/1713 managed and 8/8 final manual checks PASS at e1a7b84c. Visual-only window attachment, teleport, independent subtitles, ambient effects and cleanup. |
-| AIE-05 — Dynamic Mood System | In progress: 05A–05C1 owner accepted (Calm base, contextual speech, local events and session fix); 05D owner accepted; 05E local mood customization candidate; finalization pending. No guilt or affection penalty, no authorization change. |
+| AIE-05 — Dynamic Mood System | In progress: 05A–05C1 owner accepted (Calm base, contextual speech, local events and session fix); 05D owner accepted; 05E owner accepted; 05F lifecycle finalization candidate. No guilt or affection penalty, no authorization change. |
 | AIE-06 — Mischief & Random Interaction | Planned: bounded local visual-only random scenes, teleport near cursor, fake cursor/peek/hop, per-event toggles and cooldowns; real OS window/cursor mutations separate experimental opt-ins subject to prior safety conditions. Mood is not authorization. |
 | AIE-07 — Task Reaction | Planned: trusted CIAE lifecycle/results only; distinguish pending, working, unverified, verified, failed; no new permissions or routing. |
 | AIE-08 — Music Interaction | Planned: supported local Windows media session, user-controlled transport, music perch/dance where appropriate; no microphone or lyrics extraction. |
@@ -153,3 +153,7 @@ B5 accepted at e1a7b84c (1713/1713 managed PASS, 8/8 manual PASS, Windows build 
 ## AIE-05E candidate — 2026-12-02
 
 05D accepted at b4698e5d (1910/1910 managed, 6/6 manual, Windows build PASS), checkpoint/aie-05d-1910-owner-pass-20261202. 05E adds validated sensitivity, decay, shared cooldown, event boosts, ambient influence toggle and explicit startup preference, saving only settings locally (no mood state/history). Expected 1950 checks pending Windows QA. See CAPRI_AIE_05E_20261202.md. Next 05F finalization, then AIE-06. Canonical milestone order unchanged.
+
+## AIE-05F candidate — 2026-12-02
+
+05E accepted at e17d034b (1950/1950 managed, 6/6 manual, Windows build PASS), checkpoint/aie-05e-1950-owner-pass-20261202. 05F validates configuration before local save, explicitly clears runtime on shutdown, and adds read-only mood lifecycle diagnostics and targeted regression checks. Expected 1974 checks pending Windows owner QA. See CAPRI_AIE_05F_20261202.md. No scope expansion; full Python/CIAE/H36 regression remains in AIE Finalization. After 05F acceptance, next AIE-06 visual-only Mischief & Random Interaction. Canonical order unchanged.
