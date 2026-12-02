@@ -1527,7 +1527,7 @@ foreach(string invalidMischief06A2 in new[]{"","4,5,5,5,63","5,4,5,5,63","5,121,
     Check(!CapriMischiefTuning.TryParse(invalidMischief06A2,out var badMischief06A2) && badMischief06A2==mischiefTune06A2,"invalid tuning");
 Check(CapriMischiefScheduler.Choose(CapriMischiefMode.Body,11,customMischief06A2)==CapriMischiefEvent.CursorTeleport,"body mask");
 Check(CapriMischiefScheduler.Choose(CapriMischiefMode.Face,11,customMischief06A2)==CapriMischiefEvent.CursorTeleport,"face mask");
-Check(CapriMischiefScheduler.Choose(CapriMischiefMode.Body,0,customMischief06A2 with {Mask=4})==CapriMischiefEvent.None,"unsupported mask");
+Check(CapriMischiefScheduler.Choose(CapriMischiefMode.Body,0,customMischief06A2 with {Mask=4})==CapriMischiefEvent.Peek,"AIE-06C Body peek now supported");
 Check(CapriMischiefScheduler.Choose(CapriMischiefMode.Face,0,customMischief06A2 with {Mask=0})==CapriMischiefEvent.None,"all off");
 Check(!CapriMischiefScheduler.InputQuiet(true,9999,0,10000) && CapriMischiefScheduler.InputQuiet(true,10000,0,10000),"custom idle");
 Check(!CapriMischiefScheduler.InputQuiet(true,30000,0,0),"invalid idle blocked");
@@ -1664,3 +1664,39 @@ Check(CapriMischiefLandingPolicy.TryLanding(work06B2,body06B2,pointer06B2,empty0
 Check(!CapriMischiefLandingPolicy.TryLanding(work06B2,body06B2,pointer06B2,empty06B2,empty06B2,out _,work06B2),"no projection if all destinations overlap anchor");
 Check(CapriMischiefMotionPolicy.ProjectionMs<CapriMischiefScheduler.LeaseMs,"projection within scheduler lease");
 Console.WriteLine($"AIE-06B fixed face anchor projection: {passed}/{passed} PASS");
+
+
+Check(CapriMischiefPeekPolicy.Supports(CapriMischiefMode.Body),"body peek supported");
+Check(CapriMischiefPeekPolicy.Supports(CapriMischiefMode.Face),"face peek supported");
+Check(!CapriMischiefPeekPolicy.Supports(CapriMischiefMode.None),"hidden/possessed excluded");
+Check(CapriMischiefScheduler.Supports(CapriMischiefMode.Body,CapriMischiefEvent.Peek),"body scheduler peek");
+Check(CapriMischiefScheduler.Preview(customMischief06A2 with {Mask=4},CapriMischiefMode.Body,CapriMischiefEvent.Peek)=="PREVIEW_OK","body isolated peek");
+Check(CapriMischiefScheduler.Preview(customMischief06A2 with {Mask=4},CapriMischiefMode.Face,CapriMischiefEvent.Peek)=="PREVIEW_OK","face isolated peek");
+Check(CapriMischiefScheduler.Preview(customMischief06A2,CapriMischiefMode.Body,CapriMischiefEvent.Peek)=="DISABLED","saved toggle respected");
+Check(CapriMischiefPeekPolicy.Reveal(-1)==0 && CapriMischiefPeekPolicy.Reveal(0)==0,"initial hidden projection");
+Check(CapriMischiefPeekPolicy.Reveal(200)==.5,"half reveal");
+Check(CapriMischiefPeekPolicy.Reveal(400)==1 && CapriMischiefPeekPolicy.Reveal(1200)==1,"peek hold");
+Check(CapriMischiefPeekPolicy.Reveal(2200)==.5,"retreat");
+Check(CapriMischiefPeekPolicy.Reveal(2400)==0 && CapriMischiefPeekPolicy.Reveal(3000)==0,"expired projection");
+Check(CapriMischiefPeekPolicy.HomeAlpha(0)==255 && CapriMischiefPeekPolicy.HomeAlpha(1200)==0,"local hide");
+Check(CapriMischiefPeekPolicy.HomeAlpha(2400)==255,"local return");
+var peekSize06C=new System.Drawing.Size(100,100);
+Check(CapriMischiefPeekPolicy.Clip(peekSize06C,CapriPeekEdge.Left,400)==new System.Drawing.Rectangle(0,0,65,100),"left clip");
+Check(CapriMischiefPeekPolicy.Clip(peekSize06C,CapriPeekEdge.Right,400)==new System.Drawing.Rectangle(35,0,65,100),"right clip");
+Check(CapriMischiefPeekPolicy.Clip(peekSize06C,CapriPeekEdge.Top,400)==new System.Drawing.Rectangle(0,0,100,65),"top clip");
+Check(CapriMischiefPeekPolicy.Clip(peekSize06C,CapriPeekEdge.Bottom,400)==new System.Drawing.Rectangle(0,35,100,65),"bottom clip");
+Check(CapriMischiefPeekPolicy.Clip(peekSize06C,CapriPeekEdge.Right,2400).Width==0,"clip disappears");
+var peekWork06C=new System.Drawing.Rectangle(0,0,1000,800);
+var peekHome06C=new System.Drawing.Rectangle(450,350,100,100);
+var peekCursor06C=new System.Drawing.Point(800,700);
+Check(CapriMischiefPeekPolicy.TryTarget(peekWork06C,peekWork06C,peekSize06C,peekHome06C,empty06B2,empty06B2,peekCursor06C,0,out var peekTarget06C,out var peekEdge06C) &&
+    peekTarget06C==new System.Drawing.Rectangle(0,350,100,100) && peekEdge06C==CapriPeekEdge.Left,"screen edge target");
+Check(CapriMischiefPeekPolicy.TryTarget(peekWork06C,new System.Drawing.Rectangle(200,100,400,300),peekSize06C,peekHome06C,empty06B2,empty06B2,peekCursor06C,2,out peekTarget06C,out peekEdge06C) &&
+    peekTarget06C==new System.Drawing.Rectangle(350,100,100,100),"window edge target");
+Check(!CapriMischiefPeekPolicy.TryTarget(peekWork06C,new System.Drawing.Rectangle(0,0,50,50),peekSize06C,peekHome06C,empty06B2,empty06B2,peekCursor06C,0,out _,out _),"small window blocked");
+Check(!CapriMischiefPeekPolicy.TryTarget(peekWork06C,peekWork06C,peekSize06C,peekWork06C,empty06B2,empty06B2,peekCursor06C,0,out _,out _),"home overlap blocked");
+Check(!CapriMischiefPeekPolicy.TryTarget(peekWork06C,peekWork06C,peekSize06C,peekHome06C,empty06B2,peekWork06C,peekCursor06C,0,out _,out _),"settings obstruction");
+Check(CapriMischiefPeekPolicy.TryTarget(peekWork06C,peekWork06C,peekSize06C,peekHome06C,new System.Drawing.Rectangle(0,350,100,100),empty06B2,peekCursor06C,0,out peekTarget06C,out peekEdge06C) &&
+    peekEdge06C==CapriPeekEdge.Right,"blocked edge fallback");
+Check(CapriMischiefPeekPolicy.DurationMs<CapriMischiefScheduler.LeaseMs,"bounded peek lease");
+Console.WriteLine($"AIE-06C peek hide and fixed anchor policy: {passed}/{passed} PASS");
