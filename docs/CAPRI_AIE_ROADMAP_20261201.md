@@ -81,3 +81,7 @@ AIE-04A2D accepted (1419/1419 managed, 10/10 manual, Windows build PASS), checkp
 ## AIE-04B2 candidate — 2026-12-02
 
 B1 owner QA: 1436/1436 managed, 11/12 manual PASS, M05 PARTIAL, native build PASS. checkpoint/aie-04b1-1436-owner-partial-20261202. Owner requests persistent possession across focus/maximize/fullscreen, minimize fallback to Floating Face, and possession effects later. B2 changes foreground-only contract to geometry-based clipped overlay; target loss restores Floating Face if safe. Expected 1448 managed checks pending Windows QA. See CAPRI_AIE_04B2_20261202.md. Next possession-specific transformation effects after B2 acceptance. Main roadmap unchanged.
+
+## AIE-04B3 materialization candidate — 2026-12-02
+
+B2 accepted at b637bf44 (1448/1448 managed, 12/12 manual, build PASS), checkpoint/aie-04b2-1448-owner-pass-20261202. B1 visibility/recovery issues resolved. B3 first effects batch reuses face masks and preferences: target reveal, manual dissolve and floating reveal, with immediate loss/priority fallback and B2 clipping retained. Expected 1474 managed checks pending Windows QA. Directed travel/ribbons, source dissolve on entry and additional window effects deferred; see CAPRI_AIE_04B3_20261202.md. Next possession polish before AIE-05. Canonical sequence unchanged.
