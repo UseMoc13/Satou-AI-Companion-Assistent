@@ -17,6 +17,7 @@ public sealed partial class AvatarForm
         if(!modeBodyCleared) return;
         Location=HomeLocation();
         if(CapriPhysicsActive) capriGravity.LockFloating();
+        modeBodyCleared=false;
     }
 
     private string RequestBodyMode()
@@ -246,6 +247,10 @@ public sealed partial class AvatarForm
                 modeStartedAt=started;
                 CancelHeadPat();
                 ClearPatReaction();
+                rightHold.Stop();
+                rightPending=rightHeld=false;
+                behavior.ClearReaction();
+                reactionStartedAt=introStartedAt=-1;
                 capriHoverBar?.Hide();
                 capriComposer?.Hide();
                 capriAnswerBox?.Hide();
@@ -303,12 +308,16 @@ public sealed partial class AvatarForm
                     {
                         liveFace.Hide();
                         PrepareBodyReturn();
-                        modePaintBody=true;
-                        Invalidate();
                     }
                     if(modeReturning && transitionFrame.Finished)
                     { StopLiveFace("body-return"); return; }
-                    modePaintBody=transitionFrame.BodyAlpha>0;
+                    bool paintBody=transitionFrame.BodyAlpha>0;
+                    if(modePaintBody!=paintBody)
+                    {
+                        modePaintBody=paintBody;
+                        Invalidate();
+                        if(paintBody) Update(); // paint while still transparent
+                    }
                     if(Math.Abs(Opacity-transitionFrame.BodyAlpha)>.001) Opacity=transitionFrame.BodyAlpha;
                     if(!transitionFrame.FaceVisible) return;
                     if(!liveFace.Visible) liveFace.Show(this);

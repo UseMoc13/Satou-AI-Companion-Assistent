@@ -1707,7 +1707,7 @@ public sealed partial class AvatarForm : Form
     {
         // Static mode deliberately has no animation timer. Do not leave a
         // transient expression visually stuck until an unrelated repaint.
-        if (!companionEnabled || motionMode == "static") return;
+        if (exclusiveFace || !companionEnabled || motionMode == "static") return;
         long now = Environment.TickCount64;
         if (!behavior.TryReact(eventName, now, behaviorPreferences)) return;
         reactionStartedAt = now;
@@ -2321,7 +2321,7 @@ public sealed partial class AvatarForm : Form
 
     private void PreviewCalibrationPose(string action)
     {
-        if (closing || packId != "capri-desktop" || desktopAnimations == null)
+        if (exclusiveFace || closing || packId != "capri-desktop" || desktopAnimations == null)
             return;
         if (action == "teleport")
         {
@@ -6609,6 +6609,7 @@ public sealed partial class AvatarForm : Form
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if(exclusiveFace) return;
         if (!dragging) { TrackHeadRub(PointToScreen(e.Location), Environment.TickCount64); return; }
         Point pointer = MousePosition;
         Point priorLocation = Location;
@@ -6685,6 +6686,7 @@ public sealed partial class AvatarForm : Form
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+        if(exclusiveFace) return;
         if (e.Button == MouseButtons.Right)
         {
             rightHold.Stop();
@@ -6811,6 +6813,7 @@ public sealed partial class AvatarForm : Form
     protected override void OnMouseWheel(MouseEventArgs e)
     {
         base.OnMouseWheel(e);
+        if(exclusiveFace) return;
         SetHeight(avatarHeight + (e.Delta > 0 ? 20 : -20));
     }
 
