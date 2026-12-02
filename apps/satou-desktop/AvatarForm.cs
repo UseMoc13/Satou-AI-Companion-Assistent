@@ -6871,6 +6871,7 @@ public sealed partial class AvatarForm : Form
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         if(DrawModeBody(g,now)) return;
+        if(DrawMischiefExplorePose(g,now)) return;
         var size = avatarHeight / 200f;
         var width = 180f * size;
         var left = (Width - width) / 2f;
