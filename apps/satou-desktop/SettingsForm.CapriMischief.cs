@@ -10,20 +10,6 @@ internal sealed partial class SettingsForm
         var page=NewPage("Mischief & Random Interaction");
         var panel=Stack(page);
         panel.Controls.Add(TextLine("Mischief & Random Interaction // AIE-06C · Peek & Hide",38,true));
-        panel.Controls.Add(TextLine("AVATAR INTERACTION PREVIEW · Body / Face",32,true));
-        panel.Controls.Add(TextLine("Body dapat berpindah. Face tetap pada posisi Settings; teleport hanya proyeksi sementara yang kembali. Klik preview, arahkan mouse ke luar Settings dalam 1,5 detik. Jangan tutup Settings.",74));
-        var actualStatus=TextLine("Belum ada preview avatar.",58);
-        panel.Controls.Add(MakeButton("▶ Preview teleport Body / proyeksi Face",(_,_)=>{
-            string result=aieProbeCommand?.Invoke("mischief-actual-teleport") ?? "UNAVAILABLE";
-            actualStatus.Text=result=="QUEUED" ? "QUEUED · arahkan mouse ke luar Settings sekarang." : "BLOCKED · "+result;
-        }));
-        panel.Controls.Add(MakeButton("▶ Preview Cursor Chase · Body asli",(_,_)=>{
-            string result=aieProbeCommand?.Invoke("mischief-actual-chase") ?? "UNAVAILABLE";
-            actualStatus.Text=result=="QUEUED" ? "QUEUED · gerakkan mouse di luar Settings; Body mengikuti jika jalur aman." : "BLOCKED · "+result;
-        }));
-        panel.Controls.Add(MakeButton("Baca hasil interaksi avatar",(_,_)=>actualStatus.Text=aieProbeCommand?.Invoke("mischief-actual-status") ?? "UNAVAILABLE"));
-        panel.Controls.Add(MakeButton("■ Batalkan teleport / preview",(_,_)=>actualStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
-        panel.Controls.Add(actualStatus);
         panel.Controls.Add(TextLine("PEEK & HIDE PREVIEW · mode aktif",36,true));
         panel.Controls.Add(TextLine("Body dan Face tetap di posisi awal. Screen/Window Peek memakai proyeksi terpotong; Hide & Reappear menyembunyikan tampilan utama selama animasi 2,4 detik. Master boleh OFF.",72));
         var peekStatus=TextLine("Belum ada preview Peek & Hide.",60);
@@ -38,6 +24,20 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Baca hasil Peek & Hide",(_,_)=>peekStatus.Text=aieProbeCommand?.Invoke("mischief-actual-status") ?? "UNAVAILABLE"));
         panel.Controls.Add(MakeButton("■ Stop Peek & Hide",(_,_)=>peekStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
         panel.Controls.Add(peekStatus);
+        panel.Controls.Add(TextLine("AVATAR INTERACTION PREVIEW · Body / Face",32,true));
+        panel.Controls.Add(TextLine("Body dapat berpindah. Face tetap pada posisi Settings; teleport hanya proyeksi sementara yang kembali. Klik preview, arahkan mouse ke luar Settings dalam 1,5 detik. Jangan tutup Settings.",74));
+        var actualStatus=TextLine("Belum ada preview avatar.",58);
+        panel.Controls.Add(MakeButton("▶ Preview teleport Body / proyeksi Face",(_,_)=>{
+            string result=aieProbeCommand?.Invoke("mischief-actual-teleport") ?? "UNAVAILABLE";
+            actualStatus.Text=result=="QUEUED" ? "QUEUED · arahkan mouse ke luar Settings sekarang." : "BLOCKED · "+result;
+        }));
+        panel.Controls.Add(MakeButton("▶ Preview Cursor Chase · Body asli",(_,_)=>{
+            string result=aieProbeCommand?.Invoke("mischief-actual-chase") ?? "UNAVAILABLE";
+            actualStatus.Text=result=="QUEUED" ? "QUEUED · gerakkan mouse di luar Settings; Body mengikuti jika jalur aman." : "BLOCKED · "+result;
+        }));
+        panel.Controls.Add(MakeButton("Baca hasil interaksi avatar",(_,_)=>actualStatus.Text=aieProbeCommand?.Invoke("mischief-actual-status") ?? "UNAVAILABLE"));
+        panel.Controls.Add(MakeButton("■ Batalkan teleport / preview",(_,_)=>actualStatus.Text=aieProbeCommand?.Invoke("mischief-visual-stop") ?? "UNAVAILABLE"));
+        panel.Controls.Add(actualStatus);
         panel.Controls.Add(TextLine("QUICK VISUAL PREVIEW · tes langsung",32,true));
         panel.Controls.Add(TextLine("Tidak perlu mengaktifkan Mischief, menunggu idle, mengubah pose, atau menyimpan kandidat. Efek muncul di dekat mouse selama 1,8 detik.",60));
         var quickStatus=TextLine("Pilih salah satu efek untuk diuji.",64);
