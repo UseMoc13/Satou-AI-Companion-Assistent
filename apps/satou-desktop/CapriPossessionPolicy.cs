@@ -99,6 +99,24 @@ internal static class CapriPossessionPolicy
         if(!left.IntersectsWith(dock)) { bounds=left; return true; }
         return false;
     }
+    internal static Rectangle CaptionArea(Rectangle window,Rectangle work) =>
+        Rectangle.Intersect(window,work);
+
+    // Text remains readable or is hidden as a whole. External covers are
+    // caption-local; own UI covers are screen-space rectangles.
+    internal static bool CaptionExposed(Rectangle caption,Rectangle area,
+        Rectangle[] externalCovers,Rectangle[] ownCovers)
+    {
+        if(caption.Width<=0 || caption.Height<=0 || !area.Contains(caption) ||
+            externalCovers.Length>256 || ownCovers.Length>32) return false;
+        var local=new Rectangle(Point.Empty,caption.Size);
+        foreach(var cover in externalCovers)
+            if(local.IntersectsWith(cover)) return false;
+        foreach(var cover in ownCovers)
+            if(caption.IntersectsWith(cover)) return false;
+        return true;
+    }
+
     // Occlusion is geometry, not focus. All rectangles are face-local.
     // Cap fragmentation; a pathological stack fails closed.
     internal static Rectangle[] VisibleFragments(Size size,Rectangle[] covers)
