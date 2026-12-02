@@ -1562,3 +1562,24 @@ try
 }
 finally {if(System.IO.Directory.Exists(mischiefRoot06A2)) System.IO.Directory.Delete(mischiefRoot06A2,true);}
 Console.WriteLine($"AIE-06A2 mischief settings and preview: {passed}/{passed} PASS");
+
+Check(CapriMischiefCursorPolicy.Supports(CapriMischiefMode.Body,CapriMischiefEvent.CursorTeleport),"body teleport cue");
+Check(CapriMischiefCursorPolicy.Supports(CapriMischiefMode.Face,CapriMischiefEvent.CursorTeleport),"face teleport cue");
+Check(CapriMischiefCursorPolicy.Supports(CapriMischiefMode.Body,CapriMischiefEvent.CursorChase),"body chase cue");
+Check(!CapriMischiefCursorPolicy.Supports(CapriMischiefMode.Face,CapriMischiefEvent.CursorChase),"face chase unsupported");
+Check(!CapriMischiefCursorPolicy.Supports(CapriMischiefMode.Body,CapriMischiefEvent.Hop),"hop stays shadow");
+Check(!CapriMischiefCursorPolicy.Supports(CapriMischiefMode.None,CapriMischiefEvent.CursorTeleport),"hidden blocked");
+Check(CapriMischiefCursorPolicy.WithinLease(0) && CapriMischiefCursorPolicy.WithinLease(1799),"cue duration");
+Check(!CapriMischiefCursorPolicy.WithinLease(-1) && !CapriMischiefCursorPolicy.WithinLease(1800),"cue expiry");
+Check(CapriMischiefCursorPolicy.ClampOrigin(-2000,-1920,0,144)==-1920,"negative monitor clamp");
+Check(CapriMischiefCursorPolicy.ClampOrigin(1900,0,1920,144)==1776,"right edge clamp");
+Check(CapriMischiefCursorPolicy.ClampOrigin(40,10,50,144)==10,"undersized working area");
+Check(CapriMischiefCursorPolicy.MayContinue(true,true,true,false,false,false),"manual preview independent");
+Check(!CapriMischiefCursorPolicy.MayContinue(true,true,false,false,false,false),"closed settings cancel");
+Check(!CapriMischiefCursorPolicy.MayContinue(false,true,true,false,false,false),"preview safety guard");
+Check(CapriMischiefCursorPolicy.MayContinue(true,false,false,true,true,true),"automatic admitted");
+Check(!CapriMischiefCursorPolicy.MayContinue(true,false,false,true,true,false),"input cancels automatic");
+Check(!CapriMischiefCursorPolicy.MayContinue(true,false,false,false,true,true),"OFF cancels automatic");
+Check(!CapriMischiefCursorPolicy.MayContinue(true,false,false,true,false,true),"lease lost");
+Check(!CapriMischiefCursorPolicy.MayContinue(true,false,true,true,true,true),"settings blocks automatic");
+Console.WriteLine($"AIE-06B1 native cursor cue policy: {passed}/{passed} PASS");
