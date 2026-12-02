@@ -84,7 +84,7 @@ _COUNTS = {"satu": 1, "dua": 2, "tiga": 3, "empat": 4, "lima": 5}
 def valid_action(action: str) -> bool:
     if not isinstance(action, str):
         return False
-    if action in ACTIONS or action in FACE_ACTIONS or valid_possession(action):
+    if action in ACTIONS or action in FACE_ACTIONS or valid_possession(action) or valid_window_action(action):
         return True
     if not action.startswith("plan:") or len(action) > 256:
         return False
@@ -402,7 +402,7 @@ def normalize_avatar_intent(text: str) -> str:
             value = value[len(prefix):].strip()
             polite = True
             break
-    if not addressed and not polite and not re.match(r"^(rasuki|possess|masuk ke jendela|pindah ke mode|ubah ke mode|ganti ke mode|ganti mode ke|pilih nomor) ", value):
+    if not addressed and not polite and not re.match(r"^(rasuki|possess|masuk ke|pindah ke mode|ubah ke mode|ganti ke mode|ganti mode ke|pilih nomor) ", value):
         return text
     if value.endswith("?") and not polite:
         return text
@@ -414,7 +414,7 @@ def normalize_avatar_intent(text: str) -> str:
     if value in _NATURAL_ALIASES:
         value = _NATURAL_ALIASES[value]
     else:
-        for prefix in ("rasuki aplikasi ", "rasuki jendela ", "possess aplikasi ", "possess jendela ", "possess ", "masuk ke aplikasi ", "masuk ke jendela ", "masuk ke window ", "rasuk ke ", "rasuki window "):
+        for prefix in ("rasuki aplikasi ", "rasuki jendela ", "possess aplikasi ", "possess jendela ", "possess ", "masuk ke aplikasi ", "masuk ke jendela ", "masuk ke window ", "rasuk ke ", "rasuki window ", "masuk ke "):
             if value.startswith(prefix):
                 target = value[len(prefix):].strip()
                 if normalize_possession(target):
@@ -430,3 +430,67 @@ def normalize_avatar_intent(text: str) -> str:
         if value.startswith("joget "):
             value = "menari " + value[6:]
     return "Capri, " + value
+
+
+# ACE-04A2. The desktop resolves "current" to the actual attached HWND.
+_WINDOW_VERBS = {
+    "perbesar": "maximize", "besarkan": "maximize", "maximize": "maximize", "maksimalkan": "maximize",
+    "kecilkan": "minimize", "perkecil": "minimize", "minimize": "minimize", "minimalkan": "minimize",
+    "kembalikan ukuran": "restore", "ukuran normal": "restore", "restore": "restore",
+    "tutup": "close", "close": "close",
+}
+_WINDOW_CURRENT = {"", "jendela", "jendelanya", "jendela ini", "window", "window ini", "aplikasinya",
+                   "aplikasi ini", "yang ini", "yang kamu rasuki", "jendela yang kamu rasuki"}
+
+
+def window_app(name: str) -> str:
+    return normalize_possession({"notpad": "notepad", "noteped": "notepad", "fire fox": "firefox"}.get(name.strip().lower(), name))
+
+
+def valid_window_action(wire: str) -> bool:
+    if not isinstance(wire, str) or len(wire) > 80:
+        return False
+    parts = wire.split(":")
+    return (len(parts) == 3 and parts[0] == "window" and
+            parts[1] in ("maximize", "minimize", "restore", "close") and
+            (parts[2] == "current" or bool(parts[2]) and window_app(parts[2]) == parts[2]))
+
+
+def recognize_window_action(text: str, *, explicit_voice: bool = False) -> str | None:
+    if not isinstance(text, str) or not text.strip() or len(text) > 160:
+        return None
+    if any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in text):
+        return None
+    value = text.strip().lower()
+    # Without a shared current HWND in Python, require the explicit avatar
+    # address or possession reference so ordinary CIAE voice is not stolen.
+    addressed = value.startswith(("capri,", "capri "))
+    if explicit_voice and not addressed and "yang kamu rasuki" not in value:
+        return None
+    if value.endswith("?"):
+        return None
+    if addressed:
+        value = value[6:].strip()
+    for prefix in ("bisa tolong ", "tolong ", "mohon ", "coba "):
+        if value.startswith(prefix):
+            value = value[len(prefix):].strip()
+            break
+    value = re.sub(r" +", " ", value.rstrip(".!").strip())
+    for suffix in (" dong", " ya", " please"):
+        if value.endswith(suffix):
+            value = value[:-len(suffix)].strip()
+            break
+    match = re.fullmatch(r"(kembalikan ukuran|ukuran normal|perbesar|besarkan|maximize|maksimalkan|kecilkan|perkecil|minimize|minimalkan|restore|tutup|close)(?: (.+))?", value)
+    if not match:
+        return None
+    verb, target = match.group(1), (match.group(2) or "").strip()
+    if target in _WINDOW_CURRENT:
+        app = "current"
+    else:
+        for prefix in ("jendela ", "aplikasi ", "window "):
+            if target.startswith(prefix):
+                target = target[len(prefix):]
+                break
+        app = window_app(target)
+    wire = "window:" + _WINDOW_VERBS[verb] + ":" + app
+    return wire if valid_window_action(wire) else None
