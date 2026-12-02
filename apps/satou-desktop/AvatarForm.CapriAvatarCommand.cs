@@ -41,6 +41,13 @@ public sealed partial class AvatarForm
         aceChoiceOpen=false;
         if((AceMode()==CapriAvatarCommandMode.Possessed || text.TrimStart().StartsWith("/avatar window:",StringComparison.OrdinalIgnoreCase)) &&
             CapriAceWindowControlPolicy.TryParse(text,out var windowWire))return ExecuteAceWindow(windowWire,"chat");
+        // Outside possession, retain CIAE's ordinary named-window routing.
+        // A known misspelling of Notepad must not turn into force-kill advice.
+        if(AceMode()!=CapriAvatarCommandMode.Possessed &&
+            CapriAceWindowControlPolicy.TryParse(text,out var typoWire) &&
+            CapriAceWindowControlPolicy.TryWire(typoWire,out _,out var typoApp) && typoApp=="notepad" &&
+            System.Text.RegularExpressions.Regex.IsMatch(text,@"\b(notpad|noteped)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        {SpeakAceAction("no-target");return "Maksudmu Notepad? Aku belum merasukinya. Tampilkan jendelanya dulu, atau gunakan nama Notepad untuk perintah kontrol PC biasa.";}
         string natural=CapriAceNaturalPolicy.Normalize(text);
         string? Parse(string input)
         {
