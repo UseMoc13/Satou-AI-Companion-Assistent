@@ -23,12 +23,29 @@ public sealed partial class AvatarForm
         $"Last: {aceLastResult}";
     private string? TryAvatarChat(string text)
     {
-        if(CapriAcePossessionPolicy.TryParse(text,out var target)) return ExecuteAcePossession(target,"chat");
-        if(CapriAceFacePolicy.TryParse(text,out var face)) return ExecuteAvatarCommand(face.Id,"chat");
-        if(CapriBodySequencePolicy.TryParse(text,out var steps)) return StartAcePlan(steps,"chat");
-        if(!CapriAvatarCommandPolicy.TryParse(text,out var command,out bool slash))
-            return slash ? "Perintah avatar tidak dikenal. Ketik /avatar untuk katalog." : null;
-        return ExecuteAvatarCommand(command.Id,"chat");
+        if(aceChoiceOpen && CapriAceNaturalPolicy.TryChoice(text,out int number))
+        {
+            if(!aceEnabled || !MoodSessionActive){aceChoiceOpen=false;return "Pemilihan jendela sudah dibatalkan.";}
+            if(!CapriAcePossessionPolicy.ListFresh(Environment.TickCount64,aceWindowListAt))
+            {aceChoiceOpen=false;return "Daftar jendelanya sudah kedaluwarsa. Minta daftar baru, ya.";}
+            if(number<1 || number>aceWindowList.Length)
+                return "Pilih nomor 1 sampai "+aceWindowList.Length+" dari daftar tadi, ya.";
+            return ExecuteAcePossession("possess-index:"+number,"chat");
+        }
+        // A new topic dismisses the contextual prompt; bare numbers outside
+        // that prompt are ordinary conversation, not executable commands.
+        aceChoiceOpen=false;
+        string natural=CapriAceNaturalPolicy.Normalize(text);
+        string? Parse(string input)
+        {
+            if(CapriAcePossessionPolicy.TryParse(input,out var target)) return ExecuteAcePossession(target,"chat");
+            if(CapriAceFacePolicy.TryParse(input,out var face)) return CapriAceNaturalPolicy.Reply(ExecuteAvatarCommand(face.Id,"chat"),face.Id);
+            if(CapriBodySequencePolicy.TryParse(input,out var steps)) return CapriAceNaturalPolicy.Reply(StartAcePlan(steps,"chat"),"sequence");
+            if(!CapriAvatarCommandPolicy.TryParse(input,out var command,out bool slash))
+                return slash ? "Perintah avatar itu belum kukenal. Ketik /avatar untuk melihat katalog." : null;
+            return CapriAceNaturalPolicy.Reply(ExecuteAvatarCommand(command.Id,"chat"),command.Id);
+        }
+        return Parse(text) ?? (natural!=text?Parse(natural):null);
     }
     private string AceSettingsCommand(string command)
     {
@@ -154,6 +171,7 @@ public sealed partial class AvatarForm
         if(voicePhase!="idle" || guiMicCaptureActive || pendingMicRequestId!=null) return;
         aceVoicePending=null;
         string result=CapriBodySequencePolicy.TryWire(p.Action,out var steps)?StartAcePlan(steps,"voice"):ExecuteAvatarCommand(p.Action,"voice");
+        result=CapriAceNaturalPolicy.Reply(result,p.Action);
         chatPanel?.ShowLocalAvatarVoiceResult("/avatar "+p.Action,result);
         ShowSurfaceHint(result);
     }
