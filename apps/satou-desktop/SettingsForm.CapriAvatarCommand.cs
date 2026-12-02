@@ -9,7 +9,7 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Avatar Control");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Avatar Control // ACE-02 · Advanced Body Control",40,true));
+        panel.Controls.Add(TextLine("Avatar Control // ACE-03 · Floating Face Expansion",40,true));
         panel.Controls.Add(TextLine("Izin lokal tersimpan hingga dinonaktifkan. Default ON sesuai preferensi pengguna; OFF tersimpan. Mengaktifkan pose manual melalui ACE; tidak mengaktifkan event otomatis, akses file, tool CIAE atau izin Groq.",100));
         var status=TextLine("Membaca status...",145);
         void Status(string command="ace-status")
@@ -38,9 +38,20 @@ internal sealed partial class SettingsForm
         }));
         panel.Controls.Add(MakeButton("Baca progress sequence",(_,_)=>Status()));
         panel.Controls.Add(MakeButton("■ Batalkan sequence",(_,_)=>{result.Text=aieProbeCommand?.Invoke("ace-preview:stop") ?? "UNAVAILABLE";Status();}));
+        panel.Controls.Add(TextLine("FLOATING FACE · EXPRESSION & DIGITAL EFFECTS",38,true));
+        var faceItems=CapriAceFacePolicy.Catalog;
+        var faceChoice=MakeChoice(Array.ConvertAll(faceItems,x=>x.Label+" · "+x.Duration+"ms"),0);
+        var faceResult=TextLine("Aktifkan Floating Face dahulu.",100);
+        panel.Controls.Add(SettingRow("Face Action","Aksi sementara; kembali ke ekspresi asli, anchor tidak bergerak.",faceChoice,88));
+        panel.Controls.Add(MakeButton("▶ Preview Face action",(_,_)=>{
+            if(faceChoice.SelectedIndex>=0) faceResult.Text=aieProbeCommand?.Invoke("ace-preview:"+faceItems[faceChoice.SelectedIndex].Id) ?? "UNAVAILABLE";
+        }));
+        panel.Controls.Add(MakeButton("Reset ekspresi wajah",(_,_)=>faceResult.Text=aieProbeCommand?.Invoke("ace-preview:face-reset") ?? "UNAVAILABLE"));
+        panel.Controls.Add(faceResult);
         panel.Controls.Add(TextLine("CHAT / VOICE / SLASH",38,true));
         panel.Controls.Add(TextLine("Chat: Capri, menari. Voice: F9, ucapkan perintah yang sama, review dan F8. Slash di full Chat: /avatar dance. /avatar menampilkan katalog. ACE-02: hop 1–5 kali, dance/sleep 1–15 detik, maksimal 8 langkah dengan kata lalu. Perintah bebas, negasi, dan target nama aplikasi belum didukung.",112));
         panel.Controls.Add(TextLine(CapriAvatarCommandPolicy.Help(),520));
+        panel.Controls.Add(TextLine(CapriAceFacePolicy.Help(),640));
         page.VisibleChanged+=(_,_)=>{if(page.Visible) Status();};
         Status();
         return page;
