@@ -96,6 +96,8 @@ internal static class CapriAvatarControlPreferences
             Span<byte> bytes=stackalloc byte[4];stream.ReadExactly(bytes);
             return bytes.SequenceEqual("true"u8);
         }
+        catch(System.IO.FileNotFoundException) {return true;} // owner requested default ON until explicitly disabled
+        catch(System.IO.DirectoryNotFoundException) {return true;}
         catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {return false;}
     }
@@ -123,7 +125,7 @@ internal static class CapriBodySequencePolicy
         foreach(string part in parts)
         {
             var fields=part.Split(',');
-            if(fields.Length!=2 || !int.TryParse(fields[1],System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int seconds)) return false;
+            if(fields.Length!=2 || fields[1].Length is <1 or >2 || !int.TryParse(fields[1],System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int seconds)) return false;
             var step=new CapriBodyStep(fields[0],seconds);
             if(!Valid(step)) return false;
             list.Add(step);
