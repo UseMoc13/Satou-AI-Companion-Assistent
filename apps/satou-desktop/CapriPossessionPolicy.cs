@@ -102,6 +102,27 @@ internal static class CapriPossessionPolicy
     internal static Rectangle CaptionArea(Rectangle window,Rectangle work) =>
         Rectangle.Intersect(window,work);
 
+    internal static CapriFaceCaptionOptions CaptionOptions(string placement,CapriFaceCaptionOptions original) =>
+        placement=="screen" ? original with {Position="bottom-center",OffsetX=0,OffsetY=0} : original;
+
+    internal static bool TryCaptionBounds(string placement,Rectangle area,Rectangle anchor,
+        Rectangle actualFace,CapriFaceCaptionOptions options,int height,Rectangle avatar,Rectangle dock,out Rectangle target)
+    {
+        target=Rectangle.Empty;
+        options=CaptionOptions(placement,options);
+        if(CapriFaceCaptionPolicy.TryBounds(area,anchor,options,height,avatar,dock,out var proposed) &&
+            !proposed.IntersectsWith(actualFace))
+        { target=proposed; return true; }
+        // Screen-bottom captions can sit above the dock instead of vanishing.
+        if(placement!="screen" || dock.IsEmpty || !area.IntersectsWith(dock) || dock.Top<=area.Top)
+            return false;
+        var aboveDock=Rectangle.FromLTRB(area.Left,area.Top,area.Right,Math.Min(area.Bottom,dock.Top));
+        if(CapriFaceCaptionPolicy.TryBounds(aboveDock,anchor,options,height,avatar,dock,out proposed) &&
+            !proposed.IntersectsWith(actualFace))
+        { target=proposed; return true; }
+        return false;
+    }
+
     // Text remains readable or is hidden as a whole. External covers are
     // caption-local; own UI covers are screen-space rectangles.
     internal static bool CaptionExposed(Rectangle caption,Rectangle area,
