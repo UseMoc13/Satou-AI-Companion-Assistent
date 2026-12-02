@@ -2319,6 +2319,9 @@ class VoiceEngine:
         if valid is None or getattr(self.settings, "character_id", "") not in {"satou", "capri"}:
             return
         character = data["character"]
+        if data["action"].startswith("bank-"):
+            self._handle_audio_bank(ident, data, feed)
+            return
 
         def respond(ok, message, profile=None):
             try:
@@ -2359,6 +2362,61 @@ class VoiceEngine:
             finally:
                 self.events.put(("done", cancel))
         self._worker = threading.Thread(target=work, daemon=True, name="satou-studio-preview")
+        self._worker.start()
+
+    def _handle_audio_bank(self, ident, data, feed):
+        from satou.voice import audio_bank_manager as bank
+
+        def respond(ok, message, rows=None):
+            try:
+                feed.publish_studio_result(ident, "capri", ok, message, bank=rows)
+            except Exception:
+                pass
+
+        if (not self._voice_ready or not self._workspace_idle()
+                or getattr(self.settings, "character_id", "") != "capri"
+                or getattr(self.settings, "tts_backend", "") != "supertonic"
+                or self._gesture_mic_adapter.owner is not None
+                or self._pc_session.state != "off"
+                or any(getattr(self, key, None) is not None for key in (
+                    "_avatar_tool", "_pc_action_preparing", "_pc_action_pending",
+                    "_pc_action_running", "_planner_gui_review", "_planner_gui_running",
+                    "_planner_auto_running", "_capri_local_tool_pending",
+                    "_capri_voice_tool_mode"))):
+            respond(False, "Audio Bank memerlukan Capri idle; selesaikan aktivitas dahulu.")
+            return
+        action = data["action"]
+        try:
+            if action == "bank-list":
+                respond(True, "Daftar cache lokal.", bank.list_entries(self.settings, data["offset"]))
+                return
+            if action == "bank-delete":
+                bank.delete_entry(data["entry"])
+                respond(True, "Audio dihapus. Cache dapat dibuat lagi saat digunakan.")
+                return
+        except (OSError, ValueError) as exc:
+            respond(False, "Audio tidak tersedia atau tidak aman (" + type(exc).__name__ + ").")
+            return
+        self._cancel = cancel = threading.Event()
+        settings = self.settings
+        self.phase = VoicePhase.PROCESSING
+
+        def work():
+            try:
+                def ready():
+                    if not cancel.is_set():
+                        self.events.put(("speaking", None))
+                if action == "bank-play":
+                    ok = bank.play_entry(data["entry"], cancel, ready)
+                else:
+                    ok = bank.regenerate_entry(data["entry"], settings, cancel, ready)
+                respond(ok, "Audio selesai." if ok else
+                        "Audio dibatalkan atau tidak tersedia; muat ulang daftar.")
+            except Exception as exc:
+                respond(False, "Audio gagal (" + type(exc).__name__ + "); muat ulang daftar.")
+            finally:
+                self.events.put(("done", cancel))
+        self._worker = threading.Thread(target=work, daemon=True, name="satou-audio-bank")
         self._worker.start()
 
     def _prepare_gui_tool(self, payload) -> None:

@@ -24,6 +24,9 @@ def validate_studio_request(line):
         if type(ident) is not str or not REQUEST_ID.fullmatch(ident) or type(p) is not dict:
             return None
         action, character = p.get("action"), p.get("character")
+        from satou.voice.audio_bank_manager import ACTIONS as BANK_ACTIONS, valid_payload
+        if type(action) is str and action in BANK_ACTIONS:
+            return (ident, p) if valid_payload(p) else None
         if type(action) is not str or action not in ACTIONS or type(character) is not str or character not in CHARACTERS:
             return None
         keys = {"action", "character"} | ({"preset"} if action != "load" else set())

@@ -664,7 +664,7 @@ class VisualVoiceFeed:
     def bind_studio_callback(self, callback):
         self._on_studio = callback
 
-    def publish_studio_result(self, ident, character, ok, message, profile=None):
+    def publish_studio_result(self, ident, character, ok, message, profile=None, *, bank=None):
         from satou.voice.studio_control import REQUEST_ID, public_profile
         if (self._closed or self._process.poll() is not None
                 or type(ident) is not str or not REQUEST_ID.fullmatch(ident)
@@ -674,6 +674,8 @@ class VisualVoiceFeed:
         payload = {"character": character, "ok": ok, "message": message[:200]}
         if profile is not None:
             payload["preset"] = public_profile(profile)
+        if bank is not None:
+            payload["bank"] = bank
         packet = _CharacterAck(json.dumps({
             "version": 1, "type": "studio.result", "request_id": ident,
             "payload": payload,

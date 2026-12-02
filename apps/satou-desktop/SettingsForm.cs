@@ -100,7 +100,12 @@ internal sealed partial class SettingsForm : Form
     public void ApplyPerceptionResult(string id, JsonElement payload) => receivePerception?.Invoke(id, payload);
     public void ApplyMemoryResult(string id, JsonElement payload) => receiveMemory?.Invoke(id, payload);
     public void ApplyPersonalityResult(string id, JsonElement payload) => receivePersonality?.Invoke(id, payload);
-    public void ApplyStudioResult(string id, JsonElement payload) => receiveStudio?.Invoke(id, payload);
+    private Action<string, JsonElement>? receiveAudioBank;
+    public void ApplyStudioResult(string id, JsonElement payload)
+    {
+        receiveStudio?.Invoke(id, payload);
+        receiveAudioBank?.Invoke(id, payload);
+    }
     public void UpdateCharacterStatus(string message) => refreshCharacterEditor?.Invoke(message);
     private readonly Func<DockPreferences> getDock;
     private readonly Action<DockPreferences> setDock;
@@ -520,11 +525,13 @@ internal sealed partial class SettingsForm : Form
         // navigation group/order, but keep independent names and labels.
         const string mischiefPage="Mischief & Random Interaction";
         const string acePage="Avatar Control";
-        string RegistryKey(string name)=>name is mischiefPage or acePage ? "Avatar Interaction" : name;
+        const string bankPage="Audio Bank";
+        string RegistryKey(string name)=>name == bankPage ? "Voice" : name is mischiefPage or acePage ? "Avatar Interaction" : name;
         string PageLabel(string name)=>name switch
         {
             mischiefPage=>"Mischief / Random",
             acePage=>"Avatar Control",
+            bankPage=>"Audio Bank",
             _=>SettingsPageRegistry.Label(name)
         };
         void SelectPage(int index)
@@ -550,7 +557,7 @@ internal sealed partial class SettingsForm : Form
         }
         void AddPage(Panel page)
         {
-            if (((page.Name is mischiefPage or acePage) && !theme.IsCapri) || !SettingsPageRegistry.Visible(RegistryKey(page.Name), theme.IsCapri))
+            if (((page.Name is mischiefPage or acePage or bankPage) && !theme.IsCapri) || !SettingsPageRegistry.Visible(RegistryKey(page.Name), theme.IsCapri))
             {
                 page.Dispose();
                 return;
@@ -640,6 +647,7 @@ internal sealed partial class SettingsForm : Form
                 ("SATOU_LANGUAGE", "Bahasa utama", "Bahasa untuk respons default.", new[] {"id", "en"}),
             }));
         if (requestStudio != null) AddPage(BuildVoiceStudio());
+        if (theme.IsCapri && requestStudio != null) AddPage(BuildAudioBank());
         AddPage(BuildFields("Voice",
             "Speech & TTS",
             "Pengaturan STT dan TTS lokal. F7/F8/F9 tetap berlaku.",
