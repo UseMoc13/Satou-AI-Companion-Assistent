@@ -29,7 +29,7 @@ public sealed partial class AvatarForm
     private DockTransitOverlay? possessionTravel;
     private Rectangle possessionTravelDestination;
     private IntPtr possessionTravelForeground;
-    private long possessionTravelAt;
+    private Rectangle possessionTravelSource;
 
     private void ClosePossessionTravel()
     {
@@ -53,21 +53,31 @@ public sealed partial class AvatarForm
             possessionTravel=new DockTransitOverlay(start,end,screen,packId,style,behaviorPreferences,true);
             possessionTravelDestination=to;
             possessionTravelForeground=CompanionWindowSurfaces.ForegroundHandle();
-            possessionTravelAt=now;
-            if(possessionTravel.SetProgress(0)) possessionTravel.Show(); else ClosePossessionTravel();
+            possessionTravelSource=from;
+            if(possessionTravel.SetProgress(0,PossessionTravelUiCovers())) possessionTravel.Show(); else ClosePossessionTravel();
         }
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
             System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
         { ClosePossessionTravel(); }
     }
 
-    private void TickPossessionTravel(long now,Rectangle destination,bool exposed)
+    private Rectangle[] PossessionTravelUiCovers()
+    {
+        var covers=new System.Collections.Generic.List<Rectangle>();
+        foreach(Form? form in new Form?[]{settingsPanel,chatPanel,capriComposer,capriAnswerBox,capriHoverBar,dock})
+            if(form is {Visible:true,IsDisposed:false}) covers.Add(form.Bounds);
+        return covers.ToArray();
+    }
+
+    private void TickPossessionTravel(long now,Rectangle destination,bool exposed,Rectangle? source=null)
     {
         if(possessionTravel==null) return;
-        float progress=CapriPossessionPolicy.TravelProgress(now-possessionTravelAt,modeOptions.PhaseMs);
+        float progress=possessionFxStarted<0 ? 1f :
+            CapriPossessionPolicy.SynchronizedProgress(now-possessionFxStarted,modeOptions.PhaseMs,possessionFxExit);
         if(!exposed || destination!=possessionTravelDestination ||
+            (source.HasValue && source.Value!=possessionTravelSource) ||
             CompanionWindowSurfaces.ForegroundHandle()!=possessionTravelForeground ||
-            progress>=1f || !possessionTravel.SetProgress(progress)) ClosePossessionTravel();
+            progress>=1f || !possessionTravel.SetProgress(progress,PossessionTravelUiCovers())) ClosePossessionTravel();
     }
 
     private void StartPossessionEffect(long now,bool exiting,string? chosen=null)
@@ -80,7 +90,7 @@ public sealed partial class AvatarForm
         CloseLiveSubtitle();
     }
 
-    private void ResetPossession()
+    private void ResetPossession(bool preserveTravel=false)
     {
         possessionTarget=IntPtr.Zero;
         possessionPid=possessionThread=0;
@@ -95,7 +105,7 @@ public sealed partial class AvatarForm
         possessionFxEffect="fade";
         possessionPaintAlpha=255;
         possessionEntering=false;
-        ClosePossessionTravel();
+        if(!preserveTravel) ClosePossessionTravel();
     }
 
     private string BeginPossessionSelection()
@@ -113,14 +123,27 @@ public sealed partial class AvatarForm
 
     private string ReleasePossession()
     {
-        if(possessionTarget==IntPtr.Zero || liveFace is not {Visible:true,IsDisposed:false})
+        if(possessionTarget==IntPtr.Zero || liveFace is not {IsDisposed:false})
             return ReleasePossessionToFace("manual");
         if(possessionEntering) return ReleasePossessionToFace("entry-cancelled");
         if(possessionFxExit) return LiveFaceStatus();
         // Do not jump from a partially revealed frame back to full alpha.
         if(possessionFxStarted>=0) return ReleasePossessionToFace("manual");
+        if(!CompanionWindowSurfaces.TryPossessionTarget(possessionTarget,out uint pid,out uint thread,out var window) ||
+            !CapriPossessionPolicy.SameTarget(possessionPid,possessionThread,pid,thread) ||
+            !PossessionBounds(window,out var departure))
+            return ReleasePossessionToFace("target-lost");
+        if(!TryPossessionReturnBounds(out var destination))
+            return ReleasePossessionToFace("manual");
+        bool exposed=CapriPossessionPolicy.ManualTravelSource(departure.Size,
+            CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,departure));
+        long now=Environment.TickCount64;
         ClosePossessionTravel();
-        StartPossessionEffect(Environment.TickCount64,true);
+        StartPossessionEffect(now,true);
+        // Settings may hide the face itself; it must not veto an explicit
+        // release route. Clip the route against our own UI instead.
+        BeginPossessionTravel(departure,destination,now,exposed,true,
+            !CompanionWindowSurfaces.ForegroundIsFullscreen());
         return LiveFaceStatus();
     }
 
@@ -131,20 +154,12 @@ public sealed partial class AvatarForm
         { possessionNotice="Pemilihan dibatalkan."; return LiveFaceStatus(); }
         if(liveFace==null || liveFace.IsDisposed)
         { StopLiveFace("possession-surface-lost"); return LiveFaceStatus(); }
-        var original=possessionOriginalBounds;
-        var work=Screen.FromRectangle(original).WorkingArea;
-        var dockBounds=dock is {Visible:true} ? dock.Bounds : Rectangle.Empty;
-        if(!work.Contains(original) || original.IntersectsWith(dockBounds))
-        {
-            if(!CapriFaceExpressionPolicy.TryLiveBounds(work,liveFace.Width,0,
-                Rectangle.Empty,dockBounds,out original) || original.Size!=liveFace.Size)
-            { StopLiveFace("possession-release-no-space"); return LiveFaceStatus(); }
-        }
+        if(!TryPossessionReturnBounds(out var original))
+        { StopLiveFace("possession-release-no-space"); return LiveFaceStatus(); }
         string? exitEffect=possessionFxExit ? possessionFxEffect : null;
-        var departure=liveFace.Bounds;
-        bool travelOnRelease=reason=="manual" && possessionFxExit && !possessionEntering &&
-            liveFace.Visible && CapriPossessionPolicy.FullyExposed(liveFace.Size,possessionFragments);
-        ResetPossession();
+        bool keepTravel=reason=="manual" && possessionFxExit && !possessionEntering &&
+            possessionTravel!=null && original==possessionTravelDestination;
+        ResetPossession(keepTravel);
         possessionFallback=true;
         possessionNotice=reason=="manual" ? "" : "Target dilepas; kembali ke Floating Face.";
         liveFace.Hide();
@@ -155,13 +170,22 @@ public sealed partial class AvatarForm
         {
             long now=Environment.TickCount64;
             StartPossessionEffect(now,false,exitEffect);
-            if(travelOnRelease)
-                BeginPossessionTravel(departure,original,now,true,true,
-                    !CompanionWindowSurfaces.ForegroundIsFullscreen());
+            TickPossessionTravel(now,original,true);
         }
         CloseLiveSubtitle();
         Program.LogDesktopLifecycle("aie-possession-release");
         return LiveFaceStatus();
+    }
+
+    private bool TryPossessionReturnBounds(out Rectangle original)
+    {
+        original=possessionOriginalBounds;
+        if(liveFace==null) return false;
+        var work=Screen.FromRectangle(original).WorkingArea;
+        var dockBounds=dock is {Visible:true} ? dock.Bounds : Rectangle.Empty;
+        if(work.Contains(original) && !original.IntersectsWith(dockBounds)) return true;
+        return CapriFaceExpressionPolicy.TryLiveBounds(work,liveFace.Width,0,
+            Rectangle.Empty,dockBounds,out original) && original.Size==liveFace.Size;
     }
 
     private bool PossessionBounds(Rectangle target,out Rectangle bounds) =>
@@ -189,6 +213,8 @@ public sealed partial class AvatarForm
                 possessionNotice="";
                 possessionEntering=true;
                 StartPossessionEffect(now,true);
+                BeginPossessionTravel(liveFace.Bounds,destination,now,liveFace.Visible,true,
+                    CompanionWindowSurfaces.ForegroundHandle()==candidate);
                 CloseLiveSubtitle();
                 Program.LogDesktopLifecycle("aie-possession-attach");
             }
@@ -226,19 +252,17 @@ public sealed partial class AvatarForm
             var sourceWork=Screen.FromRectangle(liveFace.Bounds).WorkingArea;
             bool sourceSafe=sourceWork.Contains(liveFace.Bounds) &&
                 !(dock is {Visible:true} && liveFace.Bounds.IntersectsWith(dock.Bounds));
-            if(!sourceSafe) liveFace.Hide();
+            if(!sourceSafe) { liveFace.Hide(); ClosePossessionTravel(); }
+            TickPossessionTravel(now,bounds,
+                CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,bounds).Length==0,liveFace.Bounds);
             if(sourceSafe && !CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,modeOptions.PhaseMs,true).Finished)
-                return true; // source remains a single floating face during dissolve
-            var departure=liveFace.Bounds;
-            bool sourceVisible=liveFace.Visible;
+                return true; // gather and dissolve overlap at source
             liveFace.Hide();
             liveFace.Location=bounds.Location;
             liveFace.TopMost=true;
             possessionEntering=false;
             StartPossessionEffect(now,false,possessionFxEffect);
-            BeginPossessionTravel(departure,bounds,now,sourceVisible,
-                CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,bounds).Length==0,
-                CompanionWindowSurfaces.ForegroundHandle()==possessionTarget);
+            // Keep the already-running path across the hidden relocation.
         }
         var covers=new System.Collections.Generic.List<Rectangle>(
             CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,bounds));
@@ -256,7 +280,14 @@ public sealed partial class AvatarForm
             possessionFragments=fragments;
             possessionRedraw=true;
         }
-        TickPossessionTravel(now,bounds,CapriPossessionPolicy.FullyExposed(bounds.Size,fragments));
+        if(possessionFxExit)
+        {
+            if(TryPossessionReturnBounds(out var returnBounds))
+                TickPossessionTravel(now,returnBounds,CapriPossessionPolicy.ManualTravelSource(bounds.Size,
+                    CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,bounds)),bounds);
+            else ClosePossessionTravel();
+        }
+        else TickPossessionTravel(now,bounds,CapriPossessionPolicy.FullyExposed(bounds.Size,fragments));
         if(possessionFxExit && possessionFxStarted>=0 &&
             CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,modeOptions.PhaseMs,true).Finished)
         {
@@ -789,7 +820,9 @@ public sealed partial class AvatarForm
                     {
                         var fx=CapriPossessionPolicy.EffectFrame(now-possessionFxStarted,
                             modeOptions.PhaseMs,possessionFxExit);
-                        renderAlpha=fx.Alpha;
+                        renderAlpha=!possessionFxExit && possessionTravel!=null
+                            ? CapriPossessionPolicy.SynchronizedReveal(now-possessionFxStarted,modeOptions.PhaseMs)
+                            : fx.Alpha;
                         renderEffect=possessionFxEffect;
                         if(fx.Finished && !possessionFxExit) possessionFxStarted=-1;
                     }
