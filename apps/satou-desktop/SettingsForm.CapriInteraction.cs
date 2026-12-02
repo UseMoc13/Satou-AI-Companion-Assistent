@@ -389,6 +389,7 @@ internal sealed partial class SettingsForm
             liveStatus.Text = aieProbeCommand?.Invoke("face-live-stop") ?? "Tidak tersedia."));
         panel.Controls.Add(TextLine("POSSESSED MODE · Visual Only",36,true));
         panel.Controls.Add(TextLine("Aktifkan Floating Face, lalu pilih target dan klik jendela normal dalam 3 detik. Wajah mengikuti jendela termasuk maximize; bagian yang tertutup aplikasi lain disembunyikan. Tidak mengontrol aplikasi.",112));
+        panel.Controls.Add(TextLine("Efek masuk/keluar memakai Transformation Effect, Duration dan Detail pada Floating Face. Pemulihan target hilang tetap langsung.",80));
         panel.Controls.Add(MakeButton("Pilih target Possessed Mode (3 detik)", (_,_) =>
             liveStatus.Text=aieProbeCommand?.Invoke("face-possession-select") ?? "Tidak tersedia."));
         panel.Controls.Add(MakeButton("Lepaskan target / batalkan pemilihan", (_,_) =>
