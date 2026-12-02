@@ -45,6 +45,45 @@ internal static class CapriPossessionPolicy
     }
     internal static int AmbientCount(bool multi,bool peek,bool border) =>
         (multi?1:0)+(peek?1:0)+(border?1:0);
+    // Mood biases only existing enabled visual choices. Calm and OFF retain
+    // the uniform scheduler. Never alter user interval bounds or effect duration.
+    internal static CapriMood AmbientMood(bool enabled,CapriMood dominant) =>
+        enabled && Enum.IsDefined(dominant) ? dominant : CapriMood.Calm;
+    internal static (int Multi,int Peek,int Border) AmbientMoodWeights(CapriMood mood) => mood switch
+    {
+        CapriMood.Happy=>(3,2,1),
+        CapriMood.Playful=>(3,2,3),
+        CapriMood.Curious=>(1,4,1),
+        CapriMood.Focused or CapriMood.Sleepy=>(1,3,1),
+        _=>(1,1,1)
+    };
+    internal static int AmbientMoodTickets(bool multi,bool peek,bool border,CapriMood mood)
+    {
+        var w=AmbientMoodWeights(mood);
+        return (multi?w.Multi:0)+(peek?w.Peek:0)+(border?w.Border:0);
+    }
+    internal static int ChooseMoodAmbient(bool multi,bool peek,bool border,CapriMood mood,int roll)
+    {
+        var w=AmbientMoodWeights(mood);
+        int total=AmbientMoodTickets(multi,peek,border,mood);
+        if(total==0) return 0;
+        int pick=Math.Max(0,roll)%total;
+        if(multi) { if(pick<w.Multi) return 1; pick-=w.Multi; }
+        if(peek) { if(pick<w.Peek) return 2; pick-=w.Peek; }
+        return border ? 3 : 0;
+    }
+    internal static bool AmbientDelayBiased(CapriMood mood) =>
+        mood is CapriMood.Happy or CapriMood.Playful or CapriMood.Focused or CapriMood.Sleepy;
+    internal static int MoodAmbientDelay(CapriBorderTuning tuning,CapriMood mood,int rollA,int rollB)
+    {
+        int roll=mood switch
+        {
+            CapriMood.Happy or CapriMood.Playful=>Math.Min(rollA,rollB),
+            CapriMood.Focused or CapriMood.Sleepy=>Math.Max(rollA,rollB),
+            _=>rollA
+        };
+        return AmbientDelay(tuning,roll);
+    }
     internal const int BorderHoldMs=1000, BorderThickness=8, BorderMaxLength=8192;
     internal static int AmbientDuration(int kind) => AmbientDuration(kind,CapriBorderTuning.Default);
     internal static int AmbientDuration(int kind,CapriBorderTuning tuning) =>
