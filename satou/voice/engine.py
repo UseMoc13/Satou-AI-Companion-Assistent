@@ -2795,6 +2795,47 @@ class VoiceEngine:
             ("selected", tool_id) if tool_id in available
             else ("blocked", ""))
 
+    def _start_ace_action_voice(self, payload) -> None:
+        from satou.voice.ace_action_audio import PHRASES, valid_id, speak_action_feedback
+        if type(payload) is not tuple or len(payload) != 4:
+            return
+        ident, cue, stamp, feed = payload
+        now = time.monotonic()
+        if (feed is None or feed is not self._visual_feed or getattr(feed, "_closed", True)
+                or not valid_id(ident) or type(cue) is not str or cue not in PHRASES
+                or type(stamp) not in (float, int) or not 0 <= now-stamp <= 2.0
+                or not self._voice_ready or not self._workspace_idle()
+                or getattr(self.settings, "character_id", "") != "capri"
+                or getattr(self.settings, "tts_backend", "") != "supertonic"
+                or not getattr(self.settings, "companion_enabled", False)
+                or self._gesture_mic_adapter.owner is not None
+                or self._pc_session.state != "off"
+                or any(getattr(self, key, None) is not None for key in (
+                    "_avatar_tool", "_pc_action_preparing", "_pc_action_pending",
+                    "_pc_action_running", "_planner_gui_review", "_planner_gui_running",
+                    "_planner_auto_running", "_capri_local_tool_pending",
+                    "_capri_voice_tool_mode"))):
+            return
+        seen = getattr(self, "_ace_voice_seen", [])
+        if ident in seen:
+            return
+        self._ace_voice_seen = (seen + [ident])[-64:]
+        self._cancel = cancel = threading.Event()
+        settings = self.settings
+        def run():
+            try:
+                def ready():
+                    if not cancel.is_set():
+                        self.events.put(("speaking", None))
+                speak_action_feedback(cue, settings, cancel, on_speaking=ready)
+            except Exception as exc:
+                print("[ACE-AUDIO] unavailable: " + type(exc).__name__)
+            finally:
+                self.events.put(("done", cancel))
+        self.phase = VoicePhase.PROCESSING
+        self._worker = threading.Thread(target=run, daemon=True, name="satou-ace-action-voice")
+        self._worker.start()
+
     def _start_headpat_voice(self, payload) -> None:
         from satou.voice.aie_headpat_audio import mode_allows, read_mode, speak_reaction, valid_id
         if type(payload) is not tuple or len(payload) != 4:
@@ -2842,6 +2883,9 @@ class VoiceEngine:
         self._worker.start()
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "gui_ace_action_voice":
+            self._start_ace_action_voice(payload)
+            return True
         if action == "gui_headpat_voice":
             self._start_headpat_voice(payload)
             return True
