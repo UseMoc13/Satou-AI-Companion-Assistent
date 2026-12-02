@@ -1,9 +1,53 @@
 using System;
+using System.Globalization;
+using System.IO;
+using System.Text;
 
 namespace Satou.Desktop;
 
 internal enum CapriMischiefMode { None, Body, Face }
 internal enum CapriMischiefEvent { None, CursorTeleport, CursorChase, Peek, FakeCursor, Hop, Pose }
+
+internal readonly record struct CapriMischiefTuning(int MinSeconds,int MaxSeconds,int CooldownSeconds,int IdleSeconds,int Mask)
+{
+    internal static CapriMischiefTuning Default => new(15,30,30,5,63);
+    internal bool Valid => MinSeconds is >=5 and <=120 && MaxSeconds>=MinSeconds && MaxSeconds<=120 &&
+        CooldownSeconds is >=5 and <=120 && IdleSeconds is >=5 and <=30 && Mask is >=0 and <=63;
+    internal bool Allows(CapriMischiefEvent kind) => (int)kind is >=1 and <=6 && (Mask & (1<<((int)kind-1)))!=0;
+    internal string Format()=>FormattableString.Invariant($"{MinSeconds},{MaxSeconds},{CooldownSeconds},{IdleSeconds},{Mask}");
+    internal static bool TryParse(string text,out CapriMischiefTuning value)
+    {
+        value=Default;
+        if(text.Length is <1 or >48) return false;
+        var parts=text.Split(',');
+        if(parts.Length!=5) return false;
+        var numbers=new int[5];
+        for(int i=0;i<5;i++)
+            if(!int.TryParse(parts[i],NumberStyles.None,CultureInfo.InvariantCulture,out numbers[i])) return false;
+        var parsed=new CapriMischiefTuning(numbers[0],numbers[1],numbers[2],numbers[3],numbers[4]);
+        if(!parsed.Valid) return false;
+        value=parsed; return true;
+    }
+    internal static string PathFor(string root)=>Path.Combine(root,"workspace","avatar","capri-mischief-v1.txt");
+    internal static CapriMischiefTuning Load(string? root)
+    {
+        if(string.IsNullOrWhiteSpace(root)) return Default;
+        try
+        {
+            string path=PathFor(root);
+            if(!CapriHeadPatPreferences.SafePath(path)) return Default;
+            using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+            if(stream.Length is <1 or >48) return Default;
+            var bytes=new byte[(int)stream.Length];
+            stream.ReadExactly(bytes);
+            return TryParse(Encoding.ASCII.GetString(bytes),out var parsed)?parsed:Default;
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        { return Default; }
+    }
+    internal static bool Save(string? root,CapriMischiefTuning value) =>
+        !string.IsNullOrWhiteSpace(root) && value.Valid && CapriHeadPatPreferences.SaveText(PathFor(root),value.Format());
+}
 
 // AIE-06A shadow scheduler: selections are diagnostics only. No dispatcher,
 // animation, input injection, model calls, or permission changes.
@@ -19,6 +63,7 @@ internal sealed class CapriMischiefScheduler
         CapriMischiefEvent.CursorTeleport,CapriMischiefEvent.Peek,CapriMischiefEvent.FakeCursor
     };
     internal bool Enabled {get;private set;}
+    internal CapriMischiefTuning Tuning {get;private set;}=CapriMischiefTuning.Default;
     internal CapriMischiefEvent Active {get;private set;}
     internal CapriMischiefEvent LastChoice {get;private set;}
     internal int Selections {get;private set;}
@@ -28,18 +73,58 @@ internal sealed class CapriMischiefScheduler
     internal long CooldownUntil {get;private set;}=-1;
     private long lastTick=-1;
     private CapriMischiefMode mode;
-    internal static bool InputQuiet(bool available,uint now,uint last)
+    internal static bool InputQuiet(bool available,uint now,uint last,int idleMs=IdleMs)
     {
         uint elapsed=unchecked(now-last);
         // Reject implausible future/stale timestamps instead of treating them
         // as quiet. The ordinary 32-bit tick wrap remains supported.
-        return available && elapsed>=IdleMs && elapsed<=int.MaxValue;
+        return available && idleMs is >=5000 and <=30000 && elapsed>=idleMs && elapsed<=int.MaxValue;
     }
-    internal static CapriMischiefEvent Choose(CapriMischiefMode mode,int roll)
-    {
-        var choices=mode switch { CapriMischiefMode.Body=>BodyEvents,
+    private static CapriMischiefEvent[] Choices(CapriMischiefMode mode) =>
+        mode switch { CapriMischiefMode.Body=>BodyEvents,
             CapriMischiefMode.Face=>FaceEvents,_=>Array.Empty<CapriMischiefEvent>() };
-        return choices.Length==0 ? CapriMischiefEvent.None : choices[Math.Max(0,roll)%choices.Length];
+    internal static CapriMischiefEvent Choose(CapriMischiefMode mode,int roll) =>
+        Choose(mode,roll,CapriMischiefTuning.Default);
+    internal static CapriMischiefEvent Choose(CapriMischiefMode mode,int roll,CapriMischiefTuning tuning)
+    {
+        if(!tuning.Valid) return CapriMischiefEvent.None;
+        var choices=Choices(mode);
+        int count=0;
+        foreach(var kind in choices) if(tuning.Allows(kind)) count++;
+        if(count==0) return CapriMischiefEvent.None;
+        int index=Math.Max(0,roll)%count;
+        foreach(var kind in choices)
+            if(tuning.Allows(kind) && index--==0) return kind;
+        return CapriMischiefEvent.None;
+    }
+    internal static bool Supports(CapriMischiefMode mode,CapriMischiefEvent kind) =>
+        Array.IndexOf(Choices(mode),kind)>=0;
+    // Preview is intentionally isolated from live scheduler and native effects.
+    internal static string Preview(CapriMischiefTuning tuning,CapriMischiefMode mode,CapriMischiefEvent kind)
+    {
+        if(!tuning.Valid) return "INVALID";
+        if(!Supports(mode,kind)) return "UNSUPPORTED";
+        if(!tuning.Allows(kind)) return "DISABLED";
+        var isolated=new CapriMischiefScheduler();
+        isolated.Configure(tuning with {Mask=1<<((int)kind-1)},0);
+        isolated.SetEnabled(true,0);
+        isolated.Tick(0,mode,true,0,0);
+        isolated.Tick(tuning.MinSeconds*1000L,mode,true,0,0);
+        return isolated.Active==kind ? "PREVIEW_OK" : "INVALID";
+    }
+    internal bool Configure(CapriMischiefTuning tuning,long now)
+    {
+        if(!tuning.Valid || now<0 || now<lastTick) return false;
+        if(tuning==Tuning) return true;
+        Tuning=tuning;
+        if(Enabled) Cancel(now,"settings-changed");
+        return true;
+    }
+    internal string SaveConfiguration(string? root,CapriMischiefTuning tuning,long now)
+    {
+        if(!tuning.Valid || now<0 || now<lastTick) return "INVALID";
+        if(!CapriMischiefTuning.Save(root,tuning)) return "SAVE_FAILED";
+        return Configure(tuning,now) ? "SAVED" : "INVALID";
     }
     private static long Add(long now,int ms) => now>long.MaxValue-ms ? long.MaxValue : now+ms;
     internal void SetEnabled(bool enabled,long now)
@@ -57,7 +142,7 @@ internal sealed class CapriMischiefScheduler
         now=Math.Max(lastTick,now);
         lastTick=now;
         Active=CapriMischiefEvent.None; ActiveUntil=DueAt=-1;
-        CooldownUntil=Math.Max(CooldownUntil,Add(now,CooldownMs));
+        CooldownUntil=Math.Max(CooldownUntil,Add(now,Tuning.CooldownSeconds*1000));
         Reason=reason;
     }
     internal void Tick(long now,CapriMischiefMode current,bool eligible,int waitRoll,int eventRoll)
@@ -69,7 +154,7 @@ internal sealed class CapriMischiefScheduler
             if(Active!=CapriMischiefEvent.None) Cancel(now,"mode-change");
             DueAt=-1; mode=current;
         }
-        if(!eligible || Choose(current,0)==CapriMischiefEvent.None)
+        if(!eligible || Choose(current,0,Tuning)==CapriMischiefEvent.None)
         {
             if(Active!=CapriMischiefEvent.None) Cancel(now,"blocked");
             DueAt=-1; Reason="blocked"; return;
@@ -82,16 +167,17 @@ internal sealed class CapriMischiefScheduler
         if(now<CooldownUntil) { Reason="cooldown"; return; }
         if(DueAt<0)
         {
-            DueAt=Add(now,WaitMinMs+Math.Clamp(waitRoll,0,WaitMaxMs-WaitMinMs));
+            DueAt=Add(now,Tuning.MinSeconds*1000+Math.Clamp(waitRoll,0,(Tuning.MaxSeconds-Tuning.MinSeconds)*1000));
             Reason="waiting"; return;
         }
         if(now<DueAt) return;
-        Active=LastChoice=Choose(current,eventRoll);
+        Active=LastChoice=Choose(current,eventRoll,Tuning);
         ActiveUntil=Add(now,LeaseMs); DueAt=-1;
         if(Selections<int.MaxValue) Selections++;
         Reason="shadow-selected";
     }
     internal string Snapshot() => $"Mischief shadow: {(Enabled?"ON":"OFF")} · {Reason}\r\n"+
         $"Mode={mode} · Kandidat={Active} · Terakhir={LastChoice}\r\n"+
-        $"Jumlah pilihan={Selections} · tanpa efek / aksi desktop";
+        $"Jumlah pilihan={Selections} · tanpa efek / aksi desktop\r\n"+
+        $"Jeda={Tuning.MinSeconds}–{Tuning.MaxSeconds}s · Cooldown={Tuning.CooldownSeconds}s · Idle={Tuning.IdleSeconds}s";
 }
