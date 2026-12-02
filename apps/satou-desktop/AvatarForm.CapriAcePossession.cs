@@ -22,6 +22,7 @@ public sealed partial class AvatarForm
     {
         if(acePossessionPending.HasValue || acePossessionAttaching.HasValue)
             acePossessionStatus="CANCELLED · "+reason;
+        if(acePossessionPending.HasValue || acePossessionAttaching.HasValue) acePriorityUntil=-1;
         acePossessionPending=acePossessionAttaching=null;acePossessionDeadline=-1;
     }
     private string ExecuteAcePossession(string wire,string source)
@@ -31,6 +32,7 @@ public sealed partial class AvatarForm
         if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return Finish("BLOCKED · CAPRI_INACTIVE");
         if(!aceEnabled)return Finish("BLOCKED · CONTROL_OFF");
         if(wire=="possess-list")return AceWindowList();
+        if(wire=="possess-active")return ExecuteAvatarCommand("possess",source);
         if(acePossessionPending.HasValue || acePossessionAttaching.HasValue)return Finish("BLOCKED · SELECTION_ACTIVE");
         var mode=AceMode();
         if(mode==CapriAvatarCommandMode.Possessed)return Finish("BLOCKED · lepaskan possession dahulu; transfer di ACE-04B.");
