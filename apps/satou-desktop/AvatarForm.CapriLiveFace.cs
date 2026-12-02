@@ -30,35 +30,57 @@ public sealed partial class AvatarForm
     private Rectangle possessionTravelDestination;
     private IntPtr possessionTravelForeground;
     private Rectangle possessionTravelSource;
+    private long possessionReleaseAt=-1;
+    private bool possessionTravelIsExit;
+    private bool possessionTravelVisibleFrame;
 
-    private void ClosePossessionTravel()
+    private void PossessionTravelLog(string code,bool exiting)
+    {
+        Program.LogDesktopLifecycle("aie-possession-"+(exiting ? "exit-" : "entry-")+code);
+    }
+
+    private void ClosePossessionTravel(string reason="reset")
     {
         var old=possessionTravel;
         possessionTravel=null;
-        old?.Dispose();
+        if(old!=null)
+        {
+            PossessionTravelLog("travel-"+reason,possessionTravelIsExit);
+            old.Dispose();
+        }
     }
 
-    private void BeginPossessionTravel(Rectangle from,Rectangle to,bool sourceVisible,bool exposed,bool safe)
+    private void BeginPossessionTravel(Rectangle from,Rectangle to,bool sourceVisible,bool exposed,bool safe,bool manualExit=false)
     {
         ClosePossessionTravel();
-        if(motionMode=="static" || !CapriPossessionPolicy.CanTravel(sourceVisible,exposed,safe,from,to)) return;
         string style=DockTransitPolicy.RandomTeleportStyle(behaviorPreferences,packId);
-        if(!CapriAvatarModePolicy.TravelStyle(style)) return;
+        string skip=CapriPossessionPolicy.TravelEligibility(motionMode=="static",style,
+            sourceVisible,exposed,safe,from,to,manualExit);
+        if(skip.Length!=0) { PossessionTravelLog("skip-"+skip,manualExit); return; }
+        possessionTravelIsExit=manualExit;
+        possessionTravelVisibleFrame=false;
         var start=CapriPossessionPolicy.Center(from);
         var end=CapriPossessionPolicy.Center(to);
         try
         {
             var screen=SystemInformation.VirtualScreen;
-            if(DockTransitPolicy.BoundsFor(start,end,screen,DockTransitPolicy.OverlayPadding(style)).IsEmpty) return;
+            if(DockTransitPolicy.BoundsFor(start,end,screen,DockTransitPolicy.OverlayPadding(style)).IsEmpty)
+            { PossessionTravelLog("skip-corridor",manualExit); return; }
             possessionTravel=new DockTransitOverlay(start,end,screen,packId,style,behaviorPreferences,true);
             possessionTravelDestination=to;
             possessionTravelForeground=CompanionWindowSurfaces.ForegroundHandle();
             possessionTravelSource=from;
-            if(possessionTravel.SetProgress(0,PossessionTravelUiCovers())) possessionTravel.Show(); else ClosePossessionTravel();
+            if(possessionTravel.SetProgress(0,PossessionTravelUiCovers()))
+            {
+                possessionTravel.Show();
+                PossessionTravelLog("travel-start-"+style,manualExit);
+                if(start==end) PossessionTravelLog("local-gather-reform",manualExit);
+            }
+            else ClosePossessionTravel("preflight-failed");
         }
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
             System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
-        { ClosePossessionTravel(); }
+        { PossessionTravelLog("renderer-exception",manualExit); ClosePossessionTravel("renderer-failed"); }
     }
 
     private Rectangle[] PossessionTravelUiCovers()
@@ -74,10 +96,17 @@ public sealed partial class AvatarForm
         if(possessionTravel==null) return;
         float progress=possessionFxStarted<0 ? 1f :
             CapriPossessionPolicy.SynchronizedProgress(now-possessionFxStarted,modeOptions.PhaseMs,possessionFxExit);
-        if(!exposed || destination!=possessionTravelDestination ||
-            (source.HasValue && source.Value!=possessionTravelSource) ||
-            CompanionWindowSurfaces.ForegroundHandle()!=possessionTravelForeground ||
-            progress>=1f || !possessionTravel.SetProgress(progress,PossessionTravelUiCovers())) ClosePossessionTravel();
+        string cancel=CapriPossessionPolicy.TravelCancellation(exposed,
+            destination==possessionTravelDestination,!source.HasValue || source.Value==possessionTravelSource,
+            CompanionWindowSurfaces.ForegroundHandle()==possessionTravelForeground,progress>=1f);
+        if(cancel.Length!=0) { ClosePossessionTravel(cancel); return; }
+        if(!possessionTravel.SetProgress(progress,PossessionTravelUiCovers()))
+        { ClosePossessionTravel("frame-failed"); return; }
+        if(!possessionTravelVisibleFrame && progress>0f)
+        {
+            possessionTravelVisibleFrame=true;
+            PossessionTravelLog("frame-submitted",possessionTravelIsExit);
+        }
     }
 
     private void StartPossessionEffect(long now,bool exiting,string? chosen=null)
@@ -95,6 +124,7 @@ public sealed partial class AvatarForm
         possessionTarget=IntPtr.Zero;
         possessionPid=possessionThread=0;
         possessionSelectAt=-1;
+        possessionReleaseAt=-1;
         possessionOriginalBounds=Rectangle.Empty;
         possessionRedraw=false;
         possessionNotice="";
@@ -123,6 +153,24 @@ public sealed partial class AvatarForm
 
     private string ReleasePossession()
     {
+        if(possessionReleaseAt>=0) return LiveFaceStatus();
+        // Only a settled attached face gets a deferred animated exit.
+        // Explicit cancellation and target-loss recovery remain immediate.
+        if(possessionTarget!=IntPtr.Zero && liveFace is {IsDisposed:false} &&
+            !possessionEntering && !possessionFxExit && possessionFxStarted<0 &&
+            settingsPanel is {Visible:true,IsDisposed:false})
+        {
+            possessionReleaseAt=Environment.TickCount64+CapriPossessionPolicy.ReleaseSettleMs;
+            settingsPanel.Hide();
+            PossessionTravelLog("settings-hidden-release-queued",true);
+            return LiveFaceStatus();
+        }
+        return StartPossessionRelease();
+    }
+
+    private string StartPossessionRelease()
+    {
+        PossessionTravelLog("release-request",true);
         if(possessionTarget==IntPtr.Zero || liveFace is not {IsDisposed:false})
             return ReleasePossessionToFace("manual");
         if(possessionEntering) return ReleasePossessionToFace("entry-cancelled");
@@ -143,13 +191,15 @@ public sealed partial class AvatarForm
         // Settings may hide the face itself; it must not veto an explicit
         // release route. Clip the route against our own UI instead.
         BeginPossessionTravel(departure,destination,exposed,true,
-            !CompanionWindowSurfaces.ForegroundIsFullscreen());
+            !CompanionWindowSurfaces.ForegroundIsFullscreen(),manualExit:true);
         return LiveFaceStatus();
     }
 
     private string ReleasePossessionToFace(string reason)
     {
         possessionSelectAt=-1;
+        possessionReleaseAt=-1;
+        PossessionTravelLog("release-"+reason,true);
         if(possessionTarget==IntPtr.Zero)
         { possessionNotice="Pemilihan dibatalkan."; return LiveFaceStatus(); }
         if(liveFace==null || liveFace.IsDisposed)
@@ -195,6 +245,14 @@ public sealed partial class AvatarForm
     private bool TickPossession(long now)
     {
         if(liveFace==null) return false;
+        if(CapriPossessionPolicy.ReleaseReady(possessionReleaseAt,now))
+        {
+            possessionReleaseAt=-1;
+            StartPossessionRelease();
+            if(liveFace==null || liveFace.IsDisposed) return false;
+            // Release may use a fresh phase clock; sample on the next tick.
+            return false;
+        }
         if(possessionSelectAt>=0 && now>=possessionSelectAt)
         {
             possessionSelectAt=-1;
@@ -649,6 +707,7 @@ public sealed partial class AvatarForm
         if(modeReturning) return "TRANSITION · kembali ke Body Mode.";
         if(Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)
             return "TRANSITION · menuju Floating Face.";
+        if(possessionReleaseAt>=0) return "TRANSITION · menyiapkan teleport keluar. Buka Settings kembali setelah animasi.";
         if(possessionSelectAt>=0) return "POSSESSED MODE · pilih jendela dalam 3 detik.";
         if(possessionEntering) return "TRANSITION · wajah meninggalkan posisi asal.";
         if(possessionFxStarted>=0) return possessionFxExit
