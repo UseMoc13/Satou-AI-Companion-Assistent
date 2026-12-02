@@ -142,17 +142,27 @@ internal sealed class CapriLiveFaceOverlay : Form
                 }
                 var center=main;center.Inflate(-main.Width/10,-main.Height/10);Pair(center);return;
             }
-            Pair(main);
             if(ace.Effect=="wink" && wink!=null)
             {
-                var state=g.Save();
-                try
+                // Compose halves independently: transparent blink pixels must
+                // not leave the original open eye underneath.
+                for(int side=0;side<2;side++)
                 {
-                    g.SetClip(new Rectangle(main.Left,main.Top,main.Width/2,main.Height*422/920),CombineMode.Intersect);
-                    g.DrawImage(wink,main,src,GraphicsUnit.Pixel);
+                    var state=g.Save();
+                    try
+                    {
+                        int split=main.Left+main.Width/2;
+                        var half=side==0?Rectangle.FromLTRB(main.Left,main.Top,split,main.Bottom):
+                            Rectangle.FromLTRB(split,main.Top,main.Right,main.Bottom);
+                        g.SetClip(half,CombineMode.Intersect);
+                        g.DrawImage(side==0?wink:eyes,main,src,GraphicsUnit.Pixel);
+                    }
+                    finally{g.Restore(state);}
                 }
-                finally{g.Restore(state);}
+                g.DrawImage(mouth,main,lipSrc,GraphicsUnit.Pixel);
+                return;
             }
+            Pair(main);
             if(ace.Effect=="multi-eye")
             {
                 var eyeSrc=CapriPossessionPolicy.AmbientEyeSource(eyes.Size);
