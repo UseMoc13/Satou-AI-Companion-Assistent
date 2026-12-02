@@ -39,3 +39,25 @@ Separate Body Mode and Floating Face Mode, no further body calibration or embedd
 ## Owner acceptance — AIE-04A1, 2026-12-02
 
 1222/1222 managed assertions PASS, 16/16 manual PASS, native build PASS (existing warning). Exact tested checkpoint: checkpoint/aie-04a1-1222-owner-pass-20261202. AIE-04A2 candidate: refresh settled Floating Face settings without restoring the body; reject refresh during transitions; preserve existing mode if preflight fails. Native and managed QA pending for AIE-04A2. AIE-03G consolidated QA remains pending before AIE-04B possession. Body integration remains superseded.
+
+## Canonical roadmap — owner restatement, 2026-12-02
+
+The owner restated the previously agreed roadmap after AIE-04A2 polish acceptance. This section supersedes earlier numbering, ordering, and the placement of consolidated QA; earlier sections remain historical. Do not silently merge or renumber milestones. Targeted regression remains required for each batch; the comprehensive regression (previously called AIE-03G in historical entries) belongs to AIE Finalization, not a new standalone feature milestone.
+
+| Milestone | Status and scope |
+| --- | --- |
+| AIE-01 — Interaction Foundation | Complete. |
+| AIE-02 — Head Pat | Complete. |
+| AIE-03 — Facial Expression Engine | Main features complete (through 03E3). |
+| AIE-03F — Body Integration | Superseded by owner decision; no further body calibration or embedded face. Historical policy tests remain. |
+| AIE-04A1 — Floating Face Transformation | Owner accepted, 1222/1222 managed, 16/16 manual. |
+| AIE-04A2 — Transformation Effects & Interaction | Settled refresh polish sub-batch owner accepted at fc85ab8d (1230/1230 managed, 10/10 manual, Windows build PASS). Additional transformation effects/interaction scope not yet accepted or implemented by that batch. Next: define/complete remaining scope without changing exclusive Body/Floating Face modes; suggested optional visual-only entry/exit effects and safe interaction/recall polish. |
+| AIE-04B — Possessed Mode | Planned: visual-only overlay following eligible window bounds, safe z-order, occlusion, DPI, resize, minimize/close/release; no screenshot or injection, click-through, safe fallback. |
+| AIE-05 — Dynamic Mood System | Planned: local simulated mood weights, decay, settings, reaction preferences; no guilt or affection penalty, no authorization change. |
+| AIE-06 — Mischief & Random Interaction | Planned: bounded local visual-only random scenes, teleport near cursor, fake cursor/peek/hop, per-event toggles and cooldowns; real OS window/cursor mutations separate experimental opt-ins subject to prior safety conditions. Mood is not authorization. |
+| AIE-07 — Task Reaction | Planned: trusted CIAE lifecycle/results only; distinguish pending, working, unverified, verified, failed; no new permissions or routing. |
+| AIE-08 — Music Interaction | Planned: supported local Windows media session, user-controlled transport, music perch/dance where appropriate; no microphone or lyrics extraction. |
+| AIE-09 — Startup & Proactive Dialogue | Planned: varied local startup greeting/event comments, optional occasional conversation starter, text/voice settings, cooldown and busy suppression; no automatic microphone or unnecessary cloud requests. |
+| AIE Finalization — Consolidated QA | Planned: comprehensive Windows native owner QA, Python/CIAE/H36 baseline regression, accessibility/reduced effects, performance, cleanup, checkpoint. |
+
+Checkpoint for accepted polish: checkpoint/aie-04a2-1230-owner-pass-20261202 (exact tested commit fc85ab8d5346de6515b89b8c62b4c9c2d026e6ba). Existing CS0649 and RequestsDependencyWarning remain. No full fresh consolidated regression claimed. Visual Effect Engine, Sound Effect Engine, Emotional Voice, Personality & Memory remain subsequent roadmaps, distinct from basic AIE transformation hooks.
