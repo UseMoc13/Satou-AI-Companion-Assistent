@@ -518,9 +518,9 @@ internal sealed partial class SettingsForm
             if (!page.Visible) { Clear(); if (!status.IsDisposed) status.Text = "Preview belum dimuat."; }
         };
         page.Disposed += (_, _) => Clear();
-        panel.Controls.Add(TextLine("Possessed Mode · visual-only, mengikuti target walau bukan foreground. Mischief, Music dan Task Reaction belum aktif; mood hanya simulasi diagnostik.", 68));
-        panel.Controls.Add(TextLine("DYNAMIC MOOD · Foundation Preview",40,true));
-        panel.Controls.Add(TextLine("Simulasi lokal sesi ini. Tombol hanya menguji bobot dan decay; tidak mengubah wajah, suara, izin tool atau percakapan.",88));
+        panel.Controls.Add(TextLine("Possessed Mode · visual-only, mengikuti target walau bukan foreground. Mischief, Music dan Task Reaction belum aktif; mood dapat memengaruhi ekspresi idle wajah.", 68));
+        panel.Controls.Add(TextLine("DYNAMIC MOOD · Expression Preview",40,true));
+        panel.Controls.Add(TextLine("Simulasi lokal sesi ini. Aktifkan Auto Expression pada Floating Face untuk melihat mood saat idle (termasuk Possessed). Aktivitas dan Head Pat lebih prioritas. Tidak mengubah suara, izin tool, atau percakapan.",88));
         var moodStatus=TextLine("OFF · simulasi mood sesi.",100);
         void MoodCommand(string action) => moodStatus.Text=aieProbeCommand?.Invoke(action) ?? "Tidak tersedia.";
         panel.Controls.Add(MakeButton("Aktifkan simulasi mood",(_,_)=>MoodCommand("mood-enable")));
