@@ -75,3 +75,7 @@ Owner log at a7efa892: 2660/2660 managed, 37/37 Python, Windows build/startup PA
 
 ## ACE-04C1.1 — Command UX & voice feedback candidate
 Owner reported ACE-04C1 successful (2675 managed, 41 Python, build/startup PASS). Insert UX batch before C2: Capri-prefix natural command suggestions in main ChatPanel, bounded local aliases from existing avatar catalogs and curated examples for possession/window/CIAE. Click/Tab fills only; Enter sends draft normally. Compact editor hides transcript/header, preserves draft/history; restores for history/tool approval/voice review. Existing legacy syntax remains accepted; global mandatory prefix and comprehensive CIAE catalog deferred pending routing audit. Generic finite cached avatar acknowledgement/info/stop cues, delayed until avatar animation owner idle; existing window/possession result path unchanged. 23 cues, 14 new assertions target 2689 managed, 41 Python. Native QA pending. See CAPRI_ACE_04C1_1_20261202.md.
+
+
+## ACE-04C1.1A compact and catalog UX correction
+Owner retest 59f7c778: 2689 managed/41 Python PASS, build/startup PASS, manual UX PARTIAL. Owned nonactivating suggestion popup independent of editor layout, below/above placement, diverse scrollable catalog on Capri prefix, token search and aliases. Compact drag grip and horizontal resize, separate session width, fixed one-row height. Existing slash/permission paths retained; no router change. 10 new assertions target 2699, Python 41. Native QA pending. Next unified router after acceptance.

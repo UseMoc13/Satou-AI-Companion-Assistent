@@ -2282,7 +2282,7 @@ Check(CapriCommandSuggestionPolicy.Search("Capri, buka").Any(x=>x.Id=="Capri, bu
 Check(CapriCommandSuggestionPolicy.Search("geser").Count==0,"ACE04C1.1 no unaddressed discovery");
 Check(CapriCommandSuggestionPolicy.Search("Capri, jangan tutup").Count==0,"ACE04C1.1 negation");
 Check(CapriCommandSuggestionPolicy.Search("Capri, tutup?").Count==0,"ACE04C1.1 question");
-Check(CapriCommandSuggestionPolicy.Search("Capri").Count<=8,"ACE04C1.1 bounded");
+Check(CapriCommandSuggestionPolicy.Search("Capri").Count<=80,"ACE04C1.1 bounded");
 Check(CapriCommandSuggestionPolicy.Search("Capri, senyum").All(x=>x.Kind=="command" && x.Id.StartsWith("Capri, ")),"ACE04C1.1 draft only");
 Check(CapriAceActionVoicePolicy.Local("QUEUED · 0/3","sequence")=="action-received","ACE04C1.1 no premature success");
 Check(CapriAceActionVoicePolicy.Local("BLOCKED · CONTROL_OFF","dance")=="permission","ACE04C1.1 permission voice");
@@ -2290,3 +2290,21 @@ Check(CapriAceActionVoicePolicy.Local("STOP_REQUESTED · stop","stop")=="avatar-
 Check(CapriAceActionVoicePolicy.Local("PENDING · picker","possess")=="","ACE04C1.1 picker not interrupted");
 Check(CapriAceActionVoicePolicy.Local("face-smile · chat · STARTED","face-smile")=="action-received","ACE04C1.1 face feedback");
 Console.WriteLine($"ACE-04C1.1 command discovery and local feedback policy: {passed}/{passed} PASS");
+
+var ace041aCatalog=CapriCommandSuggestionPolicy.Search("Capri,");
+Check(ace041aCatalog.Count>20,"ACE04C1.1A browsable catalog");
+Check(ace041aCatalog.Take(8).Any(x=>x.Description.Contains("PC Control")),"ACE04C1.1A first page PC");
+Check(ace041aCatalog.Take(8).Any(x=>x.Description.Contains("Possession")),"ACE04C1.1A first page possession");
+Check(ace041aCatalog.Take(8).Any(x=>x.Description.Contains("Face")),"ACE04C1.1A first page Face");
+Check(CapriCommandSuggestionPolicy.Search("Capri, jendela kiri").Any(x=>x.Id=="Capri, geser jendela ke kiri"),"ACE04C1.1A token match");
+Check(CapriCommandSuggestionPolicy.Search("Capri, g").Count>4,"ACE04C1.1A short prefix");
+var ace041aArea=new System.Drawing.Rectangle(-1920,0,1920,1040);
+var ace041aAnchor=new System.Drawing.Rectangle(-1400,200,400,46);
+var ace041aPopup=CapriCommandSuggestionPolicy.PopupBounds(ace041aAnchor,ace041aArea,420,320);
+Check(ace041aPopup.Top==250 && ace041aArea.Contains(ace041aPopup),"ACE04C1.1A below");
+ace041aAnchor=new System.Drawing.Rectangle(-1400,990,400,46);
+ace041aPopup=CapriCommandSuggestionPolicy.PopupBounds(ace041aAnchor,ace041aArea,420,320);
+Check(ace041aPopup.Bottom==986 && ace041aArea.Contains(ace041aPopup),"ACE04C1.1A above");
+Check(CapriCommandSuggestionPolicy.PopupBounds(new System.Drawing.Rectangle(-100,200,90,46),ace041aArea,420,320).Right==0,"ACE04C1.1A right edge");
+Check(CapriCommandSuggestionPolicy.PopupBounds(ace041aArea,ace041aArea,420,320).IsEmpty,"ACE04C1.1A no space");
+Console.WriteLine($"ACE-04C1.1A compact editor and catalog placement policy: {passed}/{passed} PASS");

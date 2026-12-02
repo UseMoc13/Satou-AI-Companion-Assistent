@@ -82,6 +82,23 @@ internal sealed class ChatPanel : Form
     private readonly Button capriAllModeButton;
     private readonly Button compactButton;
     private bool compactInput;
+    private int? compactWidth;
+    private readonly Label compactDragHandle;
+    private readonly TableLayoutPanel compactComposerLayout;
+    private readonly Form suggestionPopup;
+    private sealed class SuggestionPopupForm : Form
+    {
+        protected override bool ShowWithoutActivation=>true;
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp=base.CreateParams;
+                cp.ExStyle|=0x08000000|0x80; // NOACTIVATE | TOOLWINDOW
+                return cp;
+            }
+        }
+    }
     private Size compactPreviousMinimum;
     private int compactPreviousHeight;
     private string? selectedCommandDraft;
@@ -405,7 +422,14 @@ internal sealed class ChatPanel : Form
             slashList.SelectedIndex = index;
             SelectSlashChoice();
         };
-        layout.Controls.Add(slashList, 0, 4);
+        // Independent owned popup: the main editor never reflows for suggestions.
+        suggestionPopup=new SuggestionPopupForm {
+            FormBorderStyle=FormBorderStyle.None,ShowInTaskbar=false,
+            StartPosition=FormStartPosition.Manual,AutoScaleMode=AutoScaleMode.None,
+            BackColor=Color.FromArgb(32,36,46)
+        };
+        slashList.Margin=Padding.Empty;
+        suggestionPopup.Controls.Add(slashList);
 
         var composer = new RoundedPanel(ComposerSurface)
         {
@@ -437,9 +461,10 @@ internal sealed class ChatPanel : Form
         };
         composer.Click += (_, _) => input.Focus();
         var composerLayout = new TableLayoutPanel {
-            Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1,
+            Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 1,
             Margin = Padding.Empty, Padding = Padding.Empty,
         };
+        compactComposerLayout=composerLayout;
         composerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         composerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         composerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 46));
@@ -467,6 +492,30 @@ internal sealed class ChatPanel : Form
         compactButton=MakeButton("−","Perkecil chat: sisakan input",(_,_)=>SetCompactInput(!compactInput));
         compactButton.Visible=IsCapriPanel;
         composerLayout.Controls.Add(compactButton,3,0);
+        composerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,0));
+        compactDragHandle=new Label {
+            Text="⋮⋮",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,
+            ForeColor=Foreground,Cursor=Cursors.SizeAll,Margin=Padding.Empty,
+            AccessibleName="Geser Compact Chat",Visible=false
+        };
+        hints.SetToolTip(compactDragHandle,"Tahan dan geser chat");
+        Point compactDragStart=Point.Empty,compactWindowStart=Point.Empty;
+        compactDragHandle.MouseDown+=(_,args)=>{
+            if(args.Button!=MouseButtons.Left || !compactInput)return;
+            compactDragStart=MousePosition;compactWindowStart=Location;
+            compactDragHandle.Capture=true;TouchInteraction();
+        };
+        compactDragHandle.MouseMove+=(_,_)=>{
+            if(!compactDragHandle.Capture || Control.MouseButtons!=MouseButtons.Left)return;
+            var mouse=MousePosition;
+            var work=Screen.FromPoint(mouse).WorkingArea;
+            Location=new Point(
+                Math.Clamp(compactWindowStart.X+mouse.X-compactDragStart.X,work.Left,Math.Max(work.Left,work.Right-Width)),
+                Math.Clamp(compactWindowStart.Y+mouse.Y-compactDragStart.Y,work.Top,Math.Max(work.Top,work.Bottom-Height)));
+            TouchInteraction();
+        };
+        compactDragHandle.MouseUp+=(_,_)=>{compactDragHandle.Capture=false;anchorBottom=Bottom;};
+        composerLayout.Controls.Add(compactDragHandle,4,0);
         composer.Controls.Add(composerLayout);
 
         // Answer-history mode gets ONLY a single answer plus < / >.
@@ -516,6 +565,11 @@ internal sealed class ChatPanel : Form
             RefreshSlashSuggestions();
         };
         input.KeyDown += (_, _) => TouchInteraction();
+        input.Enter+=(_,_)=>RefreshSlashSuggestions();
+        LocationChanged+=(_,_)=>{if(suggestionPopup.Visible)PositionSuggestionPopup();};
+        SizeChanged+=(_,_)=>{if(suggestionPopup.Visible)PositionSuggestionPopup();};
+        VisibleChanged+=(_,_)=>{if(!Visible)CloseSlashSuggestions();};
+        Deactivate+=(_,_)=>CloseSlashSuggestions();
         // RichEdit and the custom scrollbar are child windows: interaction
         // inside them does not necessarily raise the Form's MouseMove.
         // Reading / scrolling should count as user activity for auto-hide.
@@ -571,6 +625,7 @@ internal sealed class ChatPanel : Form
             revealTimer.Dispose();
             choiceMenu?.Dispose();
             toolMenu?.Dispose();
+            suggestionPopup.Dispose();
             hints.Dispose();
         }
         base.Dispose(disposing);
@@ -855,6 +910,9 @@ internal sealed class ChatPanel : Form
         mainLayout.RowStyles[0].Height=compactInput?0:38;
         answerBody.Visible=!compactInput;
         compactButton.Visible=capri && view.Input;
+        compactDragHandle.Visible=compactInput && capri && view.Input;
+        compactComposerLayout.ColumnStyles[4].Width=compactDragHandle.Visible?24:0;
+        if(!view.Input)CloseSlashSuggestions();
         mainLayout.PerformLayout();
     }
 
@@ -868,11 +926,13 @@ internal sealed class ChatPanel : Form
             compactPreviousMinimum=MinimumSize;
             compactPreviousHeight=Height;
             compactInput=true;
-            MinimumSize=new Size(MinimumSize.Width,Padding.Vertical+46);
+            MinimumSize=new Size(330,Padding.Vertical+46);
+            Width=compactWidth??Width;
             choiceMenu?.Close();toolMenu?.Close();
         }
         else
         {
+            compactWidth=Width;
             compactInput=false;
             MinimumSize=compactPreviousMinimum;
             Height=Math.Max(MinimumSize.Height,compactPreviousHeight);
@@ -1477,9 +1537,29 @@ internal sealed class ChatPanel : Form
 
     private void CloseSlashSuggestions()
     {
-        slashRow.Height = 0;
-        slashList.Visible = false;
-        if(compactInput)FitWindow();
+        slashRow.Height=0;
+        slashList.Visible=false;
+        if(suggestionPopup.Visible)suggestionPopup.Hide();
+    }
+
+    private bool PositionSuggestionPopup()
+    {
+        if(!Visible || !composerPanel.Visible)return false;
+        var anchor=composerPanel.RectangleToScreen(composerPanel.ClientRectangle);
+        var area=Screen.FromRectangle(anchor).WorkingArea;
+        int height=Math.Min(320,Math.Max(slashList.ItemHeight+4,slashList.Items.Count*slashList.ItemHeight+4));
+        var bounds=CapriCommandSuggestionPolicy.PopupBounds(anchor,area,Math.Max(Width,420),height);
+        if(bounds.IsEmpty){CloseSlashSuggestions();return false;}
+        suggestionPopup.Bounds=bounds;
+        return true;
+    }
+    private void ShowSuggestionPopup()
+    {
+        if(!Visible || !ContainsFocus || !composerPanel.Visible)return;
+        slashRow.Height=0;
+        if(!PositionSuggestionPopup())return;
+        slashList.Visible=true;
+        if(!suggestionPopup.Visible)suggestionPopup.Show(this);
     }
 
     private void RefreshSlashSuggestions()
@@ -1499,9 +1579,7 @@ internal sealed class ChatPanel : Form
             slashList.BeginUpdate();slashList.Items.Clear();
             foreach(var suggestion in suggestions)slashList.Items.Add(suggestion);
             slashList.SelectedIndex=0;slashList.EndUpdate();
-            slashRow.Height=(float)Math.Min(182,6+slashList.Items.Count*slashList.ItemHeight);
-            slashList.Visible=true;
-            if(compactInput)FitWindow();
+            ShowSuggestionPopup();
             return;
         }
         if(!CapriSlashCatalog.TryQuery(input.Text,out _)){CloseSlashSuggestions();return;}
@@ -1527,10 +1605,7 @@ internal sealed class ChatPanel : Form
                 "Gunakan nama lain atau hapus pencarian.", "hint"));
         slashList.SelectedIndex = 0;
         slashList.EndUpdate();
-        slashRow.Height = (float)Math.Min(182, 6 +
-            slashList.Items.Count * slashList.ItemHeight);
-        slashList.Visible = true;
-        if(compactInput)FitWindow();
+        ShowSuggestionPopup();
     }
 
     private void SelectSlashChoice()
@@ -1697,6 +1772,9 @@ internal sealed class ChatPanel : Form
 
     protected override bool ProcessCmdKey(ref Message message, Keys keyData)
     {
+        if(keyData==Keys.Tab && input.Focused && slashList.Visible &&
+            slashList.SelectedItem is CapriSlashCatalog.Entry selected && selected.Kind=="command")
+        {SelectSlashChoice();return true;}
         if (keyData == Keys.Escape && toolPreviewToken != null)
         {
             ReplyToToolPreview(false);
@@ -1988,6 +2066,7 @@ internal sealed class ChatPanel : Form
     public void NotifyVoicePhase(string phase)
     {
         voicePhase = phase;
+        if(phase!="idle")CloseSlashSuggestions();
         if (phase != "idle" && toolPreviewToken != null) ReplyToToolPreview(false);
         if (phase == "recording" && pathTool != null) ExitPathInput();
         if (phase == "recording")
@@ -2065,11 +2144,13 @@ internal sealed class ChatPanel : Form
         if(compactInput)
         {
             if(voicePhase=="recording" || voicePhase=="confirming"){SetCompactInput(false);return;}
-            int h=Padding.Vertical+(int)Math.Ceiling(composerRow.Height+slashRow.Height);
+            int h=Padding.Vertical+(int)Math.Ceiling(composerRow.Height);
             applyingSize=true;
             try
             {
                 Height=Math.Max(MinimumSize.Height,Math.Min(h,area.Height));
+                Width=Math.Clamp(Width,MinimumSize.Width,Math.Max(MinimumSize.Width,area.Width));
+                Left=Math.Clamp(Left,area.Left,Math.Max(area.Left,area.Right-Width));
                 Top=Math.Clamp(Top,area.Top,Math.Max(area.Top,area.Bottom-Height));
             }
             finally{applyingSize=false;}
@@ -2119,14 +2200,13 @@ internal sealed class ChatPanel : Form
     private int HitEdges(Point p)
     {
         int band = Math.Max(7, DeviceDpi * 8 / 96);
-        return (p.X < band ? 1 : 0) | (p.X >= ClientSize.Width - band ? 2 : 0)
-             | (p.Y < band ? 4 : 0) | (p.Y >= ClientSize.Height - band ? 8 : 0);
+        int horizontal=(p.X<band?1:0)|(p.X>=ClientSize.Width-band?2:0);
+        return compactInput?horizontal:horizontal|(p.Y<band?4:0)|(p.Y>=ClientSize.Height-band?8:0);
     }
 
     private void HandleResizeStart(MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left) return;
-        if(compactInput)return;
         resizeEdges = HitEdges(e.Location);
         if (resizeEdges == 0) return;
         resizeStartBounds = Bounds;
@@ -2170,6 +2250,7 @@ internal sealed class ChatPanel : Form
         resizing = false;
         Capture = false;
         anchorBottom = Bottom;
+        if(compactInput){compactWidth=Width;FitWindow();return;}
         bool vertical = (resizeEdges & 12) != 0;
         bool adaptive = preferences.SizeMode == "adaptive" && !showAll &&
             !(IsCapriPanel && capriHistoryView);
