@@ -35,3 +35,7 @@ AIE-03E3 accepted by owner (1121 managed assertions, 12 manual checks). Body Cal
 ## Owner decision — AIE-03F superseded, 2026-12-02
 
 Separate Body Mode and Floating Face Mode, no further body calibration or embedded eye/mouth integration. AIE-03F compiled and 1157 checks PASS, not manually accepted; archive lab UI, retain historical code/tests. Directly proceed AIE-04A1 exclusive mode with sequential fades, no timeout, dock return/hide and shared voice/face settings. AIE-03G consolidated QA after mode acceptance; AIE-04A2 polish before AIE-04B possession.
+
+## Owner acceptance — AIE-04A1, 2026-12-02
+
+1222/1222 managed assertions PASS, 16/16 manual PASS, native build PASS (existing warning). Exact tested checkpoint: checkpoint/aie-04a1-1222-owner-pass-20261202. AIE-04A2 candidate: refresh settled Floating Face settings without restoring the body; reject refresh during transitions; preserve existing mode if preflight fails. Native and managed QA pending for AIE-04A2. AIE-03G consolidated QA remains pending before AIE-04B possession. Body integration remains superseded.
