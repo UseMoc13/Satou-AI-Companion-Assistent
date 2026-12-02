@@ -1331,3 +1331,39 @@ moodSession05C1.ReconcileSession(true,120005);
 Check(!moodSession05C1.Enabled,"explicit off survives reopen");
 Check(!new CapriMoodEngine().Enabled,"new session off");
 Console.WriteLine($"AIE-05C1 mood session lifecycle: {passed}/{passed} PASS");
+
+Check(CapriPossessionPolicy.AmbientMood(false,CapriMood.Playful)==CapriMood.Calm,"off neutral policy");
+Check(CapriPossessionPolicy.AmbientMood(true,CapriMood.Playful)==CapriMood.Playful,"enabled mood policy");
+Check(CapriPossessionPolicy.AmbientMood(true,(CapriMood)999)==CapriMood.Calm,"invalid mood neutral");
+Check(CapriPossessionPolicy.AmbientMoodWeights(CapriMood.Calm)==(1,1,1),"calm uniform");
+Check(CapriPossessionPolicy.AmbientMoodWeights(CapriMood.Happy)==(3,2,1),"happy multi bias");
+Check(CapriPossessionPolicy.AmbientMoodWeights(CapriMood.Playful)==(3,2,3),"playful multi border bias");
+Check(CapriPossessionPolicy.AmbientMoodWeights(CapriMood.Curious)==(1,4,1),"curious peek bias");
+Check(CapriPossessionPolicy.AmbientMoodWeights(CapriMood.Focused)==(1,3,1),"focused gentle preference");
+Check(CapriPossessionPolicy.AmbientMoodWeights(CapriMood.Sleepy)==(1,3,1),"sleepy gentle preference");
+var moodAmbientTuning05D=CapriBorderTuning.Default;
+Check(CapriPossessionPolicy.MoodAmbientDelay(moodAmbientTuning05D,CapriMood.Calm,6000,1000)==14000,"calm first roll");
+Check(CapriPossessionPolicy.MoodAmbientDelay(moodAmbientTuning05D,CapriMood.Happy,6000,1000)==9000,"happy short bias");
+Check(CapriPossessionPolicy.MoodAmbientDelay(moodAmbientTuning05D,CapriMood.Playful,1000,6000)==9000,"playful short bias");
+Check(CapriPossessionPolicy.MoodAmbientDelay(moodAmbientTuning05D,CapriMood.Focused,1000,6000)==14000,"focused long bias");
+Check(CapriPossessionPolicy.MoodAmbientDelay(moodAmbientTuning05D,CapriMood.Sleepy,6000,1000)==14000,"sleepy long bias");
+Check(CapriPossessionPolicy.MoodAmbientDelay(moodAmbientTuning05D,CapriMood.Curious,6000,1000)==14000,"curious timing unchanged");
+foreach(CapriMood ambientMood05D in Enum.GetValues<CapriMood>())
+{
+    Check(CapriPossessionPolicy.MoodAmbientDelay(moodAmbientTuning05D,ambientMood05D,-1,-1)==8000 &&
+        CapriPossessionPolicy.MoodAmbientDelay(moodAmbientTuning05D,ambientMood05D,9000,9000)==16000,"interval bounded");
+    Check(CapriPossessionPolicy.MoodAmbientDelay(moodAmbientTuning05D with {MinSeconds=4,MaxSeconds=4},ambientMood05D,10,90)==4000,"fixed interval unchanged");
+    Check(CapriPossessionPolicy.AmbientMoodTickets(false,false,false,ambientMood05D)==0 &&
+        CapriPossessionPolicy.ChooseMoodAmbient(false,false,false,ambientMood05D,0)==0,"all effects off");
+    Check(CapriPossessionPolicy.ChooseMoodAmbient(false,false,true,ambientMood05D,999)==3,"one enabled effect");
+    var w05D=CapriPossessionPolicy.AmbientMoodWeights(ambientMood05D);
+    int n05D=CapriPossessionPolicy.AmbientMoodTickets(true,true,true,ambientMood05D);
+    var choices05D=Enumerable.Range(0,n05D).Select(r=>CapriPossessionPolicy.ChooseMoodAmbient(true,true,true,ambientMood05D,r)).ToArray();
+    Check(choices05D.Count(k=>k==1)==w05D.Multi && choices05D.Count(k=>k==2)==w05D.Peek &&
+        choices05D.Count(k=>k==3)==w05D.Border,"exact ticket distribution");
+    int masked05D=CapriPossessionPolicy.AmbientMoodTickets(true,false,true,ambientMood05D);
+    Check(Enumerable.Range(0,masked05D).All(r=>CapriPossessionPolicy.ChooseMoodAmbient(true,false,true,ambientMood05D,r) is 1 or 3),"disabled peek never chosen");
+}
+Check(Enumerable.Range(0,3).All(r=>CapriPossessionPolicy.ChooseMoodAmbient(true,true,true,CapriMood.Calm,r)==
+    CapriPossessionPolicy.ChooseAmbient(true,true,true,r)),"neutral legacy choice");
+Console.WriteLine($"AIE-05D mood ambient behavior: {passed}/{passed} PASS");
