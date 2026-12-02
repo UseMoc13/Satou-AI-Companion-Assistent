@@ -628,6 +628,7 @@ public sealed partial class AvatarForm : Form
                 StopLiveFace("avatar-hidden");
                 aieProbe.Cancel();
                 mischief.Cancel(Environment.TickCount64,"avatar-hidden");
+                StopMischiefCue();
                 headPatPressAt = -1;
                 ClearPatReaction();
                 headPatTolerance.Reset();
@@ -690,6 +691,7 @@ public sealed partial class AvatarForm : Form
             Program.LogDesktopLifecycle("avatar_form_closing_" +
                 args.CloseReason.ToString());
             aieProbe.SetEnabled(false);
+            StopMischiefCue();
             StopLiveFace("avatar-closing");
             headPatPressAt = -1;
             headPatPulse.Cancel();
@@ -1920,6 +1922,7 @@ public sealed partial class AvatarForm : Form
     {
         if(closing) return;
         mischief.Cancel(Environment.TickCount64,"recall");
+        StopMischiefCue();
         if(packId!="capri-desktop" || characterName!="Capri" ||
             (Control.ModifierKeys & Keys.Shift)!=0)
         { QuickRecallHide(); return; }
