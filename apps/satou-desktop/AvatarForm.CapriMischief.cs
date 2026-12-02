@@ -25,6 +25,74 @@ public sealed partial class AvatarForm
     private long nextMischiefSample=-1;
     private CapriMischiefCursorCue? mischiefCue;
     private string mischiefCueStatus="idle";
+    private System.Windows.Forms.Timer? mischiefWatchdog;
+    private long mischiefWatchStarted=-1;
+    private bool mischiefCueManual;
+    private CapriMischiefMode mischiefCueMode,pendingMischiefMode;
+    private int mischiefWatchCancels;
+    private int MischiefOwners()=>CapriMischiefLifecyclePolicy.Owners(
+        mischiefCue is {IsDisposed:false},actualMischiefTimer!=null,actualMotionStarted>=0,actualMischiefBodyRoute>=0);
+    private int MischiefSurfaces()=>(actualFaceProjection is {IsDisposed:false}?1:0)+
+        (bodyPeekProjection is {IsDisposed:false}?1:0)+illusionSurfaces.Count;
+    private void StopMischiefWatchdog()
+    {
+        var timer=mischiefWatchdog;
+        mischiefWatchdog=null; mischiefWatchStarted=-1;
+        if(timer!=null) {timer.Stop();timer.Dispose();}
+    }
+    private void ReleaseMischiefWatchdog()
+    { if(MischiefOwners()==0) StopMischiefWatchdog(); }
+    private void ArmMischiefWatchdog()
+    {
+        if(MischiefOwners()==0) {StopMischiefWatchdog();return;}
+        mischiefWatchStarted=Environment.TickCount64;
+        if(mischiefWatchdog!=null) return;
+        var timer=new System.Windows.Forms.Timer {Interval=CapriMischiefLifecyclePolicy.WatchIntervalMs};
+        mischiefWatchdog=timer;
+        timer.Tick+=(_,_)=>{if(mischiefWatchdog==timer) WatchMischief();};
+        timer.Start();
+    }
+    private string MischiefHealth()
+    {
+        string issue=mischief.LifecycleIssue();
+        if(issue.Length==0) issue=CapriMischiefLifecyclePolicy.ResourceIssue(
+            mischiefCue is {IsDisposed:false},actualMischiefTimer!=null,actualMotionStarted>=0,
+            actualMischiefBodyRoute>=0,MischiefSurfaces(),mischiefWatchdog!=null);
+        if(issue.Length==0 && !MoodSessionActive && (mischief.Enabled || actualMischiefAuto || MischiefOwners()!=0))
+            issue="inactive-session";
+        return $"Lifecycle: {(issue.Length==0?"OK":issue)}\r\n"+
+            $"Owners={MischiefOwners()} · Surfaces={MischiefSurfaces()} · Watchdog={(mischiefWatchdog!=null?"ON":"OFF")}\r\n"+
+            $"Countdown={(actualMischiefTimer!=null?"ON":"OFF")} · Motion={(actualMotionStarted>=0?"ON":"OFF")} · Route={(actualMischiefBodyRoute>=0?"ON":"OFF")}\r\n"+
+            $"Watchdog cancellations={mischiefWatchCancels} · Master={(mischief.Enabled?"ON":"OFF")} · Actual={(actualMischiefAuto?"ON":"OFF")}\r\n"+
+            $"Last result={actualMischiefStatus} · Cue={mischiefCueStatus}";
+    }
+    private void WatchMischief()
+    {
+        if(MischiefOwners()==0) {StopMischiefWatchdog();return;}
+        long now=Environment.TickCount64;
+        bool cue=mischiefCue is {IsDisposed:false},pending=actualMischiefTimer!=null;
+        bool manual=cue?mischiefCueManual:pending||actualMischiefManual;
+        var mode=cue?mischiefCueMode:pending?pendingMischiefMode:actualMotionMode;
+        bool route=actualMischiefBodyRoute>=0;
+        if(route && sceneTeleportStartedAt!=actualMischiefBodyRoute)
+        {EndActualMotion("body route ended");return;}
+        var context=AieLocalContext();
+        bool safe=!context.VoiceBusy && !context.GestureActive && !context.DesktopTaskActive &&
+            !context.Dragging && !closing;
+        string block=CapriMischiefLifecyclePolicy.WatchBlock(now,mischiefWatchStarted,
+            MoodSessionActive && pendingCharacterSwitch==null,manual,settingsPanel?.Visible==true,
+            (cue && manual)||CurrentMischiefMode()==mode,safe,
+            mischief.Enabled && mischief.Active!=CapriMischiefEvent.None && now<mischief.ActiveUntil,pending);
+        if(block.Length==0 && MischiefOwners()>1) block="MULTIPLE_OWNERS";
+        if(block.Length==0 && !cue && !pending) block=ActualMischiefBlock(mode,route);
+        if(block.Length==0 && cue && !manual && (!MischiefCueEligible(now,mode) || !MischiefQuietDesktop())) block="ACTIVITY_CHANGED";
+        if(block.Length==0 && cue && manual && MischiefPreviewBlock().Length!=0) block="PREVIEW_CHANGED";
+        if(block.Length==0) return;
+        if(mischiefWatchCancels<int.MaxValue) mischiefWatchCancels++;
+        StopMischiefCue();
+        if(mischief.Enabled && mischief.Active!=CapriMischiefEvent.None) mischief.Cancel(now,"watchdog");
+        actualMischiefStatus="cancelled · "+block;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MischiefLastInput { internal uint Size, Tick; }
@@ -51,7 +119,7 @@ public sealed partial class AvatarForm
     private string MischiefCommand(string command)
     {
         long now=Environment.TickCount64;
-        if(!MoodSessionActive) { mischief.SetEnabled(false,now); actualMischiefAuto=false; StopMischiefAvatarTeleport(); }
+        if(!MoodSessionActive) { mischief.SetEnabled(false,now); actualMischiefAuto=false; StopMischiefCue(); }
         if(command.StartsWith("mischief-profile-",StringComparison.Ordinal))
         {
             if(!MoodSessionActive || pendingCharacterSwitch!=null) return "CAPRI_INACTIVE";
@@ -78,6 +146,7 @@ public sealed partial class AvatarForm
             }
             return "INVALID";
         }
+        if(command=="mischief-health") return MischiefHealth();
         if(command=="mischief-mood-status") return MischiefMoodStatus();
         if(command=="mischief-mood-on" || command=="mischief-mood-off")
         {
@@ -143,7 +212,7 @@ public sealed partial class AvatarForm
         if(command=="mischief-actual-auto-off") { actualMischiefAuto=false; StopMischiefAvatarTeleport(); return "OFF"; }
         if(command=="mischief-actual-status") return actualMischiefStatus;
         if(command=="mischief-visual-status") return mischiefCueStatus+(mischiefCue is {IsDisposed:false} activeCue ? " · paint="+activeCue.PaintCount : "");
-        if(command=="mischief-visual-stop") { StopMischiefCue(); return "STOPPED"; }
+        if(command=="mischief-visual-stop") { StopMischiefCue(); if(mischief.Enabled && mischief.Active!=CapriMischiefEvent.None) mischief.Cancel(now,"manual-stop"); return "STOPPED"; }
         switch(command)
         {
             case "mischief-enable":
@@ -155,13 +224,12 @@ public sealed partial class AvatarForm
             case "mischief-status": break;
             default: return "Perintah mischief tidak dikenal.";
         }
-        return mischief.Snapshot().Replace("Mischief shadow:","Mischief:").Replace("tanpa efek / aksi desktop","cursor + Peek & Hide + illusions + exploration + profiles AIE-06G; tanpa aksi desktop")+"\r\nActual="+actualMischiefStatus+" · auto movement="+(actualMischiefAuto?"ON":"OFF")+"\r\n"+MischiefMoodStatus()+"\r\nVisual="+mischiefCueStatus+(settingsPanel?.Visible==true?" · otomatis dijeda selama Settings terbuka":"");
+        return mischief.Snapshot().Replace("Mischief shadow:","Mischief:").Replace("tanpa efek / aksi desktop","cursor + Peek & Hide + illusions + exploration + profiles AIE-06H; tanpa aksi desktop")+"\r\nActual="+actualMischiefStatus+" · auto movement="+(actualMischiefAuto?"ON":"OFF")+"\r\n"+MischiefMoodStatus()+"\r\nVisual="+mischiefCueStatus+(settingsPanel?.Visible==true?" · otomatis dijeda selama Settings terbuka":"");
     }
     private void TickMischief(long now)
     {
-        if(!mischief.Enabled) return;
-        if(!MoodSessionActive) { mischief.SetEnabled(false,now); actualMischiefAuto=false; StopMischiefAvatarTeleport(); return; }
-        if(actualMischiefBodyRoute>=0 || actualMotionStarted>=0 || actualMischiefTimer!=null) return;
+        if(!MoodSessionActive) { if(mischief.Enabled || actualMischiefAuto || MischiefOwners()!=0) {mischief.SetEnabled(false,now);actualMischiefAuto=false;StopMischiefCue();} return; }
+        if(!mischief.Enabled || MischiefOwners()!=0) return;
         if(now<nextMischiefSample) return;
         nextMischiefSample=now+250;
         var current=CurrentMischiefMode();
@@ -190,7 +258,7 @@ public sealed partial class AvatarForm
         else if(mischief.Selections!=before && CapriMischiefCursorPolicy.Supports(current,mischief.Active))
         {
             if(actualMischiefAuto) StartActualMischief(current,mischief.Active,false);
-            else StartMischiefCue(current,mischief.Active,false);
+            else if(!StartMischiefCue(current,mischief.Active,false) && mischief.Active!=CapriMischiefEvent.None) mischief.Cancel(now,"cue-blocked");
         }
     }
     private CapriMischiefMode CurrentMischiefMode()
@@ -227,8 +295,10 @@ public sealed partial class AvatarForm
         StopMischiefAvatarTeleport();
         var cue=mischiefCue;
         mischiefCue=null;
+        if(cue!=null && !mischiefCueManual && mischief.Active!=CapriMischiefEvent.None) mischief.Cancel(Environment.TickCount64,"cue-stopped");
         if(cue!=null && !cue.IsDisposed) cue.Dispose();
         mischiefCueStatus="idle";
+        ReleaseMischiefWatchdog();
     }
     private string MischiefPreviewBlock()
     {
@@ -251,13 +321,15 @@ public sealed partial class AvatarForm
         {
             var cue=new CapriMischiefCursorCue(mode,kind,Allowed,MischiefProfiles.Get(mode,kind));
             mischiefCue=cue;
+            mischiefCueManual=preview; mischiefCueMode=actual;
             cue.Disposed+=(_,_)=>{
-                if(mischiefCue==cue) { mischiefCue=null; mischiefCueStatus=cue.EndReason+" · paint="+cue.PaintCount; }
+                if(mischiefCue==cue) { mischiefCue=null; mischiefCueStatus=cue.EndReason+" · paint="+cue.PaintCount; if(!preview && mischief.Active==kind) mischief.Cancel(Environment.TickCount64,"cue-ended"); ReleaseMischiefWatchdog(); }
             };
             mischiefCueStatus=preview?"preview":"automatic";
             if(preview && settingsPanel is {Visible:true,IsDisposed:false} owner) cue.Show(owner);
             else cue.Show();
             cue.Update();
+            ArmMischiefWatchdog();
             return !cue.IsDisposed;
         }
         catch(Exception ex) when(ex is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception)
@@ -325,6 +397,7 @@ public sealed partial class AvatarForm
                 actualMischiefStatus="cancelled";
             }
         }
+        ReleaseMischiefWatchdog();
     }
     private string ActualMischiefBlock(CapriMischiefMode expected,bool routeActive=false)
     {
@@ -366,6 +439,7 @@ public sealed partial class AvatarForm
         StopMischiefCue();
         var timer=new System.Windows.Forms.Timer {Interval=CapriMischiefLandingPolicy.PreviewDelayMs};
         actualMischiefTimer=timer;
+        pendingMischiefMode=expected;
         actualMischiefStatus=kind==CapriMischiefEvent.Peek ? "waiting · "+peek : "waiting · move mouse outside Settings";
         timer.Tick+=(_,_)=>{
             if(actualMischiefTimer!=timer) return;
@@ -374,6 +448,7 @@ public sealed partial class AvatarForm
             StartActualMischief(expected,kind,true,peek);
         };
         timer.Start();
+        ArmMischiefWatchdog();
         return "QUEUED";
     }
     private Rectangle ActualDockBounds()=>dock is {Visible:true,IsDisposed:false} ? dock.Bounds : Rectangle.Empty;
@@ -425,6 +500,11 @@ public sealed partial class AvatarForm
         }
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
         { StopMischiefAvatarTeleport(); actualMischiefStatus="failed · "+ex.GetType().Name; }
+        finally
+        {
+            if(MischiefOwners()>0) ArmMischiefWatchdog();
+            else {ReleaseMischiefWatchdog(); if(!manual && mischief.Active==kind) mischief.Cancel(Environment.TickCount64,"dispatch-blocked");}
+        }
     }
     private void EndActualMotion(string reason)
     {
