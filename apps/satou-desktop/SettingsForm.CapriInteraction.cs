@@ -392,6 +392,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(TextLine("Efek masuk/keluar memakai Transformation Effect, Duration, Detail dan efek teleport Capri. Perjalanan opsional; pemulihan target hilang tetap langsung.",80));
         panel.Controls.Add(MakeButton("Pilih target Possessed Mode (3 detik)", (_,_) =>
             liveStatus.Text=aieProbeCommand?.Invoke("face-possession-select") ?? "Tidak tersedia."));
+        panel.Controls.Add(TextLine("Lepaskan target: Settings disembunyikan saat animasi keluar agar jalur terlihat. Buka kembali lewat dock setelah selesai.",76));
         panel.Controls.Add(MakeButton("Lepaskan target / batalkan pemilihan", (_,_) =>
             liveStatus.Text=aieProbeCommand?.Invoke("face-possession-release") ?? "Tidak tersedia."));
         panel.Controls.Add(liveStatus);
