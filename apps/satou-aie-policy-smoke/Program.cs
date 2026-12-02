@@ -910,3 +910,20 @@ foreach(int pathPhaseMs in new[]{300,450,600})
 }
 Check(CapriPossessionPolicy.TravelProgress(150,0)==.5f,"path invalid duration fallback");
 Console.WriteLine($"AIE-04B3A directed possession teleport: {passed}/{passed} PASS");
+
+foreach(int syncPhase in new[]{300,450,600})
+{
+    Check(CapriPossessionPolicy.SynchronizedProgress(0,syncPhase,true)==0f,"gather begins with source");
+    Check(CapriPossessionPolicy.SynchronizedProgress(syncPhase/2,syncPhase,true)>.1f,"gather during dissolve");
+    Check(CapriPossessionPolicy.SynchronizedProgress(syncPhase,syncPhase,true)==
+        CapriPossessionPolicy.SynchronizedProgress(0,syncPhase,false),"continuous handoff");
+    Check(CapriPossessionPolicy.SynchronizedProgress(syncPhase,syncPhase,false)==1f,"path reaches destination");
+    Check(CapriPossessionPolicy.SynchronizedReveal(0,syncPhase)==0,"destination waits");
+    Check(CapriPossessionPolicy.SynchronizedReveal(syncPhase/2,syncPhase)==0,"travel before reveal");
+    Check(CapriPossessionPolicy.SynchronizedReveal(syncPhase*3/4,syncPhase)>0,"reveal overlaps reform");
+    Check(CapriPossessionPolicy.SynchronizedReveal(syncPhase,syncPhase)==255,"full reveal");
+}
+Check(CapriPossessionPolicy.ManualTravelSource(fxFrom.Size,Array.Empty<System.Drawing.Rectangle>()),"manual source not vetoed by own settings");
+Check(CapriPossessionPolicy.ManualTravelSource(fxFrom.Size,new[]{new System.Drawing.Rectangle(0,0,80,90)}),"partially exposed manual source");
+Check(!CapriPossessionPolicy.ManualTravelSource(fxFrom.Size,new[]{new System.Drawing.Rectangle(System.Drawing.Point.Empty,fxFrom.Size)}),"externally covered manual source skip");
+Console.WriteLine($"AIE-04B3B synchronized possession teleport: {passed}/{passed} PASS");
