@@ -113,6 +113,7 @@ internal sealed class ChatPanel : Form
     private readonly RowStyle slashRow = new(SizeType.Absolute, 0);
     private readonly Action? openPcControl;
     private readonly Func<string, bool>? submitPlanner;
+    private readonly Func<string,string?>? avatarCommand;
     private bool plannerPending;
     private readonly Func<string, string, Dictionary<string, string>, bool> submitTool;
     private ContextMenuStrip? choiceMenu;
@@ -164,7 +165,7 @@ internal sealed class ChatPanel : Form
         Func<string, string, Dictionary<string, string>, bool> submitTool,
         Func<string, string, bool, bool> submitToolDecision,
         Action? openGestureControl = null, Action? openPcControl = null,
-        Func<string, bool>? submitPlanner = null)
+        Func<string, bool>? submitPlanner = null, Func<string,string?>? avatarCommand = null)
     {
         projectRoot = root;
         this.characterName = characterName;
@@ -173,6 +174,7 @@ internal sealed class ChatPanel : Form
         openLocalGestureControl = openGestureControl;
         this.openPcControl = openPcControl;
         this.submitPlanner = submitPlanner;
+        this.avatarCommand=avatarCommand;
         submitChat = submit;
         this.openChoiceTool = openChoiceTool;
         this.researchProvider = researchProvider;
@@ -1304,6 +1306,15 @@ internal sealed class ChatPanel : Form
             SendTool(tool, new Dictionary<string, string> { ["path"] = question });
             return;
         }
+        // Local avatar command must be handled before any model/tool route.
+        if(IsCapriPanel && avatarCommand!=null && CanSwitchCharacter && voicePhase=="idle" &&
+            avatarCommand(question) is { } avatarResult)
+        {
+            input.Clear();
+            CloseSlashSuggestions();
+            ShowLocalAvatarVoiceResult(question,avatarResult);
+            return;
+        }
         // H36-C6C: explicit /plan on Capri Chat only. This never becomes
         // chat.submit or unreviewed Groq chat text. Python will present its
         // own exact canonical payload before separate cloud consent.
@@ -1439,6 +1450,8 @@ internal sealed class ChatPanel : Form
                 "pc_control", "PC Control · Fokus Notepad",
                 "Buka pengaturan untuk izin aksi Notepad yang terpisah.",
                 "settings"));
+        if(avatarCommand!=null) offered.Insert(0,new CapriSlashCatalog.Entry(
+            "avatar","Avatar Control","Daftar perintah avatar lokal /avatar","settings"));
         var found = CapriSlashCatalog.Search(input.Text, offered);
         slashList.BeginUpdate();
         slashList.Items.Clear();
@@ -1474,6 +1487,15 @@ internal sealed class ChatPanel : Form
                     "pc_control", "PC Control · Fokus Notepad",
                     "Buka pengaturan untuk izin aksi Notepad yang terpisah.",
                     "settings") }));
+        if(selection.Kind=="settings" && selection.Id=="avatar" && avatarCommand!=null &&
+            CapriSlashCatalog.Search(input.Text,new[]{new CapriSlashCatalog.Entry(
+                "avatar","Avatar Control","Daftar perintah avatar lokal /avatar","settings")}).Contains(selection))
+        {
+            CloseSlashSuggestions();
+            input.Text="/avatar";
+            SendCurrent();
+            return;
+        }
         if (!allowed.Contains(selection)) return;
         CloseSlashSuggestions();
         input.Clear();
@@ -1633,6 +1655,15 @@ internal sealed class ChatPanel : Form
             "Konfirmasi riset web", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
             MessageBoxDefaultButton.Button2) == DialogResult.Yes)
             SendQuestion(query, clearDraft: true, research: true);
+    }
+
+    internal void ShowLocalAvatarVoiceResult(string question,string result)
+    {
+        if(IsDisposed || !IsCapriPanel) return;
+        string id="chat-ace-"+Guid.NewGuid().ToString("N");
+        AddQuestion(id,question);
+        ShowAnswer(id,result,result.StartsWith("BLOCKED",StringComparison.Ordinal) ||
+            result.StartsWith("NOT_",StringComparison.Ordinal) || result=="INVALID");
     }
 
     private void SendQuestion(string question, bool clearDraft, bool research = false)
