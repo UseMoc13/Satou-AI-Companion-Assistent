@@ -36,7 +36,8 @@ class GroqDesktopPresentationContracts(unittest.TestCase):
 
     def test_control_is_not_hidden_in_chat_plain_text(self):
         self.assertIn('type = "groq.control"', self.avatar)
-        self.assertIn('type = ChatPanel.IsCatalogCommand(question) ? "tools.catalog" : "chat.submit"', self.avatar)
+        self.assertIn('bool catalog = ChatPanel.IsCatalogCommand(question);', self.avatar)
+        self.assertIn('type = catalog ? "tools.catalog" : "chat.submit"', self.avatar)
         self.assertIn('request_id = requestId,', self.avatar)
         self.assertIn('request_id = ident,', self.avatar)
         self.assertNotIn('"/groq-mode on"', self.avatar)
@@ -65,7 +66,8 @@ class GroqDesktopPresentationContracts(unittest.TestCase):
         self.assertIn('self._managed_gesture_session.session_id is not None', self.engine)
 
     def test_compatibility_voice_tools_and_workspace_unchanged(self):
-        self.assertIn('self.assistant.reply_stream(text, cancel=cancel)', self.engine)
+        self.assertIn('chunks = self.assistant.reply_stream(', self.engine)
+        self.assertIn('text, cancel=cancel,', self.engine)
         self.assertIn('if action in ("gui_chat", "gui_research"):', self.engine)
         self.assertIn('feed.publish_result(request_id, answer)', self.engine)
         self.assertIn('self._offer_workspace_intent(', self.engine)
