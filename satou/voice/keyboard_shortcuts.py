@@ -1,6 +1,25 @@
 """Shared startup keyboard mapping. No injection or suppression of OS input."""
 import json
+import sys
 from pathlib import Path
+
+def capture_window_active():
+    """Check only the foreground window's local capture marker, not its text."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32=ctypes.windll.user32
+        foreground=user32.GetForegroundWindow
+        foreground.restype=wintypes.HWND
+        getprop=user32.GetPropW
+        getprop.argtypes=(wintypes.HWND,wintypes.LPCWSTR)
+        getprop.restype=wintypes.HANDLE
+        hwnd=foreground()
+        return bool(hwnd and getprop(hwnd,"Satou.KeyboardCapture.v1"))
+    except (OSError,AttributeError,TypeError):
+        return False
 
 DEFAULTS={"mic":"F9","confirm":"F8","edit":"F7","cancel-extra":"","gesture-stop-extra":"","chat":"Ctrl+Alt+C","capri-chat":"Ctrl+Alt+P","all-chat":"","quick-input":"","tools":"","settings":"","recall":"","hide":"","body-face":"","gesture-start":"","pc-stop":"","dock-toggle":"Ctrl+Alt+D"}
 VOICE={"mic":"f9","confirm":"f8","edit":"f7","cancel-extra":"esc"}
@@ -68,12 +87,13 @@ class VoiceShortcuts:
         self.actions={parsed[k]:v for k,v in VOICE.items() if parsed[k] is not None}
         self.watched=set(MOD_VK)|{0x1B,0x7B}|{key for _,key in self.actions}
         self.down=set()
-    def press(self,vk,*,enabled=True):
+    def press(self,vk,*,enabled=True,capturing=False):
         if vk not in self.watched or vk in self.down:return None
         self.down.add(vk)
         if not enabled:return None
         if vk==0x1B:return "esc"
         if vk==0x7B:return "f12"
+        if capturing:return None
         if vk in MOD_VK:return None
         mods=0
         for key in self.down:mods|=MOD_VK.get(key,0)
