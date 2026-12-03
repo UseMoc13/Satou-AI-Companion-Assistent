@@ -14,9 +14,9 @@ except ImportError:
 def _flag(key: str, default: bool = False) -> bool:
     return os.environ.get(key, str(default)).lower() in {"true", "1", "yes", "on"}
 
-def _supertonic_idle_seconds() -> int:
+def _voice_idle_seconds(key: str) -> int:
     try:
-        seconds = int(os.getenv("SATOU_SUPERTONIC_IDLE_SECONDS", "0"))
+        seconds = int(os.getenv(key, "0"))
     except ValueError:
         return 0
     return seconds if seconds == 0 or 30 <= seconds <= 3600 else 0
@@ -158,7 +158,8 @@ class Settings:
     capri_suggestion_buttons: bool = _flag(
         "SATOU_CAPRI_SUGGESTION_BUTTONS", False)
     supertonic_timeout: int = int(os.getenv("SATOU_SUPERTONIC_TIMEOUT", "90"))
-    supertonic_idle_seconds: int = _supertonic_idle_seconds()
+    supertonic_idle_seconds: int = _voice_idle_seconds("SATOU_SUPERTONIC_IDLE_SECONDS")
+    whisper_idle_seconds: int = _voice_idle_seconds("SATOU_WHISPER_IDLE_SECONDS")
     # S8.3-C experimental: play each language segment immediately, default OFF.
     supertonic_progressive: bool = _flag("SATOU_SUPERTONIC_PROGRESSIVE", False)
     supertonic_volume_gain: float = float(os.getenv("SATOU_SUPERTONIC_VOLUME_GAIN", "1.0"))
