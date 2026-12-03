@@ -65,3 +65,13 @@ class KeyboardShortcutTests(unittest.TestCase):
         avatar=(ROOT/"apps/satou-desktop/AvatarForm.cs").read_text(encoding="utf-8-sig")
         self.assertIn("StartDesktopShortcuts();",avatar)
         self.assertIn("desktopShortcuts?.Dispose();",avatar)
+
+    def test_old_mapping_migration_keeps_custom_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);p=root/"workspace/avatar/keyboard-shortcuts.json";p.parent.mkdir(parents=True)
+            old=dict(DEFAULTS);old.pop("dock-toggle");old["mic"]="Ctrl+Alt+D"
+            p.write_text(json.dumps(old),encoding="utf-8")
+            got,status=load(root)
+            self.assertEqual(status,"custom")
+            self.assertEqual(got["mic"],"Ctrl+Alt+D")
+            self.assertEqual(got["dock-toggle"],"")

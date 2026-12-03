@@ -14,5 +14,6 @@
   "hide": "",
   "body-face": "",
   "gesture-start": "",
-  "pc-stop": ""
+  "pc-stop": "",
+  "dock-toggle": "Ctrl+Alt+D"
 }

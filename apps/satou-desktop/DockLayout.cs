@@ -22,13 +22,13 @@ internal sealed record DockGeometry(
 
 internal static class DockLayout
 {
-    internal static DockGeometry Calculate(DockPreferences pref, int dpi, Size workingArea, bool modular=false)
+    internal static DockGeometry Calculate(DockPreferences pref, int dpi, Size workingArea, bool modular=false, bool input=false)
     {
         if (!pref.Valid) throw new ArgumentException("invalid dock preferences", nameof(pref));
         bool vertical = pref.Orientation == "vertical";
         bool compact = pref.Compact;
         bool collapsed = pref.Collapsed;
-        bool showName = !collapsed && !compact && pref.ShowName;
+        bool showName = !collapsed && (!compact && pref.ShowName || modular && input);
         bool showStatus = !collapsed && pref.ShowStatus;
         bool chip = pref.Theme is "capricorn" or "cyberchip";
         int margin = chip ? 13 : 8;
@@ -51,11 +51,11 @@ internal static class DockLayout
             if (!collapsed)
             {
                 if (showStatus) led = Next(15);
-                if (showName) name = Next(122);
-                if(modular){chat=Next(38);mic=Next(38);}
+                if (showName) name = Next(modular&&input?260:122);
+                if(modular)chat=Next(38);
                 if(!modular)menu=Next(38);
                 summon=Next(38);
-                if(modular){tools=Next(38);music=Next(38);menu=Next(38);}
+                if(modular){tools=Next(38);menu=Next(38);}
             }
             collapse = Next(36);
             baseSize = new Size(x - gap + margin, h + margin * 2);
@@ -76,10 +76,10 @@ internal static class DockLayout
             {
                 if (showStatus) led = Next(22, 20);
                 if (showName) name = Next(42, 128);
-                if(modular){chat=Next(38,38);mic=Next(38,38);}
+                if(modular)chat=Next(38,38);
                 if(!modular)menu=Next(38,38);
                 summon=Next(38,38);
-                if(modular){tools=Next(38,38);music=Next(38,38);menu=Next(38,38);}
+                if(modular){tools=Next(38,38);menu=Next(38,38);}
             }
             collapse = Next(36, 36);
             baseSize = new Size(column + margin * 2, y - gap + margin);

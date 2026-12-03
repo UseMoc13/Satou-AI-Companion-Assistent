@@ -13,6 +13,7 @@ public sealed partial class AvatarForm
     private void StartDockModules()
     {
         dockMusic=new CapriMusicPanel(()=>dock,()=>dockPrefs,CanShowDockModules);
+        dock?.BindDockInput(SubmitDockInline);
     }
     private bool CanShowDockModules()
     {
@@ -25,12 +26,12 @@ public sealed partial class AvatarForm
     }
     private void TickDockModules()
     {
-        if(!CanShowDockModules())dockTools?.Hide();
+        if(!CanShowDockModules()){dockTools?.Hide();dock?.CloseDockInput();}
         if(dockTools is {Visible:true}&&dock!=null)
         {
             if(dockToolsTheme!=dockPrefs.Theme)
             {dockTools.ApplyPalette(DockVisualStyle.ForTheme(dockPrefs.Theme));dockToolsTheme=dockPrefs.Theme;}
-            dockTools.PlaceAbove(dock,new Size(324,164));
+            dockTools.PlaceAbove(dock,new Size(354,232));
         }
         dockMusic?.Tick(dockTools?.Visible==true);
     }
@@ -42,21 +43,25 @@ public sealed partial class AvatarForm
     private void OnDockModuleAction(string action)
     {
         if(closing||characterName!="Capri"||pendingCharacterSwitch!=null)return;
-        if(action=="mic")
-        {
-            var context=AieLocalContext();
-            if(settingsPanel?.Visible==true||context.GestureActive||context.DesktopTaskActive||
-                CompanionWindowSurfaces.ForegroundIsFullscreen())return;
-            ToggleCapriMicrophone();return;
-        }
         if(!CanShowDockModules())return;
         switch(action)
         {
-            case "chat":dockTools?.Hide();OpenDockChat();break;
-            case "capri-chat":dockTools?.Hide();OnDesktopShortcut("capri-chat");break;
-            case "tools":ToggleDockTools();break;
-            case "music":dockTools?.Hide();dockMusic?.Toggle();break;
+            case "chat":dockTools?.Hide();dock?.CloseDockInput();OpenDockChat();break;
+            case "capri-chat":
+            case "inline-chat":
+                dockTools?.Hide();
+                if(dockPrefs.Orientation=="vertical"){OnDesktopShortcut("capri-chat");break;}
+                if(chatPanel is not {IsDisposed:false}||!chatPanel.CanSwitchCharacter)return;
+                chatPanel.Hide();capriComposer?.Hide();capriAnswerBox?.Hide();capriHoverBar?.Hide();
+                dock?.ToggleDockInput(action=="capri-chat");break;
+            case "tools":dock?.CloseDockInput();ToggleDockTools();break;
         }
+    }
+    private bool SubmitDockInline(string text)
+    {
+        if(!CanShowDockModules()||chatPanel is not {IsDisposed:false,Visible:false}||
+            !chatPanel.CanSwitchCharacter)return false;
+        return SubmitCapriQuick(text);
     }
     private void ToggleDockTools()
     {
@@ -78,7 +83,7 @@ public sealed partial class AvatarForm
             for(int i=0;i<entries.Length;i++)
             {
                 var entry=entries[i];
-                var b=new Button{Text=entry.Item1,Dock=DockStyle.Fill,Margin=new Padding(3)};
+                var b=new CapriDockToolTile(entry.Item1,entry.Item2){Dock=DockStyle.Fill,Margin=new Padding(4)};
                 b.Click+=(_,_)=>{panel.Hide();OpenDockTool(entry.Item2);};
                 grid.Controls.Add(b,i%3,1+i/3);
             }
@@ -88,27 +93,50 @@ public sealed partial class AvatarForm
         }
         dockMusic?.HideTemporarily();
         dockTools.ApplyPalette(DockVisualStyle.ForTheme(dockPrefs.Theme));dockToolsTheme=dockPrefs.Theme;
-        if(dockTools.PlaceAbove(dock,new Size(324,164)))
+        if(dockTools.PlaceAbove(dock,new Size(354,232)))
         {dockTools.Show(dock);dockTools.Activate();}
     }
     private void OpenDockTool(string action)
     {
-        if(!CanShowDockModules()||chatPanel is not {IsDisposed:false}||dock==null)return;
-        if(action=="pc"){OpenPcControlFromChat();return;}
-        if(action=="dictation")
+        if(!CanShowDockModules()||dock==null)return;
+        if(action=="pc")
         {
-            // Dictation is a gesture configuration, not a separate recorder.
-            ShowSettingsPanel();ShowSurfaceHint("Dikte: Settings > Capri Gesture, aktifkan Dikte lalu Start dengan izin Mic.");
+            if(MessageBox.Show(dock,"Mulai sesi PC read-only? Tidak memberi izin klik atau ketik; setiap tool tetap membutuhkan izin sendiri.",
+                "Capri · Persetujuan PC",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes&&CanShowDockModules())
+                ShowSurfaceHint(StartPcSession(true));
             return;
         }
-        capriComposer?.Hide();capriHoverBar?.Hide();capriAnswerBox?.Hide();
-        chatPanel.ShowChatNear(dock,owner:dock);
-        if(action=="gesture"){StartCapriGestureFromPalette();return;}
-        string draft=action switch{
-            "screen"=>"capri, screenshot layar ini",
-            "ocr"=>"capri, baca teks di layar",
-            "find"=>"capri, cari tulisan ",
-            _=>""};
-        if(draft.Length>0)chatPanel.TryPrefillDockTool(draft);
+        if(action is "gesture" or "dictation")
+        {
+            var root=FindProjectRoot();
+            var stored=CapriGesturePreferences.Load(root);
+            if(action=="dictation")
+            {
+                stored=stored with{DictationEnabled=true};
+                if(!stored.Valid){ShowSettingsPanel();ShowSurfaceHint("Atur pose Dikte yang valid terlebih dahulu di Settings Gesture.");return;}
+            }
+            string result=CapriGestureStartFlow.PromptAndStart(dock,stored,SettingsVisualTheme.ForPack(packId),save:null,
+                start:(prefs,consent)=>CanShowDockModules()?StartGestureWithMicConsent(root,prefs,consent):"Aktivitas berubah; sesi dibatalkan.");
+            ShowSurfaceHint(result);return;
+        }
+        string query="";
+        if(action=="find")
+        {
+            using var dialog=new Form{Text="Capri · Text Finder",FormBorderStyle=FormBorderStyle.FixedDialog,
+                StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(320,112),MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
+            var input=new TextBox{Left=12,Top=12,Width=294,MaxLength=80};
+            var ok=new Button{Text="Cari",Left=214,Top=48,Width=92,DialogResult=DialogResult.OK};
+            var cancel=new Button{Text="Batal",Left=116,Top=48,Width=92,DialogResult=DialogResult.Cancel};
+            dialog.Controls.AddRange(new Control[]{input,ok,cancel});dialog.AcceptButton=ok;dialog.CancelButton=cancel;
+            if(dialog.ShowDialog(dock)!=DialogResult.OK)return;
+            query=input.Text.Trim();
+            if(query.Length<2)return;
+        }
+        if(!CanShowDockModules())return;
+        string command=action switch{"screen"=>"capri, screenshot layar ini","ocr"=>"capri, baca teks di layar",
+            "find"=>"capri, cari tulisan "+query,_=>""};
+        var intent=CapriScreenCommandPolicy.Parse(command);
+        if(intent==null||intent.Action=="help"){ShowSurfaceHint("Target tool tidak valid.");return;}
+        ShowSurfaceHint(RunCapriScreenIntent(intent,dock,false));
     }
 }

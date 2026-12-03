@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-DEFAULTS={"mic":"F9","confirm":"F8","edit":"F7","cancel-extra":"","gesture-stop-extra":"","chat":"Ctrl+Alt+C","capri-chat":"Ctrl+Alt+P","all-chat":"","quick-input":"","tools":"","settings":"","recall":"","hide":"","body-face":"","gesture-start":"","pc-stop":""}
+DEFAULTS={"mic":"F9","confirm":"F8","edit":"F7","cancel-extra":"","gesture-stop-extra":"","chat":"Ctrl+Alt+C","capri-chat":"Ctrl+Alt+P","all-chat":"","quick-input":"","tools":"","settings":"","recall":"","hide":"","body-face":"","gesture-start":"","pc-stop":"","dock-toggle":"Ctrl+Alt+D"}
 VOICE={"mic":"f9","confirm":"f8","edit":"f7","cancel-extra":"esc"}
 MOD={"Alt":1,"Ctrl":2,"Shift":4}
 MOD_VK={0x12:1,0xA4:1,0xA5:1,0x11:2,0xA2:2,0xA3:2,0x10:4,0xA0:4,0xA1:4,0x5B:8,0x5C:8}
@@ -53,6 +53,10 @@ def load(root):
         with path.open("rb") as stream:raw=stream.read(8193)
         if not 0<len(raw)<=8192:raise ValueError("size")
         data=json.loads(raw.decode("utf-8-sig"),object_pairs_hook=_unique)
+        if type(data) is dict and set(data)==set(DEFAULTS)-{"dock-toggle"}:
+            data["dock-toggle"]=DEFAULTS["dock-toggle"]
+            try:validate(data)
+            except ValueError:data["dock-toggle"]=""
         validate(data)
         return data,"custom"
     except (OSError,ValueError,TypeError,UnicodeError,RecursionError):

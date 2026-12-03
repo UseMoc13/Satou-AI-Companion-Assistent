@@ -2075,7 +2075,7 @@ try
         var rect=new Rectangle(Point.Empty,g.Size);
         var items=g.VisibleControls().ToArray();
         if(!items.All(rect.Contains)||items.Where((r,i)=>items.Skip(i+1).Any(r.IntersectsWith)).Any()||
-            collapsed2!=g.Chat.IsEmpty||collapsed2!=g.Mic.IsEmpty||collapsed2!=g.Tools.IsEmpty||collapsed2!=g.Music.IsEmpty)
+            collapsed2!=g.Chat.IsEmpty||!g.Mic.IsEmpty||collapsed2!=g.Tools.IsEmpty||!g.Music.IsEmpty)
             modularSafe=false;
     }
     Verify(modularSafe,"modular controls remain bounded, non-overlapping and collapse correctly");

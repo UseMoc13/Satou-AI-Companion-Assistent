@@ -17,7 +17,36 @@ internal sealed class CompanionDock : Form
     private readonly DockNameplate name = new();
     private readonly Label signal = new() { Text = "", TextAlign = ContentAlignment.MiddleCenter };
     private readonly DockButton menu = new("menu"), summon = new("summon"), collapse = new("collapse");
-    private readonly DockButton chatButton=new("chat"),micButton=new("mic"),toolsButton=new("tools"),musicButton=new("music");
+    private readonly DockButton chatButton=new("chat"),toolsButton=new("tools");
+    private readonly TextBox dockInput=new(){MaxLength=500,BorderStyle=BorderStyle.FixedSingle};
+    private readonly Button dockSend=new(){Text="➤",FlatStyle=FlatStyle.Flat,AccessibleName="Kirim chat Dock"};
+    private bool inputOpen;
+    private string inputDraft="";
+    private Func<string,bool>? submitDockInput;
+    internal void BindDockInput(Func<string,bool> submit)=>submitDockInput=submit;
+    internal void ToggleDockInput(bool addressed)
+    {
+        if(!Modular||state.Collapsed||state.Orientation=="vertical")return;
+        if(inputOpen){if(!addressed){CloseDockInput();return;}}
+        else{inputOpen=true;dockInput.Text=inputDraft;}
+        if(addressed&&dockInput.TextLength==0)dockInput.Text="capri, ";
+        LayoutDock(Location,true);Activate();
+        dockInput.SelectionStart=dockInput.TextLength;dockInput.Focus();
+    }
+    internal void CloseDockInput(bool clear=false)
+    {
+        if(!inputOpen){if(clear)inputDraft="";return;}
+        inputDraft=clear?"":dockInput.Text;
+        inputOpen=false;dockInput.Text="";
+        LayoutDock(Location,true);
+    }
+    private void SubmitDockDraft()
+    {
+        if(!inputOpen||submitDockInput==null)return;
+        string text=dockInput.Text.Trim();
+        if(text.Length==0||text.Equals("capri,",StringComparison.OrdinalIgnoreCase))return;
+        if(submitDockInput(text)){dockInput.Clear();inputDraft="";CloseDockInput(true);}
+    }
     private readonly Action<string>? moduleAction;
     private bool Modular=>moduleAction!=null && state.Modular &&
         sourceModel is ("Capri Desktop" or "Capri Face");
@@ -185,19 +214,19 @@ internal sealed class CompanionDock : Form
                 changed(state.ToggleDim());
         };
         chatButton.AccessibleName="Chat";
-        micButton.AccessibleName="Mic";
-        toolsButton.AccessibleName="Tools";
-        musicButton.AccessibleName="Music panel";
+        toolsButton.AccessibleName="Desktop Tools";
         chatButton.Click+=(_,_)=>moduleAction?.Invoke("chat");
         chatButton.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Right)moduleAction?.Invoke("capri-chat");};
-        micButton.Click+=(_,_)=>moduleAction?.Invoke("mic");
         toolsButton.Click+=(_,_)=>moduleAction?.Invoke("tools");
-        musicButton.Click+=(_,_)=>moduleAction?.Invoke("music");
+        name.MouseClick+=(_,e)=>{if(Modular&&e.Button==MouseButtons.Left)moduleAction?.Invoke("inline-chat");};
+        dockInput.KeyDown+=(_,e)=>{
+            if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;SubmitDockDraft();}
+            else if(e.KeyCode==Keys.Escape){e.SuppressKeyPress=true;CloseDockInput();}
+        };
+        dockSend.Click+=(_,_)=>SubmitDockDraft();
         tips.SetToolTip(chatButton,"Chat · klik kanan: capri, ");
-        tips.SetToolTip(micButton,"Mic · rekam / berhenti");
         tips.SetToolTip(toolsButton,"Desktop Tools · buka panel");
-        tips.SetToolTip(musicButton,"Music · tampilkan/kecilkan panel");
-        Controls.AddRange(new Control[] { grip, name, signal, menu, summon, collapse,chatButton,micButton,toolsButton,musicButton });
+        Controls.AddRange(new Control[] { grip, name, signal, menu, summon, collapse,chatButton,toolsButton,dockInput,dockSend });
 
         grip.Paint += (_, e) =>
         {
@@ -226,7 +255,7 @@ internal sealed class CompanionDock : Form
         {
             control.MouseDown += (_, e) =>
             {
-                if (e.Button != MouseButtons.Left || state.LockPosition) return;
+                if (e.Button != MouseButtons.Left || state.LockPosition || (control==name&&Modular)) return;
                 moving = true;
                 startMouse = MousePosition;
                 startWindow = Location;
@@ -300,6 +329,8 @@ internal sealed class CompanionDock : Form
         }
         bool alreadyLaidOut = scaledFont != null;
         var oldBounds = Bounds;
+        if(inputOpen&&(!value.Modular||value.Collapsed||value.Orientation=="vertical"))
+        {inputDraft=dockInput.Text;inputOpen=false;dockInput.Clear();}
         state = value;
         visual = DockVisualStyle.ForTheme(value.Theme);
         TopMost = value.TopMost;
@@ -321,7 +352,10 @@ internal sealed class CompanionDock : Form
         tips.SetToolTip(collapse, expanded
             ? "Klik kiri: ciutkan · klik kanan: Normal/Compact"
             : "Klik kiri: buka dock · klik kanan: Normal/Compact");
-        foreach (var button in new[] { menu, summon, collapse,chatButton,micButton,toolsButton,musicButton })
+        dockInput.BackColor=visual.NamePlate;dockInput.ForeColor=visual.Text;
+        dockSend.BackColor=visual.ButtonFill;dockSend.ForeColor=visual.Text;
+        dockSend.FlatAppearance.BorderColor=visual.ButtonBorder;
+        foreach (var button in new[] { menu, summon, collapse,chatButton,toolsButton })
             button.Configure(visual, value.Glow);
 
         bool samePosition = old.X == value.X && old.Y == value.Y;
@@ -355,7 +389,7 @@ internal sealed class CompanionDock : Form
             var previous = Bounds;
             var work = proposed.HasValue ? Screen.FromPoint(proposed.Value).WorkingArea :
                 Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
-            var geometry = DockLayout.Calculate(state, DeviceDpi, work.Size,Modular);
+            var geometry = DockLayout.Calculate(state, DeviceDpi, work.Size,Modular,inputOpen);
             currentLayout = geometry;
             fitFactor = geometry.FontScale * 100d / state.ScalePercent;
 
@@ -370,7 +404,7 @@ internal sealed class CompanionDock : Form
                 fontCache[fontKey] = font;
             }
             scaledFont = font;
-            foreach (var control in new Control[] { grip, signal, menu, summon, collapse,chatButton,micButton,toolsButton,musicButton })
+            foreach (var control in new Control[] { grip, signal, menu, summon, collapse,chatButton,toolsButton,dockInput,dockSend })
                 if (!ReferenceEquals(control.Font, font)) control.Font = font;
             name.Configure(visual, geometry.Vertical, state.VerticalTextDirection,
                 geometry.FontScale);
@@ -386,8 +420,17 @@ internal sealed class CompanionDock : Form
             Place(menu, geometry.Menu);
             Place(summon, geometry.Summon);
             Place(collapse, geometry.Collapse);
-            Place(chatButton,geometry.Chat);Place(micButton,geometry.Mic);
-            Place(toolsButton,geometry.Tools);Place(musicButton,geometry.Music);
+            Place(chatButton,geometry.Chat);Place(toolsButton,geometry.Tools);
+            if(inputOpen&&Modular&&!geometry.Name.IsEmpty)
+            {
+                name.Visible=false;
+                var r=geometry.Name;int send=Math.Min(Math.Max(1,r.Width/3),Math.Max(18,r.Height));
+                int h=Math.Min(r.Height,dockInput.PreferredHeight);
+                Place(dockInput,new Rectangle(r.X,r.Y+(r.Height-h)/2,Math.Max(1,r.Width-send-3),h));
+                Place(dockSend,new Rectangle(r.Right-send,r.Y,send,r.Height));
+            }
+            else{Place(dockInput,Rectangle.Empty);Place(dockSend,Rectangle.Empty);}
+            name.Cursor=Modular?Cursors.Hand:(state.LockPosition?Cursors.Default:Cursors.SizeAll);
             Size = geometry.Size;
             using (var outline = Outline(ClientRectangle, Px(visual.Angular ? 9 : 6),
                        visual.Angular))
@@ -530,10 +573,10 @@ internal sealed class CompanionDock : Form
     {
         bool wasModular=Modular;
         sourceModel = model;
-        if(wasModular!=Modular)LayoutDock(Location,true);
+        if(wasModular!=Modular){if(!Modular)CloseDockInput(true);LayoutDock(Location,true);}
         name.Text = state.DisplayName(model);
         name.Invalidate();
-        tips.SetToolTip(name, model);
+        tips.SetToolTip(name, Modular?model+" · klik untuk input chat":model);
         summon.SetExpanded(avatarVisible);
         phaseColor = phase switch
         {
@@ -826,6 +869,14 @@ internal sealed class CompanionDock : Form
                 g.DrawLine(pen,x+r*.35f,y+r*.65f,x+r*.35f,y-r);
                 g.DrawLine(pen,x+r*.35f,y-r,x+r,y-r*.55f);
                 g.DrawEllipse(pen,x-r*.65f,y+r*.35f,r,r*.65f);
+            }
+            else if (kind == "menu" && Parent is CompanionDock owner && owner.Modular)
+            {
+                g.DrawEllipse(pen,x-r*.7f,y-r*.7f,r*1.4f,r*1.4f);
+                g.DrawEllipse(pen,x-r*.25f,y-r*.25f,r*.5f,r*.5f);
+                for(int i=0;i<8;i++){double a=i*Math.PI/4;g.DrawLine(pen,
+                    x+(float)Math.Cos(a)*r*.72f,y+(float)Math.Sin(a)*r*.72f,
+                    x+(float)Math.Cos(a)*r*1.12f,y+(float)Math.Sin(a)*r*1.12f);}
             }
             else if (kind == "menu")
                 for (int i=-1;i<=1;i++)

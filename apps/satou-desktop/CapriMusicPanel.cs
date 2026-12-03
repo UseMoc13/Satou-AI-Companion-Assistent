@@ -18,6 +18,8 @@ internal sealed class CapriMusicPanel:IDisposable
     private readonly Func<DockPreferences> preferences;
     private readonly Func<bool> allowed;
     private readonly CapriDockModuleForm panel=new(true);
+    private readonly CapriDockModuleForm mini=new(true);
+    private readonly Button miniButton=new(){Text="♫   Music   ⌃",Dock=DockStyle.Fill,AccessibleName="Expand Music"};
     private readonly Label title=new(){Dock=DockStyle.Fill,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft};
     private readonly Label detail=new(){Dock=DockStyle.Fill,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft};
     private readonly Label progress=new(){Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft};
@@ -45,6 +47,7 @@ internal sealed class CapriMusicPanel:IDisposable
         grid.Controls.Add(previous,0,2);grid.Controls.Add(play,1,2);grid.SetColumnSpan(play,2);grid.Controls.Add(next,3,2);
         grid.Controls.Add(progress,0,3);grid.SetColumnSpan(progress,4);
         panel.Controls.Add(grid);
+        mini.Controls.Add(miniButton);miniButton.Click+=(_,_)=>Toggle();
         close.Click+=(_,_)=>Collapse();
         panel.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape)Collapse();};
         previous.Click+=async (_,_)=>await ControlAsync("previous");
@@ -68,13 +71,13 @@ internal sealed class CapriMusicPanel:IDisposable
         return p.MusicEnabled&&(k=="Spotify"?p.MusicSpotify:k=="Browser media"&&p.MusicBrowser);
     }
     private static string Clean(string? text)=>new string((text??"").Where(c=>!char.IsControl(c)).Take(110).ToArray()).Trim();
-    private void Collapse(){expanded=manualOpen=false;suppressed=source;panel.Hide();}
-    internal void HideTemporarily()=>panel.Hide();
+    private void Collapse(){expanded=manualOpen=false;suppressed=source;panel.Hide();ShowMini(preferences());}
+    internal void HideTemporarily(){panel.Hide();mini.Hide();}
     internal void Toggle()
     {
         if(disposed||!preferences().MusicEnabled)return;
         if(expanded&&panel.Visible){Collapse();return;}
-        expanded=manualOpen=true;suppressed="";
+        expanded=manualOpen=true;suppressed="";mini.Hide();
         nextPoll=0;Tick(false);
     }
     internal void Tick(bool toolsVisible)
@@ -84,13 +87,14 @@ internal sealed class CapriMusicPanel:IDisposable
         var p=preferences();
         if(!p.Modular||!p.MusicEnabled)
         {
-            expanded=manualOpen=false;source=suppressed="";selected=null;manager=null;panel.Hide();detail.Text="";progress.Text="";return;
+            expanded=manualOpen=false;source=suppressed="";selected=null;manager=null;panel.Hide();mini.Hide();detail.Text="";progress.Text="";return;
         }
-        if(!allowed()||toolsOpen){panel.Hide();return;}
+        if(!allowed()||toolsOpen){HideTemporarily();return;}
         if(!p.MusicShowTitle)detail.Text="Media lokal";
         if(selected!=null&&!Permits(selected.SourceAppUserModelId,p))
         {selected=null;panel.Hide();}
         if(expanded&&panel.Visible)Position(p);
+        if(mini.Visible)ShowMini(p);
         if(busy||commandBusy||Environment.TickCount64<nextPoll)return;
         nextPoll=Environment.TickCount64+1500;
         _=PollAsync();
@@ -121,7 +125,7 @@ internal sealed class CapriMusicPanel:IDisposable
             chosen??=expanded?sessions.FirstOrDefault(Paused):null;
             if(chosen==null)
             {
-                selected=null;
+                selected=null;mini.Hide();
                 if(source.Length>0){expanded=manualOpen=false;source=suppressed="";panel.Hide();return;}
                 if(expanded)
                 {title.Text="MUSIC";detail.Text="Tidak ada sesi media yang didukung.";progress.Text="";previous.Enabled=play.Enabled=next.Enabled=false;ShowPanel(p);}
@@ -137,10 +141,11 @@ internal sealed class CapriMusicPanel:IDisposable
                 if(playing&&p.MusicAutoExpand)expanded=true;
             }
             if(playing)manualOpen=false;
-            if(!playing&&p.MusicCollapsePaused&&!manualOpen){panel.Hide();selected=chosen;return;}
+            if(!playing&&p.MusicCollapsePaused&&!manualOpen){panel.Hide();selected=chosen;ShowMini(p);return;}
             if(playing&&p.MusicAutoExpand&&suppressed!=source)expanded=true;
             selected=chosen;
-            if(!expanded){panel.Hide();return;}
+            if(!expanded){panel.Hide();ShowMini(p);return;}
+            mini.Hide();
             title.Text="MUSIC  /  "+Kind(id);
             string caption=playing?"Playing":"Paused";
             if(p.MusicShowTitle)
@@ -173,9 +178,18 @@ internal sealed class CapriMusicPanel:IDisposable
         }
         catch(Exception)
         {
-            if(!disposed){selected=null;manager=null;panel.Hide();nextPoll=Environment.TickCount64+5000;}
+            if(!disposed){selected=null;manager=null;HideTemporarily();nextPoll=Environment.TickCount64+5000;}
         }
         finally{busy=false;}
+    }
+    private void ShowMini(DockPreferences p)
+    {
+        if(disposed||selected==null||!p.MusicEnabled||!allowed()||toolsOpen||
+            dock() is not {IsDisposed:false,Visible:true} owner||
+            !Permits(selected.SourceAppUserModelId,p))
+        {mini.Hide();return;}
+        mini.ApplyPalette(DockVisualStyle.ForTheme(p.Theme));
+        if(mini.PlaceAbove(owner,new Size(118,30))&&!mini.Visible)mini.Show(owner);
     }
     private void ShowPanel(DockPreferences p)
     {
@@ -209,6 +223,6 @@ internal sealed class CapriMusicPanel:IDisposable
     }
     public void Dispose()
     {
-        disposed=true;selected=null;manager=null;panel.Dispose();
+        disposed=true;selected=null;manager=null;panel.Dispose();mini.Dispose();
     }
 }

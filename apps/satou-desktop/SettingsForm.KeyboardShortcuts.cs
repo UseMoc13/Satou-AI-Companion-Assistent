@@ -23,7 +23,7 @@ internal sealed partial class SettingsForm
             ["all-chat"]="All Chat",["quick-input"]="Avatar · Quick Input",
             ["tools"]="Chat · Tool Palette",["settings"]="Settings",
             ["recall"]="Avatar · Panggil / recall",["hide"]="Avatar · Hide",["body-face"]="Capri · Body / Floating Face",
-            ["gesture-start"]="Gesture · Buka persetujuan Start",["pc-stop"]="PC Control · STOP"};
+            ["gesture-start"]="Gesture · Buka persetujuan Start",["pc-stop"]="PC Control · STOP",["dock-toggle"]="Dock · Hide / Show"};
         var fields=new Dictionary<string,TextBox>();
         foreach(var entry in values)
         {

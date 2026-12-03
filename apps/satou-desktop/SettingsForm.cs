@@ -3899,17 +3899,17 @@ internal sealed partial class SettingsForm : Form
         };
         panel.Controls.Add(SettingRow("Preset ukuran", "Pilih ukuran cepat atau Custom.", sizePreset, 72));
         panel.Controls.Add(SettingRow("Skala dock (%)", "70–180%. Berlaku juga pada dock minimized.", scale, 82));
-        var opacity = new NumericUpDown { Minimum = 70, Maximum = 100, Increment = 5, Value = getDock().OpacityPercent,
+        var opacity = new NumericUpDown { Minimum = 5, Maximum = 100, Increment = 5, Value = getDock().OpacityPercent,
             BackColor = Surface, ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle, Width = 110 };
         DarkNative(opacity);
         opacity.ValueChanged += (_, _) => setDock(getDock() with { OpacityPercent = (int)opacity.Value });
-        panel.Controls.Add(SettingRow("Opacity normal (%)", "70–100%. Transparansi seluruh dock saat normal.", opacity, 72));
-        var dimOpacity = new NumericUpDown { Minimum = 20, Maximum = 100, Increment = 5,
+        panel.Controls.Add(SettingRow("Opacity normal (%)", "5–100%. Pada 5%, Dock sangat transparan.", opacity, 72));
+        var dimOpacity = new NumericUpDown { Minimum = 5, Maximum = 100, Increment = 5,
             Value = getDock().DimOpacityPercent, BackColor = Surface, ForeColor = Foreground,
             BorderStyle = BorderStyle.FixedSingle, Width = 110 };
         DarkNative(dimOpacity);
         dimOpacity.ValueChanged += (_, _) => setDock(getDock() with { DimOpacityPercent = (int)dimOpacity.Value });
-        panel.Controls.Add(SettingRow("Opacity redup (%)", "20–100%. Klik kanan grip geser dock untuk beralih antara normal dan redup.", dimOpacity, 92));
+        panel.Controls.Add(SettingRow("Opacity redup (%)", "5–100%. Klik kanan grip geser dock untuk beralih antara normal dan redup.", dimOpacity, 92));
         var glows = new[] { "off", "low", "medium", "high" };
         var glow = MakeChoice(new[] { "Off", "Low", "Medium", "High" }, Array.IndexOf(glows, getDock().Glow));
         glow.SelectedIndexChanged += (_, _) => { if (glow.SelectedIndex >= 0) setDock(getDock() with { Glow = glows[glow.SelectedIndex] }); };
@@ -3920,7 +3920,7 @@ internal sealed partial class SettingsForm : Form
             box.CheckedChanged += (_, _) => change(box.Checked);
             panel.Controls.Add(SettingRow(label, detail, box, 78));
         }
-        Toggle("Modular Dock Capri","Chat, Mic, Recall, Tools, Music, Menu dan Collapse. Nonaktifkan untuk layout lama.",getDock().Modular,
+        Toggle("Modular Dock Capri","Chat, Recall, Tools, Settings dan Collapse. Klik nama untuk input ringkas. Music di atas Dock.",getDock().Modular,
             v=>setDock(getDock() with {Modular=v}));
         Toggle("Music Panel","Media lokal Windows; panel muncul di atas Dock. Tidak membaca tab atau mengirim judul ke model.",getDock().MusicEnabled,
             v=>setDock(getDock() with {MusicEnabled=v}));

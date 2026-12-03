@@ -38,7 +38,7 @@ internal sealed record DockPreferences(string Theme = "dark", bool ShowName = tr
         ValidCustomName(CustomName) &&
         SpawnSide is ("auto" or "top" or "bottom" or "left" or "right") &&
         ScalePercent is >= 70 and <= 180 &&
-        OpacityPercent is >= 70 and <= 100 && DimOpacityPercent is >= 20 and <= 100 && Glow is ("off" or "low" or "medium" or "high") &&
+        OpacityPercent is >= 5 and <= 100 && DimOpacityPercent is >= 5 and <= 100 && Glow is ("off" or "low" or "medium" or "high") &&
         SummonMode is ("recall-hide" or "toggle") &&
         (X == null && Y == null || X is >= -100000 and <= 100000 && Y is >= -100000 and <= 100000);
 

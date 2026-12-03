@@ -27,6 +27,7 @@ internal static class KeyboardShortcuts
         ["body-face"]="",
         ["gesture-start"]="",
         ["pc-stop"]="",
+        ["dock-toggle"]="Ctrl+Alt+D",
     };
     internal static readonly string[] Voice={"mic","confirm","edit","cancel-extra"};
     internal static string PathFor(string root)=>Path.Combine(root,"workspace","avatar","keyboard-shortcuts.json");
@@ -84,6 +85,12 @@ internal static class KeyboardShortcuts
             foreach(var field in doc.RootElement.EnumerateObject())
                 if(field.Value.ValueKind!=JsonValueKind.String||!map.TryAdd(field.Name,field.Value.GetString()!))
                     throw new InvalidDataException();
+            if(!map.ContainsKey("dock-toggle")&&map.Count==Defaults().Count-1&&
+                Defaults().Keys.Where(k=>k!="dock-toggle").All(map.ContainsKey))
+            {
+                map["dock-toggle"]="Ctrl+Alt+D";
+                if(!Validate(map,out _,out _))map["dock-toggle"]="";
+            }
             if(!Validate(map,out var result,out _))throw new InvalidDataException();
             status="Custom";return result;
         }

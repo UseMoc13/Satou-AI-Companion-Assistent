@@ -19,6 +19,13 @@ public sealed partial class AvatarForm
     private void OnDesktopShortcut(string action)
     {
         if(closing)return;
+        if(action=="dock-toggle")
+        {
+            if(dock is not {IsDisposed:false})return;
+            if(dock.Visible){dock.CloseDockInput();dock.Hide();dockTools?.Hide();dockMusic?.HideTemporarily();}
+            else {dock.Show();RefreshDock();}
+            return;
+        }
         // Stops must remain available while a control session is active.
         if(action=="gesture-stop-extra"){gestureProcess.RequestShutdown();return;}
         if(action=="pc-stop"){StopPcSession();return;}
