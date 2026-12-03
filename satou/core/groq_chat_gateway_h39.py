@@ -266,21 +266,20 @@ def _local_fallback(ai, text: str, *, cancel=None) -> str:
     actual = urlsplit(validate_loopback_url(ai.local.base_url))
     if actual.scheme != "http" or actual.hostname != "127.0.0.1" or actual.port != 11434:
         raise ValueError("Qwen fallback requires local Ollama at 127.0.0.1:11434")
-    # The A/B/C experiment is cloud-only. Local Qwen fallback preserves its
-    # established public-persona prompt regardless of selected Groq variant.
+    # Capri's small local model gets its own instructions independently of
+    # the cloud A/B/C selection.
     from satou.core.groq_personality_ab_h39 import persona_for, CURRENT
     from satou.core.qwen_device_grounding_h39 import (
         fixed_device_grounding_hint, needs_device_grounding,
         review_qwen_device_claims,
     )
-    from satou.core.dialogue_tone_h39ne1c import tone_from_settings
+    from satou.core.dialogue_tone_h39ne1c import qwen_capri_persona, tone_from_settings
     character_id = getattr(ai.settings, "character_id", "")
-    public_persona = persona_for(
-        CURRENT, character_id, latest_text=text,
-        dialogue_tone=tone_from_settings(ai.settings, character_id),
-    )
-    current = state(ai)
     local_capri = character_id == "capri"
+    tone = tone_from_settings(ai.settings, character_id)
+    local_persona = (qwen_capri_persona(text, dialogue_tone=tone) if local_capri else
+                     persona_for(CURRENT, character_id, latest_text=text, dialogue_tone=tone))
+    current = state(ai)
     from satou.core.capri_dialogue_focus_c2 import is_ambiguous_followup, orphan_followup_reply
     with _GROQ_SESSION_LOCK:
         previous = current.local_pair if local_capri and is_ambiguous_followup(text) else None
@@ -297,12 +296,12 @@ def _local_fallback(ai, text: str, *, cancel=None) -> str:
         if orphan is not None:
             return orphan
         if previous is not None:
-            public_persona += "\nLanjutan: gunakan dialog lokal terakhir; jawaban sebelumnya bukan fakta terverifikasi."
+            local_persona += "\nLanjutan: gunakan dialog lokal terakhir; jawaban sebelumnya bukan fakta terverifikasi."
     current.last_qwen_grounding_flags = ()
     active = getattr(ai.settings, "qwen_device_grounding_enabled", False) is True
     hint = fixed_device_grounding_hint(text) if active else ""
     if hint:
-        public_persona += " " + hint
+        local_persona += " " + hint
     from satou.core.capri_technical_style_h39ne1f5 import (
         technical_delivery, technical_response_flags, safe_technical_flags,
     )
@@ -311,8 +310,8 @@ def _local_fallback(ai, text: str, *, cancel=None) -> str:
     if technical_hint:
         # Local Ollama ONLY, after strict 127.0.0.1 check. This never
         # touches opt-in Groq messages, history or desktop/tool context.
-        public_persona += "\n" + technical_hint
-    local_messages = [{"role": "system", "content": public_persona}]
+        local_persona += "\n" + technical_hint
+    local_messages = [{"role": "system", "content": local_persona}]
     if previous is not None:
         local_messages.extend(({"role": "user", "content": previous[0]},
                                {"role": "assistant", "content": previous[1]}))

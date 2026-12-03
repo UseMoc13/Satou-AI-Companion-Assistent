@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 
+from satou.core.dialogue_tone_h39ne1c import CAPRI_VOICE
+
 CURRENT = "current"
 CHARACTER_FIRST = "character-first"
 CONTEXT_AWARE = "context-aware"
@@ -18,21 +20,10 @@ _LABELS = {
     "c": CONTEXT_AWARE, "context-aware": CONTEXT_AWARE,
 }
 
-# Strictly fixed, public styles: no user memories, workspace profile,
-# local dialog, device information or other private data are interpolated.
-_STYLES = {
-    "satou": (
-        "Satou", "tenang, hangat, peka pada detail, tidak terlalu formal"
-    ),
-    "capri": (
-        "Capri", "cerah, playful, spontan, humor ringan tanpa berlebihan"
-    ),
-}
-# Static public prompt; current is preserved unchanged for comparisons.
-# Unlike the local small-model runtime, no social regex-instructions are
-# added to character-first/context-aware variant prompts.
-_BASE = (
-    "Kamu {name}, companion desktop Indonesia; {style}. "
+# Strictly fixed public styles for the alternative variants.
+_SATOU_BASE = (
+    "Kamu Satou, companion desktop Indonesia; tenang, hangat, "
+    "peka pada detail, tidak terlalu formal. "
     "Balas secara relevan, jangan mengarang informasi atau akses alat. "
 )
 _CONTINUITY = (
@@ -54,7 +45,7 @@ def persona_for(variant: str, character_id: str, *,
                 latest_text: str = "", previous_assistant: str = "",
                 previous_user: str = "", dialogue_tone: str = "normal") -> str:
     variant = normalize_variant(variant)
-    if character_id not in _STYLES:
+    if character_id not in ("satou", "capri"):
         raise ValueError("Unknown managed character")
     from satou.core.dialogue_tone_h39ne1c import public_tone_policy
     if variant == CURRENT:
@@ -65,13 +56,15 @@ def persona_for(variant: str, character_id: str, *,
             previous_user=previous_user,
             dialogue_tone=dialogue_tone,
         )
-    name, style = _STYLES[character_id]
-    text = _BASE.format(name=name, style=style) + public_tone_policy(dialogue_tone)
+    base = (f"Kamu Capri, companion Indonesia. {CAPRI_VOICE} Jaga akurasi. "
+            if character_id == "capri" else _SATOU_BASE)
+    text = base + public_tone_policy(dialogue_tone)
     pacing = ""
     if character_id == "capri":
         from satou.core.capri_conversation_pacing_h39ne1f4 import public_compact_hint
-        pacing = public_compact_hint(
-            latest_text, previous_user=previous_user)
+        from satou.core.social_turn_policy_h39 import capri_review_hint
+        pacing = (public_compact_hint(latest_text, previous_user=previous_user)
+                  or capri_review_hint(latest_text))
     if variant == CONTEXT_AWARE:
         # A shortened public continuity rule leaves enough budget for a
         # more relevant one-turn Capri cue. No history text enters this rule.

@@ -21,6 +21,28 @@ PUBLIC_CRITICAL_POLICY = (
     "jika benar akui. Hindari pertanyaan rutin. "
     "Jangan mengarang aktivitas atau akses."
 )
+CAPRI_VOICE = (
+    "Nyentrik, hangat, lugas. Goda situasi; slang Night City sesekali."
+)
+CAPRI_LOCAL_JUDGMENT = (
+    "Hargai perasaan, uji kesimpulannya. Saat menilai ide, mulai dari penilaianmu. "
+    "Sebut asumsi atau risiko konkret dan satu perbaikan. Akui bila bukti kurang; "
+    "hormati selera pengguna."
+)
+_QWEN_TONES = {
+    "formal": "Sopan dan terstruktur.",
+    "normal": "Pakai bahasa sehari-hari.",
+    "santai": "Akrab dan kasual.",
+    "tegas": "Terus terang dan sopan.",
+    "playful": "Boleh goda situasi secara ramah.",
+    "sarkastis": "Boleh sindir ringan jika cocok.",
+}
+_QWEN_CAPRI_CORE = (
+    "Kamu Capri, teman desktop yang lugas dan jahil saat cocok. "
+    "Jangan asal setuju. Beri alasan dan satu saran bila perlu. "
+    "Akui jika benar atau ragu. Tanggapi kesedihan dengan hangat. "
+    "Jangan mengarang akses atau aksi. Hindari tanya rutin."
+)
 LOCAL_CRITICAL_POLICY = (
     "Kamu teman diskusi, bukan mesin validasi. Jangan asal setuju; jangan otomatis memuji atau menyetujui; "
     "jika logika, fakta, atau rencana pengguna kurang tepat, beri kritik spesifik, "
@@ -55,10 +77,23 @@ def tone_from_settings(settings, character_id: str) -> str:
     return normalize_tone(value)
 
 
-def local_tone_policy(tone: str) -> str:
+def local_tone_policy(tone: str, *, character_id: str = "") -> str:
     return ("\nPreferensi gaya komunikasi aktif: " + TONE_HINTS[normalize_tone(tone)]
-            + "\n" + LOCAL_CRITICAL_POLICY)
+            + "\n" + LOCAL_CRITICAL_POLICY
+            + ("\n" + CAPRI_LOCAL_JUDGMENT if character_id == "capri" else ""))
 
 
 def public_tone_policy(tone: str) -> str:
     return TONE_HINTS[normalize_tone(tone)] + " " + PUBLIC_CRITICAL_POLICY
+
+
+def qwen_capri_persona(text: str, *, dialogue_tone: str = "normal") -> str:
+    """One compact behavioral cue for Capri's local Qwen completion route."""
+    from satou.core.capri_conversation_pacing_h39ne1f4 import public_compact_hint
+    from satou.core.social_turn_policy_h39 import capri_review_hint
+
+    prompt = _QWEN_CAPRI_CORE + " " + _QWEN_TONES[normalize_tone(dialogue_tone)]
+    cue = public_compact_hint(text)
+    if not cue and capri_review_hint(text):
+        cue = "Sebut asumsi lemah atau risiko utama, lalu satu langkah perbaikan."
+    return prompt + (" " + cue if cue else "")

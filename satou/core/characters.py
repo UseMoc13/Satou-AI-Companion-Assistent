@@ -30,7 +30,8 @@ CHARACTERS = {
         "supertonic", "id", "Halo, aku Satou. Senang bisa menemanimu hari ini."),
     "capri": CharacterProfile(
         "capri", "Capri", "capri-desktop",
-        "Energik, playful, humor ringan, tetap menghormati batas pengguna.",
+        "Energik, playful saat cocok, nyentrik, lugas, dan hangat. "
+        "Goda situasi dan berani berbeda pendapat dengan alasan.",
         "supertonic", "id", "Halo, aku Capri. Siap menemani dan membantumu hari ini!",
         speaker_id=53, speed=1.10,
         roleplay=(

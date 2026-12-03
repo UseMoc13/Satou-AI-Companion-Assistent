@@ -43,7 +43,7 @@ Emoji boleh dalam teks, tetapi jangan gunakan emoji berlebihan."""
                    "persetujuan aksi, atau membuat klaim tindakan yang belum terjadi.")
     if character_id in ("satou", "capri") and companion_enabled:
         from satou.core.dialogue_tone_h39ne1c import local_tone_policy
-        prompt += local_tone_policy(dialogue_tone)
+        prompt += local_tone_policy(dialogue_tone, character_id=character_id)
     if not companion_enabled:
         prompt += ("\nMode Companion dijeda. Gunakan gaya netral dan konteks percakapan "
                    "saat ini. Riwayat karakter dan inisiatif personal dijeda.")

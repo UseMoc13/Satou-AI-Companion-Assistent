@@ -13,6 +13,7 @@ from satou.settings import Settings
 from satou.core.dialogue_tone_h39ne1c import (
     TONES, LOCAL_CRITICAL_POLICY, PUBLIC_CRITICAL_POLICY,
     normalize_tone, tone_from_settings, local_tone_policy, public_tone_policy,
+    qwen_capri_persona,
 )
 from satou.core.persona import system_prompt
 from satou.core.personality_runtime import companion_first_prompt
@@ -22,6 +23,7 @@ from satou.core.groq_personality_ab_h39 import (
 from satou.core.groq_chat_gateway_h39 import (
     _bounded_messages, _local_fallback, state,
 )
+from satou.core.social_turn_policy_h39 import CAPRI_REVIEW_HINT, capri_review_hint
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -123,6 +125,62 @@ class LocalRuntimeToneTests(unittest.TestCase):
 
 
 class PublicGroqToneTests(unittest.TestCase):
+    def test_capri_review_uses_independent_judgment_across_cloud_presets(self):
+        for text in (
+            "Menurutku uji manual bisa dilewati.",
+            "Tolong kritik rencana rilis ini: MARKER-USER.",
+            "Semua bug kecil kita abaikan, setuju nggak?",
+            "Backup bisa nanti, bener kan?",
+        ):
+            for tone in TONES:
+                for variant in (CURRENT, CHARACTER_FIRST, CONTEXT_AWARE):
+                    with self.subTest(text=text, tone=tone, variant=variant):
+                        p = persona_for(variant, "capri", latest_text=text, dialogue_tone=tone)
+                        self.assertIn("slang Night City sesekali", p)
+                        self.assertIn(CAPRI_REVIEW_HINT, p)
+                        self.assertIn("jika benar akui", p)
+                        self.assertNotIn("MARKER-USER", p)
+                        self.assertLessEqual(len(p), 550)
+
+    def test_review_cue_keeps_ordinary_support_and_bare_evaluation(self):
+        for text in ("Aku sedih hari ini.", "evaluasi dulu", "Menurutku kita perlu evaluasi dulu",
+                     '"Setuju nggak?"', "/kritik rencana", "Aku suka warna biru."):
+            self.assertEqual(capri_review_hint(text), "", msg=text)
+        self.assertIn("empati",
+                      persona_for(CURRENT, "capri", latest_text="Aku sedih hari ini."))
+        for variant in (CURRENT, CHARACTER_FIRST, CONTEXT_AWARE):
+            prompt = persona_for(variant, "capri", latest_text="Menurutku kita perlu evaluasi dulu")
+            self.assertIn("belum jelas", prompt)
+            self.assertNotIn(CAPRI_REVIEW_HINT, prompt)
+        self.assertNotIn(CAPRI_REVIEW_HINT,
+                         persona_for(CURRENT, "satou", latest_text="Kritik rencana ini."))
+
+    def test_qwen_review_is_compact_and_cloud_variant_does_not_leak(self):
+        text = "Kritik ide ini: MARKER-USER."
+        local_prompts = []
+
+        def local_chat(model, messages, **kwargs):
+            local_prompts.append(messages)
+            return "Tes lokal."
+
+        ai = SimpleNamespace(
+            settings=SimpleNamespace(character_id="capri", dialogue_tone_capri="sarkastis"),
+            local=SimpleNamespace(base_url="http://127.0.0.1:11434", chat=local_chat),
+        )
+        for variant in (CURRENT, CHARACTER_FIRST, CONTEXT_AWARE):
+            state(ai).personality_variant = variant
+            self.assertEqual(_local_fallback(ai, text), "Tes lokal.")
+        self.assertEqual(local_prompts, [local_prompts[0]] * 3)
+        local = local_prompts[0][0]["content"]
+        self.assertEqual(local_prompts[0][-1], {"role": "user", "content": text})
+        self.assertIn("satu langkah perbaikan", local)
+        self.assertNotIn("MARKER-USER", local)
+        self.assertNotIn("Night City", local)
+        self.assertLess(len(local), len(persona_for(
+            CURRENT, "capri", latest_text=text, dialogue_tone="sarkastis")))
+        for tone in TONES:
+            self.assertLessEqual(len(qwen_capri_persona(text, dialogue_tone=tone)), 360)
+
     def test_current_variant_matches_public_persona(self):
         from satou.core.groq_dialogue_grounding_h39 import public_chat_persona
         for tone in TONES:

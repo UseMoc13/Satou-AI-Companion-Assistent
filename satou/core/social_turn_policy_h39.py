@@ -40,6 +40,25 @@ _OPINION_START = re.compile(
     r"|setuju\s+(?:nggak|gak|ga|tidak)|aku\s+berpendapat)\b",
     re.I,
 )
+_CAPRI_REVIEW_START = re.compile(
+    r"^(?:(?:capri|tolong|coba|boleh|bisa)[, ]+)*"
+    r"(?:kritik|nilai|review|evaluasi|beri\s+masukan\s+untuk)\s+"
+    r"(?:(?:dulu|jujur)\s+)?(?:ide|rencana|argumen|pendapat|keputusan|"
+    r"proposal|desain|kode|hasil|pilihan|asumsi|strategi)\b",
+    re.I,
+)
+_CAPRI_REVIEW_END = re.compile(
+    r"\b(?:setuju(?:\s*,\s*|\s+)(?:kan|nggak|enggak|gak|ga|tidak)|"
+    r"(?:benar|bener)\s+kan|masuk\s+akal\s+(?:kan|nggak|gak|ga|tidak)|"
+    r"menurutmu\s+(?:gimana|bagaimana))[?!. ]*$",
+    re.I,
+)
+CAPRI_REVIEW_HINT = (
+    "Uji asumsi; sebut risiko konkret dan satu perbaikan jika relevan. "
+    "Akui bagian yang benar atau belum pasti. Hargai perasaan."
+)
+
+
 _UNGROUNDED_ACTIVITY = re.compile(
     r"\b(?:aku|saya)\s+(?:tadi\s+|lagi\s+|sedang\s+|baru\s+)?"
     r"(?:nonton(?:in)?\s+(?:video|film)|memutar(?:kan)?\s+musik"
@@ -94,6 +113,23 @@ def social_turn_type(text: str, *, character_id: str) -> str:
     if _SIMPLE_GREETING.fullmatch(stripped):
         return "greeting"
     return "ordinary"
+
+
+def capri_review_hint(text: str) -> str:
+    """Fixed guidance for opinion and review turns, independent of tool routing."""
+    if type(text) is not str or not 1 <= len(text) <= 450:
+        return ""
+    text = text.strip()
+    if (text.startswith(("/", "!", ">", '"', "'", "“", "‘", "`", "{", "["))
+            or "\n" in text or "\r" in text):
+        return ""
+    if _CAPRI_REVIEW_START.match(text) or _CAPRI_REVIEW_END.search(text):
+        return CAPRI_REVIEW_HINT
+    if social_turn_type(text, character_id="capri") == "opinion":
+        from satou.core.capri_conversation_pacing_h39ne1f4 import conversation_mode
+        if conversation_mode(text) != "evaluate_target":
+            return CAPRI_REVIEW_HINT
+    return ""
 
 
 _PUBLIC_HINTS = {
