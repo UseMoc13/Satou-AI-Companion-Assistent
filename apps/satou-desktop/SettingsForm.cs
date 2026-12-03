@@ -4864,8 +4864,12 @@ internal sealed partial class SettingsForm : Form
 
     internal void ApplyCloudRouteResult(bool active, string reason)
     {
-        if (cloudRouteStatus is null) return;
-        cloudRouteStatus.Text = reason switch {
+        // Backend acknowledgements can arrive after Settings or its model
+        // page has been disposed. The AvatarForm already tracks the active route.
+        if (IsDisposed || Disposing ||
+            cloudRouteStatus is not { IsDisposed: false, Disposing: false } status)
+            return;
+        status.Text = reason switch {
             "enabled" => "Mode aktif: GROQ cloud (Capri teks)",
             "disabled" or "already_off" => "Mode aktif: LOCAL / Qwen",
             "busy" => "Tidak diubah: sesi masih sibuk.",
@@ -4875,8 +4879,15 @@ internal sealed partial class SettingsForm : Form
         };
         // Preserve the last chosen preference on error/inactive startup;
         // only an accepted explicit ON/OFF action changes the picker.
-        if (cloudRoutePicker != null && reason is ("enabled" or "disabled" or "already_off"))
-            cloudRoutePicker.SelectedIndex = active ? 1 : 0;
+        if (reason is ("enabled" or "disabled" or "already_off") &&
+            cloudRoutePicker is { IsDisposed: false, Disposing: false } picker)
+        {
+            int index = active ? 1 : 0;
+            // A non-null ComboBox can have no items after its lifecycle ends.
+            // Never assign an index outside the live item collection.
+            if (index < picker.Items.Count)
+                picker.SelectedIndex = index;
+        }
     }
 
     // H36-C6D: explicit, independent terms; NEVER grant every tool through a
