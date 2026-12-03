@@ -439,6 +439,9 @@ class VisualVoiceFeed:
         """The managed reader queues; only VoiceEngine may decide."""
         self._on_groq_control = callback
 
+    def bind_capri_exit_callback(self, callback) -> None:
+        self._on_capri_exit = callback
+
     def bind_voice_control_callback(self, callback) -> None:
         """Queue an authorized GUI mic toggle; never touch sounddevice here."""
         self._on_voice_control = callback
@@ -718,6 +721,13 @@ class VisualVoiceFeed:
                     line = raw.decode("utf-8", errors="strict")
                     incoming = validate_gui_chat(line)
                 except UnicodeError:
+                    continue
+                # Exact, fixed lifecycle packet from the managed child pipe.
+                # Chat text and EOF never request process shutdown.
+                if line.rstrip("\r\n") == '{"version":1,"type":"capri.exit"}':
+                    exit_callback = getattr(self, "_on_capri_exit", None)
+                    if exit_callback is not None:
+                        exit_callback()
                     continue
                 screen_callback = getattr(self, "_on_capri_screen", None)
                 if screen_callback is not None:
