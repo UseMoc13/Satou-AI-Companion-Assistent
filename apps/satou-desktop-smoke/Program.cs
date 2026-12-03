@@ -2125,6 +2125,20 @@ try
             open04d.Input.Left!=closed04d.Name.Left)sameInlineShell04d=false;
     }
     Verify(sameInlineShell04d,"inline shell invariant across themes, status, compact, scale, DPI and monitor size");
+    var musicSeat05=new Rectangle(700,600,380,132);
+    var chatSeat05=new Rectangle(400,310,420,250);
+    var seatMonitor05=new Rectangle(0,0,1920,1080);
+    var actor05=new Size(300,420);
+    bool seatOk05=CapriLandingGeometry.TrySeat(musicSeat05,seatMonitor05,actor05,200,850,out Point seat05);
+    Verify(seatOk05,"music overlay supports native perch geometry");
+    int local05=CapriDockSeatPolicy.LocalCenterX(musicSeat05,seat05,actor05.Width);
+    var movedMusic05=new Rectangle(800,640,380,132);
+    Verify(seatOk05&&CapriDockSeatPolicy.TryFollow(movedMusic05,seatMonitor05,actor05,200,local05,out Point followed05)&&
+        followed05.X-seat05.X==100&&followed05.Y-seat05.Y==40,"overlay perch follows moved surface local anchor");
+    Verify(CapriLandingGeometry.CrossesTop(chatSeat05,new Rectangle(500,0,80,1),300,320),
+        "falling avatar can cross chat overlay top");
+    Verify(!CapriLandingGeometry.CrossesTop(chatSeat05,new Rectangle(10,0,80,1),300,320),
+        "chat overlay requires horizontal contact");
     var snapWork04c=new Rectangle(0,0,1920,1040);
     var snapDock04c=new Rectangle(1400,970,400,56);
     var snapChat04c=new Rectangle(1370,650,420,310);
