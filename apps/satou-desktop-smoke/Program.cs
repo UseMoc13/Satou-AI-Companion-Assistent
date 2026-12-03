@@ -2082,10 +2082,11 @@ try
     var dockInlinePref=compactPref with {Orientation="horizontal",Compact=false,Collapsed=false,ShowName=true};
     var dockInlineClosed=DockLayout.Calculate(dockInlinePref,96,new Size(1920,1080),true);
     var dockInlineOpen=DockLayout.Calculate(dockInlinePref,96,new Size(1920,1080),true,true);
-    Verify(dockInlineOpen.Name.Width==dockInlineClosed.Name.Width&&!dockInlineOpen.Input.IsEmpty&&
+    Verify(!dockInlineClosed.Name.IsEmpty&&dockInlineOpen.Name.IsEmpty&&
+        dockInlineOpen.Input.Width==360&&dockInlineOpen.Input.Height==44&&
         dockInlineOpen.Chat.IsEmpty&&dockInlineOpen.Tools.IsEmpty&&dockInlineOpen.Menu.IsEmpty&&
         dockInlineOpen.Summon.IsEmpty&&!dockInlineOpen.Collapse.IsEmpty,
-        "inline editor replaces menu buttons while retaining nameplate and collapse");
+        "inline editor replaces nameplate and menu buttons with wider input and cancel");
     bool inlineSafe=true;
     foreach(var orientation in new[]{"horizontal","vertical"})
     foreach(var compact in new[]{false,true})
@@ -2097,7 +2098,7 @@ try
         var all=q.VisibleControls().ToArray();
         bool editing=orientation=="horizontal"&&!collapsed;
         if(!all.All(bounds.Contains)||all.Where((r,i)=>all.Skip(i+1).Any(r.IntersectsWith)).Any()||
-            editing==q.Input.IsEmpty|| (editing&& (q.Name.IsEmpty||!q.Chat.IsEmpty||!q.Menu.IsEmpty)))
+            editing==q.Input.IsEmpty|| (editing&& (!q.Name.IsEmpty||!q.Chat.IsEmpty||!q.Menu.IsEmpty||q.Collapse.IsEmpty)))
             inlineSafe=false;
     }
     Verify(inlineSafe,"inline dock controls fit compact, collapsed, vertical and DPI layouts");
