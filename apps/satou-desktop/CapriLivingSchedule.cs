@@ -49,30 +49,34 @@ internal sealed class CapriLivingSchedule
     private bool readySeen;
     private long startupAt=-1,startupEnd=-1,lastTick=-1;
     internal long DueAt {get;private set;}=-1;
+    internal bool StartupPending=>startupAt>=0;
+    internal string StartupState {get;private set;}="waiting-ready";
+    internal static int IdleThresholdMs(bool startup,int mischiefIdleSeconds)=>startup?5000:Math.Clamp(mischiefIdleSeconds,5,30)*1000;
     internal CapriLivingPreferences Preferences {get;private set;}=CapriLivingPreferences.SafeOff;
     internal void Configure(CapriLivingPreferences p)
     {
         Preferences=p.Valid?p:CapriLivingPreferences.SafeOff;DueAt=-1;
-        if(!Preferences.Startup)startupAt=startupEnd=-1;
+        if(!Preferences.Startup && StartupPending){startupAt=startupEnd=-1;StartupState="disabled";}
     }
     private static long Add(long now,long delay)=>now>long.MaxValue-delay?long.MaxValue:now+delay;
     internal void Ready(long now,bool capri)
     {
         if(readySeen || now<0)return;readySeen=true;
-        if(capri && Preferences.Startup){startupAt=Add(now,2000);startupEnd=Add(now,90000);}
+        if(capri && Preferences.Startup){startupAt=Add(now,2000);startupEnd=Add(now,90000);StartupState="pending";}
+        else StartupState=capri?"disabled":"inactive-at-ready";
     }
-    internal void Stop(){startupAt=startupEnd=DueAt=-1;}
-    internal CapriLivingEvent Tick(long now,bool active,bool eligible,bool expressionAvailable,int waitRoll,int kindRoll)
+    internal void Stop(){if(StartupPending)StartupState="stopped";startupAt=startupEnd=DueAt=-1;}
+    internal CapriLivingEvent Tick(long now,bool active,bool eligible,bool expressionAvailable,int waitRoll,int kindRoll,bool speechAvailable=true)
     {
         if(now<0 || now<lastTick)return CapriLivingEvent.None;lastTick=now;
         if(!active){Stop();return CapriLivingEvent.None;}
-        if(startupAt>=0 && now>=startupEnd)startupAt=startupEnd=-1;
+        if(startupAt>=0 && now>=startupEnd){startupAt=startupEnd=-1;StartupState="expired";}
         if(startupAt>=0)
         {
             if(!eligible || now<startupAt)return CapriLivingEvent.None;
-            startupAt=startupEnd=-1;DueAt=-1;return CapriLivingEvent.Startup;
+            startupAt=startupEnd=-1;DueAt=-1;StartupState="selected";return CapriLivingEvent.Startup;
         }
-        bool speech=Preferences.Speech,expression=Preferences.Expression && expressionAvailable;
+        bool speech=Preferences.Speech && speechAvailable,expression=Preferences.Expression && expressionAvailable;
         if(!eligible || (!speech && !expression)){DueAt=-1;return CapriLivingEvent.None;}
         if(DueAt<0)
         {

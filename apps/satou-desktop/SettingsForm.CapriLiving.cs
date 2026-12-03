@@ -12,8 +12,8 @@ internal sealed partial class SettingsForm
         var start=new CheckBox{Text="Sapa saat startup",Checked=p.Startup,AutoSize=true,BackColor=Surface,ForeColor=Foreground};
         var talk=new CheckBox{Text="Ajakan ngobrol spontan",Checked=p.Speech,AutoSize=true,BackColor=Surface,ForeColor=Foreground};
         var expression=new CheckBox{Text="Ekspresi spontan (Body / Floating Face)",Checked=p.Expression,AutoSize=true,BackColor=Surface,ForeColor=Foreground};
-        panel.Controls.Add(SettingRow("Startup greeting","Sekali per proses Capri, saat kondisi aman.",start,92));
-        panel.Controls.Add(SettingRow("Random conversation","Kalimat bervariasi dari Audio Bank; default OFF.",talk,92));
+        panel.Controls.Add(SettingRow("Startup greeting","Sekali per proses Capri, setelah VoiceEngine siap dan desktop tenang 5 detik; batas tunggu 90 detik.",start,92));
+        panel.Controls.Add(SettingRow("Random conversation","Default OFF. Aktifkan dan simpan untuk ajakan ngobrol acak; interval awal 10–30 menit idle.",talk,92));
         panel.Controls.Add(SettingRow("Random expression","Face: ekspresi wajah. Body: hop singkat yang sudah tersedia, tanpa teleport.",expression,96));
         NumericUpDown Number(int min,int max,int value)
         {
@@ -24,7 +24,7 @@ internal sealed partial class SettingsForm
         var min=Number(3,60,p.MinMinutes);var max=Number(3,120,p.MaxMinutes);
         panel.Controls.Add(SettingRow("Jeda minimum (menit)","Countdown dimulai setelah kondisi idle.",min,90));
         panel.Controls.Add(SettingRow("Jeda maksimum (menit)","Interval diacak; aktivitas mereset countdown.",max,90));
-        var status=TextLine("Simpan untuk menerapkan; preview tidak mengubah izin.",86);panel.Controls.Add(status);
+        var status=TextLine("Simpan untuk menerapkan; preview tidak mengubah izin.",150);panel.Controls.Add(status);
         panel.Controls.Add(MakeButton("SIMPAN LIVING COMPANION",(_,_)=>{
             var next=new CapriLivingPreferences(start.Checked,talk.Checked,expression.Checked,(int)min.Value,(int)max.Value);
             status.Text=!next.Valid?"INVALID · maksimum harus >= minimum":aieProbeCommand?.Invoke("living-save:"+next.Format())??"UNAVAILABLE";

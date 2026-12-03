@@ -2717,6 +2717,25 @@ Check(CapriLivingSchedule.StartupCue(-1,0)=="living-start-a" &&
 Check(CapriLivingSchedule.StartupCue(7,1)=="living-start-b","Living neutral variant");
 Console.WriteLine($"Living lifecycle greeting policy: {passed}/{passed} PASS");
 
+Check(CapriLivingSchedule.IdleThresholdMs(true,30)==5000 &&
+      CapriLivingSchedule.IdleThresholdMs(false,30)==30000,"Living startup independent idle");
+var livingRuntimeTest=new CapriLivingSchedule();
+livingRuntimeTest.Configure(livingPrefs);
+livingRuntimeTest.Ready(1000,true);
+Check(livingRuntimeTest.StartupPending && livingRuntimeTest.StartupState=="pending","Living startup pending");
+Check(livingRuntimeTest.Tick(5000,true,false,true,0,0)==CapriLivingEvent.None && livingRuntimeTest.StartupPending,"Living blocked startup stays pending");
+Check(livingRuntimeTest.Tick(6000,true,true,true,0,0)==CapriLivingEvent.Startup &&
+      !livingRuntimeTest.StartupPending && livingRuntimeTest.StartupState=="selected","Living startup selection diagnostic");
+Check(livingRuntimeTest.Tick(7000,true,true,false,0,0,speechAvailable:false)==CapriLivingEvent.None &&
+      livingRuntimeTest.DueAt==-1,"Living silent speech cannot schedule");
+Check(livingRuntimeTest.Tick(8000,true,true,true,0,0,speechAvailable:false)==CapriLivingEvent.None &&
+      livingRuntimeTest.DueAt==188000,"Living silent still schedules expression");
+Check(livingRuntimeTest.Tick(188000,true,true,true,0,0,speechAvailable:false)==CapriLivingEvent.Expression,"Living silent only expression");
+Check(expiredLiving.StartupState=="expired" && !expiredLiving.StartupPending,"Living expiry diagnostic");
+var stoppedLiving=new CapriLivingSchedule();stoppedLiving.Configure(livingPrefs);stoppedLiving.Ready(0,true);stoppedLiving.Stop();
+Check(stoppedLiving.StartupState=="stopped" && !stoppedLiving.StartupPending,"Living stop diagnostic");
+Console.WriteLine($"Living runtime diagnostic policy: {passed}/{passed} PASS");
+
 // Voice Dialogue Bank: same schema, fixed IDs, external reload and complete file.
 var dialogueRoot=Path.Combine(Path.GetTempPath(),"capri-dialogue-test-"+Guid.NewGuid().ToString("N"));
 try{

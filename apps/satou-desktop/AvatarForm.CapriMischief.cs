@@ -102,13 +102,13 @@ public sealed partial class AvatarForm
 
     // Read only elapsed time since the last input, not keys, pointer coordinates,
     // app content or interaction history. Native failure blocks the shadow lease.
-    private bool MischiefQuietDesktop()
+    private bool MischiefQuietDesktop(int? idleMs=null)
     {
         try
         {
             var info=new MischiefLastInput {Size=(uint)Marshal.SizeOf<MischiefLastInput>()};
             return CapriMischiefScheduler.InputQuiet(MischiefGetLastInput(ref info),
-                unchecked((uint)Environment.TickCount),info.Tick,mischief.Tuning.IdleSeconds*1000) &&
+                unchecked((uint)Environment.TickCount),info.Tick,idleMs??mischief.Tuning.IdleSeconds*1000) &&
                 !CompanionWindowSurfaces.ForegroundIsFullscreen();
         }
         catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException
