@@ -636,7 +636,7 @@ internal sealed partial class SettingsForm : Form
         AddPage(BuildChat());
         AddPage(BuildFields("AI Models",
             "Model lokal · override",
-            "Pilih Local (Qwen) atau Cloud (Groq) untuk chat teks Capri, masukkan API key tersensor, dan ubah override model lokal di bagian bawah.",
+            "Pilih Local (Qwen) atau Cloud (Groq) untuk percakapan Capri, masukkan API key tersensor, dan ubah override model lokal di bagian bawah.",
             new[] {
                 ("SATOU_CAPRI_NATURAL_INTENT_SHADOW", "Capri · Natural Tool Intent Preview (C7A)", "OFF (default). ON: Chat mengenali beberapa permintaan tool natural secara lokal, menampilkan kandidat saja. Tidak menjalankan tool, membaca desktop, atau mengirim intent ke Groq. Berlaku setelah restart.", new[] {"false", "true"}),
                 ("SATOU_CAPRI_GROQ_PLANNER_SHADOW", "Capri · Groq Tool Planner SHADOW", "OFF (default): Groq tidak menerima tugas planner. ON: hanya mengizinkan perintah terminal manual /capri-plan live-synthetic NAMA dengan konfirmasi KIRIM SINTETIS. Seluruh prompt tetap contoh publik tertanam; tidak membaca GUI/chat, tidak menjalankan tool, tidak memberi izin PC. ZDR bukan izin upload data. Restart.", new[] {"false", "true"}),
@@ -4752,8 +4752,8 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(TextLine("MODEL CHAT CAPRI // LOKAL ATAU CLOUD", 38, true));
         panel.Controls.Add(TextLine(
             "Local memakai Qwen melalui Ollama. Cloud memakai Groq hanya " +
-            "setelah konfirmasi pengguna, untuk teks Capri Chat/Quick Input. " +
-            "Voice, Gesture, tools, memori dan layar tetap lokal.", 75));
+            "setelah konfirmasi pengguna, untuk Chat/Quick Input dan transkrip Mic yang lolos filter. " +
+            "Audio, STT/TTS, Gesture, tools dan layar tetap lokal. Izin lama: tekan Terapkan lagi untuk Mic.", 98));
 
         var preferredRoute = SafeEnvSettings.Read(projectRoot)
             .GetValueOrDefault("SATOU_CAPRI_PROVIDER_PREFERENCE", "local");
