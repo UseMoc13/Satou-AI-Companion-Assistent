@@ -3926,7 +3926,7 @@ internal sealed partial class SettingsForm : Form
             v=>setDock(getDock() with {Modular=v}));
         Toggle("Panel musik","Media lokal Windows; panel muncul di atas Dock. Tidak membaca tab atau mengirim judul ke model.",getDock().MusicEnabled,
             v=>setDock(getDock() with {MusicEnabled=v}));
-        Toggle("Buka panel saat musik mulai", "Panel terbuka saat sumber mulai memutar. Menciutkan panel tidak menjeda musik.",
+        Toggle("Buka panel saat musik mulai", "Panel terbuka di awal sesi. Setelah diciutkan, panel tetap kecil saat lagu berganti.",
             getDock().MusicAutoExpand, v=>setDock(getDock() with {MusicAutoExpand=v}));
         Toggle("Ciutkan panel saat musik dijeda", "Panel bisa dibuka kembali dengan tombol musik.",
             getDock().MusicCollapsePaused, v=>setDock(getDock() with {MusicCollapsePaused=v}));
