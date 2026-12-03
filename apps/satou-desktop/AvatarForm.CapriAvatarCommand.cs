@@ -236,6 +236,7 @@ public sealed partial class AvatarForm
             if(!CapriAceResponsePreferences.Valid(mode))return "INVALID";
             if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return "CAPRI_INACTIVE";
             if(!CapriAceResponsePreferences.Save(FindProjectRoot(),mode))return "SAVE_FAILED";
+            StopLiving("mode respons berubah");
             CancelAceSpeechAction("mode respons berubah");
             aceLocalFeedback=null; // a mode change cancels undispatched old acknowledgements
             aceResponsePreviewVariant=0;

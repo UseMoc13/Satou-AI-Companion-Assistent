@@ -79,6 +79,10 @@ PHRASES = {
     "living-talk-e": "Hmm, kamu lagi ingin ngobrol tentang apa?",
     "living-talk-playful": "Hehe, mau ngobrol tentang sesuatu yang seru?",
     "living-talk-sleepy": "Hmm, kalau mau, kita ngobrol santai saja.",
+    "living-start-morning": "Selamat pagi! Aku sudah siap menemanimu.",
+    "living-start-afternoon": "Selamat siang! Aku siap kalau kamu membutuhkanku.",
+    "living-start-evening": "Selamat sore! Semoga harimu berjalan baik.",
+    "living-start-night": "Selamat malam. Aku di sini kalau kamu ingin ditemani.",
 }
 _ID = re.compile(r"acevoice-[a-f0-9]{32}")
 

@@ -703,6 +703,7 @@ public sealed partial class AvatarForm : Form
         FormClosing += (_, args) => {
             Program.LogDesktopLifecycle("avatar_form_closing_" +
                 args.CloseReason.ToString());
+            StopLiving("avatar closing");
             aieProbe.SetEnabled(false);
             StopMischiefCue();
             StopLiveFace("avatar-closing");
@@ -4928,6 +4929,7 @@ public sealed partial class AvatarForm : Form
         var nextName = character == "capri" ? "Capri" : "Satou";
         if (nextName != characterName)
         {
+            StopLiving("character switch");
             moodEngine.SetEnabled(false,Environment.TickCount64);
             mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); CancelAceWindowObservation("SESSION_CHANGED");CancelAcePossession("SESSION_CHANGED");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_CHANGED");CancelAcePlan("SESSION_CHANGED",false); CancelAceSpeechAction("sesi berubah"); aceVoicePending=null; acePriorityUntil=-1;
             if(exclusiveFace) StopLiveFace("character-switch");

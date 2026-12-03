@@ -2222,7 +2222,7 @@ finally {if(System.IO.Directory.Exists(ace04a2Root))System.IO.Directory.Delete(a
 Console.WriteLine($"ACE-04A2 contextual possessed window control policy: {passed}/{passed} PASS");
 
 
-Check(CapriAceActionVoicePolicy.Cues.Length==73,"ACE04A3 plus Living finite bank");
+Check(CapriAceActionVoicePolicy.Cues.Length==77,"ACE04A3 plus Living finite bank");
 Check(!CapriAceActionVoicePolicy.Valid("arbitrary text"),"ACE04A3 reject arbitrary speech");
 Check(CapriAceActionVoicePolicy.Window("PENDING · maximize","maximize")=="","ACE04A3 no pending success audio");
 Check(CapriAceActionVoicePolicy.Window("VERIFIED · maximize","maximize")=="maximize","ACE04A3 verified maximize");
@@ -2709,3 +2709,10 @@ try{
     Check(CapriLivingPreferences.Load(livingRoot)==CapriLivingPreferences.SafeOff,"Living corrupt safe off");
 }finally{if(Directory.Exists(livingRoot))Directory.Delete(livingRoot,true);}
 Console.WriteLine($"Living Companion scheduler and bank policy: {passed}/{passed} PASS");
+
+foreach(var (hour,cue) in new[]{(0,"living-start-night"),(5,"living-start-morning"),(10,"living-start-morning"),(11,"living-start-afternoon"),(14,"living-start-afternoon"),(15,"living-start-evening"),(18,"living-start-evening"),(19,"living-start-night"),(23,"living-start-night")})
+    Check(CapriLivingSchedule.StartupCue(hour,0)==cue && CapriAceActionVoicePolicy.Valid(cue),"Living time greeting boundary");
+Check(CapriLivingSchedule.StartupCue(-1,0)=="living-start-a" &&
+      CapriLivingSchedule.StartupCue(24,0)=="living-start-a","Living invalid hour fallback");
+Check(CapriLivingSchedule.StartupCue(7,1)=="living-start-b","Living neutral variant");
+Console.WriteLine($"Living lifecycle greeting policy: {passed}/{passed} PASS");

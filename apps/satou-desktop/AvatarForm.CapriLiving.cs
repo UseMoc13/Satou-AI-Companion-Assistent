@@ -10,6 +10,63 @@ public sealed partial class AvatarForm
     private long livingVoiceDeadline=-1,livingNextSample=-1;
     private string livingLastCue="",livingLastExpression="",livingStatus="Menunggu VoiceEngine.";
     private bool livingReadySeen,livingPreview,livingCancelSent;
+    private string? livingInvitationId;
+    private long livingBodyReactionAt=-1, livingFaceReactionAt=-1;
+    private bool LivingExpressionAvailable() =>
+        aceEnabled && (CurrentMischiefMode()==CapriMischiefMode.Face ||
+            (CurrentMischiefMode()==CapriMischiefMode.Body && CanPlayCapriEmote()));
+
+    private void ClearLivingExpression()
+    {
+        if(livingFaceReactionAt>=0 && aceFaceStart==livingFaceReactionAt)
+            ClearAceFace("LIVING_INTERRUPTED");
+        if(livingBodyReactionAt>=0 && reactionStartedAt==livingBodyReactionAt &&
+            behavior.IsCapriPlayfulActive(Environment.TickCount64))
+        {
+            behavior.ClearReaction();
+            Invalidate();
+        }
+        livingFaceReactionAt=livingBodyReactionAt=-1;
+    }
+    private void DismissLivingInvitation()
+    {
+        if(livingInvitationId==null)return;
+        string id=livingInvitationId;livingInvitationId=null;
+        WriteGuiPacket(JsonSerializer.Serialize(new {
+            version=1,type="living.voice.control",request_id=id,payload=new {action="cancel"}
+        }),512);
+    }
+    private void StopLiving(string reason)
+    {
+        livingSchedule.Stop();
+        CancelLivingVoice(reason);
+        DismissLivingInvitation();
+        ClearLivingExpression();
+    }
+    private string PresentLivingExpression(long now,bool preview)
+    {
+        if(!LivingEligible(now,preview) || !LivingExpressionAvailable())
+            return "BLOCKED · mode atau aktivitas tidak mendukung ekspresi.";
+        if(CurrentMischiefMode()==CapriMischiefMode.Body)
+        {
+            // Short existing reaction only. Never start movement, sleep,
+            // teleport, or desktop actions from an ambient event.
+            RunEmoteAction(CompanionBehavior.CapriPlayfulEvent,avatarCommand:true);
+            if(!behavior.IsCapriPlayfulActive(Environment.TickCount64))
+                return "NOT_STARTED · Body reaction tidak tersedia.";
+            livingBodyReactionAt=reactionStartedAt;
+            return "STARTED · Body hop (reaksi singkat).";
+        }
+        string id=CapriLivingSchedule.Expression(EffectiveMischiefMood(),
+            livingRandom.Next(),livingLastExpression);
+        if(!CapriAceFacePolicy.TryId(id,out var cmd))return "INVALID";
+        string result=ExecuteAceFace(cmd,"living");
+        if(result.EndsWith(" · STARTED",StringComparison.Ordinal))
+        {
+            livingLastExpression=id;livingFaceReactionAt=aceFaceStart;
+        }
+        return result;
+    }
     private CapriMischiefMode livingMode;
     private bool LivingPlaybackSafe()
     {
@@ -48,6 +105,7 @@ public sealed partial class AvatarForm
         if(closing || managedPack!="capri-desktop" || !MoodSessionActive || !voiceReady ||
             pendingCharacterSwitch!=null || voicePhase!="idle" || livingVoiceId!=null ||
             AceBusy() || AcePriority(now) || aceFaceCache!=null || aceLocalFeedback.HasValue ||
+            behavior.IsCapriPlayfulActive(now) || Control.MouseButtons!=MouseButtons.None ||
             cuiScreenId!=null || MischiefOwners()!=0 || mischief.Active!=CapriMischiefEvent.None ||
             chatPanel?.Visible==true || capriComposer?.Visible==true || capriAnswerBox?.Visible==true ||
             radialMenu?.Visible==true || CurrentMischiefMode()==CapriMischiefMode.None)
@@ -65,6 +123,7 @@ public sealed partial class AvatarForm
                 version=1,type="living.voice.control",request_id=id,
                 payload=new {action="play",cue,preview}
             }),512)){livingStatus="Audio OFF / bridge sibuk.";return false;}
+        DismissLivingInvitation();
         livingVoiceId=id;livingVoiceDeadline=now+125000;livingLastCue=cue;
         livingPreview=preview;livingCancelSent=false;livingMode=CurrentMischiefMode();
         livingStatus="Audio diminta · "+CapriAceActionVoicePolicy.Phrase(cue);return true;
@@ -72,6 +131,9 @@ public sealed partial class AvatarForm
     private void ReceiveLivingVoiceOutcome(string id,string outcome)
     {
         if(id!=livingVoiceId)return;
+        if(outcome=="completed" && !livingPreview && !livingCancelSent &&
+            livingLastCue.StartsWith("living-talk-",StringComparison.Ordinal))
+            livingInvitationId=id;
         livingVoiceId=null;livingVoiceDeadline=-1;livingCancelSent=false;
         livingStatus="Audio · "+outcome;
     }
@@ -86,20 +148,32 @@ public sealed partial class AvatarForm
             if(now>=livingVoiceDeadline+5000)
             {livingVoiceId=null;livingVoiceDeadline=-1;livingStatus="Audio outcome tidak terverifikasi.";}
         }
+        if(livingBodyReactionAt>=0 || livingFaceReactionAt>=0)
+        {
+            var c=AieLocalContext();
+            if(c.VoiceBusy || c.GestureActive || c.DesktopTaskActive || c.FocusMode ||
+                c.Dragging || c.Falling || c.Transitioning || closing || pendingCharacterSwitch!=null ||
+                !MoodSessionActive || !aceEnabled || CompanionWindowSurfaces.ForegroundIsFullscreen())
+                ClearLivingExpression();
+            else
+            {
+                if(livingBodyReactionAt>=0 && !behavior.IsCapriPlayfulActive(now))livingBodyReactionAt=-1;
+                if(livingFaceReactionAt>=0 && aceFaceStart!=livingFaceReactionAt)livingFaceReactionAt=-1;
+            }
+        }
         if(!livingReadySeen)return;
         bool active=managedPack=="capri-desktop" && MoodSessionActive && pendingCharacterSwitch==null;
         var p=livingSchedule.Preferences;
         var kind=livingSchedule.Tick(now,active,LivingEligible(now,false),
-            CurrentMischiefMode()==CapriMischiefMode.Face && aceEnabled,
+            LivingExpressionAvailable(),
             livingRandom.Next(Math.Max(1,(p.MaxMinutes-p.MinMinutes)*60000+1)),livingRandom.Next());
         CapriMood? mood=EffectiveMischiefMood();
         if(kind is CapriLivingEvent.Startup or CapriLivingEvent.Speech)
-            StartLivingVoice(CapriLivingSchedule.Cue(kind,mood,livingRandom.Next(),livingLastCue),now);
+            StartLivingVoice(kind==CapriLivingEvent.Startup
+                ? CapriLivingSchedule.StartupCue(DateTime.Now.Hour,livingRandom.Next())
+                : CapriLivingSchedule.Cue(kind,mood,livingRandom.Next(),livingLastCue),now);
         else if(kind==CapriLivingEvent.Expression)
-        {
-            string id=CapriLivingSchedule.Expression(mood,livingRandom.Next(),livingLastExpression);
-            if(CapriAceFacePolicy.TryId(id,out var cmd)){livingLastExpression=id;livingStatus=ExecuteAceFace(cmd,"living");}
-        }
+            livingStatus=PresentLivingExpression(now,false);
     }
     private string LivingCommand(string command)
     {
@@ -110,23 +184,25 @@ public sealed partial class AvatarForm
             if(!CapriLivingPreferences.TryParse(command["living-save:".Length..],out var p))return "INVALID";
             if(!CapriLivingPreferences.Save(FindProjectRoot(),p))return "SAVE_FAILED";
             livingSchedule.Configure(p);
-            CancelLivingVoice("preferensi berubah");return "SAVED";
+            CancelLivingVoice("preferensi berubah");
+            DismissLivingInvitation();ClearLivingExpression();return "SAVED";
         }
         if(command=="living-stop")
         {
-            livingSchedule.Stop();
             livingStatus="Countdown direset.";
-            CancelLivingVoice("STOP");
-            if(aceFaceCache!=null && aceLastResult.Contains(" · living · ",StringComparison.Ordinal))
-                ClearAceFace("LIVING_STOP");
-            return livingStatus;
+            StopLiving("STOP");return livingStatus;
         }
+        if(command=="living-preview-expression")
+            return livingStatus=PresentLivingExpression(Environment.TickCount64,true);
         if(command is "living-preview-start" or "living-preview-talk")
         {
             long now=Environment.TickCount64;
             if(!LivingEligible(now,true))return "BLOCKED · aktivitas atau audio belum siap";
             var kind=command=="living-preview-start"?CapriLivingEvent.Startup:CapriLivingEvent.Speech;
-            return StartLivingVoice(CapriLivingSchedule.Cue(kind,EffectiveMischiefMood(),livingRandom.Next(),livingLastCue),now,preview:true)?livingStatus:"BLOCKED · "+livingStatus;
+            string cue=kind==CapriLivingEvent.Startup
+                ? CapriLivingSchedule.StartupCue(DateTime.Now.Hour,livingRandom.Next())
+                : CapriLivingSchedule.Cue(kind,EffectiveMischiefMood(),livingRandom.Next(),livingLastCue);
+            return StartLivingVoice(cue,now,preview:true)?livingStatus:"BLOCKED · "+livingStatus;
         }
         return "INVALID";
     }

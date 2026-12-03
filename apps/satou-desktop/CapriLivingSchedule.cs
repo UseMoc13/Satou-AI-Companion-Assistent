@@ -83,6 +83,15 @@ internal sealed class CapriLivingSchedule
         if(now<DueAt)return CapriLivingEvent.None;
         DueAt=-1;return expression && (!speech || (kindRoll&1)==1)?CapriLivingEvent.Expression:CapriLivingEvent.Speech;
     }
+    // Local clock only, no location, network, or persisted user schedule.
+    internal static string StartupCue(int hour,int roll)
+    {
+        if(hour<0 || hour>23 || (roll&1)==1)
+            return Cue(CapriLivingEvent.Startup,null,roll,"");
+        return hour is >=5 and <11?"living-start-morning":
+            hour is >=11 and <15?"living-start-afternoon":
+            hour is >=15 and <19?"living-start-evening":"living-start-night";
+    }
     internal static string Cue(CapriLivingEvent kind,CapriMood? mood,int roll,string previous)
     {
         string[] list=kind switch {
