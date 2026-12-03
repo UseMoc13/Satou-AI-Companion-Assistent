@@ -2083,10 +2083,14 @@ try
     var dockInlineClosed=DockLayout.Calculate(dockInlinePref,96,new Size(1920,1080),true);
     var dockInlineOpen=DockLayout.Calculate(dockInlinePref,96,new Size(1920,1080),true,true);
     Verify(!dockInlineClosed.Name.IsEmpty&&dockInlineOpen.Name.IsEmpty&&
-        dockInlineOpen.Input.Width==360&&dockInlineOpen.Input.Height==44&&
+        dockInlineOpen.Size==dockInlineClosed.Size&&dockInlineOpen.Grip==dockInlineClosed.Grip&&
+        dockInlineOpen.Status==dockInlineClosed.Status&&dockInlineOpen.Collapse==dockInlineClosed.Collapse&&
+        dockInlineOpen.Input.Left==dockInlineClosed.Name.Left&&
+        dockInlineOpen.Input.Right==dockInlineClosed.Menu.Right&&
+        dockInlineOpen.Input.Height==dockInlineClosed.Name.Height&&
         dockInlineOpen.Chat.IsEmpty&&dockInlineOpen.Tools.IsEmpty&&dockInlineOpen.Menu.IsEmpty&&
-        dockInlineOpen.Summon.IsEmpty&&!dockInlineOpen.Collapse.IsEmpty,
-        "inline editor replaces nameplate and menu buttons with wider input and cancel");
+        dockInlineOpen.Summon.IsEmpty,
+        "inline editor exactly replaces normal menu span without changing shell or cancel");
     bool inlineSafe=true;
     foreach(var orientation in new[]{"horizontal","vertical"})
     foreach(var compact in new[]{false,true})
@@ -2102,6 +2106,25 @@ try
             inlineSafe=false;
     }
     Verify(inlineSafe,"inline dock controls fit compact, collapsed, vertical and DPI layouts");
+    bool sameInlineShell04d=true;
+    foreach(var theme04d in new[]{"capricorn","cyberchip","dark","light"})
+    foreach(var compact04d in new[]{false,true})
+    foreach(var status04d in new[]{false,true})
+    foreach(var dpi04d in new[]{96,144,192})
+    foreach(var scale04d in new[]{70,100,180})
+    foreach(var area04d in new[]{new Size(1920,1080),new Size(480,320)})
+    {
+        var pref04d=dockInlinePref with{Theme=theme04d,Compact=compact04d,
+            ShowStatus=status04d,ScalePercent=scale04d};
+        var closed04d=DockLayout.Calculate(pref04d,dpi04d,area04d,true,false);
+        var open04d=DockLayout.Calculate(pref04d,dpi04d,area04d,true,true);
+        if(closed04d.Size!=open04d.Size||closed04d.Grip!=open04d.Grip||
+            closed04d.Status!=open04d.Status||closed04d.Collapse!=open04d.Collapse||
+            closed04d.FontScale!=open04d.FontScale||open04d.Input.IsEmpty||
+            Math.Abs(open04d.Input.Right-closed04d.Menu.Right)>1||
+            open04d.Input.Left!=closed04d.Name.Left)sameInlineShell04d=false;
+    }
+    Verify(sameInlineShell04d,"inline shell invariant across themes, status, compact, scale, DPI and monitor size");
     var snapWork04c=new Rectangle(0,0,1920,1040);
     var snapDock04c=new Rectangle(1400,970,400,56);
     var snapChat04c=new Rectangle(1370,650,420,310);
