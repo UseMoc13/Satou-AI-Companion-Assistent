@@ -38,9 +38,23 @@ internal sealed class CapriDockModuleForm:Form
         ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;
         AutoScaleMode=AutoScaleMode.None;Padding=new Padding(2);
         KeyPreview=true;
-        KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape){e.SuppressKeyPress=true;Hide();}};
+        if(!passive)KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape){e.SuppressKeyPress=true;Hide();}};
     }
     protected override bool ShowWithoutActivation=>passive;
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp=base.CreateParams;
+            if(passive)cp.ExStyle|=0x08000000; // WS_EX_NOACTIVATE
+            return cp;
+        }
+    }
+    protected override void WndProc(ref Message m)
+    {
+        if(passive&&m.Msg==0x0021){m.Result=new IntPtr(3);return;} // MA_NOACTIVATE
+        base.WndProc(ref m);
+    }
     internal void ApplyPalette(DockVisualStyle style)
     {
         palette=style;
