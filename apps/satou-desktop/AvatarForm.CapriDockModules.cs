@@ -61,10 +61,23 @@ public sealed partial class AvatarForm
     private bool openingDockTools;
     private bool DockToolsOwnsSurface => openingDockTools ||
         dockTools is {Visible:true,IsDisposed:false};
+    private bool ScreenCaptureOwnsSurface =>
+        (cuiScreenId!=null&&Environment.TickCount64<cuiScreenExpires)||
+        CompanionWindowSurfaces.ForegroundIsScreenCapture();
+    private long musicFullscreenSince=-1;
+    private bool CanKeepMusicOverlay()
+    {
+        if(!CanUseDockModules(true,true,checkFullscreen:false))return false;
+        if(!CompanionWindowSurfaces.ForegroundCoversPhysicalDisplay())
+        {musicFullscreenSince=-1;return true;}
+        long now=Environment.TickCount64;
+        if(musicFullscreenSince<0)musicFullscreenSince=now;
+        return now-musicFullscreenSince<600;
+    }
     private void StartDockModules()
     {
         dockMusic=new CapriMusicPanel(()=>dock,()=>dockPrefs,
-            ()=>CanUseDockModules(true,true),CanShowDockModules,
+            CanKeepMusicOverlay,CanShowDockModules,()=>ScreenCaptureOwnsSurface,
             ()=>chatPanel is {Visible:true,IsDisposed:false}&&
                 chatPanel.AttachmentParent!=dockMusic?.Surface?chatPanel:null,
             ()=>{chatPanel?.FollowDockAttachment();FollowDockSeat();});
@@ -72,14 +85,14 @@ public sealed partial class AvatarForm
         dock?.BindDockInput(SubmitDockInline);
     }
     private bool CanShowDockModules()=>CanUseDockModules(false);
-    private bool CanUseDockModules(bool allowVoiceBusy,bool allowAvatarDrag=false)
+    private bool CanUseDockModules(bool allowVoiceBusy,bool allowAvatarDrag=false,bool checkFullscreen=true)
     {
         if(closing||characterName!="Capri"||packId!="capri-desktop"||
             dock is not {Visible:true,IsDisposed:false}||!dockPrefs.Modular||dockPrefs.Collapsed||
             settingsPanel?.Visible==true||pendingCharacterSwitch!=null||(!allowAvatarDrag&&dragging))return false;
         var local=AieLocalContext();
         return (allowVoiceBusy||!local.VoiceBusy)&&!local.GestureActive&&!local.DesktopTaskActive&&
-            !CompanionWindowSurfaces.ForegroundIsFullscreen();
+            (!checkFullscreen||!CompanionWindowSurfaces.ForegroundIsFullscreen());
     }
     private void TickDockModules()
     {
