@@ -15,18 +15,24 @@ public sealed partial class AvatarForm
         dockMusic=new CapriMusicPanel(()=>dock,()=>dockPrefs,CanShowDockModules);
         dock?.BindDockInput(SubmitDockInline);
     }
-    private bool CanShowDockModules()
+    private bool CanShowDockModules()=>CanUseDockModules(false);
+    private bool CanUseDockModules(bool allowVoiceBusy)
     {
         if(closing||characterName!="Capri"||packId!="capri-desktop"||
             dock is not {Visible:true,IsDisposed:false}||!dockPrefs.Modular||dockPrefs.Collapsed||
             settingsPanel?.Visible==true||pendingCharacterSwitch!=null||dragging)return false;
         var local=AieLocalContext();
-        return !local.VoiceBusy&&!local.GestureActive&&!local.DesktopTaskActive&&
+        return (allowVoiceBusy||!local.VoiceBusy)&&!local.GestureActive&&!local.DesktopTaskActive&&
             !CompanionWindowSurfaces.ForegroundIsFullscreen();
     }
     private void TickDockModules()
     {
-        if(!CanShowDockModules()){dockTools?.Hide();dock?.CloseDockInput();}
+        bool available=CanShowDockModules();
+        if(!available)dockTools?.Hide();
+        // Keep the selected input layout during ordinary replies. Other
+        // desktop/gesture/modal activities still close it and preserve drafts.
+        if(!CanUseDockModules(true)||chatPanel?.Visible==true)dock?.CloseDockInput();
+        dock?.SetDockInputAvailable(available&&chatPanel is {IsDisposed:false,Visible:false}&&chatPanel.CanSwitchCharacter);
         if(dockTools is {Visible:true}&&dock!=null)
         {
             if(dockToolsTheme!=dockPrefs.Theme)
@@ -47,6 +53,8 @@ public sealed partial class AvatarForm
         // The user can always exit the selected inline mode without submitting.
         if(action=="name-chat-mode"&&dock.InlineChatMode)
         {dock.SetInlineChatMode(false);return;}
+        if(action=="name-chat-input"&&dock.DockInputOpen)
+        {dock.CloseDockInput();return;}
         if(!CanShowDockModules())return;
         switch(action)
         {
@@ -70,6 +78,7 @@ public sealed partial class AvatarForm
     {
         if(dock==null||chatPanel is not {IsDisposed:false}||!chatPanel.CanSwitchCharacter)return;
         dockTools?.Hide();chatPanel.Hide();capriComposer?.Hide();capriAnswerBox?.Hide();capriHoverBar?.Hide();
+        dock.SetDockInputAvailable(true);
         dock.OpenDockInput(addressed,toggle);
     }
     private bool SubmitDockInline(string text)
