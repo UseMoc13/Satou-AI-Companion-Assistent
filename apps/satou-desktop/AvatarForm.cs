@@ -523,6 +523,7 @@ public sealed partial class AvatarForm : Form
         ApplyAceVisualPreferences(CapriAceVisualPreferences.Load(root));
         moodEngine.Initialize(CapriMoodTuning.Load(root),MoodSessionActive,Environment.TickCount64);
         mischief.Configure(CapriMischiefTuning.Load(root),Environment.TickCount64);
+        livingSchedule.Configure(CapriLivingPreferences.Load(root));
         var primaryArea = Screen.PrimaryScreen?.WorkingArea
             ?? new Rectangle(0, 0, 1280, 720);
         avatarHeight = Math.Min(
@@ -555,6 +556,7 @@ public sealed partial class AvatarForm : Form
             TickAcePlan();
             TickAcePossession();
             TickAceWindow();
+            TickLiving(Environment.TickCount64);
             FollowCapriGuidedChoices();
         };
         capriHoverTimer.Start();
@@ -6032,7 +6034,7 @@ public sealed partial class AvatarForm : Form
                     string id=audioId.GetString()??"", outcome=audioOutcome.GetString()??"";
                     if(!CapriAceActionVoicePolicy.AudioId(id) || !CapriAceActionVoicePolicy.AudioOutcome(outcome))continue;
                     if(!closing && !IsDisposed && IsHandleCreated)
-                        BeginInvoke((Action)(()=>ReceiveAceSpeechOutcome(id,outcome)));
+                        BeginInvoke((Action)(()=>{ReceiveLivingVoiceOutcome(id,outcome);ReceiveAceSpeechOutcome(id,outcome);}));
                     continue;
                 }
                 if (packetType == "avatar.command.reviewed")
@@ -6277,6 +6279,7 @@ public sealed partial class AvatarForm : Form
                     if (!closing && !IsDisposed && IsHandleCreated)
                         BeginInvoke((Action)(() => {
                             voiceReady = true;
+                            LivingVoiceReady();
                             TryResumeRememberedGroq();
                         }));
                     continue;

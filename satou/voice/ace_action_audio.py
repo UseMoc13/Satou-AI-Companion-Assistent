@@ -69,6 +69,16 @@ PHRASES = {
     "avatar-face-sleepy": "Hmm, lihat ekspresiku, ya.",
     "avatar-motion-sleepy": "Oke, aku coba bergerak sebentar.",
     "window-focus": "Sudah, jendelanya sekarang aktif.",
+    "living-start-a": "Hei, aku sudah siap menemanimu.",
+    "living-start-b": "Halo! Capri sudah siap. Mau mulai dari mana?",
+    "living-start-c": "Aku di sini lagi. Semoga harimu menyenangkan.",
+    "living-talk-a": "Hei, mau ngobrol sebentar?",
+    "living-talk-b": "Lagi ingin bahas sesuatu? Aku siap mendengarkan.",
+    "living-talk-c": "Ada hal menarik yang ingin kamu ceritakan?",
+    "living-talk-d": "Kalau sedang santai, kita bisa ngobrol sedikit.",
+    "living-talk-e": "Hmm, kamu lagi ingin ngobrol tentang apa?",
+    "living-talk-playful": "Hehe, mau ngobrol tentang sesuatu yang seru?",
+    "living-talk-sleepy": "Hmm, kalau mau, kita ngobrol santai saja.",
 }
 _ID = re.compile(r"acevoice-[a-f0-9]{32}")
 

@@ -1,0 +1,34 @@
+using System;
+using System.Windows.Forms;
+namespace Satou.Desktop;
+internal sealed partial class SettingsForm
+{
+    private Panel BuildCapriLiving()
+    {
+        var page=NewPage("Living Companion");var panel=Stack(page);
+        panel.Controls.Add(TextLine("CAPRI // LIVING COMPANION",38,true));
+        panel.Controls.Add(TextLine("Salam startup sekali setelah VoiceEngine siap. Ajakan ngobrol lokal dan ekspresi Floating Face memiliki interval sendiri. Tidak membaca layar, melakukan aksi PC, atau memakai Groq.",105));
+        var p=CapriLivingPreferences.Load(projectRoot);
+        var start=new CheckBox{Text="Sapa saat startup",Checked=p.Startup,AutoSize=true,BackColor=Surface,ForeColor=Foreground};
+        var talk=new CheckBox{Text="Ajakan ngobrol spontan",Checked=p.Speech,AutoSize=true,BackColor=Surface,ForeColor=Foreground};
+        var expression=new CheckBox{Text="Ekspresi spontan (Floating Face)",Checked=p.Expression,AutoSize=true,BackColor=Surface,ForeColor=Foreground};
+        panel.Controls.Add(SettingRow("Startup greeting","Sekali per proses Capri, saat kondisi aman.",start,92));
+        panel.Controls.Add(SettingRow("Random conversation","Kalimat bervariasi dari Audio Bank; default OFF.",talk,92));
+        panel.Controls.Add(SettingRow("Random expression","Pakai ekspresi wajah. Body tetap memakai Random Events/Mischief.",expression,96));
+        var min=Number(3,60,p.MinMinutes);var max=Number(3,120,p.MaxMinutes);
+        panel.Controls.Add(SettingRow("Jeda minimum (menit)","Countdown dimulai setelah kondisi idle.",min,90));
+        panel.Controls.Add(SettingRow("Jeda maksimum (menit)","Interval diacak; aktivitas mereset countdown.",max,90));
+        var status=TextLine("Simpan untuk menerapkan; preview tidak mengubah izin.",86);panel.Controls.Add(status);
+        panel.Controls.Add(MakeButton("SIMPAN LIVING COMPANION",(_,_)=>{
+            var next=new CapriLivingPreferences(start.Checked,talk.Checked,expression.Checked,(int)min.Value,(int)max.Value);
+            status.Text=!next.Valid?"INVALID · maksimum harus >= minimum":aieProbeCommand?.Invoke("living-save:"+next.Format())??"UNAVAILABLE";
+        }));
+        panel.Controls.Add(MakeButton("PREVIEW SALAM STARTUP",(_,_)=>status.Text=aieProbeCommand?.Invoke("living-preview-start")??"UNAVAILABLE"));
+        panel.Controls.Add(MakeButton("PREVIEW AJAKAN NGOBROL",(_,_)=>status.Text=aieProbeCommand?.Invoke("living-preview-talk")??"UNAVAILABLE"));
+        panel.Controls.Add(MakeButton("PREVIEW PILIHAN EKSPRESI (teks)",(_,_)=>status.Text="Senyum · kedip · wink · jahil · tertawa · mengantuk. Preview visual di Avatar Control."));
+        panel.Controls.Add(MakeButton("BACA STATUS",(_,_)=>status.Text=aieProbeCommand?.Invoke("living-status")??"UNAVAILABLE"));
+        panel.Controls.Add(MakeButton("RESET COUNTDOWN",(_,_)=>status.Text=aieProbeCommand?.Invoke("living-stop")??"UNAVAILABLE"));
+        panel.Controls.Add(TextLine("Audio mengikuti mode respons Avatar Control (Silent mematikan suara). ESC menghentikan playback. Gesture, tugas desktop, voice busy, fullscreen, Settings dan interaksi aktif mencegah event otomatis baru.",105));
+        return page;
+    }
+}

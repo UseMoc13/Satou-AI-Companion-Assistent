@@ -525,12 +525,14 @@ internal sealed partial class SettingsForm : Form
         // navigation group/order, but keep independent names and labels.
         const string mischiefPage="Mischief & Random Interaction";
         const string acePage="Avatar Control";
+        const string livingPage="Living Companion";
         const string bankPage="Audio Bank";
-        string RegistryKey(string name)=>name == bankPage ? "Voice" : name is mischiefPage or acePage ? "Avatar Interaction" : name;
+        string RegistryKey(string name)=>name == bankPage ? "Voice" : name is mischiefPage or acePage or livingPage ? "Avatar Interaction" : name;
         string PageLabel(string name)=>name switch
         {
             mischiefPage=>"Mischief / Random",
             acePage=>"Avatar Control",
+            livingPage=>"Living Companion",
             bankPage=>"Audio Bank",
             _=>SettingsPageRegistry.Label(name)
         };
@@ -622,6 +624,7 @@ internal sealed partial class SettingsForm : Form
             AddPage(BuildBehavior());
             AddPage(BuildCapriInteraction());
             AddPage(BuildCapriMischief());
+            AddPage(BuildCapriLiving());
         AddPage(BuildCapriAvatarCommand());
             AddPage(BuildRandomEvents());
         }

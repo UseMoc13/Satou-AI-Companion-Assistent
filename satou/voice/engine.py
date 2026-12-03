@@ -2889,6 +2889,9 @@ class VoiceEngine:
                 or getattr(self.settings, "tts_backend", "") != "supertonic"
                 or not getattr(self.settings, "companion_enabled", False)
                 or self._gesture_mic_adapter.owner is not None
+                or (cue.startswith("living-") and (
+                    self._managed_gesture_session.session_id is not None or
+                    getattr(self, "_cui_screen_active", None) is not None))
                 or self._pc_session.state != "off"
                 or any(getattr(self, key, None) is not None for key in (
                     "_avatar_tool", "_pc_action_preparing", "_pc_action_pending",

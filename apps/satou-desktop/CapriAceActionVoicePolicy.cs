@@ -4,7 +4,7 @@ namespace Satou.Desktop;
 
 internal static class CapriAceActionVoicePolicy
 {
-    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","avatar-stop","avatar-dance-a","avatar-dance-b","avatar-hop-a","avatar-hop-b","avatar-face-a","avatar-face-b","avatar-motion-a","avatar-motion-b","avatar-body-a","avatar-body-b","avatar-floating-a","avatar-floating-b","avatar-sequence-a","avatar-sequence-b","avatar-mode-already","avatar-control-off","avatar-mode-blocked","avatar-locked","avatar-failed","avatar-release-a","avatar-release-b","avatar-reset","avatar-busy","avatar-dance-c","avatar-hop-c","avatar-face-c","avatar-motion-c","avatar-dance-cheerful","avatar-hop-cheerful","avatar-face-cheerful","avatar-motion-cheerful","avatar-dance-focused","avatar-hop-focused","avatar-face-focused","avatar-motion-focused","avatar-dance-sleepy","avatar-hop-sleepy","avatar-face-sleepy","avatar-motion-sleepy","window-focus"};
+    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","avatar-stop","avatar-dance-a","avatar-dance-b","avatar-hop-a","avatar-hop-b","avatar-face-a","avatar-face-b","avatar-motion-a","avatar-motion-b","avatar-body-a","avatar-body-b","avatar-floating-a","avatar-floating-b","avatar-sequence-a","avatar-sequence-b","avatar-mode-already","avatar-control-off","avatar-mode-blocked","avatar-locked","avatar-failed","avatar-release-a","avatar-release-b","avatar-reset","avatar-busy","avatar-dance-c","avatar-hop-c","avatar-face-c","avatar-motion-c","avatar-dance-cheerful","avatar-hop-cheerful","avatar-face-cheerful","avatar-motion-cheerful","avatar-dance-focused","avatar-hop-focused","avatar-face-focused","avatar-motion-focused","avatar-dance-sleepy","avatar-hop-sleepy","avatar-face-sleepy","avatar-motion-sleepy","window-focus","living-start-a","living-start-b","living-start-c","living-talk-a","living-talk-b","living-talk-c","living-talk-d","living-talk-e","living-talk-playful","living-talk-sleepy"};
     internal static bool Valid(string cue)=>Array.IndexOf(Cues,cue)>=0;
     // Finite text/voice pairs, mirrored exactly by the Python bank.
     internal static string Phrase(string cue)=>cue switch
@@ -72,6 +72,16 @@ internal static class CapriAceActionVoicePolicy
        "avatar-face-sleepy"=>"Hmm, lihat ekspresiku, ya.",
        "avatar-motion-sleepy"=>"Oke, aku coba bergerak sebentar.",
         "window-focus"=>"Sudah, jendelanya sekarang aktif.",
+        "living-start-a"=>"Hei, aku sudah siap menemanimu.",
+        "living-start-b"=>"Halo! Capri sudah siap. Mau mulai dari mana?",
+        "living-start-c"=>"Aku di sini lagi. Semoga harimu menyenangkan.",
+        "living-talk-a"=>"Hei, mau ngobrol sebentar?",
+        "living-talk-b"=>"Lagi ingin bahas sesuatu? Aku siap mendengarkan.",
+        "living-talk-c"=>"Ada hal menarik yang ingin kamu ceritakan?",
+        "living-talk-d"=>"Kalau sedang santai, kita bisa ngobrol sedikit.",
+        "living-talk-e"=>"Hmm, kamu lagi ingin ngobrol tentang apa?",
+        "living-talk-playful"=>"Hehe, mau ngobrol tentang sesuatu yang seru?",
+        "living-talk-sleepy"=>"Hmm, kalau mau, kita ngobrol santai saja.",
         _=>""
     };
     internal readonly record struct Feedback(string Text,string Cue);

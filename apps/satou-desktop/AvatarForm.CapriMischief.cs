@@ -280,7 +280,7 @@ public sealed partial class AvatarForm
                 current!=CapriMischiefMode.None,
             Transitioning=local.Transitioning || faceBusy
         };
-        return !AcePriority(now) && CapriInteractionPolicy.CanPresent(CapriInteractionEvent.VisualMischief,local) &&
+        return livingVoiceId==null && !AcePriority(now) && CapriInteractionPolicy.CanPresent(CapriInteractionEvent.VisualMischief,local) &&
             chatPanel?.Visible!=true &&
             capriComposer?.Visible!=true && capriAnswerBox?.Visible!=true &&
             radialMenu?.Visible!=true && Control.MouseButtons==MouseButtons.None &&

@@ -2222,7 +2222,7 @@ finally {if(System.IO.Directory.Exists(ace04a2Root))System.IO.Directory.Delete(a
 Console.WriteLine($"ACE-04A2 contextual possessed window control policy: {passed}/{passed} PASS");
 
 
-Check(CapriAceActionVoicePolicy.Cues.Length==63,"ACE04A3 finite bank");
+Check(CapriAceActionVoicePolicy.Cues.Length==73,"ACE04A3 plus Living finite bank");
 Check(!CapriAceActionVoicePolicy.Valid("arbitrary text"),"ACE04A3 reject arbitrary speech");
 Check(CapriAceActionVoicePolicy.Window("PENDING · maximize","maximize")=="","ACE04A3 no pending success audio");
 Check(CapriAceActionVoicePolicy.Window("VERIFIED · maximize","maximize")=="maximize","ACE04A3 verified maximize");
@@ -2667,3 +2667,45 @@ Check(CapriCommandSuggestionPolicy.TrySelectDraft("Capri, buka screenshot terakh
 Check(CapriCommandSuggestionPolicy.Search("Capri, stop gesture").Any(x=>x.Id=="Capri, matikan gesture") &&
       CapriCommandSuggestionPolicy.Search("Capri, status gesture").Any(x=>x.Id=="Capri, status gesture"),"CUI gesture lifecycle discovery");
 Console.WriteLine($"CUI recommendation policy: {passed}/{passed} PASS");
+
+// Living Companion synthetic policy tests.
+var livingTest=new CapriLivingSchedule();
+Check(CapriLivingPreferences.Default==new CapriLivingPreferences(true,false,false,10,30),"Living startup only default");
+Check(CapriLivingPreferences.TryParse("1,1,1,3,10",out var livingPrefs) && livingPrefs.Format()=="1,1,1,3,10","Living tuning roundtrip");
+foreach(var bad in new[]{"1,1,1,2,10","1,1,1,30,3","1,1,2,3,10","1,1,1,3,121","1,1,1,3,10\n"})
+    Check(!CapriLivingPreferences.TryParse(bad,out _),"Living invalid tuning");
+livingTest.Configure(livingPrefs);livingTest.Ready(1000,true);
+Check(livingTest.Tick(2000,true,true,true,0,0)==CapriLivingEvent.None,"Living settle");
+Check(livingTest.Tick(3000,true,false,true,0,0)==CapriLivingEvent.None,"Living wait idle");
+Check(livingTest.Tick(5000,true,true,true,0,0)==CapriLivingEvent.Startup,"Living greeting once");
+livingTest.Ready(6000,true);
+Check(livingTest.Tick(6000,true,true,true,0,0)==CapriLivingEvent.None && livingTest.DueAt==186000,"Living repeat ready");
+Check(livingTest.Tick(186000,true,true,true,0,0)==CapriLivingEvent.Speech,"Living speech");
+livingTest.Tick(187000,true,true,true,0,1);
+Check(livingTest.Tick(200000,true,false,true,0,1)==CapriLivingEvent.None && livingTest.DueAt==-1,"Living busy resets");
+Check(livingTest.Tick(201000,true,true,true,0,1)==CapriLivingEvent.None && livingTest.DueAt==381000,"Living new countdown");
+Check(livingTest.Tick(381000,true,true,true,0,1)==CapriLivingEvent.Expression,"Living expression");
+livingTest.Configure(livingPrefs with{Speech=false});
+Check(livingTest.Tick(382000,true,true,false,0,1)==CapriLivingEvent.None && livingTest.DueAt==-1,"Living unsupported mode");
+var expiredLiving=new CapriLivingSchedule();
+expiredLiving.Configure(CapriLivingPreferences.Default);expiredLiving.Ready(0,true);
+Check(expiredLiving.Tick(90000,true,true,true,0,0)==CapriLivingEvent.None,"Living expired greeting");
+var otherLiving=new CapriLivingSchedule();
+otherLiving.Configure(CapriLivingPreferences.Default);otherLiving.Ready(0,false);otherLiving.Ready(1000,true);
+Check(otherLiving.Tick(5000,true,true,true,0,0)==CapriLivingEvent.None,"Living no switch greeting");
+foreach(var m in Enum.GetValues<CapriMood>())
+{
+    string cue=CapriLivingSchedule.Cue(CapriLivingEvent.Speech,m,0,"");
+    Check(CapriAceActionVoicePolicy.Valid(cue) && CapriAceActionVoicePolicy.Phrase(cue).Length>0,"Living finite mood cue");
+    Check(CapriLivingSchedule.Cue(CapriLivingEvent.Speech,m,0,cue)!=cue,"Living no immediate repeat");
+    string expr=CapriLivingSchedule.Expression(m,0,"");
+    Check(CapriAceFacePolicy.TryId(expr,out _) && CapriLivingSchedule.Expression(m,0,expr)!=expr,"Living finite face cue");
+}
+var livingRoot=Path.Combine(Path.GetTempPath(),"capri-living-test-"+Guid.NewGuid().ToString("N"));
+try{
+    Check(CapriLivingPreferences.Load(livingRoot)==CapriLivingPreferences.Default,"Living missing preference");
+    Check(CapriLivingPreferences.Save(livingRoot,livingPrefs) && CapriLivingPreferences.Load(livingRoot)==livingPrefs,"Living persistence");
+    File.WriteAllText(CapriLivingPreferences.PathFor(livingRoot),"invalid");
+    Check(CapriLivingPreferences.Load(livingRoot)==CapriLivingPreferences.SafeOff,"Living corrupt safe off");
+}finally{if(Directory.Exists(livingRoot))Directory.Delete(livingRoot,true);}
+Console.WriteLine($"Living Companion scheduler and bank policy: {passed}/{passed} PASS");
