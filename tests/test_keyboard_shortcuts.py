@@ -7,8 +7,8 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class KeyboardShortcutTests(unittest.TestCase):
     def test_default_catalog_parity(self):
-        self.assertEqual(json.loads((ROOT/"config/keyboard-shortcuts.defaults.json").read_text()),DEFAULTS)
-        cs=(ROOT/"apps/satou-desktop/KeyboardShortcuts.cs").read_text()
+        self.assertEqual(json.loads((ROOT/"config/keyboard-shortcuts.defaults.json").read_text(encoding="utf-8-sig")),DEFAULTS)
+        cs=(ROOT/"apps/satou-desktop/KeyboardShortcuts.cs").read_text(encoding="utf-8-sig")
         for k,v in DEFAULTS.items():self.assertIn(f'["{k}"]="{v}"',cs)
     def test_single_and_combined(self):
         self.assertEqual(parse_chord("F9"),(0,0x78))
@@ -46,22 +46,22 @@ class KeyboardShortcutTests(unittest.TestCase):
             self.assertEqual(load(root),(DEFAULTS,"default"))
             p.parent.mkdir(parents=True)
             custom=dict(DEFAULTS,mic="F10")
-            p.write_text(json.dumps(custom))
+            p.write_text(json.dumps(custom), encoding="utf-8")
             self.assertEqual(load(root),(custom,"custom"))
-            p.write_text('{"mic":"F9","mic":"F8"}')
+            p.write_text('{"mic":"F9","mic":"F8"}', encoding="utf-8")
             self.assertEqual(load(root),(DEFAULTS,"invalid-default"))
     def test_prefill_never_submits_or_overwrites(self):
-        source=(ROOT/"apps/satou-desktop/ChatPanel.cs").read_text()
+        source=(ROOT/"apps/satou-desktop/ChatPanel.cs").read_text(encoding="utf-8-sig")
         body=source.split("internal bool TryPrefillCapriAddress()",1)[1].split("internal bool TrySubmitQuick",1)[0]
         self.assertIn('input.TextLength==0',body)
         self.assertIn('input.Text="capri, "',body)
         self.assertNotIn("SendCurrent(",body)
         self.assertNotIn("TrySubmit",body)
     def test_desktop_lifecycle_and_consent(self):
-        source=(ROOT/"apps/satou-desktop/AvatarForm.KeyboardShortcuts.cs").read_text()
+        source=(ROOT/"apps/satou-desktop/AvatarForm.KeyboardShortcuts.cs").read_text(encoding="utf-8-sig")
         self.assertIn("StartCapriGestureFromPalette();",source)
         self.assertIn('gestureProcess.RequestShutdown();return;',source)
         self.assertIn('chatPanel.TryPrefillCapriAddress();',source)
-        avatar=(ROOT/"apps/satou-desktop/AvatarForm.cs").read_text()
+        avatar=(ROOT/"apps/satou-desktop/AvatarForm.cs").read_text(encoding="utf-8-sig")
         self.assertIn("StartDesktopShortcuts();",avatar)
         self.assertIn("desktopShortcuts?.Dispose();",avatar)
