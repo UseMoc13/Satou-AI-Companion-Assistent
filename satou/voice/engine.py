@@ -108,6 +108,8 @@ class VoiceEngine:
         self._gesture_dictation = DictationOwner(self, probe=focused_edit_target, insert=submit_literal)
         self._mic_silence_policy = None
         self._model = None
+        self._whisper_lock = threading.RLock()
+        self._whisper_last_activity = time.monotonic()
         self._cancel = threading.Event()
         self._worker: threading.Thread | None = None
         self._pressed: set[str] = set()
@@ -243,22 +245,50 @@ class VoiceEngine:
         else:
             self._stop_recording(discard=discard)
 
+    def _load_whisper_model(self, *, local_files_only=False):
+        from faster_whisper import WhisperModel
+
+        return WhisperModel(
+            self.settings.stt_model, device=self.settings.stt_device,
+            compute_type=self.settings.stt_compute, local_files_only=local_files_only,
+        )
+
+    def _release_whisper_if_idle(self, seconds, *, idle, now=None):
+        if not 30 <= seconds <= 3600 or not self._whisper_lock.acquire(blocking=False):
+            return False
+        try:
+            now = time.monotonic() if now is None else now
+            if not idle:
+                self._whisper_last_activity = now
+                return False
+            if self._model is None or now - self._whisper_last_activity < seconds:
+                return False
+            self._model = None
+            print("[Whisper] model dilepas setelah idle; transkripsi berikutnya akan memuat ulang.", flush=True)
+            return True
+        finally:
+            self._whisper_lock.release()
+
     def _transcribe_dictation_local(self, audio: bytes) -> str:
         # No new model download, conversation correction, memory or TTS.
-        if self._model is None:
-            from faster_whisper import WhisperModel
-            self._model = WhisperModel(
-                self.settings.stt_model, device=self.settings.stt_device,
-                compute_type=self.settings.stt_compute, local_files_only=True)
-        text = self._transcribe(audio)
-        score = self._last_stt_score
-        if (self._last_stt_language_uncertain or
-                (score is not None and score < getattr(self.settings, "stt_min_logprob", -1.2))):
-            return ""
-        return text
+        with self._whisper_lock:
+            if self._model is None:
+                self._model = self._load_whisper_model(local_files_only=True)
+            text = self._transcribe(audio)
+            score = self._last_stt_score
+            if (self._last_stt_language_uncertain or
+                    (score is not None and score < getattr(self.settings, "stt_min_logprob", -1.2))):
+                return ""
+            return text
 
     def _transcribe(self, audio: bytes) -> str:
-        from faster_whisper import WhisperModel
+        with self._whisper_lock:
+            try:
+                return self._transcribe_locked(audio)
+            finally:
+                self._whisper_last_activity = time.monotonic()
+
+    def _transcribe_locked(self, audio: bytes) -> str:
         from satou.voice.audio_quality import prepare_pcm, confidence_score
 
         self._last_stt_score = None
@@ -277,11 +307,7 @@ class VoiceEngine:
 
         if self._model is None:
             model_start = time.perf_counter()
-            self._model = WhisperModel(
-                self.settings.stt_model,
-                device=self.settings.stt_device,
-                compute_type=self.settings.stt_compute,
-            )
+            self._model = self._load_whisper_model()
             if self.settings.profile:
                 print(f"[Profile] Whisper load: {time.perf_counter()-model_start:.2f}s")
         with tempfile.TemporaryDirectory(prefix="satou-stt-") as folder:
@@ -4184,13 +4210,11 @@ class VoiceEngine:
             except Exception as exc:
                 print(f"[Satou] Preload Ollama dilewati: {exc}")
         try:
-            from faster_whisper import WhisperModel
             start = time.perf_counter()
-            self._model = WhisperModel(
-                self.settings.stt_model,
-                device=self.settings.stt_device,
-                compute_type=self.settings.stt_compute,
-            )
+            with self._whisper_lock:
+                if self._model is None:
+                    self._model = self._load_whisper_model()
+                self._whisper_last_activity = time.monotonic()
             if self.settings.profile:
                 print(f"[Profile] Whisper preload: {time.perf_counter()-start:.2f}s")
         except Exception as exc:
@@ -4264,11 +4288,16 @@ class VoiceEngine:
             while True:
                 self._gesture_dictation.tick()
                 settings = self.settings
-                idle_seconds = getattr(settings, "supertonic_idle_seconds", 0)
-                if (idle_seconds and getattr(settings, "character_id", "") == "capri"
-                        and getattr(settings, "tts_backend", "") in {"supertonic", "hybrid"}):
-                    from satou.voice.supertonic_backend import WORKER
-                    WORKER.reap_if_idle(idle_seconds, idle=self._workspace_idle())
+                if getattr(settings, "character_id", "") == "capri":
+                    whisper_idle = getattr(settings, "whisper_idle_seconds", 0)
+                    supertonic_idle = getattr(settings, "supertonic_idle_seconds", 0)
+                    if whisper_idle or supertonic_idle:
+                        idle = self._workspace_idle()
+                        if whisper_idle:
+                            self._release_whisper_if_idle(whisper_idle, idle=idle)
+                        if supertonic_idle and getattr(settings, "tts_backend", "") in {"supertonic", "hybrid"}:
+                            from satou.voice.supertonic_backend import WORKER
+                            WORKER.reap_if_idle(supertonic_idle, idle=idle)
                 reaction_cancel = getattr(self, "_headpat_voice_cancel", None)
                 if reaction_cancel is not None and not reaction_cancel.is_set():
                     from satou.voice.aie_headpat_audio import mode_allows, read_mode
