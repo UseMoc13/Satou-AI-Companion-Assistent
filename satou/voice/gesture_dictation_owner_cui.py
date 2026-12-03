@@ -62,8 +62,11 @@ class DictationOwner:
             pose_stable_ms=300, exact_hold_only=True, managed_capri=True,
             voice_ready=e._voice_ready, bridge_connected=True)
         if ack is None:
-            self.tx.cancel()
-            self.token = None
+            # The recorder was idle before this transaction. If a start
+            # failed after opening it but before G23 acknowledged ownership,
+            # retain our token until discard/close is proven; never allow
+            # generic F9 to submit this recording.
+            self.cancel()
             self._status("recorder_blocked")
             return False
         self._status("recording")
@@ -148,11 +151,20 @@ class DictationOwner:
         if self.job is not None:
             self.job[1].set()
         e = self.engine
-        if self.token is not None and self.session is not None:
+        if self.token is not None:
             owner = e._gesture_mic_adapter.owner
-            if owner is not None and owner.session_id == self.session:
-                if not e._gesture_mic_adapter.cancel_owned(session_id=self.session):
+            if owner is not None:
+                if owner.session_id != self.session or not e._gesture_mic_adapter.cancel_owned(
+                        session_id=owner.session_id):
                     # Never allow generic F9 to submit an uncertain recorder.
+                    self._status("recorder_blocked")
+                    return True
+            elif self.job is None and (e._stream is not None or e.phase.value == "recording"):
+                try:
+                    self.stop_recording(True)
+                    if e._stream is not None or e.phase.value == "recording":
+                        raise RuntimeError("recorder_not_closed")
+                except Exception:
                     self._status("recorder_blocked")
                     return True
         self.token = None
@@ -166,7 +178,10 @@ class DictationOwner:
             return
         self.cancel()
         self.tx.revoke(session)
-        self.session = None
+        # Keep session identity only while an uncertain recorder is still
+        # owned, for matching cleanup; the transaction has been revoked.
+        if self.token is None:
+            self.session = None
 
     def tick(self):
         if self.token is None or self.clock() - self.last_poll < 200:

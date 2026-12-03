@@ -20,14 +20,18 @@ class DualMicPoseEdges:
                                              ("dictation", dictation)) if pose}
         self._active = None
         self._neutral = False
+        self._last_ms = -1
 
     @property
     def reserved(self):
         return frozenset(edge.pose for edge in self._edges.values())
 
     def observe(self, pose, now_ms, *, buttons_held=False, owner_busy=False):
-        if type(buttons_held) is not bool or type(owner_busy) is not bool:
+        if (type(now_ms) is not int or now_ms < 0 or now_ms < self._last_ms
+                or type(buttons_held) is not bool or type(owner_busy) is not bool
+                or type(pose) is not str):
             return self.abort()
+        self._last_ms = now_ms
         if buttons_held:
             return self.abort()
         if self._active is not None:
