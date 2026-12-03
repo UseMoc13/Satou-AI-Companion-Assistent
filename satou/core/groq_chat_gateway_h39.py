@@ -1,7 +1,8 @@
 """H39-B3.27: explicit-consent typed-chat boundary, isolated from PC tools.
 
-Balanced preview: only user-typed, bounded chat; no screen/camera/file,
-memory retrieval, session logs or arbitrary model/tool output may be uploaded.
+Balanced preview: bounded chat explicitly typed or accepted managed Capri
+Mic transcripts under separate owner consent; no raw audio, screen/camera/file,
+session logs or arbitrary model/tool output may be uploaded.
 The heuristic privacy guard is *not* a guarantee against all personal data.
 """
 from __future__ import annotations
