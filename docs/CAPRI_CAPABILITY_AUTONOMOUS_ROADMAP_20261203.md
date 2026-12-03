@@ -206,3 +206,7 @@ Uji Windows commit 43a27e90: 31 tes Dock dan 1.080 smoke lulus, build dan startu
 ### Groq Mic dan jawaban suara panjang
 
 Log Windows menunjukkan Chat ketik memakai Groq, sementara Mic masuk jalur lokal sebelum permintaan Groq. Izin transkrip tetap terpisah dari izin Chat lama. Settings sekarang menampilkan cakupan izin tersimpan, dan log Mic memberi petunjuk Terapkan ulang saat izin transkrip belum ada. Supertonic memecah segmen di batas 500 karakter sebelum pengiriman ke worker dan mempertahankan batas sepuluh permintaan sintesis per respons. Pemeriksaan terisolasi lulus untuk keputusan routing dan pemecahan segmen. Build Windows dan percakapan Mic dengan Groq masih perlu diuji. Uji dengan pertanyaan umum, lalu pastikan log `Mic Capri reply backend=groq` untuk giliran yang diproses Groq.
+
+### Navigasi Settings dan keluar dari Capri
+
+Uji Windows 3abe5559 mencatat 24 tes provider lulus, build berhasil, dan Mic memakai Groq termasuk dua respons panjang dengan Supertonic 3/3 dan 9/9 potongan audio selesai. Tombol Keluar dari Capri tersedia di footer Settings dan pada Settings di menu tahan klik kanan, termasuk fallback menu pose. Setelah konfirmasi, permintaan eksplisit dari pipe GUI aktif masuk ke jalur quit sesi Python. Penutupan tak terduga pada pipe tetap memakai perilaku sebelumnya. Sidebar Capri menampilkan pencarian nama halaman dan kategori serta kategori halaman yang sedang dibuka. Enam pemeriksaan terisolasi atas routing exit lulus. Build dan uji GUI Windows untuk batch navigasi dan exit masih perlu dilakukan.
