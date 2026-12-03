@@ -52,7 +52,7 @@ class KeyboardShortcutTests(unittest.TestCase):
             self.assertEqual(load(root),(DEFAULTS,"invalid-default"))
     def test_prefill_never_submits_or_overwrites(self):
         source=(ROOT/"apps/satou-desktop/ChatPanel.cs").read_text(encoding="utf-8-sig")
-        body=source.split("internal bool TryPrefillCapriAddress()",1)[1].split("internal bool TrySubmitQuick",1)[0]
+        body=source.split("internal bool TryPrefillCapriAddress()",1)[1].split("\n    internal ",1)[0]
         self.assertIn('input.TextLength==0',body)
         self.assertIn('input.Text="capri, "',body)
         self.assertNotIn("SendCurrent(",body)
