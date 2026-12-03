@@ -114,6 +114,7 @@ internal static class SafeEnvSettings
             ["SATOU_CAPRI_TECHNICAL_DEPTH"] = "auto",
             ["SATOU_SUPERTONIC_STEPS"] = "8",
             ["SATOU_SUPERTONIC_IDLE_SECONDS"] = "0",
+            ["SATOU_WHISPER_IDLE_SECONDS"] = "0",
             ["SATOU_SUPERTONIC_VOICE"] = "F1",
             ["SATOU_SUPERTONIC_LANGUAGE"] = "auto",
             ["SATOU_SUPERTONIC_VOLUME_GAIN"] = "1.0",
@@ -246,7 +247,8 @@ internal static class SafeEnvSettings
             "SATOU_NUM_CTX" => IsNumber(value, 1024, 32768),
             "SATOU_STT_BEAM" => IsNumber(value, 1, 10),
             "SATOU_SUPERTONIC_STEPS" => IsNumber(value, 1, 32),
-            "SATOU_SUPERTONIC_IDLE_SECONDS" => value == "0" || IsNumber(value, 30, 3600),
+            "SATOU_SUPERTONIC_IDLE_SECONDS" or "SATOU_WHISPER_IDLE_SECONDS"
+                => value == "0" || IsNumber(value, 30, 3600),
             "SATOU_SUPERTONIC_SPEED" => IsDecimal(value, 0.7, 1.5),
             "SATOU_SUPERTONIC_VOLUME_GAIN" => IsDecimal(value, 0.1, 2.0),
             "SATOU_PIPER_SPEED" => IsDecimal(value, 0.7, 1.5),
