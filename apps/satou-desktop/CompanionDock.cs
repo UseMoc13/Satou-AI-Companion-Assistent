@@ -467,7 +467,8 @@ internal sealed class CompanionDock : Form
             {
                 var target=bounds.IsEmpty ? new Rectangle(-100,-100,1,1) : bounds;
                 if(control.Bounds!=target)control.Bounds=target;
-                if(control.Visible!=!bounds.IsEmpty)control.Visible=!bounds.IsEmpty;
+                // Visible getter is inherited from the parent; always set the local intent.
+                control.Visible=!bounds.IsEmpty;
             }
             Place(grip, geometry.Grip);
             Place(signal, geometry.Status);
