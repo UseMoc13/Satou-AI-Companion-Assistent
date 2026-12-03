@@ -12,7 +12,7 @@ internal sealed partial class SettingsForm
         var page=NewPage("Keyboard Shortcuts");
         var panel=Stack(page);
         panel.Controls.Add(TextLine("KEYBOARD SHORTCUTS · GLOBAL",44,true));
-        panel.Controls.Add(TextLine("Klik keybind, lalu tekan tombol atau kombinasi langsung. F1–F24 kecuali F12; huruf/angka perlu Ctrl atau Alt. Gunakan OFF untuk menonaktifkan. ESC membatalkan capture; ESC, F12 dan Ctrl+C tetap dilindungi. Simpan dan restart seluruh launcher.",128));
+        panel.Controls.Add(TextLine("Klik keybind, lalu tekan tombol atau kombinasi langsung. F1–F24 kecuali F12; NumPad 0–9 dan operator (NumLock ON); huruf/angka utama perlu Ctrl atau Alt. Gunakan OFF untuk menonaktifkan. ESC membatalkan capture; ESC, F12 dan Ctrl+C tetap dilindungi. Simpan dan restart seluruh launcher.",128));
         var values=KeyboardShortcuts.Load(projectRoot,out string source);
         var status=TextLine(source,60);
         panel.Controls.Add(status);
