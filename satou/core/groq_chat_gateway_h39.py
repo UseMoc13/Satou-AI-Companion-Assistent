@@ -355,7 +355,7 @@ def managed_mic_route(ai, settings, *, managed: bool) -> str:
     current = state(ai)
     if current.active:
         return ("groq" if getattr(settings, "groq_voice_transcript_enabled", False) is True
-                else "legacy")
+                else "voice_consent_required")
     return "local" if current.local_only else "legacy"
 
 
