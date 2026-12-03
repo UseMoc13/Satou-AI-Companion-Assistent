@@ -11,7 +11,8 @@ using Playback=Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPl
 namespace Satou.Desktop;
 
 // Local Windows GSMTC session only. No browser DOM, capture, audio recording,
-// network transport, global media keystrokes, logging or memory writes.
+// network transport, global media keystrokes, metadata logging or memory writes.
+// Only count/status/HRESULT diagnostics are written, never media titles or IDs.
 internal sealed class CapriMusicPanel:IDisposable
 {
     private readonly Func<Form?> dock;
@@ -28,6 +29,14 @@ internal sealed class CapriMusicPanel:IDisposable
     private string pinnedSource="";
     private string[] sourceIds=Array.Empty<string>();
     private string diagnostic="Menunggu sesi Windows";
+    private string lastDiagnostic="";
+    private void ReportDiagnostic(string value)
+    {
+        diagnostic=value;
+        if(lastDiagnostic==value)return;
+        lastDiagnostic=value;
+        Console.WriteLine("[DOCK-07] "+value);
+    }
     private readonly Button sources=new(){Text="AUTO",Dock=DockStyle.Fill,AccessibleName="Ganti sumber media"};
     private readonly Button refresh=new(){Text="↻",Dock=DockStyle.Fill,AccessibleName="Refresh sesi media"};
     private readonly Label stateLabel=new(){Dock=DockStyle.Fill,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft};
@@ -113,7 +122,7 @@ internal sealed class CapriMusicPanel:IDisposable
             selected=null;previous.Enabled=play.Enabled=next.Enabled=false;seekEnabled=false;
             nextPoll=0;Tick(toolsOpen);
         };
-        refresh.Click+=(_,_)=>{nextPoll=0;Tick(toolsOpen);};
+        refresh.Click+=(_,_)=>{if(busy||commandBusy)return;manager=null;nextPoll=0;Tick(toolsOpen);};
         meter.AccessibleName="Posisi pemutaran; klik untuk seek jika didukung";
         meter.MouseClick+=async (_,e)=>{
             if(e.Button==MouseButtons.Left&&seekEnabled&&meter.Width>0)
@@ -239,7 +248,12 @@ internal sealed class CapriMusicPanel:IDisposable
     {
         if(disposed||dock() is not {IsDisposed:false,Visible:true} owner||!allowed()||toolsOpen)
         {panel.Hide();return false;}
-        if(lastTheme!=p.Theme){musicPalette=DockVisualStyle.ForTheme(p.Theme);panel.ApplyPalette(musicPalette);lastTheme=p.Theme;meter.Invalidate();}
+        if(lastTheme!=p.Theme){
+            musicPalette=DockVisualStyle.ForTheme(p.Theme);panel.ApplyPalette(musicPalette);
+            play.BackColor=musicPalette.RailPrimary;play.ForeColor=musicPalette.ShellBase;
+            play.FlatAppearance.MouseOverBackColor=musicPalette.Trace;
+            lastTheme=p.Theme;meter.Invalidate();cover.Invalidate();
+        }
         if(panel.TopMost!=owner.TopMost)panel.TopMost=owner.TopMost;
         if(draggingPanel)return true;
         var work=Screen.FromControl(owner).WorkingArea;
@@ -285,8 +299,8 @@ internal sealed class CapriMusicPanel:IDisposable
             if(!sourceIds.Contains(pinnedSource))pinnedSource="";
             sources.Enabled=sourceIds.Length>0;
             sources.Text=pinnedSource.Length==0?"AUTO":"SRC";
-            diagnostic=$"{sessions.Count} tersedia · Windows";
-            if(sessions.Count==0)diagnostic=all.Count==0?"Windows: 0 sesi · cek media controls":$"Windows: {all.Count} sesi · semua terfilter";
+            ReportDiagnostic(sessions.Count>0?$"Windows: {all.Count} sesi, {sessions.Count} didukung":
+                all.Count==0?"Windows: 0 sesi · cek media controls":$"Windows: {all.Count} sesi · semua terfilter");
             Session? chosen=pinnedSource.Length>0?sessions.FirstOrDefault(s=>s.SourceAppUserModelId==pinnedSource):null;
             chosen??=current!=null&&Permits(current.SourceAppUserModelId,p)&&Playing(current)
                 ?current:sessions.FirstOrDefault(Playing);
@@ -363,11 +377,11 @@ internal sealed class CapriMusicPanel:IDisposable
             if(!playing&&total==TimeSpan.Zero&&unique)progress.Text="Durasi tidak tersedia";
             ShowPanel(preferences());
         }
-        catch(Exception)
+        catch(Exception ex)
         {
             if(!disposed){
                 manager=null;sourceIds=Array.Empty<string>();sources.Enabled=false;
-                diagnostic="Windows media API gagal · coba refresh";
+                ReportDiagnostic($"Windows media API gagal (0x{ex.HResult:X8}) · coba refresh");
                 ClearMedia("Media belum tersedia");
                 if(manualOpen&&allowed()&&!toolsOpen)ShowPanel(preferences());else HideTemporarily();
                 nextPoll=Environment.TickCount64+5000;
@@ -387,6 +401,7 @@ internal sealed class CapriMusicPanel:IDisposable
         var miniBounds=new Rectangle(miniAt,new Size(118,30));
         if(mini.Bounds!=miniBounds)mini.Bounds=miniBounds;
         if(mini.TopMost!=owner.TopMost)mini.TopMost=owner.TopMost;
+        miniButton.Text=lastPlaying?"♫  ▶  Music  ⌃":"♫  Music  ⌃";
         if(!mini.Visible)mini.Show(owner);
     }
     private void ShowPanel(DockPreferences p)
