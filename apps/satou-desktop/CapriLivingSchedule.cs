@@ -51,7 +51,11 @@ internal sealed class CapriLivingSchedule
     internal long DueAt {get;private set;}=-1;
     internal bool StartupPending=>startupAt>=0;
     internal string StartupState {get;private set;}="waiting-ready";
-    internal static int IdleThresholdMs(bool startup,int mischiefIdleSeconds)=>startup?5000:Math.Clamp(mischiefIdleSeconds,5,30)*1000;
+    // Call only after the session, explicit activity, mode and surface gates.
+    // Startup already has a two-second ready settle; ambient events still
+    // require native input quiet at both dispatch and playback.
+    internal static bool InputAllows(bool startup,Func<bool> quiet)=>startup || quiet();
+    internal static int AmbientIdleThresholdMs(int mischiefIdleSeconds)=>Math.Clamp(mischiefIdleSeconds,5,30)*1000;
     internal CapriLivingPreferences Preferences {get;private set;}=CapriLivingPreferences.SafeOff;
     internal void Configure(CapriLivingPreferences p)
     {

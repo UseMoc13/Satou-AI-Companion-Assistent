@@ -2717,8 +2717,19 @@ Check(CapriLivingSchedule.StartupCue(-1,0)=="living-start-a" &&
 Check(CapriLivingSchedule.StartupCue(7,1)=="living-start-b","Living neutral variant");
 Console.WriteLine($"Living lifecycle greeting policy: {passed}/{passed} PASS");
 
-Check(CapriLivingSchedule.IdleThresholdMs(true,30)==5000 &&
-      CapriLivingSchedule.IdleThresholdMs(false,30)==30000,"Living startup independent idle");
+Check(CapriLivingSchedule.AmbientIdleThresholdMs(30)==30000 &&
+      CapriLivingSchedule.AmbientIdleThresholdMs(1)==5000,"Living ambient idle bounds");
+int livingQuietCalls=0;
+bool LivingBusyInput(){livingQuietCalls++;return false;}
+Check(CapriLivingSchedule.InputAllows(true,LivingBusyInput) && livingQuietCalls==0,
+      "Living startup dispatch ignores ordinary input");
+Check(CapriLivingSchedule.InputAllows(true,LivingBusyInput) && livingQuietCalls==0,
+      "Living startup playback ignores ordinary input");
+Check(!CapriLivingSchedule.InputAllows(false,LivingBusyInput) && livingQuietCalls==1,
+      "Living ambient dispatch requires quiet");
+Check(!CapriLivingSchedule.InputAllows(false,LivingBusyInput) && livingQuietCalls==2,
+      "Living ambient playback still cancels on input");
+Check(CapriLivingSchedule.InputAllows(false,()=>true),"Living quiet ambient allowed");
 var livingRuntimeTest=new CapriLivingSchedule();
 livingRuntimeTest.Configure(livingPrefs);
 livingRuntimeTest.Ready(1000,true);
@@ -2734,6 +2745,14 @@ Check(livingRuntimeTest.Tick(188000,true,true,true,0,0,speechAvailable:false)==C
 Check(expiredLiving.StartupState=="expired" && !expiredLiving.StartupPending,"Living expiry diagnostic");
 var stoppedLiving=new CapriLivingSchedule();stoppedLiving.Configure(livingPrefs);stoppedLiving.Ready(0,true);stoppedLiving.Stop();
 Check(stoppedLiving.StartupState=="stopped" && !stoppedLiving.StartupPending,"Living stop diagnostic");
+var livingInputStartup=new CapriLivingSchedule();
+livingInputStartup.Configure(livingPrefs);livingInputStartup.Ready(1000,true);
+Check(livingInputStartup.Tick(2999,true,CapriLivingSchedule.InputAllows(true,()=>false),true,0,0)==CapriLivingEvent.None,
+      "Living startup retains ready settle");
+Check(livingInputStartup.Tick(3000,true,CapriLivingSchedule.InputAllows(true,()=>false),true,0,0)==CapriLivingEvent.Startup,
+      "Living startup dispatch with ordinary desktop input");
+Check(livingInputStartup.Tick(3250,true,CapriLivingSchedule.InputAllows(false,()=>false),true,0,0)==CapriLivingEvent.None &&
+      livingInputStartup.DueAt==-1,"Living no repeat and ambient countdown stays blocked");
 Console.WriteLine($"Living runtime diagnostic policy: {passed}/{passed} PASS");
 
 // Voice Dialogue Bank: same schema, fixed IDs, external reload and complete file.

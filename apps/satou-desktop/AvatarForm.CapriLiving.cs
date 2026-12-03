@@ -87,8 +87,11 @@ public sealed partial class AvatarForm
         if(CompanionWindowSurfaces.ForegroundIsFullscreen()) return "FULLSCREEN";
         if(livingPreview) return settingsPanel?.Visible==true?"":"PREVIEW_CLOSED";
         if(settingsPanel?.Visible==true) return "SETTINGS_OPEN";
-        return MischiefQuietDesktop(CapriLivingSchedule.IdleThresholdMs(
-            livingLastCue.StartsWith("living-start-",StringComparison.Ordinal),mischief.Tuning.IdleSeconds))?
+        // Startup is an enabled lifecycle greeting, not an idle-only invitation.
+        // Ordinary desktop input must not truncate it; all priority guards above remain.
+        return CapriLivingSchedule.InputAllows(
+            livingLastCue.StartsWith("living-start-",StringComparison.Ordinal),
+            ()=>MischiefQuietDesktop(CapriLivingSchedule.AmbientIdleThresholdMs(mischief.Tuning.IdleSeconds)))?
             "":"INPUT_NOT_QUIET";
     }
     private void CancelLivingVoice(string reason)
@@ -127,7 +130,8 @@ public sealed partial class AvatarForm
             CapriInteractionEvent.AmbientDialogue,context)) return "ACTIVITY_OR_FOCUS";
         if(preview) return settingsPanel?.Visible==true?"":"SETTINGS_REQUIRED";
         if(settingsPanel?.Visible==true) return "SETTINGS_OPEN";
-        return MischiefQuietDesktop(CapriLivingSchedule.IdleThresholdMs(startup,mischief.Tuning.IdleSeconds))?
+        return CapriLivingSchedule.InputAllows(startup,
+            ()=>MischiefQuietDesktop(CapriLivingSchedule.AmbientIdleThresholdMs(mischief.Tuning.IdleSeconds)))?
             "":"WAIT_INPUT_IDLE";
     }
     private bool LivingEligible(long now,bool preview,bool startup=false)=>LivingBlock(now,preview,startup).Length==0;

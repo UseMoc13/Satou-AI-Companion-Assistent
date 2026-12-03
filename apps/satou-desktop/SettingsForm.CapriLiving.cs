@@ -12,7 +12,7 @@ internal sealed partial class SettingsForm
         var start=new CheckBox{Text="Sapa saat startup",Checked=p.Startup,AutoSize=true,BackColor=Surface,ForeColor=Foreground};
         var talk=new CheckBox{Text="Ajakan ngobrol spontan",Checked=p.Speech,AutoSize=true,BackColor=Surface,ForeColor=Foreground};
         var expression=new CheckBox{Text="Ekspresi spontan (Body / Floating Face)",Checked=p.Expression,AutoSize=true,BackColor=Surface,ForeColor=Foreground};
-        panel.Controls.Add(SettingRow("Startup greeting","Sekali per proses Capri, setelah VoiceEngine siap dan desktop tenang 5 detik; batas tunggu 90 detik.",start,92));
+        panel.Controls.Add(SettingRow("Startup greeting","Sekali per proses Capri, minimal 2 detik setelah VoiceEngine siap. Input biasa tidak menunda salam; aktivitas prioritas tetap memblokir (maks. 90 detik).",start,108));
         panel.Controls.Add(SettingRow("Random conversation","Default OFF. Aktifkan dan simpan untuk ajakan ngobrol acak; interval awal 10–30 menit idle.",talk,92));
         panel.Controls.Add(SettingRow("Random expression","Face: ekspresi wajah. Body: hop singkat yang sudah tersedia, tanpa teleport.",expression,96));
         NumericUpDown Number(int min,int max,int value)
@@ -34,7 +34,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("PREVIEW EKSPRESI VISUAL · mode aktif",(_,_)=>status.Text=aieProbeCommand?.Invoke("living-preview-expression")??"UNAVAILABLE"));
         panel.Controls.Add(MakeButton("BACA STATUS",(_,_)=>status.Text=aieProbeCommand?.Invoke("living-status")??"UNAVAILABLE"));
         panel.Controls.Add(MakeButton("STOP / RESET COUNTDOWN",(_,_)=>status.Text=aieProbeCommand?.Invoke("living-stop")??"UNAVAILABLE"));
-        panel.Controls.Add(TextLine("Audio mengikuti mode respons Avatar Control (Silent mematikan suara). ESC atau STOP membatalkan audio Living. Perubahan aktivitas juga meminta pembatalan audio miliknya. Tidak menghentikan audio AI lain. Gesture, PC Control, fullscreen dan Settings memblokir event otomatis baru.",105));
+        panel.Controls.Add(TextLine("Audio mengikuti mode respons Avatar Control (Silent mematikan suara). ESC atau STOP membatalkan audio Living. Aktivitas prioritas membatalkan audio; input biasa hanya menginterupsi ajakan spontan, bukan salam startup. Tidak menghentikan audio AI lain. Gesture, PC Control, fullscreen dan Settings memblokir event otomatis baru.",105));
         return page;
     }
 }
