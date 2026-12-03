@@ -680,6 +680,8 @@ public sealed partial class AvatarForm : Form
             if(chatPanel!=null){chatPanel.Move+=(_,_)=>FollowDockSeat();chatPanel.Resize+=(_,_)=>FollowDockSeat();chatPanel.VisibleChanged+=(_,_)=>FollowDockSeat();}
             dock.Move += (_, _) => {FollowDockSeat();chatPanel?.FollowDockAttachment();};
             dock.Resize += (_, _) => {FollowDockSeat();chatPanel?.FollowDockAttachment();};
+            dock.Move += (_,_)=>dockMusic?.FollowDock();
+            dock.Resize += (_,_)=>dockMusic?.FollowDock();
             dock.VisibleChanged += (_, _) => chatPanel?.FollowDockAttachment();
             dock.Show();
             StartDesktopShortcuts();
