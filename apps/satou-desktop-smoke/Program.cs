@@ -2139,6 +2139,22 @@ try
         "falling avatar can cross chat overlay top");
     Verify(!CapriLandingGeometry.CrossesTop(chatSeat05,new Rectangle(10,0,80,1),300,320),
         "chat overlay requires horizontal contact");
+    Verify(CapriMediaPolicy.Kind("308046B0AF4A39CB")=="Firefox","Firefox hashed default AUMID");
+    Verify(CapriMediaPolicy.Kind("0123456789ABCDEF")=="Browser media","unknown Firefox-style hash");
+    Verify(CapriMediaPolicy.Kind("Firefox-1234")=="Firefox","Firefox installation suffix");
+    Verify(CapriMediaPolicy.Kind("Chrome.abc")=="Chrome","Chromium session identity");
+    Verify(CapriMediaPolicy.Kind("SpotifyAB.SpotifyMusic_abc!Spotify")=="Spotify","packaged Spotify");
+    Verify(CapriMediaPolicy.Kind("Microsoft.ZuneMusic_abc!App")=="Media Player","Windows Media Player");
+    Verify(CapriMediaPolicy.Kind("unknown.application")=="Windows media","generic system media");
+    Verify(!CapriMediaPolicy.Permits("",DockPreferences.Default),"empty source rejected");
+    Verify(!CapriMediaPolicy.Permits("308046B0AF4A39CB",DockPreferences.Default with {MusicBrowser=false}),"browser privacy toggle");
+    Verify(!CapriMediaPolicy.Permits("unknown.application",DockPreferences.Default with {MusicOther=false}),"other media toggle");
+    Verify(!CapriMediaPolicy.Permits("spotify.exe",DockPreferences.Default with {MusicSpotify=false}),"Spotify toggle");
+    Verify(!CapriMediaPolicy.Permits("vlc.exe",DockPreferences.Default with {MusicEnabled=false}),"master media toggle");
+    Verify(CapriMediaPolicy.SeekTicks(100,1000,.5)==550,"seek midpoint");
+    Verify(CapriMediaPolicy.SeekTicks(100,1000,2)==1000,"seek clamps end");
+    Verify(CapriMediaPolicy.SeekTicks(100,1000,-1)==100,"seek clamps start");
+    Verify(CapriMediaPolicy.SeekTicks(100,100,double.NaN)==-1,"invalid timeline rejected");
     var screen06=new Rectangle(0,0,1920,1080);
     var work06=new Rectangle(0,0,1920,1040);
     var root06=new Rectangle(1400,986,360,54);
