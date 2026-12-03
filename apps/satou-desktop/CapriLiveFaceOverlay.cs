@@ -38,7 +38,7 @@ internal sealed class CapriLiveFaceOverlay : Form
     protected override void OnPaintBackground(PaintEventArgs e) { }
     protected override void OnPaint(PaintEventArgs e) { }
 
-    internal bool Present(Bitmap frame, Bitmap mouth, byte opacity = 255, string effect = "fade", int intensity = 1, Rectangle[]? visibleFragments = null, int ambientKind = 0, int peekStep = 0, CapriAceFaceFrame ace = default, Bitmap? wink = null, Bitmap? baseEyes = null, Bitmap? baseMouth = null)
+    internal bool Present(Bitmap frame, Bitmap mouth, byte opacity = 255, string effect = "fade", int intensity = 1, Rectangle[]? visibleFragments = null, int ambientKind = 0, int peekStep = 0, CapriAceFaceFrame ace = default, Bitmap? wink = null, Bitmap? baseEyes = null, Bitmap? baseMouth = null, Rectangle? settleBounds = null)
     {
         return surface.Render(this, g => {
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -66,6 +66,8 @@ internal sealed class CapriLiveFaceOverlay : Form
                 g.SetClip(mask,CombineMode.Intersect);
             }
             var main=CapriPossessionPolicy.AmbientMain(Size,ambientKind,peekStep);
+            if(ambientKind==0 && !ace.Active && settleBounds is { } settled &&
+                settled.Width>0 && settled.Height>0 && main.Contains(settled))main=settled;
             if(ace.Active && ambientKind==0) DrawAceFace(g,frame,mouth,main,ace,wink,baseEyes,baseMouth);
             else
             {

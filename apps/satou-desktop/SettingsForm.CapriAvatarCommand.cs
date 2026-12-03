@@ -101,6 +101,20 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Baca status Living Possession",(_,_)=>Living()));
         panel.Controls.Add(livingResult);
         Living();
+        panel.Controls.Add(TextLine("ADVANCED VISUAL INTERACTION",38,true));
+        panel.Controls.Add(TextLine("Elastic Soft/Bouncy menggambar squash & settle di dalam wajah saat posisi/ukuran jendela stabil. Echo menampilkan bayangan singkat pada jendela sebelumnya jika terlihat dan tidak tertutup. Hanya satu target possession yang bisa dikontrol. Keduanya opsional per sesi, OFF saat startup.",150));
+        var visualResult=TextLine("Baca status efek visual.",120);
+        void Visual(string cmd="ace-visual-status") {visualResult.Text=aieProbeCommand?.Invoke(cmd) ?? "UNAVAILABLE";}
+        foreach(string profile in new[]{"off","soft","bouncy"})
+            panel.Controls.Add(MakeButton("Elastic · "+profile,(_,_)=>Visual("ace-visual-profile:"+profile)));
+        panel.Controls.Add(MakeButton("ON · Previous Window Echo",(_,_)=>Visual("ace-visual-echo-on")));
+        panel.Controls.Add(MakeButton("OFF · Previous Window Echo",(_,_)=>Visual("ace-visual-echo-off")));
+        panel.Controls.Add(MakeButton("Preview elastic (tutup Settings)",(_,_)=>Visual("ace-visual-preview-settle")));
+        panel.Controls.Add(MakeButton("Preview echo (tutup Settings)",(_,_)=>Visual("ace-visual-preview-echo")));
+        panel.Controls.Add(MakeButton("Stop visual preview",(_,_)=>Visual("ace-visual-stop")));
+        panel.Controls.Add(MakeButton("Baca status visual",(_,_)=>Visual()));
+        panel.Controls.Add(visualResult);
+        Visual();
         panel.Controls.Add(TextLine("POSSESSED · TARGET SELECTION",38,true));
         panel.Controls.Add(TextLine("Chat: tolong masuk ke aplikasi Firefox; Capri, jadi possessed; balas angka saat daftar ditawarkan. Voice: pilih nomor dua setelah review F8. Status teknis tetap di Settings.",105));
         var targetInput=new TextBox {Text="firefox",Width=240,MaxLength=48};

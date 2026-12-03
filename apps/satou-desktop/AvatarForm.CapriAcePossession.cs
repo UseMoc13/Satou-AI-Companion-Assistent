@@ -296,6 +296,7 @@ public sealed partial class AvatarForm
             {
                 bool transferred=aceTransferSource.HasValue;
                 if(transferred)acePreviousWindow=aceTransferSource;
+                var echoSource=aceTransferSource;
                 aceTransferSource=null;
                 acePossessionStatus=(transferred?"TRANSFERRED":"ATTACHED")+" · "+attached.App;aceLastResult=acePossessionStatus;
                 acePossessionAttaching=null;acePossessionDeadline=-1;acePriorityUntil=now+1000;ResetAceActivation();
@@ -309,7 +310,11 @@ public sealed partial class AvatarForm
                 string detail=(transferred?"Target perpindahan: ":"Target possession: ")+attached.App+
                     (CompanionWindowSurfaces.AceWindowFocused(attached)?". Fokus aktif.":". Fokus sudah berubah.");
                 if(automatic){acePossessionReceipt=null;ShowSurfaceHint("Capri mengikuti jendela "+attached.App+".");}
-                else CompleteAcePossessionReceipt(hadReceipt?AceResultFeedback("attached",detail):detail);
+                else
+                {
+                    CompleteAcePossessionReceipt(hadReceipt?AceResultFeedback("attached",detail):detail);
+                    if(echoSource.HasValue)QueueAceVisualEcho(echoSource.Value,attached,now);
+                }
             }
             return;
         }

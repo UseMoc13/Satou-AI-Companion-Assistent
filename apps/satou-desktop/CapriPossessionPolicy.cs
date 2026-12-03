@@ -7,6 +7,33 @@ namespace Satou.Desktop;
 internal static class CapriPossessionPolicy
 {
     internal const int SelectDelayMs=3000;
+    internal const int VisualSettleMs=900, VisualEchoMs=1200, VisualPreviewWaitMs=15000;
+    internal static bool VisualProfile(string profile)=>profile is "off" or "soft" or "bouncy";
+    // A bounded damped oscillation inside the existing face surface. No
+    // native window size, position, input or actual possession changes.
+    internal static Rectangle VisualSettle(Size size,long elapsed,string profile)
+    {
+        var full=new Rectangle(Point.Empty,size);
+        if(size.Width<8 || size.Height<8 || elapsed<0 || elapsed>=VisualSettleMs ||
+            !VisualProfile(profile) || profile=="off")return full;
+        double t=elapsed/(double)VisualSettleMs;
+        double wave=Math.Cos(t*Math.PI*(profile=="bouncy"?5:3))*Math.Pow(1-t,2);
+        double amplitude=profile=="bouncy"?.15:.075;
+        int ix=(int)Math.Round(size.Width*amplitude*Math.Max(0,-wave));
+        int iy=(int)Math.Round(size.Height*amplitude*Math.Max(0,wave));
+        return Rectangle.FromLTRB(ix,iy,size.Width-ix,size.Height-iy);
+    }
+    internal static byte VisualEchoAlpha(long elapsed)
+    {
+        if(elapsed<0 || elapsed>=VisualEchoMs)return 0;
+        double t=elapsed/(double)VisualEchoMs;
+        return (byte)Math.Round(112*Math.Min(1,t*8)*Math.Pow(1-t,1.4));
+    }
+    internal static bool VisualEchoSafe(Rectangle echo,Rectangle primary,Rectangle work,bool exposed,bool uiClear)=>
+        echo.Width>0 && echo.Height>0 && primary.Width>0 && primary.Height>0 &&
+        work.Contains(echo) && !echo.IntersectsWith(primary) && exposed && uiClear;
+    internal static bool VisualAllowed(bool enabled,bool attached,bool idle,bool settled,bool exposed,bool staticMotion)=>
+        enabled && attached && idle && settled && exposed && !staticMotion;
     internal const int Margin=16;
 
     // Read-only lifecycle snapshot. This checks ownership, not native

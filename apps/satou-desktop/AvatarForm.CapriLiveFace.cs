@@ -43,6 +43,146 @@ public sealed partial class AvatarForm
     private CapriMood CurrentAmbientMood => CapriPossessionPolicy.AmbientMood(
         moodEngine.AmbientInfluence && MoodSessionActive && pendingCharacterSwitch==null,moodEngine.Dominant);
     private bool aceWindowReactions=true;
+    // Session-local visual profiles. One real attachment and at most one
+    // short-lived, non-activating, click-through afterimage.
+    private string aceVisualProfile="off";
+    private bool aceEchoEnabled;
+    private long aceSettleAt=-1,aceSettlePreviewUntil=-1,aceEchoExpires=-1,aceEchoStarted=-1;
+    private CapriAceWindow? aceEchoTarget,aceEchoOwner;
+    private CapriLiveFaceOverlay? aceEchoSurface;
+    private Rectangle aceEchoBounds;
+    private string aceVisualLast="IDLE";
+    private void CloseAceVisualEcho()
+    {
+        var old=aceEchoSurface;aceEchoSurface=null;
+        old?.Dispose();
+        aceEchoTarget=aceEchoOwner=null;aceEchoExpires=aceEchoStarted=-1;aceEchoBounds=Rectangle.Empty;
+    }
+    private void ClearAceVisual()
+    {
+        if(aceSettleAt>=0)possessionRedraw=true;
+        aceSettleAt=aceSettlePreviewUntil=-1;
+        CloseAceVisualEcho();
+    }
+    private bool AceVisualSafe(long now)
+    {
+        return CapriPossessionPolicy.VisualAllowed(aceEnabled && MoodSessionActive && !closing &&
+                pendingCharacterSwitch==null,AceMode()==CapriAvatarCommandMode.Possessed,
+            !AceBusy() && !AcePriority(now) && !aceWindowOperation.HasValue &&
+                !aceVoicePending.HasValue && !aceLocalFeedback.HasValue && aceFaceCache==null &&
+                actualMotionKind==CapriMischiefEvent.None && mischief.Active==CapriMischiefEvent.None,
+            !possessionEntering && !possessionFxExit && possessionFxStarted<0 && possessionTravel==null &&
+                possessionAmbientKind==0,
+            liveFace is {Visible:true,IsDisposed:false} &&
+                CapriPossessionPolicy.FullyExposed(liveFace.Size,possessionFragments) &&
+                !System.Linq.Enumerable.Any(PossessionTravelUiCovers(),r=>r.IntersectsWith(liveFace.Bounds)),
+            motionMode=="static");
+    }
+    private string AceVisualStatus()=>
+        $"Elastic profile: {aceVisualProfile} · Echo: {(aceEchoEnabled?"ON":"OFF")} (sesi)\r\n"+
+        $"Settle: {(aceSettleAt>=0?"ACTIVE":aceSettlePreviewUntil>=0?"QUEUED":"IDLE")} · "+
+        $"Echo surface: {(aceEchoSurface!=null?1:0)}/1 · {aceVisualLast}";
+    private string AceVisualSettings(string command)
+    {
+        if(command=="ace-visual-status")return AceVisualStatus();
+        if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return "CAPRI_INACTIVE";
+        if(command.StartsWith("ace-visual-profile:",StringComparison.Ordinal))
+        {
+            string profile=command["ace-visual-profile:".Length..];
+            if(!CapriPossessionPolicy.VisualProfile(profile))return "INVALID";
+            ClearAceVisual();aceVisualProfile=profile;
+        }
+        else if(command=="ace-visual-echo-on")aceEchoEnabled=true;
+        else if(command=="ace-visual-echo-off"){aceEchoEnabled=false;CloseAceVisualEcho();}
+        else if(command=="ace-visual-stop"){ClearAceVisual();aceVisualLast="STOPPED";}
+        else if(command=="ace-visual-preview-settle")
+        {
+            if(!aceEnabled || AceMode()!=CapriAvatarCommandMode.Possessed || aceVisualProfile=="off")return "Aktifkan Avatar Control, Possessed dan profil Soft/Bouncy.";
+            ClearAceVisual();aceSettlePreviewUntil=Environment.TickCount64+CapriPossessionPolicy.VisualPreviewWaitMs;
+            aceVisualLast="PREVIEW QUEUED · tutup Settings, tampilkan target, dan tunggu idle.";
+        }
+        else if(command=="ace-visual-preview-echo")
+        {
+            if(!aceEchoEnabled || !aceEnabled || !acePreviousWindow.HasValue || !CurrentAceWindow(out var owner))
+                return "Aktifkan Echo dan lakukan transfer antara dua jendela terlebih dahulu.";
+            ClearAceVisual();QueueAceVisualEcho(acePreviousWindow.Value,owner,Environment.TickCount64);
+            aceVisualLast="PREVIEW QUEUED · tutup Settings, tampilkan kedua jendela.";
+        }
+        else return "INVALID";
+        return AceVisualStatus();
+    }
+    private void QueueAceVisualEcho(CapriAceWindow source,CapriAceWindow owner,long now)
+    {
+        CloseAceVisualEcho();
+        if(!aceEchoEnabled || motionMode=="static" || source.Handle==owner.Handle)return;
+        aceEchoTarget=source;aceEchoOwner=owner;aceEchoExpires=now+CapriPossessionPolicy.VisualPreviewWaitMs;
+        aceVisualLast="ECHO QUEUED";
+    }
+    private Rectangle? TickAceVisual(long now,Bitmap eyes,Bitmap lips)
+    {
+        if(!aceEnabled || !MoodSessionActive || closing || pendingCharacterSwitch!=null ||
+            motionMode=="static" || possessionTarget==IntPtr.Zero)
+        {ClearAceVisual();return null;}
+        bool safe=AceVisualSafe(now);
+        if(aceSettlePreviewUntil>=0)
+        {
+            if(now>=aceSettlePreviewUntil){aceSettlePreviewUntil=-1;aceVisualLast="PREVIEW EXPIRED";}
+            else if(safe && settingsPanel is not {Visible:true})
+            {aceSettlePreviewUntil=-1;aceSettleAt=now;aceVisualLast="SETTLE PREVIEW";}
+        }
+        Rectangle? settle=null;
+        if(aceSettleAt>=0)
+        {
+            possessionRedraw=true; // includes final baseline frame
+            if(!safe || now-aceSettleAt>=CapriPossessionPolicy.VisualSettleMs)
+            {aceSettleAt=-1;aceVisualLast="SETTLE END";}
+            else settle=CapriPossessionPolicy.VisualSettle(liveFace!.Size,now-aceSettleAt,aceVisualProfile);
+        }
+        if(aceEchoTarget is not { } target || aceEchoOwner is not { } owner)return settle;
+        if(!aceEchoEnabled || now>=aceEchoExpires || !CurrentAceWindow(out var current) ||
+            !CapriAcePossessionPolicy.Same(owner,current))
+        {CloseAceVisualEcho();aceVisualLast="ECHO EXPIRED/CHANGED";return settle;}
+        if(!safe || settingsPanel is {Visible:true} || settle.HasValue)
+        {
+            if(aceEchoStarted>=0){CloseAceVisualEcho();aceVisualLast="ECHO INTERRUPTED";}
+            return settle;
+        }
+        if(!CompanionWindowSurfaces.TryAceWindow(target.Handle,out var actual) ||
+            !CapriAcePossessionPolicy.Same(target,actual) || !PossessionBounds(actual.Bounds,out var bounds) ||
+            !CapriPossessionPolicy.VisualEchoSafe(bounds,liveFace!.Bounds,Screen.FromRectangle(bounds).WorkingArea,
+                CompanionWindowSurfaces.RestOcclusionRects(actual.Handle,bounds).Length==0,
+                !System.Linq.Enumerable.Any(PossessionTravelUiCovers(),r=>r.IntersectsWith(bounds))))
+        {
+            if(aceEchoStarted>=0){CloseAceVisualEcho();aceVisualLast="ECHO OCCLUDED";}
+            return settle;
+        }
+        if(aceEchoStarted>=0 && bounds!=aceEchoBounds)
+        {CloseAceVisualEcho();aceVisualLast="ECHO TARGET MOVED";return settle;}
+        try
+        {
+            if(aceEchoStarted<0)
+            {
+                aceEchoStarted=now;aceEchoBounds=bounds;
+                aceEchoSurface=new CapriLiveFaceOverlay(bounds,true);
+                aceVisualLast="ECHO ACTIVE";
+                Program.LogDesktopLifecycle("ace-visual-echo-start");
+            }
+            long elapsed=now-aceEchoStarted;
+            if(elapsed>=CapriPossessionPolicy.VisualEchoMs)
+            {CloseAceVisualEcho();aceVisualLast="ECHO COMPLETE";return settle;}
+            byte alpha=CapriPossessionPolicy.VisualEchoAlpha(elapsed);
+            if(alpha>0)
+            {
+                if(!aceEchoSurface!.Present(eyes,lips,alpha,"fade"))
+                {CloseAceVisualEcho();aceVisualLast="ECHO RENDER FAILED";return settle;}
+                if(!aceEchoSurface.Visible)aceEchoSurface.Show(this);
+            }
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+            System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
+        {CloseAceVisualEcho();aceVisualLast="ECHO UNAVAILABLE";}
+        return settle;
+    }
     private Rectangle aceReactionBounds;
     private bool aceReactionFocused;
     private string aceReactionPending="";
@@ -61,6 +201,14 @@ public sealed partial class AvatarForm
         if(change.Length!=0){aceReactionPending=change;aceReactionChangedAt=now;return 0;}
         if(aceReactionPending.Length==0 || possessionAmbientKind!=0 ||
             !CapriAcePossessionPolicy.ReactionReady(now,aceReactionChangedAt,aceReactionNext))return 0;
+        if(aceVisualProfile!="off" && aceReactionPending is ("move" or "resize") && AceVisualSafe(now))
+        {
+            aceSettleAt=now;aceVisualLast="ELASTIC REACTION";
+            aceReactionPending="";aceReactionChangedAt=-1;
+            aceReactionNext=now+CapriAcePossessionPolicy.ReactionCooldownMs;
+            possessionAmbientNext=-1;
+            return 0; // elastic motion takes priority over the existing ambient reaction
+        }
         int kind=CapriAcePossessionPolicy.ReactionKind(aceReactionPending,modeOptions.MultiEye,modeOptions.Peek,modeOptions.BorderGlitch);
         aceReactionPending="";aceReactionChangedAt=-1;
         if(kind!=0){aceReactionNext=now+CapriAcePossessionPolicy.ReactionCooldownMs;Program.LogDesktopLifecycle("ace-living-window-reaction-"+kind);}
@@ -135,7 +283,7 @@ public sealed partial class AvatarForm
         int next=possessionAmbientKind;
         int reaction=TickAceWindowReaction(now,allowed);
         int count=CapriPossessionPolicy.AmbientCount(modeOptions.MultiEye,modeOptions.Peek,modeOptions.BorderGlitch);
-        if(!allowed || count==0)
+        if(!allowed || count==0 || aceSettleAt>=0 || aceEchoSurface!=null)
         { next=0; possessionAmbientNext=possessionAmbientUntil=-1; }
         else if(next!=0 && now>=possessionAmbientUntil)
         { next=0; possessionAmbientNext=-1; }
@@ -268,6 +416,7 @@ public sealed partial class AvatarForm
 
     private void StartPossessionEffect(long now,bool exiting,string? chosen=null)
     {
+        ClearAceVisual();
         ClosePossessionBorder();
         possessionAmbientKind=possessionPeekStep=0;
         possessionAmbientNext=possessionAmbientUntil=-1;
@@ -281,6 +430,7 @@ public sealed partial class AvatarForm
 
     private void ResetPossession(bool preserveTravel=false)
     {
+        ClearAceVisual();
         ResetAceWindowReaction();
         possessionTarget=IntPtr.Zero;
         possessionPid=possessionThread=0;
@@ -985,7 +1135,7 @@ public sealed partial class AvatarForm
             $"Selection={(selecting?1:0)} · Release={(queued?1:0)} · Transition={(transition?1:0)}\r\n"+
             $"Travel={(travel?1:0)} · Subtitle={(subtitle?1:0)} · Border={borders}/4 · Ambient={possessionAmbientKind}\r\n"+
             $"Mood ambient: {CurrentAmbientMood} · Jeda terakhir: {possessionLastAmbientDelay}ms ({possessionDelayMood})\r\n"+
-            $"Pilihan terakhir: {possessionLastAmbientChoice} ({possessionChoiceMood}) · Jumlah pilihan: {possessedAmbientChoices}";
+            $"Pilihan terakhir: {possessionLastAmbientChoice} ({possessionChoiceMood}) · Jumlah pilihan: {possessedAmbientChoices}\r\n"+AceVisualStatus();
     }
 
     private string LiveFaceStatus()
@@ -1128,7 +1278,7 @@ public sealed partial class AvatarForm
                         bool desiredTopMost=(possessionTarget!=IntPtr.Zero && !possessionEntering) || TopMost;
                         if(liveFace.TopMost!=desiredTopMost) liveFace.TopMost=desiredTopMost;
                     }
-                    if(!TickPossession(now)) return;
+                    if(!TickPossession(now)) {ClearAceVisual();return;}
                     if(modeReturning && modeReturnPerch && !ModePerchStillValid())
                     { StopLiveFace("perch-target-changed"); return; }
                     var transitionFrame=CapriAvatarModePolicy.Sample(now-modeStartedAt,modeReturning,modeOptions.PhaseMs);
@@ -1236,9 +1386,10 @@ public sealed partial class AvatarForm
                         lips=aceFaceCache.GetMouth(aceFaceMouth) ?? lips;
                     }
                     renderAlpha=ActualMischiefFaceAlpha(now,renderAlpha,image,lips);
+                    var settleBounds=TickAceVisual(now,baseImage,baseLips);
                     alphaChanged |= possessionPaintAlpha!=renderAlpha;
                     if (desired == currentEye && desiredMouth == currentMouth && !alphaChanged && !possessionRedraw && !aceVisual && !aceFaceDirty) return;
-                    if (!liveFace.Present(image, lips,renderAlpha,renderEffect,modeOptions.Intensity,possessionFragments,possessionAmbientKind,possessionPeekStep,aceFrame,aceFaceWink?.Get(CapriFaceExpressionPolicy.BlinkEye),baseImage,baseLips))
+                    if (!liveFace.Present(image, lips,renderAlpha,renderEffect,modeOptions.Intensity,possessionFragments,possessionAmbientKind,possessionPeekStep,aceFrame,aceFaceWink?.Get(CapriFaceExpressionPolicy.BlinkEye),baseImage,baseLips,settleBounds))
                     { StopLiveFace("frame-render"); return; }
                     if(aceVisual && !aceFacePresented) {aceFacePresented=true;aceLastResult=aceFaceId+" · PRESENTED";}
                     aceFaceDirty=false;

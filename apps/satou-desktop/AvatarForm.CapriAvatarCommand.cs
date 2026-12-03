@@ -148,6 +148,7 @@ public sealed partial class AvatarForm
     }
     private string? TryAvatarChat(string text)
     {
+        ClearAceVisual();
         CancelAceSpeechAction("perintah baru");
         aceLocalFeedback=null; // do not speak a stale acknowledgement after a new owner turn
         string choiceText=CapriAceNaturalPolicy.Addressed(text)?text.Trim()[6..].Trim():text;
@@ -234,6 +235,7 @@ public sealed partial class AvatarForm
             bool sent=SpeakAceAction(feedback.Cue);
             return "Teks: "+feedback.Text+"\r\nAudio: "+(sent?"permintaan playback dikirim":"belum tersedia")+". Tidak ada aksi.";
         }
+        if(command.StartsWith("ace-visual-",StringComparison.Ordinal))return AceVisualSettings(command);
         if(command.StartsWith("ace-living-",StringComparison.Ordinal))return AceLivingSettings(command);
         if(command=="ace-window-enable")return AceWindowPermission(true);
         if(command=="ace-window-disable")return AceWindowPermission(false);
@@ -246,6 +248,7 @@ public sealed partial class AvatarForm
         if(command=="ace-disable")
         {
             if(!CapriAvatarControlPreferences.Save(FindProjectRoot(),false)) return "SAVE_FAILED · izin tidak berubah.";
+            ClearAceVisual();
             CancelAceSpeechAction("izin dicabut");
             ClearAceMonitorList();CancelAceWindowObservation("CONTROL_OFF");AbortAcePossession("CONTROL_OFF");possessionSelectAt=-1;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;
             ClearAceFace("CONTROL_OFF");CancelAcePlan("CONTROL_OFF",true);aceEnabled=false;aceVoicePending=null;aceLocalFeedback=null;acePriorityUntil=-1;return AceStatus();
@@ -289,6 +292,7 @@ public sealed partial class AvatarForm
         if(id=="status") return AceStatus();
         if(id=="stop")
         {
+            ClearAceVisual();
             CancelAceSpeechAction("dihentikan pengguna");
             ClearAceMonitorList();CancelAceWindowObservation("USER_STOP");AbortAcePossession("USER_STOP");ClearAceFace("USER_STOP");CancelAcePlan("USER_STOP",true);aceVoicePending=null;acePriorityUntil=-1;
             mischief.Cancel(Environment.TickCount64,"avatar-command-stop");StopMischiefCue();
@@ -346,6 +350,7 @@ public sealed partial class AvatarForm
             || !aceVoiceSeen.Add(id)) return;
         aceVoiceHistory.Enqueue(id);
         while(aceVoiceHistory.Count>64) aceVoiceSeen.Remove(aceVoiceHistory.Dequeue());
+        ClearAceVisual();
         CancelAceSpeechAction("perintah suara baru");
         if(aceVoicePending.HasValue) {ShowSurfaceHint("Avatar command sebelumnya masih menunggu.");return;}
         aceVoiceWindowTarget=null;
