@@ -2082,8 +2082,25 @@ try
     var dockInlinePref=compactPref with {Orientation="horizontal",Compact=false,Collapsed=false,ShowName=true};
     var dockInlineClosed=DockLayout.Calculate(dockInlinePref,96,new Size(1920,1080),true);
     var dockInlineOpen=DockLayout.Calculate(dockInlinePref,96,new Size(1920,1080),true,true);
-    Verify(dockInlineOpen.Name.Width>dockInlineClosed.Name.Width&&dockInlineOpen.Mic.IsEmpty&&dockInlineOpen.Music.IsEmpty,
-        "inline editor expands nameplate without adding permanent controls");
+    Verify(dockInlineOpen.Name.Width==dockInlineClosed.Name.Width&&!dockInlineOpen.Input.IsEmpty&&
+        dockInlineOpen.Chat.IsEmpty&&dockInlineOpen.Tools.IsEmpty&&dockInlineOpen.Menu.IsEmpty&&
+        dockInlineOpen.Summon.IsEmpty&&!dockInlineOpen.Collapse.IsEmpty,
+        "inline editor replaces menu buttons while retaining nameplate and collapse");
+    bool inlineSafe=true;
+    foreach(var orientation in new[]{"horizontal","vertical"})
+    foreach(var compact in new[]{false,true})
+    foreach(var collapsed in new[]{false,true})
+    foreach(var dpi in new[]{96,144,192})
+    {
+        var q=DockLayout.Calculate(dockInlinePref with{Orientation=orientation,Compact=compact,Collapsed=collapsed,ScalePercent=180},dpi,new Size(480,320),true,true);
+        var bounds=new Rectangle(Point.Empty,q.Size);
+        var all=q.VisibleControls().ToArray();
+        bool editing=orientation=="horizontal"&&!collapsed;
+        if(!all.All(bounds.Contains)||all.Where((r,i)=>all.Skip(i+1).Any(r.IntersectsWith)).Any()||
+            editing==q.Input.IsEmpty|| (editing&& (q.Name.IsEmpty||!q.Chat.IsEmpty||!q.Menu.IsEmpty)))
+            inlineSafe=false;
+    }
+    Verify(inlineSafe,"inline dock controls fit compact, collapsed, vertical and DPI layouts");
     var anchor=new Rectangle(1200,980,450,56);
     var modularMusicWorkArea=new Rectangle(0,0,1920,1040);
     var above=CapriDockPanelPlacement.Above(anchor,new Size(450,132),modularMusicWorkArea);
