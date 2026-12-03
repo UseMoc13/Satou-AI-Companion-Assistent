@@ -41,7 +41,7 @@ def refresh_groq_owner_settings(settings, assistant, *, root: Path = ROOT):
             continue
         name, value = line.split("=", 1)
         name = name.strip()
-        if name not in {"GROQ_API_KEY", "SATOU_GROQ_CHAT_ENABLED"}:
+        if name not in {"GROQ_API_KEY", "SATOU_GROQ_CHAT_ENABLED", "SATOU_CAPRI_GROQ_VOICE_TRANSCRIPT_ENABLED"}:
             continue
         # Never accept interpolated strings, comments, escapes or multiline
         # secrets on the desktop credential path.
@@ -49,7 +49,7 @@ def refresh_groq_owner_settings(settings, assistant, *, root: Path = ROOT):
         if len(raw) > 514:
             raise ValueError("invalid_env")
         raw = raw.strip('"').strip("'")
-        if name == "SATOU_GROQ_CHAT_ENABLED":
+        if name in {"SATOU_GROQ_CHAT_ENABLED", "SATOU_CAPRI_GROQ_VOICE_TRANSCRIPT_ENABLED"}:
             if raw not in {"true", "false"}:
                 raise ValueError("invalid_env")
         elif raw and _KEY.fullmatch(raw) is None:
@@ -64,6 +64,7 @@ def refresh_groq_owner_settings(settings, assistant, *, root: Path = ROOT):
     enabled = values.get("SATOU_GROQ_CHAT_ENABLED")
     if enabled is None:
         return settings
-    prepared = replace(settings, groq_chat_enabled=enabled == "true")
+    prepared = replace(settings, groq_chat_enabled=enabled == "true",
+                       groq_voice_transcript_enabled=values.get("SATOU_CAPRI_GROQ_VOICE_TRANSCRIPT_ENABLED") == "true")
     assistant.settings = prepared
     return prepared
