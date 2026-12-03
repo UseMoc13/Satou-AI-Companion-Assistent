@@ -1,0 +1,67 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from satou.voice.keyboard_shortcuts import DEFAULTS,VoiceShortcuts,parse_chord,validate,load
+ROOT=Path(__file__).resolve().parents[1]
+
+class KeyboardShortcutTests(unittest.TestCase):
+    def test_default_catalog_parity(self):
+        self.assertEqual(json.loads((ROOT/"config/keyboard-shortcuts.defaults.json").read_text()),DEFAULTS)
+        cs=(ROOT/"apps/satou-desktop/KeyboardShortcuts.cs").read_text()
+        for k,v in DEFAULTS.items():self.assertIn(f'["{k}"]="{v}"',cs)
+    def test_single_and_combined(self):
+        self.assertEqual(parse_chord("F9"),(0,0x78))
+        self.assertEqual(parse_chord("Ctrl+Alt+P"),(3,ord("P")))
+        self.assertEqual(parse_chord("Shift+F10"),(4,0x79))
+        self.assertIsNone(parse_chord(""))
+    def test_reserved_and_invalid(self):
+        for chord in ("F12","Ctrl+F12","Esc","Ctrl+C","A","Shift+A","Ctrl+Ctrl+P","F09","Win+P"):
+            with self.subTest(chord=chord),self.assertRaises(ValueError):parse_chord(chord)
+    def test_conflict_across_owners(self):
+        with self.assertRaises(ValueError):validate(dict(DEFAULTS,mic="Alt+Ctrl+P"))
+    def test_repeat_and_modifier_release(self):
+        s=VoiceShortcuts(dict(DEFAULTS,mic="Ctrl+Alt+M"))
+        self.assertIsNone(s.press(0xA2));self.assertIsNone(s.press(0xA4))
+        self.assertEqual(s.press(ord("M")),"f9")
+        self.assertIsNone(s.press(ord("M")))
+        s.release(ord("M"));s.release(0xA4)
+        self.assertIsNone(s.press(ord("M")))
+        s.release(ord("M"));s.release(0xA2)
+        self.assertIsNone(s.press(0x78))
+    def test_emergency_keys_remain(self):
+        s=VoiceShortcuts(dict(DEFAULTS,mic="",confirm="",edit="",**{"cancel-extra":"F10"}))
+        self.assertEqual(s.press(0x1B),"esc")
+        self.assertEqual(s.press(0x7B),"f12")
+        self.assertEqual(s.press(0x79),"esc")
+    def test_disabled_listener_tracks_release(self):
+        s=VoiceShortcuts(DEFAULTS)
+        self.assertIsNone(s.press(0x78,enabled=False))
+        self.assertIsNone(s.press(0x78))
+        s.release(0x78)
+        self.assertEqual(s.press(0x78),"f9")
+    def test_config_and_invalid_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);p=root/"workspace/avatar/keyboard-shortcuts.json"
+            self.assertEqual(load(root),(DEFAULTS,"default"))
+            p.parent.mkdir(parents=True)
+            custom=dict(DEFAULTS,mic="F10")
+            p.write_text(json.dumps(custom))
+            self.assertEqual(load(root),(custom,"custom"))
+            p.write_text('{"mic":"F9","mic":"F8"}')
+            self.assertEqual(load(root),(DEFAULTS,"invalid-default"))
+    def test_prefill_never_submits_or_overwrites(self):
+        source=(ROOT/"apps/satou-desktop/ChatPanel.cs").read_text()
+        body=source.split("internal bool TryPrefillCapriAddress()",1)[1].split("internal bool TrySubmitQuick",1)[0]
+        self.assertIn('input.TextLength==0',body)
+        self.assertIn('input.Text="capri, "',body)
+        self.assertNotIn("SendCurrent(",body)
+        self.assertNotIn("TrySubmit",body)
+    def test_desktop_lifecycle_and_consent(self):
+        source=(ROOT/"apps/satou-desktop/AvatarForm.KeyboardShortcuts.cs").read_text()
+        self.assertIn("StartCapriGestureFromPalette();",source)
+        self.assertIn('gestureProcess.RequestShutdown();return;',source)
+        self.assertIn('chatPanel.TryPrefillCapriAddress();',source)
+        avatar=(ROOT/"apps/satou-desktop/AvatarForm.cs").read_text()
+        self.assertIn("StartDesktopShortcuts();",avatar)
+        self.assertIn("desktopShortcuts?.Dispose();",avatar)

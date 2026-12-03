@@ -675,6 +675,7 @@ public sealed partial class AvatarForm : Form
             dock.Move += (_, _) => FollowDockSeat();
             dock.Resize += (_, _) => FollowDockSeat();
             dock.Show();
+            StartDesktopShortcuts();
             RefreshDock();
             if (dockPrefs.StartVisible)
                 RecallAvatar();
@@ -705,6 +706,8 @@ public sealed partial class AvatarForm : Form
         FormClosing += (_, args) => {
             Program.LogDesktopLifecycle("avatar_form_closing_" +
                 args.CloseReason.ToString());
+            desktopShortcuts?.Dispose();
+            desktopShortcuts=null;
             capriSfx.Dispose();
             StopLiving("avatar closing");
             aieProbe.SetEnabled(false);

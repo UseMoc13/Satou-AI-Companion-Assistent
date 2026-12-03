@@ -703,6 +703,7 @@ internal sealed partial class SettingsForm : Form
                 ("SATOU_TTS_CHUNK_CHARS", "TTS chunk characters", "40–1000 karakter per chunk.", Array.Empty<string>()),
                 ("SATOU_PROFILE", "Performance logs", "Tampilkan pengukuran performa di terminal.", new[] {"false", "true"}),
             }));
+        AddPage(BuildKeyboardShortcuts());
         AddPage(BuildControls());
         // Visual order is persona-specific; underlying page indices remain
         // stable for callbacks such as ShowMemoryLibrary.

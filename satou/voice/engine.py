@@ -4176,37 +4176,25 @@ class VoiceEngine:
         except ImportError as exc:
             raise RuntimeError("Install requirements-voice.txt terlebih dahulu") from exc
 
-        def name_of(key):
-            if key == keyboard.Key.f9:
-                return "f9"
-            if key == keyboard.Key.f8:
-                return "f8"
-            if key == keyboard.Key.f7:
-                return "f7"
-            if key == keyboard.Key.esc:
-                return "esc"
-            if key == keyboard.Key.f12:
-                return "f12"
-            return None
+        from satou.settings import ROOT
+        from satou.voice.keyboard_shortcuts import load, VoiceShortcuts, virtual_key
+        mapping,shortcut_source=load(ROOT)
+        shortcuts=VoiceShortcuts(mapping)
 
         def on_press(key):
-            if self._terminal_editing:
-                return
-            name = name_of(key)
-            if name and name not in self._pressed:
-                self._pressed.add(name)
-                self.events.put((name, None))
+            name=shortcuts.press(virtual_key(key),enabled=not self._terminal_editing)
+            if name:
+                self.events.put((name,None))
 
         def on_release(key):
-            name = name_of(key)
-            if name:
-                self._pressed.discard(name)
+            shortcuts.release(virtual_key(key))
 
         listener = None
         started = False
         try:
             self.warmup()
-            print(f"{getattr(self.settings, 'name', 'Satou')} Voice v6 S6c | F9: rekam / ulang | F8: konfirmasi | F7: edit di terminal | ESC: batal / stop | Ctrl+C: keluar")
+            print(f"{getattr(self.settings, 'name', 'Satou')} Voice v6 S6c | {mapping['mic'] or 'OFF'}: rekam / ulang | {mapping['confirm'] or 'OFF'}: konfirmasi | {mapping['edit'] or 'OFF'}: edit di terminal | ESC: batal / stop | F12: STOP Gesture | Ctrl+C: keluar")
+            print("[KEYBOARD-SHORTCUTS] source="+shortcut_source)
             from satou.voice.intent_clarity_s10 import voice_clarity_status
             print(voice_clarity_status(self.settings))
             print("Catatan: ESC menghentikan playback. Streaming Ollama berhenti pada token berikutnya.")

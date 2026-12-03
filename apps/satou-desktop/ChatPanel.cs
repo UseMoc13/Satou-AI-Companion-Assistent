@@ -1402,6 +1402,18 @@ internal sealed class ChatPanel : Form
     // one transport, one history list, the same slash/calendar validation
     // and the same permission confirmation UI. Do not duplicate request IDs
     // or directly send from CapriQuickComposer.
+    internal bool TryPrefillCapriAddress()
+    {
+        if(IsDisposed||!IsCapriPanel||!CanSwitchCharacter||!input.Enabled||
+            pathTool!=null||toolPreviewToken!=null||capriHistoryView)return false;
+        // Never replace an unsent draft or auto-submit any tool.
+        if(input.TextLength==0)input.Text="capri, ";
+        input.SelectionStart=input.TextLength;
+        input.SelectionLength=0;
+        input.Focus();
+        return true;
+    }
+
     internal bool TrySubmitQuick(string question)
     {
         if (IsDisposed || !CanSwitchCharacter || question.Length == 0 ||
