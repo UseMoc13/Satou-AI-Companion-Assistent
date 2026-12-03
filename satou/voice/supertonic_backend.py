@@ -53,13 +53,15 @@ class _Worker:
         self._lock = threading.RLock()
         self._proc = None
         self._responses = None
+        self._reader = None
         self._identity = None
+        self._last_activity = time.monotonic()
+        self._idle_stop_requested = False
+        self._next_idle_check = 0.0
 
     def _stop(self):
         proc = self._proc
-        self._proc = None
         self._identity = None
-        self._responses = None
         if proc is not None:
             try:
                 proc.kill()
@@ -68,10 +70,80 @@ class _Worker:
             try:
                 proc.wait(timeout=2)
             except subprocess.TimeoutExpired:
-                pass
-            for stream in (proc.stdin, proc.stdout):
-                if stream:
+                # Retain ownership so later cleanup can retry this same process.
+                return False
+            if proc.stdin:
+                try:
+                    proc.stdin.close()
+                except OSError:
+                    pass
+            if self._reader is not None:
+                self._reader.join(timeout=0.3)
+                if self._reader.is_alive():
+                    return False
+            self._clear_stopped(proc)
+        return True
+
+    def _clear_stopped(self, proc):
+        self._proc = self._identity = self._responses = self._reader = None
+        self._idle_stop_requested = False
+        for stream in (proc.stdin, proc.stdout):
+            if stream:
+                try:
                     stream.close()
+                except OSError:
+                    pass
+
+    def _finish_idle_stop(self, proc):
+        code = proc.poll()
+        if code is None or (self._reader is not None and self._reader.is_alive()):
+            return False
+        try:
+            receipt = self._responses.get(timeout=0.2)
+        except queue.Empty:
+            receipt = {}
+        self._clear_stopped(proc)
+        if not isinstance(receipt, dict):
+            receipt = {}
+        pid = receipt.get("pid")
+        working_set = receipt.get("working_set_bytes")
+        if code == 0 and receipt.get("stopping") is True and type(pid) is int and pid > 0:
+            readable = (f"{working_set / (1024 * 1024):.1f} MiB"
+                        if type(working_set) is int and working_set > 0 else "unavailable")
+            print(f"[Supertonic] idle worker exited pid={pid}; working_set_before_exit={readable}", flush=True)
+        else:
+            print("[Supertonic] Proses peluncur berhenti tanpa konfirmasi worker.")
+        return True
+
+    def reap_if_idle(self, seconds, *, idle, now=None):
+        if not 30 <= seconds <= 3600:
+            return False
+        now = time.monotonic() if now is None else now
+        if now < self._next_idle_check:
+            return False
+        self._next_idle_check = now + 1.0
+        if not self._lock.acquire(blocking=False):
+            return False
+        try:
+            proc = self._proc
+            if proc is None:
+                return False
+            if self._idle_stop_requested:
+                return self._finish_idle_stop(proc)
+            if not idle:
+                self._last_activity = now
+                return False
+            if now - self._last_activity < seconds:
+                return False
+            self._idle_stop_requested = True
+            try:
+                proc.stdin.write('{"action":"shutdown"}\n')
+                proc.stdin.flush()
+            except (OSError, ValueError):
+                pass
+            return self._finish_idle_stop(proc)
+        finally:
+            self._lock.release()
 
     def close(self):
         with self._lock:
@@ -108,9 +180,19 @@ class _Worker:
     def _start(self, settings, cancel, timeout):
         python, source, assets, voice = configuration(settings)
         identity = (str(python), str(source), str(assets), voice)
+        if self._idle_stop_requested:
+            proc = self._proc
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired as exc:
+                raise RuntimeError("Supertonic worker is still shutting down") from exc
+            self._reader.join(timeout=0.2)
+            if not self._finish_idle_stop(proc):
+                raise RuntimeError("Supertonic worker output is still open")
         if self._proc is not None and self._proc.poll() is None and self._identity == identity:
             return
-        self._stop()
+        if not self._stop():
+            raise RuntimeError("Previous Supertonic worker did not exit")
         worker_file = Path(__file__).with_name("supertonic_worker.py")
         proc = subprocess.Popen(
             [str(python), "-u", str(worker_file), "--source", str(source),
@@ -118,18 +200,22 @@ class _Worker:
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             text=True, encoding="utf-8", bufsize=1,
             cwd=str(source / "py"),
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         self._proc = proc
         self._identity = identity
         self._responses = queue.Queue()
-        threading.Thread(target=self._read_responses, args=(proc, self._responses),
-                         name="satou-supertonic-ipc-reader", daemon=True).start()
+        self._reader = threading.Thread(
+            target=self._read_responses, args=(proc, self._responses),
+            name="satou-supertonic-ipc-reader", daemon=True)
+        self._reader.start()
         response = self._await(cancel, timeout)
         if response is None:
             return
         if response.get("ready") is not True:
             self._stop()
             raise RuntimeError("Supertonic failed to initialize: " + str(response.get("error", "UnknownError")))
+        self._last_activity = time.monotonic()
 
     def synthesize(self, text, lang, output, settings, cancel):
         timeout = int(getattr(settings, "supertonic_timeout", 90))
@@ -160,6 +246,7 @@ class _Worker:
             if response.get("ok") is not True:
                 self._stop()
                 raise RuntimeError("Supertonic synthesis failed: " + str(response.get("error", "UnknownError")))
+            self._last_activity = time.monotonic()
             return True
 
 
