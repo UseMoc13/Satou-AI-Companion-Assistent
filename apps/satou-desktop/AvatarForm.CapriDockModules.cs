@@ -9,6 +9,40 @@ public sealed partial class AvatarForm
 {
     private CapriDockModuleForm? dockTools;
     private CapriMusicPanel? dockMusic;
+    private CapriMusicNotes? musicNotes;
+    private string musicEnjoymentMode="";
+    private long musicEnjoymentStarted;
+    private string CurrentMusicEnjoyment()
+    {
+        bool blocked=closing||exclusiveFace||!Visible||Opacity<.1||!companionEnabled||
+            packId!="capri-desktop"||desktopAnimations==null||motionMode=="static"||
+            voicePhase!="idle"||dragging||walk.Active||walkSettleStartedAt>=0||
+            capriGravity.Falling||transit.Active||dockExit.Active||sceneTeleportStartedAt>=0||
+            restOcclusionPaused||restVisualSuppressed||settingsPanel?.Visible==true||
+            DockToolsOwnsSurface||headPatPulse.Active||headPatPressAt>=0||
+            microGlitchStartedAt>=0||MischiefOwners()!=0||AcePriority(Environment.TickCount64)||
+            behavior.IsCapriPlayfulActive(Environment.TickCount64);
+        return CapriMusicEnjoymentPolicy.Mode(dockPrefs.MusicAvatarEnjoyment,
+            dockMusic?.IsPlaying==true,blocked,sceneSeated,scenePose,
+            CapriPhysicsActive&&capriGravity.Floating,
+            desktopAnimations?.HasClip("perch_music")==true);
+    }
+    private void TickMusicEnjoyment()
+    {
+        string mode=CurrentMusicEnjoyment();
+        if(mode==musicEnjoymentMode)return;
+        musicEnjoymentMode=mode;musicEnjoymentStarted=Environment.TickCount64;
+        UpdateAnimationCadence();Invalidate();
+    }
+    private void DrawMusicNotes(Graphics g,long now,string mode)
+    {
+        if(!dockPrefs.MusicAvatarNotes||mode.Length==0||musicNotes==null)return;
+        var body=HoverVisualBounds();
+        if(body==Bounds||body.IsEmpty)
+            body=new Rectangle(Left+Width/3,Top+Math.Max(0,Height-avatarHeight-7),Width/3,avatarHeight);
+        body.Offset(-Left,-Top);
+        musicNotes.Draw(g,body,ClientSize,Math.Max(0,now-musicEnjoymentStarted));
+    }
     private string? dockToolsTheme;
     private bool openingDockTools;
     private bool DockToolsOwnsSurface => openingDockTools ||
@@ -48,11 +82,13 @@ public sealed partial class AvatarForm
             if(!dockTools.PlaceAbove(dock,new Size(354,232)))dockTools.Hide();
         }
         dockMusic?.Tick(dockTools?.Visible==true);
+        TickMusicEnjoyment();
     }
     private void DisposeDockModules()
     {
         dockTools?.Dispose();dockTools=null;
         dockMusic?.Dispose();dockMusic=null;
+        musicNotes?.Dispose();musicNotes=null;musicEnjoymentMode="";
     }
     private void OnDockModuleAction(string action)
     {
