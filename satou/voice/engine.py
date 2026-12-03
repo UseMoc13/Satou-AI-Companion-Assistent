@@ -8,6 +8,7 @@ from __future__ import annotations
 from enum import Enum
 from pathlib import Path
 from typing import Callable
+import os
 import queue
 import tempfile
 import threading
@@ -3091,7 +3092,8 @@ class VoiceEngine:
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "gui_capri_exit":
             if (payload is None or payload is not self._visual_feed
-                    or getattr(self.settings, "character_id", "") != "capri"):
+                    or (getattr(self.settings, "character_id", "") != "capri"
+                        and os.getenv("SATOU_CAPRI_WINDOWED_LAUNCH") != "1")):
                 return True
             action, payload = "quit", None
         from satou.voice.capri_living_conversation import (
@@ -4028,6 +4030,13 @@ class VoiceEngine:
         elif action == "f7":
             if self.phase != VoicePhase.CONFIRMING:
                 print("[Satou] F7 hanya tersedia saat menunggu konfirmasi transkrip.")
+            elif os.getenv("SATOU_CAPRI_WINDOWED_LAUNCH") == "1":
+                if (getattr(self.settings, "character_id", "") == "capri"
+                        and self._gui_confirmation_id and self._pending_transcript):
+                    self._visual("publish_voice_confirmation", self._gui_confirmation_id,
+                                 self._pending_transcript, "Periksa transkrip sebelum mengirim.",
+                                 open_editor=True)
+                return True
             else:
                 from satou.voice.transcript_editor import edit_pending_transcript
                 self._stop_confirmation_audio()
