@@ -42,6 +42,9 @@ public sealed partial class AvatarForm : Form
             : CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
         if (!closing && TopMost != effective) TopMost = effective;
         if(exclusiveFace) return;
+        // A dock Tools popup owns the foreground surface while open. Do not
+        // fight its HWND with the periodic avatar/dock z-order repair.
+        if(DockToolsOwnsSurface)return;
         // G21.1: native ComboBox and mapping ToolStrip popups are separate
         // HWNDs. Reasserting Capri's topmost z-order while one is open can
         // make the list vanish or lose focus on the first click. Suspend
@@ -813,7 +816,7 @@ public sealed partial class AvatarForm : Form
             capriComposer is { Visible: true });
 
     private bool CanShowPassiveCapriAnswer() =>
-        !exclusiveFace && CapriUiOverlayPolicy.CanShowPassiveAnswer(
+        !exclusiveFace && !DockToolsOwnsSurface && CapriUiOverlayPolicy.CanShowPassiveAnswer(
             packId == "capri-desktop", Visible, dragging,
             sceneTeleportStartedAt >= 0, transit.Active, dockExit.Active,
             chatPanel?.Visible == true, settingsPanel?.Visible == true,
@@ -821,7 +824,7 @@ public sealed partial class AvatarForm : Form
             categoryMenu?.Visible == true || emoteMenu?.Visible == true);
 
     private bool CanKeepCapriQuickInput() =>
-        !exclusiveFace && CapriUiOverlayPolicy.CanKeepQuickInput(
+        !exclusiveFace && !DockToolsOwnsSurface && CapriUiOverlayPolicy.CanKeepQuickInput(
             packId == "capri-desktop", Visible, dragging,
             sceneTeleportStartedAt >= 0, transit.Active, dockExit.Active,
             chatPanel?.Visible == true, settingsPanel?.Visible == true,
@@ -1210,7 +1213,7 @@ public sealed partial class AvatarForm : Form
             capriComposer.Hide();
         }
         bool activelyRecording = CapriMicTimerPolicy.IsRecording(voicePhase);
-        bool eligible = packId == "capri-desktop" && Visible &&
+        bool eligible = packId == "capri-desktop" && Visible && !DockToolsOwnsSurface &&
             (CapriHoverVisibilityPolicy.CanShowDuringMotion(
                 dragging, capriGravity.Falling) ||
              (activelyRecording && !dragging)) &&
