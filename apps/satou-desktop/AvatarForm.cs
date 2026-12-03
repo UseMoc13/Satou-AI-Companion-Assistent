@@ -677,7 +677,11 @@ public sealed partial class AvatarForm : Form
             // Follow the dock while its own grip is being dragged. Waiting
             // for the 180ms physics tick makes the perch visibly slide away.
             chatPanel?.BindDockSnapTarget(dock);
-            if(chatPanel!=null){chatPanel.Move+=(_,_)=>FollowDockSeat();chatPanel.Resize+=(_,_)=>FollowDockSeat();chatPanel.VisibleChanged+=(_,_)=>FollowDockSeat();}
+            if(chatPanel!=null){
+                chatPanel.Move+=(_,_)=>{dockMusic?.FollowDock();FollowDockSeat();};
+                chatPanel.Resize+=(_,_)=>{dockMusic?.FollowDock();FollowDockSeat();};
+                chatPanel.VisibleChanged+=(_,_)=>{dockMusic?.FollowDock();FollowDockSeat();};
+            }
             dock.Move += (_, _) => {FollowDockSeat();chatPanel?.FollowDockAttachment();};
             dock.Resize += (_, _) => {FollowDockSeat();chatPanel?.FollowDockAttachment();};
             dock.Move += (_,_)=>dockMusic?.FollowDock();
@@ -913,10 +917,10 @@ public sealed partial class AvatarForm : Form
                 return false;
             }
             var warning =
-                "Aktifkan Groq untuk teks yang kamu ketik di Capri Chat/Quick Input?\n\n" +
+                "Aktifkan Groq untuk Chat/Quick Input dan transkrip percakapan Mic Capri?\n\n" +
                 "Pesan yang lolos Privacy Gateway akan dikirim ke penyedia Groq " +
                 "dan diproses di cloud. Penyaring otomatis tidak menjamin " +
-                "semua data pribadi tersaring. Jangan ketik rahasia atau data sensitif.\n\n" +
+                "semua data pribadi tersaring. Jangan ketik atau ucapkan rahasia atau data sensitif.\n\n" +
                 "File, layar, kamera, tool, audio, dan memori Satou tetap lokal. " +
                 "HANYA fakta Capri yang kamu simpan sendiri, tandai IZIN GROQ " +
                 "per-fakta, dan aktifkan pada pengaturan global Capri Memory " +
@@ -939,6 +943,7 @@ public sealed partial class AvatarForm : Form
         if (!SafeEnvSettings.TrySave(FindProjectRoot(),
                 new Dictionary<string, string> {
                     ["SATOU_GROQ_CHAT_ENABLED"] = action == "on" ? "true" : "false",
+                    ["SATOU_CAPRI_GROQ_VOICE_TRANSCRIPT_ENABLED"] = action == "on" ? "true" : "false",
                     // Persist the owner-selected route, not cloud authorization.
                     ["SATOU_CAPRI_PROVIDER_PREFERENCE"] = action == "on" ? "groq" : "local",
                     ["SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"] =
@@ -5967,7 +5972,7 @@ public sealed partial class AvatarForm : Form
                             chatPanel?.ApplyGroqStatus(active);
                             settingsPanel?.ApplyCloudRouteResult(active, reason);
                             ShowSurfaceHint(reason switch {
-                                "enabled" => "Groq ON — hanya chat teks; Mic dan tools tetap lokal.",
+                                "enabled" => "Groq ON — Chat dan Mic mengikuti izin transkrip; audio dan tools lokal.",
                                 "disabled" => "Groq OFF — berikutnya memakai AI lokal.",
                                 "already_off" => "Groq sudah OFF.",
                                 "busy" => "Groq tidak diaktifkan: sesi sedang sibuk.",
