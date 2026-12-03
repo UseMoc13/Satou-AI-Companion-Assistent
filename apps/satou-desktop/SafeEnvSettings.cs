@@ -27,6 +27,7 @@ internal static class SafeEnvSettings
             // Explicit owner approval for resuming typed Groq across restarts.
             // This is independent of route preference and can be revoked.
             ["SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"] = "false",
+            ["SATOU_CAPRI_GROQ_VOICE_TRANSCRIPT_ENABLED"] = "false",
             // H36-C6D.1: explicit planner/voice feature preferences, never consent.
             ["SATOU_CAPRI_GROQ_PLANNER_SHADOW"] = "false",
             ["SATOU_CAPRI_GROQ_REVIEWED_SHADOW"] = "false",
@@ -211,6 +212,7 @@ internal static class SafeEnvSettings
             "SATOU_LLM_STREAMING" or "SATOU_VOICE_CONCISE"
               or "SATOU_ASSISTANT_ENABLED" or "SATOU_COMPANION_ENABLED"
               or "SATOU_GROQ_CHAT_ENABLED" or "SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"
+              or "SATOU_CAPRI_GROQ_VOICE_TRANSCRIPT_ENABLED"
               or "SATOU_GROQ_MEMORY_CONTEXT_ENABLED"
               or "SATOU_VOICE_WARMUP" or "SATOU_TTS_CHUNKED"
               or "SATOU_SUPERTONIC_LIVE_STREAM" or "SATOU_CAPRI_LOCAL_TTS_SMOOTH" or "SATOU_PROFILE"
