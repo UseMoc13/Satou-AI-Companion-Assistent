@@ -55,6 +55,18 @@ internal static class KeyboardShortcuts
         canonical=((mods&2)!=0?"Ctrl+":"")+((mods&1)!=0?"Alt+":"")+((mods&4)!=0?"Shift+":"")+k;
         return true;
     }
+    internal static bool TryCaptureChord(Keys data,out string canonical)
+    {
+        canonical="";
+        Keys key=data&Keys.KeyCode;
+        int vk=(int)key;
+        string suffix=vk>=0x70&&vk<=0x87?"F"+(vk-0x70+1):
+            (vk>=0x41&&vk<=0x5A)||(vk>=0x30&&vk<=0x39)?((char)vk).ToString():"";
+        if(suffix.Length==0)return false;
+        string candidate=((data&Keys.Control)!=0?"Ctrl+":"")+
+            ((data&Keys.Alt)!=0?"Alt+":"")+((data&Keys.Shift)!=0?"Shift+":"")+suffix;
+        return TryChord(candidate,out _,out _,out canonical);
+    }
     internal static bool Validate(Dictionary<string,string> map,out Dictionary<string,string> normalized,out string error)
     {
         normalized=new(StringComparer.Ordinal);error="";
@@ -115,12 +127,21 @@ internal sealed class DesktopShortcutWindow:NativeWindow,IDisposable
     private static extern bool UnregisterHotKey(IntPtr hwnd,int id);
     private readonly Dictionary<int,string> active=new();
     private readonly Action<string> invoke;
+    private readonly Dictionary<string,string> mapping;
+    private bool capturePaused;
+    internal static event Action<bool>? CaptureChanged;
+    internal static void SetCapture(bool active)=>CaptureChanged?.Invoke(active);
     internal DesktopShortcutWindow(Dictionary<string,string> map,Action<string> action)
     {
-        invoke=action;
+        invoke=action;mapping=new Dictionary<string,string>(map,StringComparer.Ordinal);
         CreateHandle(new CreateParams{Caption="Satou.KeyboardShortcuts",Parent=new IntPtr(-3)});
+        RegisterMapping();
+        CaptureChanged+=OnCaptureChanged;
+    }
+    private void RegisterMapping()
+    {
         int id=1;
-        foreach(var entry in map)
+        foreach(var entry in mapping)
         {
             if(KeyboardShortcuts.Voice.Contains(entry.Key)||entry.Value.Length==0||
                 !KeyboardShortcuts.TryChord(entry.Value,out uint mods,out uint key,out _))continue;
@@ -129,16 +150,29 @@ internal sealed class DesktopShortcutWindow:NativeWindow,IDisposable
             id++;
         }
     }
+    private void UnregisterMapping()
+    {
+        if(Handle==IntPtr.Zero)return;
+        foreach(int id in active.Keys)UnregisterHotKey(Handle,id);
+        active.Clear();
+    }
+    private void OnCaptureChanged(bool paused)
+    {
+        if(capturePaused==paused||Handle==IntPtr.Zero)return;
+        capturePaused=paused;
+        if(paused)UnregisterMapping();else RegisterMapping();
+    }
     protected override void WndProc(ref Message m)
     {
+        if(m.Msg==0x0312&&capturePaused)return;
         if(m.Msg==0x0312&&active.TryGetValue(m.WParam.ToInt32(),out var action))
         {try{invoke(action);}catch(Exception){Program.LogDesktopLifecycle("shortcut_failed_"+action);}return;}
         base.WndProc(ref m);
     }
     public void Dispose()
     {
+        CaptureChanged-=OnCaptureChanged;
         if(Handle==IntPtr.Zero)return;
-        foreach(int id in active.Keys)UnregisterHotKey(Handle,id);
-        active.Clear();DestroyHandle();
+        UnregisterMapping();DestroyHandle();
     }
 }
