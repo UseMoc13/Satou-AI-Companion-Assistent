@@ -7,6 +7,52 @@ namespace Satou.Desktop;
 // or covering the nearby taskbar. Source bounds are monitor-relative screen px.
 internal static class CapriChatPlacement
 {
+    internal enum DockSide { Above, Below, Left, Right }
+
+    // A snapped chat touches a dock edge without intersecting it. Keep the
+    // whole chat in the dock monitor's work area, including negative coordinates.
+    internal static Point? DockSnapLocation(Rectangle dock, Size chat,
+        Rectangle work, DockSide side)
+    {
+        if(dock.IsEmpty||chat.Width<=0||chat.Height<=0||
+            chat.Width>work.Width||chat.Height>work.Height)return null;
+        int x=Math.Clamp(dock.Left+(dock.Width-chat.Width)/2,work.Left,work.Right-chat.Width);
+        int y=Math.Clamp(dock.Top+(dock.Height-chat.Height)/2,work.Top,work.Bottom-chat.Height);
+        Point pos=side switch
+        {
+            DockSide.Above=>new Point(x,dock.Top-chat.Height),
+            DockSide.Below=>new Point(x,dock.Bottom),
+            DockSide.Left=>new Point(dock.Left-chat.Width,y),
+            _=>new Point(dock.Right,y)
+        };
+        var bounds=new Rectangle(pos,chat);
+        return work.Contains(bounds)&&!bounds.IntersectsWith(dock)?pos:null;
+    }
+
+    internal static DockSide? DetectDockSnap(Rectangle dock, Rectangle chat,
+        Rectangle work, int threshold)
+    {
+        if(dock.IsEmpty||chat.IsEmpty||threshold<0)return null;
+        int horizontal=Math.Min(dock.Right,chat.Right)-Math.Max(dock.Left,chat.Left);
+        int vertical=Math.Min(dock.Bottom,chat.Bottom)-Math.Max(dock.Top,chat.Top);
+        int minHorizontal=Math.Min(24,Math.Min(dock.Width,chat.Width));
+        int minVertical=Math.Min(24,Math.Min(dock.Height,chat.Height));
+        DockSide? best=null;
+        int distance=threshold+1;
+        void Check(DockSide side,int gap,bool overlap)
+        {
+            int delta=Math.Abs(gap);
+            if(!overlap||delta>threshold||delta>=distance||
+                DockSnapLocation(dock,chat.Size,work,side)==null)return;
+            best=side;distance=delta;
+        }
+        Check(DockSide.Above,dock.Top-chat.Bottom,horizontal>=minHorizontal);
+        Check(DockSide.Below,chat.Top-dock.Bottom,horizontal>=minHorizontal);
+        Check(DockSide.Left,dock.Left-chat.Right,vertical>=minVertical);
+        Check(DockSide.Right,chat.Left-dock.Right,vertical>=minVertical);
+        return best;
+    }
+
     // Avatar input is the actual visible sprite bounds, not the large
     // transparent WinForms window. Keep consistent 12px clearance above
     // OR below all three native pose families, including at the taskbar.
