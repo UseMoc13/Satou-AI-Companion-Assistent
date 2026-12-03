@@ -1264,6 +1264,43 @@ Check(CapriFaceExpressionPolicy.PresentationEyes(5,1,true,true,true,true).Contai
 Check(CapriFaceExpressionPolicy.PresentationMouths(5,1,"chunk",true,true).Contains(teasingPair05B1.Mouth),"teasing mouth cache");
 Check(CapriFaceExpressionPolicy.ResolveMouth(teasingPair05B1.Mouth,"chunk","speaking",2)==
     CapriFaceExpressionPolicy.ResolveMouth(1,"chunk","speaking",2),"lip sync independent of accent");
+foreach (var (phrase, cue, eyes) in new[] {
+    ("Pasti berat banget buat kamu.", "speech-sympathetic", "eyes_sad.png"),
+    ("Aku nggak nyangka!", "speech-surprised", "eyes_excited.png"),
+    ("Syukurlah, sudah selesai.", "speech-relieved", "eyes_blink.png"),
+    ("Kita urai satu per satu.", "mood-focused", "eyes_squint.png"),
+    ("Lucu banget.", "speech-laughing", "eyes_laugh.png"),
+    ("Hati-hati ya, jalannya licin.", "speech-cautious", "eyes_warning.png"),
+    ("Aku nggak sabar lihat hasilnya.", "speech-excited", "eyes_sparkle.png")
+})
+{
+    Check(CapriSpeechAccent.Find(phrase) == (cue, 0), $"speech phrase {cue}");
+    Check(CapriSpeechAccent.Select("base", true, true, "speaking", cue) == cue,
+        $"speech allowed {cue}");
+    var face = CapriFaceExpressionPolicy.PresentationFace(5, 1, cue);
+    Check(CapriFaceExpressionPolicy.TryPair(face.Eye, face.Mouth, out var sprite, out _) &&
+        sprite == eyes, $"speech art {cue}");
+    Check(CapriFaceExpressionPolicy.PresentationEyes(5, 1, true, true, true, mood: true, speech: true)
+        .Contains(face.Eye), $"speech eye preload {cue}");
+    Check(CapriFaceExpressionPolicy.PresentationMouths(5, 1, "off", true, mood: true, speech: true)
+        .Contains(face.Mouth), $"speech mouth preload {cue}");
+}
+Check(CapriSpeechAccent.Cues.Length == 11, "eleven speech expressions");
+Check(CapriSpeechAccent.Find("Ini nggak lucu banget.").Cue == "base", "negated speech skipped");
+Check(CapriSpeechAccent.Find("Belum hebat, tapi kerja bagus.").Cue == "mood-happy" &&
+    CapriSpeechAccent.Find("Belum hebat, tapi kerja bagus.").Index == 18, "skip negated match and find a later cue");
+Check(CapriSpeechAccent.Find("Dia bilang “pasti berat”.").Cue == "base", "quoted speech skipped");
+Check(!CapriFaceExpressionPolicy.PresentationEyes(5, 1, true, true, true, mood: true)
+    .Contains(Array.IndexOf(CapriFaceExpressionPolicy.Eyes, "eyes_sad.png")),
+    "new speech art optional in legacy cache");
+var expandedAccent = new CapriSpeechAccent();
+expandedAccent.SetPhase("speaking");
+expandedAccent.Note("r", "Pasti berat.", 1000);
+Check(expandedAccent.Current(1220) == "speech-sympathetic", "sympathetic cue plays");
+expandedAccent.Note("r", "Pasti berat. Syukurlah.", 2000);
+Check(expandedAccent.Current(2220) == "speech-relieved", "next played chunk changes expression");
+expandedAccent.SetPhase("idle");
+Check(expandedAccent.Current(2350) == "base", "new expressions clear after playback");
 Console.WriteLine($"AIE-05B1 contextual speech expression: {passed}/{passed} PASS");
 
 var moodLocal05C=new CapriMoodEngine();

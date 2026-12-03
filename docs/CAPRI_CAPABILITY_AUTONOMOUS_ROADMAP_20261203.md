@@ -236,3 +236,9 @@ Salin folder proyek secara utuh setelah Capri ditutup, termasuk `.git`, `.env`, 
 Build Windows desktop dan launcher lulus, dengan peringatan audit NuGet karena jaringan dan CS0649 yang sudah ada. Desktop smoke lulus 1.080 pemeriksaan, uji bridge keluar lulus 11 tes, dan smoke modal WinForms lulus untuk Batal, Enter pada fokus awal, Esc, tutup dialog, dan Keluar. Verifikasi visual saat Capri berjalan dan penghentian sesi suara asli menunggu uji manual.
 
 Launcher dari folder uji yang dipindah ke path dengan spasi menemukan root baru dan menjalankan Python dari sana. Regresi Python 6.929 tes pada baseline `9280cf2a` dan implementasi `f2585d0a` menghasilkan daftar identik dengan 36 kegagalan, 6 error, dan 7 skip.
+
+### Batch 4 — Variasi ekspresi ucapan di Face Only
+
+Automatic Activity Expressions kini mengenali 50 frasa Indonesia untuk 11 ekspresi. Tujuh tambahan mencakup empati, kaget, lega, fokus, tertawa, waspada, dan antusias. Pemilihan lokal memakai frasa pertama yang cocok dalam tiap potongan playback `voice.partial`. Aturan melewati kutipan ganda, URL, kode dengan backtick, dan pemicu yang langsung didahului kata negasi. Polanya berbasis frasa dan waktu tampil mengikuti estimasi playback. Ekspresi singkat kembali ke wajah dasar setelah selesai, dengan lip-sync dan prioritas Head Pat mengikuti jalur yang ada. Sprite tambahan dimuat saat Face Only dibuka, dengan ekspresi dasar sebagai fallback ketika sprite tambahan tidak tersedia.
+
+Build Windows desktop dan launcher lulus. Smoke AIE/ACE lulus 3.074 pemeriksaan dan desktop smoke lulus 1.080 pemeriksaan. Lima tes caption Python lulus. Uji cache WinForms dengan sprite sintetis lulus untuk paket lengkap dan paket yang kehilangan sprite tambahan. Regresi Python 6.929 tes menghasilkan daftar yang sama dengan baseline, yaitu 36 kegagalan, 6 error, dan 7 skip. Uji visual dengan aset Capri dan playback suara asli masih menunggu.

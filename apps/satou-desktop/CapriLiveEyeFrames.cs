@@ -46,10 +46,18 @@ internal sealed class CapriLiveEyeFrames : IDisposable
                 !CapriFaceExpressionPolicy.ValidMouthMode(mode)) return null;
             using var blankMouth = new Bitmap(1024,339,PixelFormat.Format32bppPArgb);
             using var blankEyes = new Bitmap(1024,342,PixelFormat.Format32bppPArgb);
-            foreach (int index in exact ? new[]{eye} : CapriFaceExpressionPolicy.PresentationEyes(eye,mouth,gaze,blink,autoExpression,mood:true))
+            int[] requiredEyes = exact ? new[] { eye } :
+                CapriFaceExpressionPolicy.PresentationEyes(eye, mouth, gaze, blink, autoExpression, mood: true);
+            int[] eyes = !exact && autoExpression ?
+                CapriFaceExpressionPolicy.PresentationEyes(eye, mouth, gaze, blink, true, mood: true, speech: true) :
+                requiredEyes;
+            foreach (int index in eyes)
             {
                 if (!CapriFacePreviewAssets.TryLoadPair(root, index, mouth, out var layer, out var unused))
-                    return null;
+                {
+                    if (Array.IndexOf(requiredEyes, index) >= 0) return null;
+                    continue;
+                }
                 using (layer)
                 using (unused)
                 {
@@ -59,10 +67,18 @@ internal sealed class CapriLiveEyeFrames : IDisposable
                     AddLayer(cache.eyes, index, composite, size);
                 }
             }
-            foreach (int index in exact ? new[]{mouth} : CapriFaceExpressionPolicy.PresentationMouths(eye,mouth,mode,autoExpression,mood:true))
+            int[] requiredMouths = exact ? new[] { mouth } :
+                CapriFaceExpressionPolicy.PresentationMouths(eye, mouth, mode, autoExpression, mood: true);
+            int[] mouths = !exact && autoExpression ?
+                CapriFaceExpressionPolicy.PresentationMouths(eye, mouth, mode, true, mood: true, speech: true) :
+                requiredMouths;
+            foreach (int index in mouths)
             {
                 if (!CapriFacePreviewAssets.TryLoadPair(root, eye, index, out var unused, out var layer))
-                    return null;
+                {
+                    if (Array.IndexOf(requiredMouths, index) >= 0) return null;
+                    continue;
+                }
                 using (unused)
                 using (layer)
                 {

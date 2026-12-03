@@ -320,6 +320,12 @@ internal static class CapriFaceExpressionPolicy
         cue switch {
             "pat-happy" or "mood-happy" => (Array.IndexOf(Eyes,"eyes_happy.png"),Array.IndexOf(Mouths,"mouth_smile.png")),
             "speech-teasing" => (Array.IndexOf(Eyes,"eyes_flirty.png"),Array.IndexOf(Mouths,"mouth_smirk.png")),
+            "speech-sympathetic" => (Array.IndexOf(Eyes,"eyes_sad.png"),Array.IndexOf(Mouths,"mouth_frown.png")),
+            "speech-surprised" => (Array.IndexOf(Eyes,"eyes_excited.png"),Array.IndexOf(Mouths,"mouth_round.png")),
+            "speech-relieved" => (Array.IndexOf(Eyes,"eyes_blink.png"),Array.IndexOf(Mouths,"mouth_smile.png")),
+            "speech-laughing" => (Array.IndexOf(Eyes,"eyes_laugh.png"),Array.IndexOf(Mouths,"mouth_laugh.png")),
+            "speech-cautious" => (Array.IndexOf(Eyes,"eyes_warning.png"),Array.IndexOf(Mouths,"mouth_frown.png")),
+            "speech-excited" => (Array.IndexOf(Eyes,"eyes_sparkle.png"),Array.IndexOf(Mouths,"mouth_wide.png")),
             "mood-playful" => (Array.IndexOf(Eyes,"eyes_smug.png"),Array.IndexOf(Mouths,"mouth_grin.png")),
             "mood-curious" => (Array.IndexOf(Eyes,"eyes_surprised.png"),Array.IndexOf(Mouths,"mouth_round.png")),
             "mood-focused" => (Array.IndexOf(Eyes,"eyes_squint.png"),Array.IndexOf(Mouths,"mouth_half.png")),
@@ -337,18 +343,20 @@ internal static class CapriFaceExpressionPolicy
     internal static (int Eye,int Mouth) AutomaticBase(int eye,int mouth,bool auto) =>
         auto ? (NeutralEye,Array.IndexOf(Mouths,"mouth_closed.png")) : (eye,mouth);
 
-    internal static int[] PresentationEyes(int eye,int mouth,bool gaze,bool blink,bool auto,bool mood=false)
+    internal static int[] PresentationEyes(int eye,int mouth,bool gaze,bool blink,bool auto,bool mood=false,bool speech=false)
     {
         var set=new System.Collections.Generic.HashSet<int>(ActivityEyes(eye,mouth,gaze,blink,auto));
         if(auto) foreach(string cue in ExtraCues) set.Add(PresentationFace(eye,mouth,cue).Eye);
         if(auto && mood) foreach(string cue in MoodCues) set.Add(PresentationFace(eye,mouth,cue).Eye);
+        if(auto && speech) foreach(string cue in CapriSpeechAccent.Cues) set.Add(PresentationFace(eye,mouth,cue).Eye);
         var result=new int[set.Count]; set.CopyTo(result); return result;
     }
-    internal static int[] PresentationMouths(int eye,int mouth,string mode,bool auto,bool mood=false)
+    internal static int[] PresentationMouths(int eye,int mouth,string mode,bool auto,bool mood=false,bool speech=false)
     {
         var set=new System.Collections.Generic.HashSet<int>(ActivityMouths(eye,mouth,mode,auto));
         if(auto) foreach(string cue in ExtraCues) set.Add(PresentationFace(eye,mouth,cue).Mouth);
         if(auto && mood) foreach(string cue in MoodCues) set.Add(PresentationFace(eye,mouth,cue).Mouth);
+        if(auto && speech) foreach(string cue in CapriSpeechAccent.Cues) set.Add(PresentationFace(eye,mouth,cue).Mouth);
         var result=new int[set.Count]; set.CopyTo(result); return result;
     }
 

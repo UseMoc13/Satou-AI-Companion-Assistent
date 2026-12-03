@@ -318,7 +318,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(SettingRow("Subtitle Offset Y","Geser atas/bawah (px).",subtitleY,84));
         panel.Controls.Add(SettingRow("Subtitle Alignment","Arah rata teks kiri/tengah/kanan.",subtitleAlign,84));
         panel.Controls.Add(autoExpression);
-        panel.Controls.Add(TextLine("Aktif: listening, confirming, thinking (squint setelah 3 detik), happy saat elus, warning/reject saat reaksi. Voice utama lebih prioritas; kembali ke preset setelah reaksi.",96));
+        panel.Controls.Add(TextLine("Wajah bereaksi saat mendengar, berpikir, dan menerima Head Pat. Saat Capri bicara, frasa seperti “pasti berat”, “syukurlah”, atau “lucu banget” dapat memunculkan ekspresi singkat. Matikan opsi ini untuk memakai preset pilihan.",112));
         panel.Controls.Add(TextLine("SUBTITLE PREVIEW · drag area subtitle untuk posisi bebas",60,true));
         var subtitlePreview = new CapriSubtitlePreview {
             Height=230, Width=550, BackColor=Color.FromArgb(17,19,24)

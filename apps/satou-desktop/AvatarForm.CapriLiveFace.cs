@@ -1404,8 +1404,15 @@ public sealed partial class AvatarForm
                     bool moodSettled=transitionFrame.Finished && !modeReturning &&
                         possessionSelectAt<0 && possessionReleaseAt<0 && possessionFxStarted<0 &&
                         !possessionEntering && !patEscape;
-                    cue=CapriSpeechAccent.Select(cue,captionOptions.AutoExpression,
+                    string speechCue=CapriSpeechAccent.Select(cue,captionOptions.AutoExpression,
                         moodSettled,voicePhase,speechAccent.Current(now));
+                    if (speechCue != cue)
+                    {
+                        var speechFace = CapriFaceExpressionPolicy.PresentationFace(eye, mouth, speechCue);
+                        if (liveEyeFrames?.Get(speechFace.Eye) != null &&
+                            (mouthMode != "off" || liveEyeFrames.GetMouth(speechFace.Mouth) != null))
+                            cue = speechCue;
+                    }
                     var active = CapriFaceExpressionPolicy.PresentationFace(eye,mouth,cue);
                     bool activityOverride = cue != "base";
                     int desired = CapriFaceExpressionPolicy.ResolveEye(active.Eye, liveFace.Bounds,
