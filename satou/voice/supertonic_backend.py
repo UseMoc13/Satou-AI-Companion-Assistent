@@ -12,6 +12,7 @@ from pathlib import Path
 import queue
 import subprocess
 import tempfile
+import textwrap
 import threading
 import time
 import wave
@@ -235,6 +236,16 @@ def _boost_wav(path: Path, gain: float) -> float:
     return applied
 
 
+def _split_synthesis_segments(segments):
+    """Keep each worker request within its 500-character input limit."""
+    return [
+        (lang, chunk)
+        for lang, phrase in segments
+        for chunk in ((phrase,) if len(phrase) <= 500 else
+                      textwrap.wrap(phrase, width=500, break_on_hyphens=False))
+    ]
+
+
 def speak_supertonic(text, settings, cancel, on_speaking=None, player=None,
                      progressive_override=None):
     """Local synthesis with optional progressive per-language-segment playback.
@@ -249,11 +260,9 @@ def speak_supertonic(text, settings, cancel, on_speaking=None, player=None,
     segments = segment_languages(text, mode=mode, default=default)
     if not segments or cancel.is_set():
         return
+    segments = _split_synthesis_segments(segments)
     if len(segments) > 10:
         raise ValueError("Too many multilingual TTS segments")
-    for lang, phrase in segments:
-        if len(phrase) > 500:
-            raise ValueError("Supertonic segment exceeds 500 characters")
     if player is None:
         from satou.voice.tts import _play_file
         player = _play_file
