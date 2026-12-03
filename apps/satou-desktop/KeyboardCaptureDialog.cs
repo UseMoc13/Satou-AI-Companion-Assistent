@@ -9,10 +9,10 @@ namespace Satou.Desktop;
 internal sealed class KeyboardCaptureDialog:Form
 {
     private const string CaptureMarker="Satou.KeyboardCapture.v1";
-    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,ExactSpelling=true,SetLastError=true)]
     [return:MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetPropW(IntPtr hwnd,string name,IntPtr data);
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
     private static extern IntPtr RemovePropW(IntPtr hwnd,string name);
     [DllImport("user32.dll")]
     private static extern short GetKeyState(int key);
@@ -21,6 +21,7 @@ internal sealed class KeyboardCaptureDialog:Form
     private readonly Button apply;
     private string candidate="";
     private bool marked;
+    private IntPtr markedHandle;
     internal string Value=>candidate;
     internal KeyboardCaptureDialog(string previous,Color surface,Color foreground,Color border,Func<string,bool> conflict)
     {
@@ -66,14 +67,15 @@ internal sealed class KeyboardCaptureDialog:Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        marked=SetPropW(Handle,CaptureMarker,new IntPtr(1));
+        markedHandle=Handle;
+        marked=SetPropW(markedHandle,CaptureMarker,new IntPtr(1));
     }
     protected override void OnHandleDestroyed(EventArgs e)
     {
-        if(marked)RemovePropW(Handle,CaptureMarker);
-        marked=false;base.OnHandleDestroyed(e);
+        if(marked)RemovePropW(markedHandle,CaptureMarker);
+        markedHandle=IntPtr.Zero;marked=false;base.OnHandleDestroyed(e);
     }
-    private bool Capture(Keys data)
+    private bool TryHandleCapture(Keys data)
     {
         if(!marked)return false;
         Keys key=data&Keys.KeyCode;
@@ -99,12 +101,12 @@ internal sealed class KeyboardCaptureDialog:Form
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys keyData)
     {
-        if(Capture(keyData))return true;
+        if(TryHandleCapture(keyData))return true;
         return base.ProcessCmdKey(ref msg,keyData);
     }
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if(Capture(e.KeyData)){e.Handled=true;e.SuppressKeyPress=true;return;}
+        if(TryHandleCapture(e.KeyData)){e.Handled=true;e.SuppressKeyPress=true;return;}
         base.OnKeyDown(e);
     }
 }
