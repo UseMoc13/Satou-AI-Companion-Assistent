@@ -4225,12 +4225,14 @@ class VoiceEngine:
             raise RuntimeError("Install requirements-voice.txt terlebih dahulu") from exc
 
         from satou.settings import ROOT
-        from satou.voice.keyboard_shortcuts import load, VoiceShortcuts, virtual_key
+        from satou.voice.keyboard_shortcuts import load, VoiceShortcuts, virtual_key, capture_window_active
         mapping,shortcut_source=load(ROOT)
         shortcuts=VoiceShortcuts(mapping)
 
         def on_press(key):
-            name=shortcuts.press(virtual_key(key),enabled=not self._terminal_editing)
+            vk=virtual_key(key)
+            capturing=(self._visual_feed is not None and vk in shortcuts.watched and capture_window_active())
+            name=shortcuts.press(vk,enabled=not self._terminal_editing,capturing=capturing)
             if name:
                 self.events.put((name,None))
 
