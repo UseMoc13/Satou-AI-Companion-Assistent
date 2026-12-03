@@ -377,6 +377,47 @@ internal static class CompanionWindowSurfaces
         { return IntPtr.Zero; }
     }
 
+    // A transient null foreground during Alt+Tab is not fullscreen.
+    // Keep the existing stricter tool gate separate from passive media.
+    internal static bool ForegroundCoversPhysicalDisplay()
+    {
+        var hwnd=ForegroundHandle();
+        if(hwnd==IntPtr.Zero||hwnd==GetShellWindow()||IsDesktopShellSurface(hwnd)||IsZoomed(hwnd))return false;
+        GetWindowThreadProcessId(hwnd,out uint pid);
+        if(pid==(uint)Environment.ProcessId||!TryOccluderBounds(hwnd,out var bounds))return false;
+        var screen=Screen.FromHandle(hwnd);
+        return CompanionScenePolicy.CoversRestingAvatar(bounds,screen.Bounds,screen.WorkingArea,
+            screen.Bounds,maximized:false);
+    }
+
+    private static IntPtr lastCaptureForeground;
+    private static long nextCaptureProbe;
+    private static bool lastCaptureResult;
+    internal static bool ForegroundIsScreenCapture()
+    {
+        var hwnd=ForegroundHandle();
+        long now=Environment.TickCount64;
+        if(hwnd==lastCaptureForeground&&now<nextCaptureProbe)return lastCaptureResult;
+        lastCaptureForeground=hwnd;nextCaptureProbe=now+250;
+        lastCaptureResult=false;
+        if(hwnd==IntPtr.Zero)return false;
+        try
+        {
+            var cls=new StringBuilder(100);
+            GetClassName(hwnd,cls,cls.Capacity);
+            if(cls.ToString() is "ScreenClippingHost" or "ScreenClippingWindow" or "SnippingTool")
+                return lastCaptureResult=true;
+            GetWindowThreadProcessId(hwnd,out uint pid);
+            if(pid==0||pid==(uint)Environment.ProcessId)return false;
+            using var process=System.Diagnostics.Process.GetProcessById((int)pid);
+            return lastCaptureResult=process.ProcessName.Equals("ScreenClippingHost",StringComparison.OrdinalIgnoreCase)||
+                process.ProcessName.Equals("SnippingTool",StringComparison.OrdinalIgnoreCase)||
+                process.ProcessName.Equals("ScreenSketch",StringComparison.OrdinalIgnoreCase);
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+            System.ComponentModel.Win32Exception or UnauthorizedAccessException){return false;}
+    }
+
     internal static bool ForegroundIsFullscreen()
     {
         IntPtr window = GetForegroundWindow();
