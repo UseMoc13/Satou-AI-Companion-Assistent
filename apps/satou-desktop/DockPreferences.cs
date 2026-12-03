@@ -15,7 +15,10 @@ internal sealed record DockPreferences(string Theme = "dark", bool ShowName = tr
     bool LockPosition = false, bool Compact = false,
     string VerticalTextDirection = "bottom-to-top",
     string NameMode = "first-word", string CustomName = "",
-    string SpawnSide = "auto", int DimOpacityPercent = 40, bool Dimmed = false)
+    string SpawnSide = "auto", int DimOpacityPercent = 40, bool Dimmed = false,
+    bool Modular = true, bool MusicEnabled = true, bool MusicAutoExpand = true,
+    bool MusicSpotify = true, bool MusicBrowser = true, bool MusicCollapsePaused = false,
+    bool MusicShowTitle = true)
 {
     internal static DockPreferences Default => new();
     [JsonIgnore]

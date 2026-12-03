@@ -559,6 +559,7 @@ public sealed partial class AvatarForm : Form
             TickAceWindow();
             TickLiving(Environment.TickCount64);
             TickCapriSfx();
+            TickDockModules();
             FollowCapriGuidedChoices();
         };
         capriHoverTimer.Start();
@@ -665,7 +666,7 @@ public sealed partial class AvatarForm : Form
         Shown += (_, _) => {
             dock = new CompanionDock(dockPrefs, OpenSettingsPanel, OpenDockChat,
                 SummonAvatar, DockRightRecall, OpenRadialMenu,
-                ApplyDockPreferences);
+                ApplyDockPreferences,OnDockModuleAction);
             // Dock may briefly enter above Capri inside the topmost band
             // when focused. Restore avatar without changing foreground focus.
             dock.Activated += (_, _) => EnsureTopmost(force: true);
@@ -676,6 +677,7 @@ public sealed partial class AvatarForm : Form
             dock.Resize += (_, _) => FollowDockSeat();
             dock.Show();
             StartDesktopShortcuts();
+            StartDockModules();
             RefreshDock();
             if (dockPrefs.StartVisible)
                 RecallAvatar();
@@ -706,6 +708,7 @@ public sealed partial class AvatarForm : Form
         FormClosing += (_, args) => {
             Program.LogDesktopLifecycle("avatar_form_closing_" +
                 args.CloseReason.ToString());
+            DisposeDockModules();
             desktopShortcuts?.Dispose();
             desktopShortcuts=null;
             capriSfx.Dispose();

@@ -17,6 +17,10 @@ internal sealed class CompanionDock : Form
     private readonly DockNameplate name = new();
     private readonly Label signal = new() { Text = "", TextAlign = ContentAlignment.MiddleCenter };
     private readonly DockButton menu = new("menu"), summon = new("summon"), collapse = new("collapse");
+    private readonly DockButton chatButton=new("chat"),micButton=new("mic"),toolsButton=new("tools"),musicButton=new("music");
+    private readonly Action<string>? moduleAction;
+    private bool Modular=>moduleAction!=null && state.Modular &&
+        sourceModel is ("Capri Desktop" or "Capri Face");
     private readonly ToolTip tips = new();
     private readonly System.Windows.Forms.Timer summonHold = new() { Interval = 480 };
     private bool summonRightPending, summonRightHeld;
@@ -105,8 +109,9 @@ internal sealed class CompanionDock : Form
 
     internal CompanionDock(DockPreferences initial, Action settings, Action chat,
         Action call, Action quickHide, Action<Point> showEmotes,
-        Action<DockPreferences> onChanged)
+        Action<DockPreferences> onChanged, Action<string>? onModule=null)
     {
+        moduleAction=onModule;
         state = initial;
         changed = onChanged;
         Text = "Satou Desktop Dock";
@@ -179,7 +184,20 @@ internal sealed class CompanionDock : Form
             if (e.Button == MouseButtons.Right && !moving)
                 changed(state.ToggleDim());
         };
-        Controls.AddRange(new Control[] { grip, name, signal, menu, summon, collapse });
+        chatButton.AccessibleName="Chat";
+        micButton.AccessibleName="Mic";
+        toolsButton.AccessibleName="Tools";
+        musicButton.AccessibleName="Music panel";
+        chatButton.Click+=(_,_)=>moduleAction?.Invoke("chat");
+        chatButton.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Right)moduleAction?.Invoke("capri-chat");};
+        micButton.Click+=(_,_)=>moduleAction?.Invoke("mic");
+        toolsButton.Click+=(_,_)=>moduleAction?.Invoke("tools");
+        musicButton.Click+=(_,_)=>moduleAction?.Invoke("music");
+        tips.SetToolTip(chatButton,"Chat · klik kanan: capri, ");
+        tips.SetToolTip(micButton,"Mic · rekam / berhenti");
+        tips.SetToolTip(toolsButton,"Desktop Tools · buka panel");
+        tips.SetToolTip(musicButton,"Music · tampilkan/kecilkan panel");
+        Controls.AddRange(new Control[] { grip, name, signal, menu, summon, collapse,chatButton,micButton,toolsButton,musicButton });
 
         grip.Paint += (_, e) =>
         {
@@ -303,7 +321,7 @@ internal sealed class CompanionDock : Form
         tips.SetToolTip(collapse, expanded
             ? "Klik kiri: ciutkan · klik kanan: Normal/Compact"
             : "Klik kiri: buka dock · klik kanan: Normal/Compact");
-        foreach (var button in new[] { menu, summon, collapse })
+        foreach (var button in new[] { menu, summon, collapse,chatButton,micButton,toolsButton,musicButton })
             button.Configure(visual, value.Glow);
 
         bool samePosition = old.X == value.X && old.Y == value.Y;
@@ -337,7 +355,7 @@ internal sealed class CompanionDock : Form
             var previous = Bounds;
             var work = proposed.HasValue ? Screen.FromPoint(proposed.Value).WorkingArea :
                 Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
-            var geometry = DockLayout.Calculate(state, DeviceDpi, work.Size);
+            var geometry = DockLayout.Calculate(state, DeviceDpi, work.Size,Modular);
             currentLayout = geometry;
             fitFactor = geometry.FontScale * 100d / state.ScalePercent;
 
@@ -352,7 +370,7 @@ internal sealed class CompanionDock : Form
                 fontCache[fontKey] = font;
             }
             scaledFont = font;
-            foreach (var control in new Control[] { grip, signal, menu, summon, collapse })
+            foreach (var control in new Control[] { grip, signal, menu, summon, collapse,chatButton,micButton,toolsButton,musicButton })
                 if (!ReferenceEquals(control.Font, font)) control.Font = font;
             name.Configure(visual, geometry.Vertical, state.VerticalTextDirection,
                 geometry.FontScale);
@@ -368,6 +386,8 @@ internal sealed class CompanionDock : Form
             Place(menu, geometry.Menu);
             Place(summon, geometry.Summon);
             Place(collapse, geometry.Collapse);
+            Place(chatButton,geometry.Chat);Place(micButton,geometry.Mic);
+            Place(toolsButton,geometry.Tools);Place(musicButton,geometry.Music);
             Size = geometry.Size;
             using (var outline = Outline(ClientRectangle, Px(visual.Angular ? 9 : 6),
                        visual.Angular))
@@ -508,7 +528,9 @@ internal sealed class CompanionDock : Form
     internal void UpdateStatus(string model, string phase, bool avatarVisible,
         string expression = "neutral")
     {
+        bool wasModular=Modular;
         sourceModel = model;
+        if(wasModular!=Modular)LayoutDock(Location,true);
         name.Text = state.DisplayName(model);
         name.Invalidate();
         tips.SetToolTip(name, model);
@@ -783,7 +805,29 @@ internal sealed class CompanionDock : Form
                 StartCap = LineCap.Round, EndCap = LineCap.Round,
                 LineJoin = LineJoin.Round
             };
-            if (kind == "menu")
+            if(kind=="chat")
+            {
+                g.DrawRectangle(pen,x-r,y-r,r*2,r*1.55f);
+                g.DrawLines(pen,new[]{new PointF(x-r*.45f,y+r*.55f),new PointF(x-r*.45f,y+r),new PointF(x+r*.15f,y+r*.55f)});
+            }
+            else if(kind=="mic")
+            {
+                g.DrawRectangle(pen,x-r*.38f,y-r,r*.76f,r*1.45f);
+                g.DrawArc(pen,x-r*.8f,y-r*.45f,r*1.6f,r*1.5f,0,180);
+                g.DrawLine(pen,x,y+r,x,y+r*1.35f);
+            }
+            else if(kind=="tools")
+            {
+                for(int row=0;row<2;row++)for(int col=0;col<2;col++)
+                    g.DrawRectangle(pen,x-r+col*r*1.15f,y-r+row*r*1.15f,r*.8f,r*.8f);
+            }
+            else if(kind=="music")
+            {
+                g.DrawLine(pen,x+r*.35f,y+r*.65f,x+r*.35f,y-r);
+                g.DrawLine(pen,x+r*.35f,y-r,x+r,y-r*.55f);
+                g.DrawEllipse(pen,x-r*.65f,y+r*.35f,r,r*.65f);
+            }
+            else if (kind == "menu")
                 for (int i=-1;i<=1;i++)
                     g.DrawLine(pen,x-r,y+i*r*.65f,x+r,y+i*r*.65f);
             else if (kind == "collapse")

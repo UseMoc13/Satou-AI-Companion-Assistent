@@ -3920,6 +3920,20 @@ internal sealed partial class SettingsForm : Form
             box.CheckedChanged += (_, _) => change(box.Checked);
             panel.Controls.Add(SettingRow(label, detail, box, 78));
         }
+        Toggle("Modular Dock Capri","Chat, Mic, Recall, Tools, Music, Menu dan Collapse. Nonaktifkan untuk layout lama.",getDock().Modular,
+            v=>setDock(getDock() with {Modular=v}));
+        Toggle("Music Panel","Media lokal Windows; panel muncul di atas Dock. Tidak membaca tab atau mengirim judul ke model.",getDock().MusicEnabled,
+            v=>setDock(getDock() with {MusicEnabled=v}));
+        Toggle("Music Auto-Expand","Buka sekali saat sumber media mulai bermain; collapse manual tidak mengganggu playback.",getDock().MusicAutoExpand,
+            v=>setDock(getDock() with {MusicAutoExpand=v}));
+        Toggle("Detect Spotify","Baca sesi media Spotify yang dilaporkan Windows.",getDock().MusicSpotify,
+            v=>setDock(getDock() with {MusicSpotify=v}));
+        Toggle("Detect Browser Media","YouTube dan media browser lain bila dipublikasikan ke Windows.",getDock().MusicBrowser,
+            v=>setDock(getDock() with {MusicBrowser=v}));
+        Toggle("Auto-collapse saat pause","Saat media dijeda, tutup panel sampai resume atau klik Music.",getDock().MusicCollapsePaused,
+            v=>setDock(getDock() with {MusicCollapsePaused=v}));
+        Toggle("Tampilkan judul / artis","Metadata media lokal saja; OFF menyembunyikan judul dan artis.",getDock().MusicShowTitle,
+            v=>setDock(getDock() with {MusicShowTitle=v}));
         Toggle("Nama model", "Tampilkan nama karakter aktif di dock.", getDock().ShowName,
             v => setDock(getDock() with { ShowName = v }));
         var nameModes = new[] { "first-word", "full", "custom" };

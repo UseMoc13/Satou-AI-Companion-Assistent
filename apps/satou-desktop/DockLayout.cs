@@ -9,18 +9,20 @@ namespace Satou.Desktop;
 internal sealed record DockGeometry(
     Size Size, Rectangle Grip, Rectangle Status, Rectangle Name,
     Rectangle Menu, Rectangle Summon, Rectangle Collapse,
-    bool Vertical, bool Compact, bool Collapsed, float FontScale)
+    bool Vertical, bool Compact, bool Collapsed, float FontScale,
+    Rectangle Chat = default, Rectangle Mic = default, Rectangle Tools = default,
+    Rectangle Music = default)
 {
     internal IEnumerable<Rectangle> VisibleControls()
     {
-        foreach (var r in new[] { Grip, Status, Name, Menu, Summon, Collapse })
+        foreach (var r in new[] { Grip, Status, Name, Menu, Summon, Collapse, Chat, Mic, Tools, Music })
             if (!r.IsEmpty) yield return r;
     }
 }
 
 internal static class DockLayout
 {
-    internal static DockGeometry Calculate(DockPreferences pref, int dpi, Size workingArea)
+    internal static DockGeometry Calculate(DockPreferences pref, int dpi, Size workingArea, bool modular=false)
     {
         if (!pref.Valid) throw new ArgumentException("invalid dock preferences", nameof(pref));
         bool vertical = pref.Orientation == "vertical";
@@ -33,6 +35,7 @@ internal static class DockLayout
         int gap = chip ? 5 : 4;
         Rectangle grip = Rectangle.Empty, led = Rectangle.Empty, name = Rectangle.Empty;
         Rectangle menu = Rectangle.Empty, summon = Rectangle.Empty, collapse = Rectangle.Empty;
+        Rectangle chat=Rectangle.Empty,mic=Rectangle.Empty,tools=Rectangle.Empty,music=Rectangle.Empty;
         Size baseSize;
 
         if (!vertical)
@@ -49,8 +52,10 @@ internal static class DockLayout
             {
                 if (showStatus) led = Next(15);
                 if (showName) name = Next(122);
-                menu = Next(38);
-                summon = Next(38);
+                if(modular){chat=Next(38);mic=Next(38);}
+                if(!modular)menu=Next(38);
+                summon=Next(38);
+                if(modular){tools=Next(38);music=Next(38);menu=Next(38);}
             }
             collapse = Next(36);
             baseSize = new Size(x - gap + margin, h + margin * 2);
@@ -71,8 +76,10 @@ internal static class DockLayout
             {
                 if (showStatus) led = Next(22, 20);
                 if (showName) name = Next(42, 128);
-                menu = Next(38, 38);
-                summon = Next(38, 38);
+                if(modular){chat=Next(38,38);mic=Next(38,38);}
+                if(!modular)menu=Next(38,38);
+                summon=Next(38,38);
+                if(modular){tools=Next(38,38);music=Next(38,38);menu=Next(38,38);}
             }
             collapse = Next(36, 36);
             baseSize = new Size(column + margin * 2, y - gap + margin);
@@ -91,6 +98,7 @@ internal static class DockLayout
         return new DockGeometry(
             new Size(Math.Max(1,S(baseSize.Width)),Math.Max(1,S(baseSize.Height))),
             Scale(grip),Scale(led),Scale(name),Scale(menu),Scale(summon),Scale(collapse),
-            vertical,compact,collapsed, (float)(pref.ScalePercent / 100d * fit));
+            vertical,compact,collapsed, (float)(pref.ScalePercent / 100d * fit),
+            Scale(chat),Scale(mic),Scale(tools),Scale(music));
     }
 }

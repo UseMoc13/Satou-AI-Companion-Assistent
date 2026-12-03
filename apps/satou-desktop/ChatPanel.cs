@@ -1414,6 +1414,16 @@ internal sealed class ChatPanel : Form
         return true;
     }
 
+    internal bool TryPrefillDockTool(string draft)
+    {
+        if(IsDisposed||!IsCapriPanel||!CanSwitchCharacter||!input.Enabled||
+            pathTool!=null||toolPreviewToken!=null||capriHistoryView)return false;
+        if(input.TextLength!=0){ShowSurfaceDraftNotice();return false;}
+        input.Text=draft;
+        input.SelectionStart=input.TextLength;input.SelectionLength=0;input.Focus();
+        return true;
+    }
+
     internal bool TrySubmitQuick(string question)
     {
         if (IsDisposed || !CanSwitchCharacter || question.Length == 0 ||
