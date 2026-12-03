@@ -2,8 +2,8 @@
 
 No LLM calls, network, memory, content classification by another model, or
 tool permission changes. Only ordinary, short typed requests are shortened.
-Explicit in-depth requests, code, structured lists and safety/support responses
-are kept intact. Model output remains untrusted; brevity is not factuality.
+Explicit in-depth requests, code, structured lists and safety/support responses,
+including recognized celebration and comfort turns, are kept intact. Model output remains untrusted; brevity is not factuality.
 """
 from __future__ import annotations
 
@@ -49,6 +49,12 @@ def compact_companion_reply(user_text: str, answer: str, *, character_id: str = 
     if (_EXPLICIT_DEPTH.search(user_text) or _EMOTIONAL.search(user_text)
             or _MARKDOWN.search(user_text)
             or "\x60" in user_text):
+        return answer
+    # NE1F already guides emotional social replies during generation.
+    # Do not discard their supportive or celebratory context after generation.
+    # Apply the same rule in gateway, GUI presentation, and local history.
+    from satou.core.capri_conversation_pacing_h39ne1f4 import conversation_mode
+    if conversation_mode(user_text) in ("celebration", "comfort"):
         return answer
     max_chars = 180 if _SOCIAL.fullmatch(user_text.strip()) else 390
     if _CONCLUSION.fullmatch(user_text.strip()):

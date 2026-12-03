@@ -77,6 +77,20 @@ class CompanionConcisionTests(unittest.TestCase):
         self.assertEqual(compact_companion_reply(
             "Aku sedang krisis dan tidak aman", answer), answer)
 
+    def test_emotional_social_turns_keep_full_generated_reply(self):
+        answer = (
+            "Aku ikut senang mendengarnya. "
+            "Momen ini layak kamu nikmati. "
+            + "Tidak semua hal perlu diburu-buru. " * 30
+        )
+        self.assertGreater(len(answer), 550)
+        for phrase in ("hore akhirnya berhasil!", "Aku sedang sedih", "Aku capek banget"):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(compact_companion_reply(phrase, answer), answer)
+        # The exception is limited to recognized emotional social turns:
+        # ordinary definitions retain C1's existing concise presentation.
+        self.assertLess(len(compact_companion_reply("Apa itu Python?", answer)), 390)
+
     def test_no_complete_sentence_does_not_produce_misleading_fragment(self):
         answer = "Sebuah kondisi tanpa tanda akhir yang belum selesai " * 16
         self.assertEqual(compact_companion_reply(

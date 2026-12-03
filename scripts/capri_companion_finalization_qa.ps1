@@ -4,6 +4,7 @@ Push-Location (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 try {
     $patterns = @(
         'test_companion_finalization_context.py',
+        'test_h39c1_companion_concise_context.py',
         'test_h39c2_companion_dialogue_focus.py',
         'test_h39b327_groq_optin_fallback.py',
         'test_h39b327a_groq_local_mode_polish.py',

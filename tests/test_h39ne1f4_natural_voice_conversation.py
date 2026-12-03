@@ -284,8 +284,16 @@ class ProviderBudgetTests(unittest.TestCase):
         )
         self.assertEqual(backend, "groq")
         self.assertEqual(reply, very_long)
-        # This milestone regulates generation, not destructive hard cuts.
-        self.assertEqual(state(ai).history[-1]["content"], very_long[:550])
+        # Generation pacing does not authorize destructive hard cuts.
+        # Finalization also forbids retaining a misleading truncated cloud
+        # reply when the visible answer exceeds the fixed history boundary.
+        self.assertEqual(state(ai).history, [])
+        followup, route = process_typed_turn(
+            ai, "Jelaskan lagi",
+            cloud=lambda messages: self.fail("No retained context to send"),
+        )
+        self.assertEqual(route, "local-context-clarification")
+        self.assertIn("topik", followup)
 
 
 if __name__ == "__main__":
