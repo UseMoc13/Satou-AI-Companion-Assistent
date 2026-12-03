@@ -20,18 +20,37 @@ internal sealed class CompanionDock : Form
     private readonly DockButton chatButton=new("chat"),toolsButton=new("tools");
     private readonly TextBox dockInput=new(){MaxLength=500,BorderStyle=BorderStyle.FixedSingle};
     private readonly Button dockSend=new(){Text="➤",FlatStyle=FlatStyle.Flat,AccessibleName="Kirim chat Dock"};
-    private bool inputOpen;
+    private bool inputOpen, inlineChatMode;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal bool InlineChatMode => Modular && state.Orientation != "vertical" && inlineChatMode;
+    internal void SetInlineChatMode(bool enabled)
+    {
+        inlineChatMode=enabled && Modular && state.Orientation!="vertical";
+        if(!inlineChatMode)CloseDockInput();
+        name.SetChatMode(InlineChatMode);
+        UpdateChatHints();
+    }
+    private void UpdateChatHints()
+    {
+        tips.SetToolTip(name,Modular && state.Orientation!="vertical"
+            ? (InlineChatMode ? "Capri · input Dock aktif · kiri: mode menu · kanan: buka/tutup input"
+                : "Capri · mode menu · kiri/kanan: input Dock")
+            : sourceModel);
+        tips.SetToolTip(chatButton,InlineChatMode
+            ? "Input Dock · kiri: capri, · kanan: tanpa awalan"
+            : "Chatbox · kiri: capri, · kanan: tanpa awalan");
+    }
     private string inputDraft="";
     private Func<string,bool>? submitDockInput;
     internal void BindDockInput(Func<string,bool> submit)=>submitDockInput=submit;
-    internal void ToggleDockInput(bool addressed)
+    internal void OpenDockInput(bool addressed, bool toggle=false)
     {
-        if(!Modular||state.Collapsed||state.Orientation=="vertical")return;
-        if(inputOpen){if(!addressed){CloseDockInput();return;}}
-        else{inputOpen=true;dockInput.Text=inputDraft;}
+        if(!InlineChatMode||state.Collapsed)return;
+        if(inputOpen&&toggle){CloseDockInput();return;}
+        if(!inputOpen){inputOpen=true;dockInput.Text=inputDraft;}
         if(addressed&&dockInput.TextLength==0)dockInput.Text="capri, ";
         LayoutDock(Location,true);Activate();
-        dockInput.SelectionStart=dockInput.TextLength;dockInput.Focus();
+        dockInput.SelectionStart=dockInput.TextLength;dockInput.SelectionLength=0;dockInput.Focus();
     }
     internal void CloseDockInput(bool clear=false)
     {
@@ -215,16 +234,24 @@ internal sealed class CompanionDock : Form
         };
         chatButton.AccessibleName="Chat";
         toolsButton.AccessibleName="Desktop Tools";
-        chatButton.Click+=(_,_)=>moduleAction?.Invoke("chat");
-        chatButton.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Right)moduleAction?.Invoke("capri-chat");};
+        chatButton.Click+=(_,_)=>moduleAction?.Invoke("capri-chat");
+        chatButton.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Right)moduleAction?.Invoke("chat");};
+        chatButton.KeyDown+=(_,e)=>{
+            if(e.KeyCode==Keys.Apps||(e.Shift&&e.KeyCode==Keys.F10))
+            {e.SuppressKeyPress=true;moduleAction?.Invoke("chat");}
+        };
         toolsButton.Click+=(_,_)=>moduleAction?.Invoke("tools");
-        name.MouseClick+=(_,e)=>{if(Modular&&e.Button==MouseButtons.Left)moduleAction?.Invoke("inline-chat");};
+        name.MouseClick+=(_,e)=>{
+            if(!Modular||state.Orientation=="vertical")return;
+            if(e.Button==MouseButtons.Left)moduleAction?.Invoke("name-chat-mode");
+            else if(e.Button==MouseButtons.Right)moduleAction?.Invoke("name-chat-input");
+        };
         dockInput.KeyDown+=(_,e)=>{
             if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;SubmitDockDraft();}
             else if(e.KeyCode==Keys.Escape){e.SuppressKeyPress=true;CloseDockInput();}
         };
         dockSend.Click+=(_,_)=>SubmitDockDraft();
-        tips.SetToolTip(chatButton,"Chat · klik kanan: input Dock + capri, ");
+        UpdateChatHints();
         tips.SetToolTip(toolsButton,"Desktop Tools · buka panel");
         Controls.AddRange(new Control[] { grip, name, signal, menu, summon, collapse,chatButton,toolsButton,dockInput,dockSend });
 
@@ -332,6 +359,9 @@ internal sealed class CompanionDock : Form
         if(inputOpen&&(!value.Modular||value.Collapsed||value.Orientation=="vertical"))
         {inputDraft=dockInput.Text;inputOpen=false;dockInput.Clear();}
         state = value;
+        if(!Modular||state.Orientation=="vertical")inlineChatMode=false;
+        name.SetChatMode(InlineChatMode);
+        UpdateChatHints();
         visual = DockVisualStyle.ForTheme(value.Theme);
         TopMost = value.TopMost;
         BackColor = visual.ShellBase;
@@ -421,10 +451,9 @@ internal sealed class CompanionDock : Form
             Place(summon, geometry.Summon);
             Place(collapse, geometry.Collapse);
             Place(chatButton,geometry.Chat);Place(toolsButton,geometry.Tools);
-            if(inputOpen&&Modular&&!geometry.Name.IsEmpty)
+            if(inputOpen&&Modular&&!geometry.Input.IsEmpty)
             {
-                name.Visible=false;
-                var r=geometry.Name;int send=Math.Min(Math.Max(1,r.Width/3),Math.Max(18,r.Height));
+                var r=geometry.Input;int send=Math.Min(Math.Max(1,r.Width/3),Math.Max(18,r.Height));
                 int h=Math.Min(r.Height,dockInput.PreferredHeight);
                 Place(dockInput,new Rectangle(r.X,r.Y+(r.Height-h)/2,Math.Max(1,r.Width-send-3),h));
                 Place(dockSend,new Rectangle(r.Right-send,r.Y,send,r.Height));
@@ -573,10 +602,14 @@ internal sealed class CompanionDock : Form
     {
         bool wasModular=Modular;
         sourceModel = model;
-        if(wasModular!=Modular){if(!Modular)CloseDockInput(true);LayoutDock(Location,true);}
+        if(wasModular!=Modular)
+        {
+            if(!Modular){SetInlineChatMode(false);CloseDockInput(true);}
+            LayoutDock(Location,true);
+        }
         name.Text = state.DisplayName(model);
         name.Invalidate();
-        tips.SetToolTip(name, Modular?model+" · klik untuk input chat":model);
+        UpdateChatHints();
         summon.SetExpanded(avatarVisible);
         phaseColor = phase switch
         {
@@ -634,7 +667,12 @@ internal sealed class CompanionDock : Form
     private sealed class DockNameplate : Control
     {
         private DockVisualStyle palette = DockVisualStyle.ForTheme("dark");
-        private bool vertical;
+        private bool vertical, chatMode;
+        internal void SetChatMode(bool enabled)
+        {
+            if(chatMode==enabled)return;
+            chatMode=enabled;Invalidate();
+        }
         private string direction = "bottom-to-top";
         private float fontScale = 1f;
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -679,6 +717,11 @@ internal sealed class CompanionDock : Form
                 using var border = new Pen(palette.Trace,
                     Math.Max(1f, Math.Min(Width, Height) / 35f));
                 g.DrawPath(border, shape);
+            }
+            if(chatMode&&!vertical)
+            {
+                using var indicator=new Pen(palette.RailPrimary,Math.Max(2f,Height/12f));
+                g.DrawLine(indicator,Math.Min(8,Width/4),Height-5,Math.Max(Width-8,Width/2),Height-5);
             }
             if (string.IsNullOrWhiteSpace(Text)) return;
 
