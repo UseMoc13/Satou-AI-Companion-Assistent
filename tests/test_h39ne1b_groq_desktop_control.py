@@ -377,13 +377,16 @@ class DesktopWiringSourceTests(unittest.TestCase):
         self.assertIn('("GROQ_API_KEY", "TAVILY_API_KEY", "SERPAPI_KEY"', src)
         self.assertIn('env["SATOU_VISUAL_EVENTS_STDIN"] = "1"', src)
 
-    def test_voice_and_tools_are_not_automatically_routed_to_groq(self):
+    def test_voice_routes_only_after_explicit_transcript_consent(self):
         src = (Path(__file__).resolve().parents[1] / "satou/voice/engine.py").read_text()
         self.assertIn('if (getattr(self.settings, "character_id", "") == "capri"', src)
         self.assertIn('and (session.active or session.local_only))', src)
-        self.assertIn('process_local_only_turn(self.assistant, text)', src)
+        self.assertIn('process_local_only_turn(self.assistant, text, cancel=cancel)', src)
         self.assertIn('self.assistant.reply_stream(text, cancel=cancel)', src)
-        self.assertIn('voice, tools and research stay local', src.lower())
+        self.assertIn('managed_mic_route(self.assistant, self.settings, managed=True)', src)
+        self.assertIn('tools and research stay local', src.lower())
+        self.assertIn('process_typed_turn(self.assistant, transcript, cancel=cancel)',src)
+        self.assertLess(src.index('planned = preview_voice_tool(transcript, registry)'),src.index('route = managed_mic_route('))
 
     def test_cli_binds_to_owner_queue_not_direct_cloud(self):
         src = (Path(__file__).resolve().parents[1] / "satou/cli.py").read_text()
