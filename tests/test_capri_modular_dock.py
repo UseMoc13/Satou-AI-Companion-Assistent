@@ -296,3 +296,22 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn('play.Click+=async',m)
         self.assertIn('next.Click+=async',m)
         self.assertIn('play.FlatAppearance.BorderColor=musicPalette.RailPrimary',m)
+
+    def test_music_enjoyment_owns_cosmetic_glitch_priority(self):
+        a=read("AvatarForm.cs")
+        mod=read("AvatarForm.CapriDockModules.cs")
+        gate=mod.split("private string CurrentMusicEnjoyment()",1)[1].split("private void TickMusicEnjoyment()",1)[0]
+        self.assertNotIn("microGlitchStartedAt",gate)
+        self.assertIn("microGlitchStartedAt=restBlinkStartedAt=-1",mod)
+        self.assertIn("nextMicroGlitchAt=nextIdleGlitchAt=nextRestBlinkAt=long.MaxValue",mod)
+        self.assertIn("if(CurrentMusicEnjoyment().Length>0)",a)
+        self.assertIn("SceneIdleGlitchEnabled && CurrentMusicEnjoyment().Length==0",a)
+        self.assertIn("!painted && musicMode.Length==0",a)
+        self.assertIn("CurrentMusicEnjoyment().Length==0 && companionEnabled",a)
+
+    def test_music_refresh_icon_matches_arc_endpoint(self):
+        m=read("CapriMusicPanel.cs")
+        self.assertIn("const float endAngle=315f",m)
+        self.assertIn("g.DrawArc(pen,x-rr,y-rr,2*rr,2*rr,35,280)",m)
+        self.assertIn("var tip=new PointF",m)
+        self.assertIn("refresh.Click+=(_,_)=>",m)
