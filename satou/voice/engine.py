@@ -901,6 +901,9 @@ class VoiceEngine:
                         if getattr(self, "_desktop_groq_turn", None) == visual_id:
                             self._desktop_groq_turn = None
                     return
+                if route == "voice_consent_required":
+                    print("[Capri] Mic memakai model lokal. Untuk Groq Mic, buka "
+                          "Settings > AI Models, pilih Groq, tekan Terapkan, lalu setujui izin transkrip.")
                 print("[DOCK-06] Mic Capri reply route=legacy_local")
                 self._visual("publish_chat_backend", visual_id, "local")
             from satou.voice.tts import tts_backend
