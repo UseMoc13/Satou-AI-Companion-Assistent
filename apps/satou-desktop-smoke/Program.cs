@@ -2102,6 +2102,25 @@ try
             inlineSafe=false;
     }
     Verify(inlineSafe,"inline dock controls fit compact, collapsed, vertical and DPI layouts");
+    var snapWork04c=new Rectangle(0,0,1920,1040);
+    var snapDock04c=new Rectangle(1400,970,400,56);
+    var snapChat04c=new Rectangle(1370,650,420,310);
+    Verify(CapriChatPlacement.DetectDockSnap(snapDock04c,snapChat04c,snapWork04c,24)==CapriChatPlacement.DockSide.Above,
+        "chat drag near dock snaps above");
+    var snapPos04c=CapriChatPlacement.DockSnapLocation(snapDock04c,snapChat04c.Size,snapWork04c,CapriChatPlacement.DockSide.Above);
+    Verify(snapPos04c is Point s04c&&new Rectangle(s04c,snapChat04c.Size).Bottom==snapDock04c.Top&&
+        snapWork04c.Contains(new Rectangle(s04c,snapChat04c.Size)),"snap touches dock without overlap");
+    Verify(CapriChatPlacement.DetectDockSnap(snapDock04c,new Rectangle(100,100,420,310),snapWork04c,24)==null,
+        "far chat stays detached");
+    var snapNeg04c=new Rectangle(-1280,0,1280,720);
+    var snapDockNeg04c=new Rectangle(-550,400,350,50);
+    var snapNegPos04c=CapriChatPlacement.DockSnapLocation(snapDockNeg04c,new Size(400,250),snapNeg04c,CapriChatPlacement.DockSide.Left);
+    Verify(snapNegPos04c is Point n04c&&snapNeg04c.Contains(new Rectangle(n04c,new Size(400,250)))&&n04c.X+400==snapDockNeg04c.Left,
+        "snap follows negative-coordinate monitor");
+    Verify(CapriChatPlacement.DockSnapLocation(snapDock04c,snapChat04c.Size,snapWork04c,CapriChatPlacement.DockSide.Below)==null,
+        "snap rejects edge without room");
+    Verify(CapriChatPlacement.DetectDockSnap(snapDock04c,new Rectangle(100,650,420,310),snapWork04c,24)==null,
+        "near edge without perpendicular overlap never snaps");
     var anchor=new Rectangle(1200,980,450,56);
     var modularMusicWorkArea=new Rectangle(0,0,1920,1040);
     var above=CapriDockPanelPlacement.Above(anchor,new Size(450,132),modularMusicWorkArea);
