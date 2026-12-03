@@ -42,8 +42,8 @@ internal sealed class CompanionDock : Form
                 : "Capri · mode Chatbox penuh · toggle ke chat Dock")
             : sourceModel;
         chatButton.AccessibleName=InlineChatMode
-            ? "Input Dock · kiri: capri, · kanan: tanpa awalan"
-            : "Chatbox · kiri: capri, · kanan: tanpa awalan";
+            ? "Input Dock · kiri: tanpa awalan · kanan: capri, "
+            : "Chatbox · kiri: tanpa awalan · kanan: capri, ";
         menu.AccessibleName=Modular?"Settings":"Menu: klik kiri settings; klik kanan chat";
     }
     private string inputDraft="";
@@ -245,11 +245,17 @@ internal sealed class CompanionDock : Form
         };
         chatButton.AccessibleName="Chat";
         toolsButton.AccessibleName="Desktop Tools";
-        chatButton.Click+=(_,_)=>moduleAction?.Invoke("capri-chat");
-        chatButton.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Right)moduleAction?.Invoke("chat");};
+        // One mouse dispatch path: right-click must never also invoke left-click.
+        chatButton.MouseUp+=(_,e)=>{
+            if(!chatButton.ClientRectangle.Contains(e.Location))return;
+            if(e.Button==MouseButtons.Left)moduleAction?.Invoke("chat");
+            else if(e.Button==MouseButtons.Right)moduleAction?.Invoke("capri-chat");
+        };
         chatButton.KeyDown+=(_,e)=>{
-            if(e.KeyCode==Keys.Apps||(e.Shift&&e.KeyCode==Keys.F10))
-            {e.SuppressKeyPress=true;moduleAction?.Invoke("chat");}
+            if(e.KeyCode is Keys.Enter or Keys.Space)
+            {e.Handled=true;e.SuppressKeyPress=true;moduleAction?.Invoke("chat");}
+            else if(e.KeyCode==Keys.Apps||(e.Shift&&e.KeyCode==Keys.F10))
+            {e.Handled=true;e.SuppressKeyPress=true;moduleAction?.Invoke("capri-chat");}
         };
         toolsButton.Click+=(_,_)=>moduleAction?.Invoke("tools");
         name.MouseClick+=(_,e)=>{
