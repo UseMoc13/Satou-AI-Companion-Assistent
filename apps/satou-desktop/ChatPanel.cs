@@ -235,7 +235,7 @@ internal sealed class ChatPanel : Form
     }
     internal void FollowDockAttachment()
     {
-        if(!IsCapriPanel){dockSnapSide=null;return;}
+        if(!IsCapriPanel){dockSnapSide=null;attachmentParent=null;return;}
         if(IsDisposed||Disposing||!Visible||resizing||dockDragMoved||followingDockSnap||
             dockSnapSide is not { } side||
             attachmentParent is not {Visible:true,IsDisposed:false} target)return;
@@ -2337,7 +2337,8 @@ internal sealed class ChatPanel : Form
     private void FitWindow()
     {
         if (resizing || applyingSize || !Visible) return;
-        var area = Screen.FromControl(this).WorkingArea;
+        bool attached=IsCapriPanel&&dockSnapSide!=null&&attachmentParent is {Visible:true,IsDisposed:false};
+        var area = attached?Screen.FromControl(attachmentParent!).Bounds:Screen.FromControl(this).WorkingArea;
         if(compactInput)
         {
             if(voicePhase=="recording" || voicePhase=="confirming"){SetCompactInput(false);return;}
@@ -2347,8 +2348,11 @@ internal sealed class ChatPanel : Form
             {
                 Height=Math.Max(MinimumSize.Height,Math.Min(h,area.Height));
                 Width=Math.Clamp(Width,MinimumSize.Width,Math.Max(MinimumSize.Width,area.Width));
-                Left=Math.Clamp(Left,area.Left,Math.Max(area.Left,area.Right-Width));
-                Top=Math.Clamp(Top,area.Top,Math.Max(area.Top,area.Bottom-Height));
+                if(!attached)
+                {
+                    Left=Math.Clamp(Left,area.Left,Math.Max(area.Left,area.Right-Width));
+                    Top=Math.Clamp(Top,area.Top,Math.Max(area.Top,area.Bottom-Height));
+                }
             }
             finally{applyingSize=false;}
             FollowDockAttachment();
@@ -2382,10 +2386,12 @@ internal sealed class ChatPanel : Form
                 ? CapriChatReflowPolicy.TopForAdaptiveResize(
                     IsCapriPanel, Top, bottom, height)
                 : Top;
-            var bounds = new Rectangle(
-                Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - width)),
-                Math.Clamp(top, area.Top, Math.Max(area.Top, area.Bottom - height)),
-                width, height);
+            var newSize=new Size(width,height);
+            var nextLocation=attached
+                ?CapriChatPlacement.AttachedLocation(attachmentParent!.Bounds,newSize,dockSnapSide!.Value,attachmentOffset)
+                :new Point(Math.Clamp(Left,area.Left,Math.Max(area.Left,area.Right-width)),
+                    Math.Clamp(top,area.Top,Math.Max(area.Top,area.Bottom-height)));
+            var bounds=new Rectangle(nextLocation,newSize);
             if (Bounds != bounds) Bounds = bounds;
             conversation.ScrollOffset = scroll;
             scrollTrack.RefreshTrack();
