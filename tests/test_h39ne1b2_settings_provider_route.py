@@ -14,7 +14,7 @@ import unittest
 from satou.settings import Settings
 from satou.core.desktop_cloud_config_h39ne1b2 import refresh_groq_owner_settings
 from satou.core.groq_chat_gateway_h39 import (
-    state, select_desktop_local, stop,
+    state, select_desktop_local, stop, managed_mic_route,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -96,6 +96,30 @@ class OwnerConfigRefreshTests(unittest.TestCase):
         select_desktop_local(self.ai)
         self.assertTrue(state(self.ai).local_only)
         self.assertFalse(state(self.ai).active)
+
+    def test_voice_permission_is_explicit_and_reloaded(self):
+        old = self._run("SATOU_GROQ_CHAT_ENABLED=true\n")
+        self.assertFalse(old.groq_voice_transcript_enabled)
+        updated = self._run("SATOU_GROQ_CHAT_ENABLED=true\nSATOU_CAPRI_GROQ_VOICE_TRANSCRIPT_ENABLED=true\n")
+        self.assertTrue(updated.groq_voice_transcript_enabled)
+        self.assertFalse(state(self.ai).active)
+        with self.assertRaises(ValueError):
+            self._run("SATOU_GROQ_CHAT_ENABLED=true\nSATOU_CAPRI_GROQ_VOICE_TRANSCRIPT_ENABLED=maybe\n")
+
+    def test_mic_route_requires_managed_capri_consent_and_live_state(self):
+        settings = SimpleNamespace(character_id="capri",companion_enabled=True,
+                                   groq_voice_transcript_enabled=False)
+        self.assertEqual(managed_mic_route(self.ai,settings,managed=True),"legacy")
+        state(self.ai).active=True
+        self.assertEqual(managed_mic_route(self.ai,settings,managed=True),"legacy")
+        settings.groq_voice_transcript_enabled=True
+        self.assertEqual(managed_mic_route(self.ai,settings,managed=True),"groq")
+        self.assertEqual(managed_mic_route(self.ai,settings,managed=False),"legacy")
+        settings.character_id="satou"
+        self.assertEqual(managed_mic_route(self.ai,settings,managed=True),"legacy")
+        settings.character_id="capri"
+        select_desktop_local(self.ai)
+        self.assertEqual(managed_mic_route(self.ai,settings,managed=True),"local")
 
     def test_terminal_stop_preserves_legacy_off_without_on(self):
         stop(self.ai)
