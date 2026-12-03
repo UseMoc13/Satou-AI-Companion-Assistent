@@ -156,6 +156,11 @@ internal sealed class CapriMusicPanel:IDisposable
         nextPoll=Environment.TickCount64+1500;
         _=PollAsync();
     }
+    internal void FollowDock()
+    {
+        if(!disposed&&panel.Visible&&attachedSide!=null&&!draggingPanel)
+            Position(preferences());
+    }
     private bool Position(DockPreferences p)
     {
         if(disposed||dock() is not {IsDisposed:false,Visible:true} owner||!allowed()||toolsOpen)
