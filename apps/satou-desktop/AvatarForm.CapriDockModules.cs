@@ -20,7 +20,7 @@ public sealed partial class AvatarForm
             capriGravity.Falling||transit.Active||dockExit.Active||sceneTeleportStartedAt>=0||
             restOcclusionPaused||restVisualSuppressed||settingsPanel?.Visible==true||
             DockToolsOwnsSurface||headPatPulse.Active||headPatPressAt>=0||
-            microGlitchStartedAt>=0||MischiefOwners()!=0||AcePriority(Environment.TickCount64)||
+            MischiefOwners()!=0||AcePriority(Environment.TickCount64)||
             behavior.IsCapriPlayfulActive(Environment.TickCount64);
         return CapriMusicEnjoymentPolicy.Mode(dockPrefs.MusicAvatarEnjoyment,
             dockMusic?.IsPlaying==true,blocked,sceneSeated,scenePose,
@@ -30,6 +30,14 @@ public sealed partial class AvatarForm
     private void TickMusicEnjoyment()
     {
         string mode=CurrentMusicEnjoyment();
+        if(mode.Length>0)
+        {
+            // Playback owns the cosmetic animation, even if a glitch was
+            // already running when playback began.
+            microGlitchStartedAt=restBlinkStartedAt=-1;
+            microGlitchClip="";
+            nextMicroGlitchAt=nextIdleGlitchAt=nextRestBlinkAt=long.MaxValue;
+        }
         if(mode==musicEnjoymentMode)return;
         musicEnjoymentMode=mode;musicEnjoymentStarted=Environment.TickCount64;
         UpdateAnimationCadence();Invalidate();
