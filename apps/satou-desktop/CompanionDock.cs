@@ -515,7 +515,7 @@ internal sealed class CompanionDock : Form
             if (preserveFarEdge)
                 point = new Point(previous.Right - Width, previous.Bottom - Height);
             var clamped=AvatarPreferences.ClampToScreens(point,Size,
-                Array.ConvertAll(Screen.AllScreens,screen=>screen.WorkingArea));
+                Array.ConvertAll(Screen.AllScreens,screen=>screen.Bounds));
             if(Location!=clamped)Location=clamped;
             Invalidate(true);
         }
@@ -670,6 +670,10 @@ internal sealed class CompanionDock : Form
 
     private void SavePosition()
     {
+        var monitor=Screen.FromRectangle(Bounds);
+        var snapped=CapriChatPlacement.SnapTaskbar(Location,Size,monitor.Bounds,monitor.WorkingArea,
+            Math.Max(4,12*DeviceDpi/96));
+        if(Location!=snapped)Location=snapped;
         LayoutDock(Location, false);
         changed(state with { X = Left, Y = Top });
     }
@@ -682,7 +686,7 @@ internal sealed class CompanionDock : Form
         Apply(next);
         Location = AvatarPreferences.ClampToScreens(
             new Point(previous.Right-Width,previous.Bottom-Height),Size,
-            Array.ConvertAll(Screen.AllScreens,s => s.WorkingArea));
+            Array.ConvertAll(Screen.AllScreens,s => s.Bounds));
         SavePosition();
     }
 
@@ -693,7 +697,7 @@ internal sealed class CompanionDock : Form
         Apply(next);
         Location = AvatarPreferences.ClampToScreens(
             new Point(previous.Right-Width,previous.Bottom-Height),Size,
-            Array.ConvertAll(Screen.AllScreens,s => s.WorkingArea));
+            Array.ConvertAll(Screen.AllScreens,s => s.Bounds));
         SavePosition();
     }
 
