@@ -336,6 +336,7 @@ class Settings:
         "SATOU_CAPRI_TECHNICAL_DEPTH", "auto").strip().lower()
     # H39-B3.27: opt-in, text-terminal Groq session. Separate from legacy cloud.
     groq_chat_enabled: bool = _flag("SATOU_GROQ_CHAT_ENABLED", False)
+    groq_voice_transcript_enabled: bool = _flag("SATOU_CAPRI_GROQ_VOICE_TRANSCRIPT_ENABLED", False)
     # H36-C6A: independent OFF-by-default synthetic-only Groq function
     # calling shadow. It NEVER receives live chat/desktop data or runs tools.
     capri_groq_planner_shadow_enabled: bool = _flag(
