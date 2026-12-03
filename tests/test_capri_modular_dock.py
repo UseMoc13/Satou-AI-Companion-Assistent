@@ -37,7 +37,7 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn("StartDockModules();",s)
         self.assertIn("DisposeDockModules();",s)
         p=read("DockPreferences.cs")
-        for key in ("Modular","MusicEnabled","MusicAutoExpand","MusicSpotify","MusicBrowser","MusicCollapsePaused","MusicShowTitle"):
+        for key in ("Modular","MusicEnabled","MusicAutoExpand","MusicSpotify","MusicBrowser","MusicCollapsePaused","MusicShowTitle","MusicOther"):
             self.assertIn("bool "+key,p)
             self.assertIn(key,read("SettingsForm.cs"))
     def test_output_path_compatibility(self):
@@ -232,3 +232,29 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn("musicPalette.RailPrimary",m)
         self.assertIn("if(!p.MusicShowTitle){detail.Text=",m)
         self.assertIn("artist.Text=",m)
+
+    def test_media_discovery_and_session_filters(self):
+        p=read("CapriMediaPolicy.cs")
+        m=read("CapriMusicPanel.cs")
+        self.assertIn('308046b0af4a39cb',p)
+        self.assertIn('p.MusicOther',p)
+        self.assertIn('p.MusicBrowser',p)
+        self.assertIn('p.MusicSpotify',p)
+        self.assertIn('var all=manager.GetSessions().ToList()',m)
+        self.assertIn('sessions.Add(current)',m)
+        self.assertIn('Windows: 0 sesi',m)
+        self.assertIn('semua terfilter',m)
+
+    def test_media_controls_seek_and_source_selection(self):
+        m=read("CapriMusicPanel.cs")
+        self.assertIn('pinnedSource',m)
+        self.assertIn('sourceIds=sessions.GroupBy',m)
+        self.assertIn('matches?.Count!=1',m)
+        self.assertIn('TryChangePlaybackPositionAsync(target)',m)
+        self.assertIn('controls.IsPlaybackPositionEnabled',m)
+        self.assertIn('timeline.MinSeekTime.Ticks',m)
+        self.assertIn('TryPauseAsync()',m)
+        self.assertIn('TryPlayAsync()',m)
+        self.assertIn('if(disposed||commandBusy||busy',m)
+        self.assertNotIn('SendKeys',m)
+        self.assertNotIn('HttpClient',m)
