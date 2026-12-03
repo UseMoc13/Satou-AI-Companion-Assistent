@@ -474,7 +474,8 @@ internal sealed partial class SettingsForm : Form
             Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
             BackColor = Background, Margin = Padding.Empty,
         };
-        shell.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 188));
+        int navWidth = theme.IsCapri ? 178 : 158;
+        shell.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, navWidth + 30));
         shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var navigation = new FlowLayoutPanel {
@@ -482,11 +483,23 @@ internal sealed partial class SettingsForm : Form
             WrapContents = false, AutoScroll = true, Padding = new Padding(12, 18, 12, 12), BackColor = Sidebar,
         };
         navigation.Controls.Add(new Label {
-            Text = theme.Title, Width = 158, Height = 31, ForeColor = Accent,
+            Text = theme.IsCapri ? "Pengaturan Capri" : theme.Title, Width = navWidth, Height = 31, ForeColor = Accent,
             Font = new Font("Segoe UI", 13f, FontStyle.Bold), Margin = Padding.Empty,
         });
-        navigation.Controls.Add(new Label {
-            Text = theme.Subtitle, Width = 158, Height = 35, ForeColor = Muted,
+        TextBox? navigationSearch = null;
+        if (theme.IsCapri)
+        {
+            navigationSearch = new TextBox {
+                Width = navWidth, PlaceholderText = "Cari halaman...",
+                AccessibleName = "Cari halaman pengaturan Capri", MaxLength = 64,
+                BackColor = Surface, ForeColor = Foreground,
+                Margin = new Padding(0, 4, 0, 10)
+            };
+            DarkNative(navigationSearch);
+            navigation.Controls.Add(navigationSearch);
+        }
+        else navigation.Controls.Add(new Label {
+            Text = theme.Subtitle, Width = navWidth, Height = 35, ForeColor = Muted,
             Font = new Font("Segoe UI", 7f), Margin = new Padding(0, 0, 0, 12),
         });
         var content = new Panel {
@@ -504,7 +517,7 @@ internal sealed partial class SettingsForm : Form
             Font = new Font("Segoe UI", 14f, FontStyle.Bold)
         };
         var sectionDescription = new Label {
-            Text = theme.IsCapri ? "NIGHT CITY // PERSONALIZATION" :
+            Text = theme.IsCapri ? "" :
                 "DESKTOP SETTINGS // PERSONALIZATION",
             Dock = DockStyle.Bottom, Height = 19, ForeColor = Muted,
             Font = new Font("Segoe UI", 7.4f)
@@ -556,6 +569,9 @@ internal sealed partial class SettingsForm : Form
             expandNavigationGroup?.Invoke(SettingsPageRegistry.Group(
                 RegistryKey(pages[index].Page.Name), theme.IsCapri));
             sectionTitle.Text = PageLabel(pages[index].Page.Name);
+            if (theme.IsCapri)
+                sectionDescription.Text = SettingsPageRegistry.Group(
+                    RegistryKey(pages[index].Page.Name), theme.IsCapri);
             if (pages[index].Page.Name == "Chat") refreshChatEditor?.Invoke();
             SyncCapriTransitEditors();
         }
@@ -573,7 +589,7 @@ internal sealed partial class SettingsForm : Form
                 selectPcControlPage = () => SelectPage(index);
             var button = new Button {
                 Text = PageLabel(page.Name),
-                Width = 158, Height = 32, FlatStyle = FlatStyle.Flat,
+                Width = navWidth, Height = 32, FlatStyle = FlatStyle.Flat,
                 Font = new Font("Segoe UI", 8.4f),
                 TextAlign = ContentAlignment.MiddleLeft,
                 Padding = new Padding(10, 0, 0, 0),
@@ -595,7 +611,18 @@ internal sealed partial class SettingsForm : Form
         };
         navigationHost.Controls.Add(navigation);
         SettingsThemeScrollBar.Attach(navigation, navigationHost, theme);
-        shell.Controls.Add(navigationHost, 0, 0);
+        if (theme.IsCapri)
+        {
+            var sidebar = new Panel { Dock = DockStyle.Fill, BackColor = Sidebar, Margin = Padding.Empty };
+            var footer = new Panel { Dock = DockStyle.Bottom, Height = 56, Padding = new Padding(12, 8, 12, 8) };
+            var exitButton = MakeButton("Keluar dari Capri", (_, _) => exitAvatar());
+            exitButton.Dock = DockStyle.Fill;
+            footer.Controls.Add(exitButton);
+            sidebar.Controls.Add(navigationHost);
+            sidebar.Controls.Add(footer);
+            shell.Controls.Add(sidebar, 0, 0);
+        }
+        else shell.Controls.Add(navigationHost, 0, 0);
         shell.Controls.Add(content, 1, 0);
         AddPage(BuildAppearance());
         if (requestPersonality != null) AddPage(BuildPersonality());
@@ -628,7 +655,7 @@ internal sealed partial class SettingsForm : Form
             AddPage(BuildCapriMischief());
             AddPage(BuildCapriLiving());
             AddPage(BuildCapriSfx());
-        AddPage(BuildCapriAvatarCommand());
+            AddPage(BuildCapriAvatarCommand());
             AddPage(BuildRandomEvents());
         }
         AddPage(BuildTeleportFx());
@@ -710,16 +737,38 @@ internal sealed partial class SettingsForm : Form
         string groupRendered = "";
         var groupButtons = new Dictionary<string, Button>(StringComparer.Ordinal);
         var groupItems = new Dictionary<string, List<Button>>(StringComparer.Ordinal);
+        var emptySearch = new Label {
+            Text = "Tidak ada halaman yang cocok.", AutoSize = false, Width = navWidth, Height = 42,
+            ForeColor = Muted, Visible = false
+        };
+        string expandedGroup = "";
         void Expand(string key)
         {
-            foreach (var (group, header) in groupButtons)
+            expandedGroup = key;
+            string query = navigationSearch?.Text.Trim() ?? "";
+            bool searching = query.Length > 0;
+            bool matched = false;
+            navigation.SuspendLayout();
+            try
             {
-                bool active = group == key;
-                header.Text = (active ? "▾  " : "▸  ") + group;
-                header.ForeColor = active ? Accent : Muted;
-                foreach (var item in groupItems[group])
-                    item.Visible = active;
+                foreach (var (group, header) in groupButtons)
+                {
+                    bool active = group == key;
+                    header.Visible = !searching;
+                    header.Text = (active ? "▾  " : "▸  ") + group;
+                    header.ForeColor = active ? Accent : Muted;
+                    foreach (var item in groupItems[group])
+                    {
+                        bool match = searching &&
+                            (item.Text.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                                || group.Contains(query, StringComparison.CurrentCultureIgnoreCase));
+                        matched |= match;
+                        item.Visible = searching ? match : active;
+                    }
+                }
+                emptySearch.Visible = searching && !matched;
             }
+            finally { navigation.ResumeLayout(); }
         }
         expandNavigationGroup = Expand;
         foreach (var item in pages.Select((entry, index) => (entry, index))
@@ -732,7 +781,7 @@ internal sealed partial class SettingsForm : Form
             {
                 groupRendered = group;
                 var heading = new Button {
-                    Text = "▸  " + group, Width = 158, Height = 30,
+                    Text = "▸  " + group, Width = navWidth, Height = 30,
                     BackColor = Sidebar, ForeColor = Muted,
                     Font = new Font("Segoe UI", 7.3f, FontStyle.Bold),
                     TextAlign = ContentAlignment.MiddleLeft,
@@ -749,6 +798,12 @@ internal sealed partial class SettingsForm : Form
             groupItems[group].Add(item.entry.Button);
             navigation.Controls.Add(item.entry.Button);
         }
+        if (navigationSearch != null)
+        {
+            navigation.Controls.Add(emptySearch);
+            navigationSearch.TextChanged += (_, _) => Expand(expandedGroup);
+        }
+        else emptySearch.Dispose();
         Controls.Add(shell);
         SelectPage(0);
         Activated += (_, _) => refreshChatEditor?.Invoke();
@@ -4665,7 +4720,8 @@ internal sealed partial class SettingsForm : Form
             "Model tambahan tersimpan lokal di workspace/avatar/packs. Model lama tetap di chibi atau full.", 52));
         panel.Controls.Add(MakeButton("Buka folder custom sprite", (_, _) => OpenArtFolder()));
         panel.Controls.Add(MakeButton("Reload model visual", (_, _) => reloadSprites()));
-        panel.Controls.Add(MakeButton("Tutup avatar", (_, _) => exitAvatar()));
+        if (!theme.IsCapri)
+            panel.Controls.Add(MakeButton("Tutup avatar", (_, _) => exitAvatar()));
         panel.Controls.Add(TextLine(
             "Model PNG lokal tidak mengubah persona atau izin tool. Aset pihak ketiga mengikuti lisensinya.", 48));
         return page;
