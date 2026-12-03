@@ -2139,6 +2139,23 @@ try
         "falling avatar can cross chat overlay top");
     Verify(!CapriLandingGeometry.CrossesTop(chatSeat05,new Rectangle(10,0,80,1),300,320),
         "chat overlay requires horizontal contact");
+    var screen06=new Rectangle(0,0,1920,1080);
+    var work06=new Rectangle(0,0,1920,1040);
+    var root06=new Rectangle(1400,986,360,54);
+    var musicSize06=new Size(360,168);
+    var chatSize06=new Size(350,260);
+    var music06=CapriChatPlacement.AttachedLocation(root06,musicSize06,CapriChatPlacement.DockSide.Above,0);
+    var chat06=CapriChatPlacement.AttachedLocation(new Rectangle(music06,musicSize06),chatSize06,CapriChatPlacement.DockSide.Above,5);
+    var shiftedRoot06=new Rectangle(root06.X-85,root06.Y+40,root06.Width,root06.Height);
+    var shiftedMusic06=CapriChatPlacement.AttachedLocation(shiftedRoot06,musicSize06,CapriChatPlacement.DockSide.Above,0);
+    var shiftedChat06=CapriChatPlacement.AttachedLocation(new Rectangle(shiftedMusic06,musicSize06),chatSize06,CapriChatPlacement.DockSide.Above,5);
+    Verify(shiftedMusic06.X-music06.X==-85&&shiftedMusic06.Y-music06.Y==40&&
+        shiftedChat06.X-chat06.X==-85&&shiftedChat06.Y-chat06.Y==40,"attached stack translates through taskbar without side changes");
+    Verify(shiftedChat06.Y+chatSize06.Height==shiftedMusic06.Y&&shiftedMusic06.Y+musicSize06.Height==shiftedRoot06.Top,"attached stack remains edge flush");
+    Verify(CapriChatPlacement.SnapTaskbar(new Point(1400,991),root06.Size,screen06,work06,12)==root06.Location,"near taskbar snaps on drop");
+    Verify(CapriChatPlacement.SnapTaskbar(shiftedRoot06.Location,root06.Size,screen06,work06,12)==shiftedRoot06.Location,"drag across taskbar not clamped to work area");
+    Verify(CapriChatPlacement.AttachmentOffset(root06,new Rectangle(music06,musicSize06),CapriChatPlacement.DockSide.Above)==0,
+        "attachment keeps explicit local offset");
     var snapWork04c=new Rectangle(0,0,1920,1040);
     var snapDock04c=new Rectangle(1400,970,400,56);
     var snapChat04c=new Rectangle(1370,650,420,310);
