@@ -197,6 +197,60 @@ internal sealed class ChatPanel : Form
     private bool resizing;
     private bool manualAdaptiveHold;
     private int? anchorBottom;
+    private Form? dockSnapTarget;
+    private CapriChatPlacement.DockSide? dockSnapSide;
+    private bool dockDragMoved, followingDockSnap;
+
+    internal void BindDockSnapTarget(Form target)
+    {
+        dockSnapTarget=target;
+        dockSnapSide=null;
+    }
+    private void MarkDockDrag(Point next)
+    {
+        if(next==Location)return;
+        dockDragMoved=true;
+        dockSnapSide=null;
+    }
+    private void FinishDockDrag()
+    {
+        if(!dockDragMoved)return;
+        dockDragMoved=false;
+        if(!IsCapriPanel||dockSnapTarget is not {Visible:true,IsDisposed:false} target)return;
+        var work=Screen.FromControl(target).WorkingArea;
+        dockSnapSide=CapriChatPlacement.DetectDockSnap(target.Bounds,Bounds,work,
+            Math.Max(12,24*target.DeviceDpi/96));
+        FollowDockAttachment();
+    }
+    internal void FollowDockAttachment()
+    {
+        if(!IsCapriPanel){dockSnapSide=null;return;}
+        if(IsDisposed||Disposing||!Visible||resizing||dockDragMoved||followingDockSnap||
+            dockSnapSide is not { } side||
+            dockSnapTarget is not {Visible:true,IsDisposed:false} target)return;
+        var work=Screen.FromControl(target).WorkingArea;
+        Point? position=CapriChatPlacement.DockSnapLocation(target.Bounds,Size,work,side);
+        if(position is null)
+        {
+            // Try a different edge when the dock is moved to a screen boundary.
+            foreach(var alternative in new[]{CapriChatPlacement.DockSide.Above,
+                CapriChatPlacement.DockSide.Below,CapriChatPlacement.DockSide.Left,
+                CapriChatPlacement.DockSide.Right})
+            {
+                position=CapriChatPlacement.DockSnapLocation(target.Bounds,Size,work,alternative);
+                if(position is not null){dockSnapSide=alternative;break;}
+            }
+        }
+        if(position is not Point pos){dockSnapSide=null;return;}
+        followingDockSnap=true;
+        try
+        {
+            if(Location!=pos)Location=pos;
+            anchorBottom=Bottom;
+            if(compactInput)compactLocation=Location;
+        }
+        finally{followingDockSnap=false;}
+    }
     private Rectangle resizeStartBounds;
     private Point resizeStartMouse;
     private int resizeEdges;
@@ -305,6 +359,7 @@ internal sealed class ChatPanel : Form
         dragSpace.MouseDown += (_, e) =>
         {
             if (e.Button != MouseButtons.Left) return;
+            dockDragMoved=false;
             dragStart = MousePosition;
             windowStart = Location;
             dragSpace.Capture = true;
@@ -313,10 +368,12 @@ internal sealed class ChatPanel : Form
         {
             if (!dragSpace.Capture || Control.MouseButtons != MouseButtons.Left) return;
             var now = MousePosition;
-            Location = new Point(windowStart.X + now.X - dragStart.X,
+            var nextLocation = new Point(windowStart.X + now.X - dragStart.X,
                                  windowStart.Y + now.Y - dragStart.Y);
+            MarkDockDrag(nextLocation);Location=nextLocation;
         };
-        dragSpace.MouseUp += (_, _) => dragSpace.Capture = false;
+        dragSpace.MouseUp += (_, e) => {if(e.Button==MouseButtons.Left){dragSpace.Capture=false;FinishDockDrag();}};
+        dragSpace.MouseCaptureChanged += (_, _) => {if(!dragSpace.Capture)FinishDockDrag();};
 
         toolbar.Controls.Add(previous, 0, 0);
         toolbar.Controls.Add(pageIndicator, 1, 0);
@@ -355,6 +412,7 @@ internal sealed class ChatPanel : Form
         Point chromeDragStart = Point.Empty, chromeWindowStart = Point.Empty;
         capriHeaderTitle.MouseDown += (_, e) => {
             if (e.Button != MouseButtons.Left) return;
+            dockDragMoved=false;
             chromeDragStart = MousePosition;
             chromeWindowStart = Location;
             capriHeaderTitle.Capture = true;
@@ -363,10 +421,12 @@ internal sealed class ChatPanel : Form
             if (!capriHeaderTitle.Capture ||
                 Control.MouseButtons != MouseButtons.Left) return;
             var now = MousePosition;
-            Location = new Point(chromeWindowStart.X + now.X - chromeDragStart.X,
+            var nextLocation=new Point(chromeWindowStart.X + now.X - chromeDragStart.X,
                 chromeWindowStart.Y + now.Y - chromeDragStart.Y);
+            MarkDockDrag(nextLocation);Location=nextLocation;
         };
-        capriHeaderTitle.MouseUp += (_, _) => capriHeaderTitle.Capture = false;
+        capriHeaderTitle.MouseUp += (_, e) => {if(e.Button==MouseButtons.Left){capriHeaderTitle.Capture=false;FinishDockDrag();}};
+        capriHeaderTitle.MouseCaptureChanged += (_, _) => {if(!capriHeaderTitle.Capture)FinishDockDrag();};
         var headerHost = new Panel { Dock = DockStyle.Fill,
             BackColor = Background, Margin = Padding.Empty };
         headerHost.Controls.Add(toolbar);
@@ -540,6 +600,7 @@ internal sealed class ChatPanel : Form
         Point compactDragStart=Point.Empty,compactWindowStart=Point.Empty;
         compactDragHandle.MouseDown+=(_,args)=>{
             if(args.Button!=MouseButtons.Left || !compactInput)return;
+            dockDragMoved=false;
             compactDragStart=MousePosition;compactWindowStart=Location;
             compactDragHandle.Capture=true;TouchInteraction();
         };
@@ -547,14 +608,15 @@ internal sealed class ChatPanel : Form
             if(!compactDragHandle.Capture || Control.MouseButtons!=MouseButtons.Left)return;
             var mouse=MousePosition;
             var work=Screen.FromPoint(mouse).WorkingArea;
-            Location=new Point(
+            var nextLocation=new Point(
                 Math.Clamp(compactWindowStart.X+mouse.X-compactDragStart.X,work.Left,Math.Max(work.Left,work.Right-Width)),
                 Math.Clamp(compactWindowStart.Y+mouse.Y-compactDragStart.Y,work.Top,Math.Max(work.Top,work.Bottom-Height)));
+            MarkDockDrag(nextLocation);Location=nextLocation;
             TouchInteraction();
         };
-        compactDragHandle.MouseUp+=(_,_)=>{compactDragHandle.Capture=false;anchorBottom=Bottom;compactLocation=Location;};
+        compactDragHandle.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Left){compactDragHandle.Capture=false;FinishDockDrag();anchorBottom=Bottom;compactLocation=Location;}};
         compactDragHandle.MouseCaptureChanged+=(_,_)=>{
-            if(compactInput && Visible && !compactDragHandle.Capture)compactLocation=Location;
+            if(!compactDragHandle.Capture){FinishDockDrag();if(compactInput&&Visible)compactLocation=Location;}
         };
         composerLayout.Controls.Add(compactDragHandle,4,0);
         composer.Controls.Add(composerLayout);
@@ -1414,6 +1476,15 @@ internal sealed class ChatPanel : Form
         input.SelectionLength=0;
         input.Focus();
         return true;
+    }
+
+    internal void ClearUnusedDockAddress()
+    {
+        if(IsDisposed||!IsCapriPanel||!CanSwitchCharacter||!input.Enabled||
+            pathTool!=null||toolPreviewToken!=null||capriHistoryView)return;
+        // A bare generated prefix is not a user-authored draft.
+        if(input.Text.Trim().Equals("capri,",StringComparison.OrdinalIgnoreCase))input.Clear();
+        input.Focus();
     }
 
     internal bool TryPrefillDockTool(string draft)
@@ -2282,6 +2353,7 @@ internal sealed class ChatPanel : Form
                 Top=Math.Clamp(Top,area.Top,Math.Max(area.Top,area.Bottom-Height));
             }
             finally{applyingSize=false;}
+            FollowDockAttachment();
             return;
         }
         int width = Math.Max(MinimumSize.Width, Math.Min(preferences.Width, area.Width));
@@ -2321,6 +2393,7 @@ internal sealed class ChatPanel : Form
             scrollTrack.RefreshTrack();
         }
         finally { applyingSize = false; }
+        FollowDockAttachment();
     }
 
     protected override bool ShowWithoutActivation => passiveShow;
@@ -2391,6 +2464,7 @@ internal sealed class ChatPanel : Form
         ChatPreferences.Save(projectRoot, preferences);
         scrollTrack.RefreshTrack();
         if (adaptive && !manualAdaptiveHold) FitWindow();
+        FollowDockAttachment();
     }
 
     // Only explicit user clicks toggle a visible chat; voice auto-open still
