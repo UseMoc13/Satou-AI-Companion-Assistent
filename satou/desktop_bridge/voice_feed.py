@@ -411,6 +411,9 @@ class VisualVoiceFeed:
         print("[Satou] Avatar aktif (status + chat lokal; tanpa izin tool).")
         return cls(process, pc_session_nonce=pc_session_nonce)
 
+    def bind_capri_screen_callback(self, callback) -> None:
+        self._on_capri_screen = callback
+
     def bind_ace_action_voice_callback(self, callback) -> None:
         self._on_ace_action_voice = callback
 
@@ -713,6 +716,16 @@ class VisualVoiceFeed:
                     incoming = validate_gui_chat(line)
                 except UnicodeError:
                     continue
+                screen_callback = getattr(self, "_on_capri_screen", None)
+                if screen_callback is not None:
+                    from satou.desktop_bridge.capri_screen_cui import validate_request
+                    screen_request = validate_request(line)
+                    if screen_request is not None:
+                        try:
+                            screen_callback(screen_request)
+                        except Exception:
+                            pass
+                        continue
                 ace_callback = getattr(self, "_on_ace_action_voice", None)
                 if ace_callback is not None:
                     from satou.voice.ace_action_audio import validate_packet as validate_ace_audio
@@ -1108,6 +1121,17 @@ class VisualVoiceFeed:
         self._enqueue(_VoiceControlAck(json.dumps({
             "version": 1, "type": "avatar.headpat.voice.state",
             "request_id": request_id, "payload": {"state": state},
+        }, separators=(",", ":"))))
+
+    def publish_capri_screen_result(self, request_id, result):
+        from satou.desktop_bridge.capri_screen_cui import valid_id, validate_result
+        clean = validate_result(result)
+        if (not valid_id(request_id) or clean is None or self._closed
+                or self._process.poll() is not None):
+            return
+        self._enqueue(_VoiceControlAck(json.dumps({
+            "version": 1, "type": "capri.screen.result", "request_id": request_id,
+            "payload": clean,
         }, separators=(",", ":"))))
 
     def publish_gesture_dictation_state(self, session_id, request_id, state):

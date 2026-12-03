@@ -6281,6 +6281,24 @@ public sealed partial class AvatarForm : Form
                         }));
                     continue;
                 }
+                if (packetType == "capri.screen.result")
+                {
+                    if (!root.TryGetProperty("request_id", out var screenId) ||
+                        screenId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("state", out var screenState) ||
+                        screenState.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("file", out var screenFile) ||
+                        screenFile.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("count", out var screenCount) ||
+                        !screenCount.TryGetInt32(out int hits) ||
+                        !payload.TryGetProperty("source", out var screenSource) ||
+                        screenSource.ValueKind != JsonValueKind.String) continue;
+                    string id = screenId.GetString()!, state = screenState.GetString()!,
+                        file = screenFile.GetString()!, source = screenSource.GetString()!;
+                    if (!closing && IsHandleCreated && !IsDisposed)
+                        BeginInvoke((Action)(() => CompleteCapriScreen(id, state, file, hits, source)));
+                    continue;
+                }
                 if (packetType == "gesture.dictation.state")
                 {
                     if (!root.TryGetProperty("request_id", out var dictationId) ||

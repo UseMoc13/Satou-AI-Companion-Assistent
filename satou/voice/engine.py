@@ -2972,6 +2972,9 @@ class VoiceEngine:
         self._worker.start()
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        from satou.voice.capri_screen_owner_cui import handle_screen_event
+        if handle_screen_event(self, action, payload):
+            return True
         dictation = getattr(self, "_gesture_dictation", None)
         if action == "gesture_dictation_complete":
             if dictation is not None:

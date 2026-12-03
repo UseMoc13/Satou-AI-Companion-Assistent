@@ -155,6 +155,8 @@ public sealed partial class AvatarForm
         aceLocalFeedback=null; // do not speak a stale acknowledgement after a new owner turn
         // CUI: exact owner-typed addressed gesture commands stay local.
         // Never expose camera start/stop authority to model/tool output.
+        string? screen = TryCapriScreenChat(text);
+        if (screen != null) return screen;
         string? gesture = CapriCapabilityIntentPolicy.GestureAction(text);
         if (gesture != null)
         {

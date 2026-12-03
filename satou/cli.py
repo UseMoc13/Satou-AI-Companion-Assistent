@@ -1243,6 +1243,9 @@ def main():
                             ("gui_chat", (request_id, question, feed))
                         )
                     )
+                    feed.bind_capri_screen_callback(
+                        lambda request: engine.events.put(("gui_capri_screen", (request, feed)))
+                    )
                     feed.bind_ace_action_voice_callback(
                         lambda ident, cue, timestamp: engine.events.put(
                             ("gui_ace_action_voice", (ident, cue, timestamp, feed))

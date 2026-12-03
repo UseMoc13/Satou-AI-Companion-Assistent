@@ -1,0 +1,85 @@
+using System;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Windows.Forms;
+
+namespace Satou.Desktop;
+
+internal partial class AvatarForm
+{
+    private string? cuiScreenId;
+    private string? cuiScreenReceipt;
+    private string? TryCapriScreenChat(string text)
+    {
+        var intent = CapriScreenCommandPolicy.Parse(text);
+        if (intent == null) return null;
+        if (intent.Action == "help") return CapriScreenCommandPolicy.Help;
+        if (closing || managedPack != "capri-desktop" || characterName != "Capri" ||
+            chatPanel is not { IsDisposed: false, Visible: true } || !voiceReady)
+            return "Tool layar memerlukan Capri managed dan VoiceEngine siap.";
+        if (cuiScreenId != null || voicePhase != "idle" || gestureProcess.IsRunning || pcControl.HasSession)
+            return "Selesaikan aktivitas suara atau STOP Gesture/PC Control terlebih dahulu.";
+        string scope = intent.Scope switch {
+            "window" => "Wilayah jendela di bawah kursor yang terlihat pada monitor utama (bukan isi jendela tersembunyi).",
+            "crop" => "Monitor utama; setelah capture pilih area pada gambar beku.",
+            _ => "Monitor utama termasuk aplikasi lain yang terlihat."
+        };
+        string operation = intent.Action switch {
+            "capture" => "Simpan PNG baru di workspace/screenshots; file tetap ada sampai dihapus manual.",
+            "read" => "OCR lokal; teks ditampilkan pada jendela lokal sementara, tidak disimpan.",
+            _ => "UIA dan kemungkinan OCR lokal; hasil highlight pada gambar beku, bukan klik."
+        };
+        string target = intent.Action == "find" ? "\nTeks yang dicari: " + intent.Query : "";
+        if (MessageBox.Show(chatPanel, scope + "\n" + operation + target +
+            "\n\nSetelah Izinkan, ada jeda 3 detik untuk memilih tampilan. " +
+            "Sembunyikan informasi pribadi. Tidak dikirim ke AI/cloud. ESC membatalkan.",
+            "Capri · Izin layar lokal (sekali)", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            return "Oke, tidak jadi membaca layar.";
+        if (closing || managedPack != "capri-desktop" || voicePhase != "idle" ||
+            gestureProcess.IsRunning || pcControl.HasSession)
+            return "Aktivitas berubah; izin layar dibatalkan.";
+        string id = "cuiscreen-" + Guid.NewGuid().ToString("N");
+        string receipt = "Permintaan layar lokal " + id[^8..] +
+            " diterima. Siapkan tampilan selama 3 detik; ESC membatalkan.";
+        cuiScreenId = id;
+        cuiScreenReceipt = receipt;
+        if (!WriteGuiPacket(JsonSerializer.Serialize(new {
+            version = 1, type = "capri.screen.request", request_id = id,
+            payload = new { action = intent.Action, scope = intent.Scope,
+                query = intent.Query, approved = true }
+        }), 1024))
+        {
+            cuiScreenId = cuiScreenReceipt = null;
+            return "Bridge tool layar tidak tersedia; tidak ada capture.";
+        }
+        return receipt;
+    }
+
+    private void CompleteCapriScreen(string id, string state, string file, int count, string source)
+    {
+        if (id != cuiScreenId || cuiScreenReceipt == null) return;
+        string receipt = cuiScreenReceipt;
+        cuiScreenId = cuiScreenReceipt = null;
+        if (closing || managedPack != "capri-desktop" || characterName != "Capri") return;
+        string result = state switch {
+            "saved" when Regex.IsMatch(file, @"\Asatou-(?:screen|crop|window)-[a-f0-9]{32}\.png\z")
+                => "Screenshot tersimpan lokal di folder workspace/screenshots: " + file,
+            "read" => "OCR selesai. Teks hanya ditampilkan pada jendela lokal sementara.",
+            "found" when count >= 1 && count <= 20 && source is ("uia" or "ocr" or "hybrid")
+                => "Ditemukan " + count + " kecocokan (" + source + "). Highlight ditampilkan pada gambar beku, bukan target klik.",
+            "not_found" => "Belum menemukan teks tersebut pada pemindaian yang disetujui.",
+            "disabled" => "Izin fitur layar belum aktif di .env. " + CapriScreenCommandPolicy.Help,
+            "busy" => "Aku sedang sibuk; tidak jadi membaca layar.",
+            "cancelled" => "Permintaan dibatalkan. Jika PNG sudah selesai disimpan, file tetap ada.",
+            "unavailable" => "Tool layar tidak tersedia. Periksa Windows, Pillow, Tesseract, dan izin lokal.",
+            _ => "Aku belum bisa memastikan hasil pembacaan layar."
+        };
+        chatPanel?.CompleteLocalAvatarPossession(receipt, result);
+        ShowSurfaceHint(result);
+        // Reuse existing finite audio bank; never speak OCR content or file names.
+        if (voiceReady && voicePhase == "idle" && !AceBusy())
+            SpeakAceAction(state is ("saved" or "read" or "found") ? "avatar-info" :
+                state == "cancelled" ? "cancelled" : "unverified");
+    }
+}

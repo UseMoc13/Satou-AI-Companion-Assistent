@@ -1471,6 +1471,13 @@ internal sealed class ChatPanel : Form
             SendTool(tool, new Dictionary<string, string> { ["path"] = question });
             return;
         }
+        // Screen intents are local-only even if the voice owner is busy.
+        if (IsCapriPanel && CapriScreenCommandPolicy.Parse(question) != null &&
+            (avatarCommand == null || !CanSwitchCharacter || voicePhase != "idle"))
+        {
+            hints.Show("Tool layar lokal sedang tidak siap; draft dipertahankan.", input, 0, -32, 3500);
+            return;
+        }
         // Local avatar command must be handled before any model/tool route.
         if(IsCapriPanel && avatarCommand!=null && CanSwitchCharacter && voicePhase=="idle" &&
             avatarCommand(question) is { } avatarResult)
