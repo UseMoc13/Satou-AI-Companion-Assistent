@@ -901,6 +901,8 @@ class VoiceEngine:
                         if getattr(self, "_desktop_groq_turn", None) == visual_id:
                             self._desktop_groq_turn = None
                     return
+                print("[DOCK-06] Mic Capri reply route=legacy_local")
+                self._visual("publish_chat_backend", visual_id, "local")
             from satou.voice.tts import tts_backend
             from satou.voice.voice_profiles import selected_piper_model
             active_piper_model = selected_piper_model(self.settings)
