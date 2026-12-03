@@ -24,6 +24,7 @@ internal sealed class ChatPanel : Form
         public bool Final { get; set; }
         public bool IsError { get; set; }
         public bool Finished { get; set; }
+        public bool SuppressPassivePreview { get; init; }
         // Owner-labelled Guided full replay already has its final text:
         // lip-sync may receive TTS chunks, but these must not replace the
         // existing complete technical explanation with a shorter partial.
@@ -49,9 +50,10 @@ internal sealed class ChatPanel : Form
     // chat.submit route; matching source/turn ID prevents stale clicks.
     internal event Action<string, IReadOnlyList<ChatChoices.Choice>, int>?
         CapriSuggestionChoicesReady;
+    private bool suppressNextDockPreview;
     private void PublishCapriAnswer(ChatTurn? turn)
     {
-        if (characterName != "Capri" || turn == null) return;
+        if (characterName != "Capri" || turn == null || turn.SuppressPassivePreview) return;
         // Bubble mirrors the same reveal semantics as full ChatPanel, so
         // Settings > Chat > Tampilan jawaban also affects Capri's overlay.
         // A voice reply becomes display-complete only when playback ends;
@@ -1424,6 +1426,15 @@ internal sealed class ChatPanel : Form
         return true;
     }
 
+    internal bool TrySubmitDockQuick(string question)
+    {
+        // Presentation-only, scoped to the turn created synchronously below.
+        // Full Chat history, TTS and tool permissions are not affected.
+        suppressNextDockPreview=true;
+        try{return TrySubmitQuick(question);}
+        finally{suppressNextDockPreview=false;}
+    }
+
     internal bool TrySubmitQuick(string question)
     {
         if (IsDisposed || !CanSwitchCharacter || question.Length == 0 ||
@@ -1996,7 +2007,8 @@ internal sealed class ChatPanel : Form
             capriHistoryTurnIndex = CapriAnswerHistoryPolicy.AfterRemovingOldest(
                 capriHistoryTurnIndex);
         }
-        turns.Add(new ChatTurn { Id = id, Question = question });
+        turns.Add(new ChatTurn { Id = id, Question = question,
+            SuppressPassivePreview = suppressNextDockPreview });
         activeTurnId = id;
         manualAdaptiveHold = false;
         if (preserveBlank && blankPage)
