@@ -57,8 +57,17 @@ internal sealed class CapriMusicPanel:IDisposable
         using var pen=new Pen(color,1.7f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round};
         using var brush=new SolidBrush(color);
         if(glyph=="refresh"){
-            g.DrawArc(pen,x-r,y-r,2*r,2*r,-70,285);
-            g.DrawLines(pen,new[]{new PointF(x+r,y-r),new PointF(x+r,y),new PointF(x+r-5,y)});
+            // Match the arrow tip to the circular arc's endpoint and keep
+            // the whole glyph inside the button, even at small DPI.
+            float rr=Math.Min(r,5.5f);
+            const float endAngle=315f;
+            g.DrawArc(pen,x-rr,y-rr,2*rr,2*rr,35,280);
+            double angle=endAngle*Math.PI/180;
+            var tip=new PointF(x+rr*(float)Math.Cos(angle),y+rr*(float)Math.Sin(angle));
+            float tx=-(float)Math.Sin(angle),ty=(float)Math.Cos(angle);
+            float arm=Math.Min(3.5f,rr*.72f);
+            g.DrawLines(pen,new[]{new PointF(tip.X-tx*arm-ty*arm*.7f,tip.Y-ty*arm+tx*arm*.7f),
+                tip,new PointF(tip.X-tx*arm+ty*arm*.7f,tip.Y-ty*arm-tx*arm*.7f)});
         }else if(glyph=="close"){
             g.DrawLines(pen,new[]{new PointF(x-r,y-2),new PointF(x,y+3),new PointF(x+r,y-2)});
         }else if(glyph=="play"&&lastPlaying){
@@ -112,7 +121,7 @@ internal sealed class CapriMusicPanel:IDisposable
         title.Text="MUSIC";title.Font=new Font("Segoe UI",9,FontStyle.Bold);
         detail.Font=new Font("Segoe UI",11,FontStyle.Bold);
         artist.Font=new Font("Segoe UI",9);
-        close.Margin=new Padding(10,2,2,2);
+        close.Margin=new Padding(3,3,3,3);
         progress.Font=new Font("Segoe UI",8);
         progress.TextAlign=ContentAlignment.MiddleRight;
         grid.Controls.Add(title,0,0);grid.SetColumnSpan(title,3);
