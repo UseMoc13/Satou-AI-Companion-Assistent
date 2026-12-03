@@ -208,7 +208,7 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn("SetOverlaySeat(overlay,now)",a)
         self.assertIn("if(overlay.IsDisposed||!overlay.Visible){FloatAfterObstruction(now);return;}",a)
         self.assertIn("DockSeatSupport is not { Visible: true, IsDisposed: false } seatSupport",a)
-        self.assertIn("()=>CanUseDockModules(true,true),CanShowDockModules",m)
+        self.assertIn("CanKeepMusicOverlay,CanShowDockModules,()=>ScreenCaptureOwnsSurface",m)
 
     def test_fixed_parent_stack_and_taskbar_snap(self):
         c=read("ChatPanel.cs")
@@ -315,3 +315,34 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn("g.DrawArc(pen,x-rr,y-rr,2*rr,2*rr,35,280)",m)
         self.assertIn("var tip=new PointF",m)
         self.assertIn("refresh.Click+=(_,_)=>",m)
+
+    def test_music_visibility_ignores_transient_foreground_and_session_gap(self):
+        a=read("AvatarForm.CapriDockModules.cs")
+        w=read("CompanionWindowSurfaces.cs")
+        m=read("CapriMusicPanel.cs")
+        self.assertIn("CanUseDockModules(true,true,checkFullscreen:false)",a)
+        self.assertIn("now-musicFullscreenSince<600",a)
+        self.assertIn("hwnd==IntPtr.Zero||hwnd==GetShellWindow()",w)
+        self.assertIn("||IsZoomed(hwnd))return false",w)
+        self.assertIn("SessionGraceMs=4500",m)
+        self.assertIn("Environment.TickCount64-missingSessionSince<SessionGraceMs",m)
+        self.assertIn("selected=null;seekEnabled=false;",m)
+        self.assertIn("if(mini.Visible&&missingSessionSince<0)ShowMini(p);",m)
+
+    def test_capture_yields_z_order_and_releases_drag(self):
+        a=read("AvatarForm.cs")
+        mod=read("AvatarForm.CapriDockModules.cs")
+        w=read("CompanionWindowSurfaces.cs")
+        m=read("CapriMusicPanel.cs")
+        f=read("CapriDockModules.cs")
+        repair=a.split("private void EnsureTopmost(bool force = false)",1)[1].split("private static void ReassertCapriOverlay",1)[0]
+        self.assertLess(repair.index("if(ScreenCaptureOwnsSurface)return;"),repair.index("SetWindowPos(Handle"))
+        self.assertIn("cuiScreenId!=null&&Environment.TickCount64<cuiScreenExpires",mod)
+        self.assertIn("now-lastNativeCaptureSeen<650",mod)
+        self.assertIn("ForegroundIsScreenCapture()",w)
+        self.assertIn('ProcessName.Equals("ScreenClippingHost"',w)
+        self.assertIn("if(captureActive()){ReleasePanelCapture();return;}",m)
+        self.assertIn("if(title.Capture)title.Capture=false;",m)
+        self.assertIn("if(passive)cp.ExStyle|=0x08000000",f)
+        self.assertIn("if(passive&&m.Msg==0x0021)",f)
+        self.assertIn("matches?.Count!=1||captureActive()",m)
