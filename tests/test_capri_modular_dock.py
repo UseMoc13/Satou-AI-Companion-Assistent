@@ -258,3 +258,41 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn('if(disposed||commandBusy||busy',m)
         self.assertNotIn('SendKeys',m)
         self.assertNotIn('HttpClient',m)
+
+    def test_music_enjoyment_uses_fresh_local_playback(self):
+        m=read("CapriMusicPanel.cs")
+        a=read("AvatarForm.CapriDockModules.cs")
+        self.assertIn("Environment.TickCount64-lastPlaybackAt<=4500",m)
+        self.assertIn("lastPlaybackAt=Environment.TickCount64",m)
+        self.assertIn("dockMusic?.IsPlaying==true",a)
+        self.assertIn('voicePhase!="idle"',a)
+        self.assertIn("capriGravity.Falling",a)
+        self.assertIn("headPatPulse.Active",a)
+        self.assertIn("MischiefOwners()!=0",a)
+        self.assertIn("TickMusicEnjoyment();",a)
+        self.assertIn("MusicAvatarEnjoyment",read("SettingsForm.cs"))
+        self.assertIn("MusicAvatarNotes",read("SettingsForm.cs"))
+
+    def test_music_pose_and_notes_do_not_change_window_geometry(self):
+        a=read("AvatarForm.cs")
+        n=read("CapriMusicEnjoyment.cs")
+        self.assertIn('musicMode=="perch" ? "perch_music"',a)
+        self.assertIn("CapriMusicEnjoymentPolicy.FloatAccent(musicAge,avatarHeight)",a)
+        self.assertIn("DrawMusicNotes(g,now,musicMode)",a)
+        self.assertIn("musicNotes?.Dispose()",a)
+        self.assertIn('musicMode!="perch"',a)
+        for name in ("01-eighth-cyan.png","02-beamed-lime.png","03-quarter-pink.png","04-sixteenth-violet.png"):
+            self.assertIn(name,n)
+        self.assertIn("FileAttributes.ReparsePoint",n)
+        self.assertNotIn("SetScenePose",n)
+        self.assertNotIn("Location=",n)
+        self.assertNotIn("HttpClient",n)
+
+    def test_media_icons_keep_native_button_actions(self):
+        m=read("CapriMusicPanel.cs")
+        self.assertIn('button.Text="";button.Paint+=',m)
+        self.assertIn('PaintGlyph(button,glyph,e)',m)
+        self.assertIn('previous.Click+=async',m)
+        self.assertIn('play.Click+=async',m)
+        self.assertIn('next.Click+=async',m)
+        self.assertIn('play.FlatAppearance.BorderColor=musicPalette.RailPrimary',m)
