@@ -231,6 +231,14 @@ public sealed partial class AvatarForm
         {AbortAcePossession("SESSION_OR_TIMEOUT");return;}
         if(acePossessionAttaching is { } attached)
         {
+            if(aceFollowOwned)
+            {
+                var activity=AieLocalContext();
+                if(!aceAutoFollow || activity.VoiceBusy || activity.GestureActive || activity.DesktopTaskActive ||
+                    activity.Dragging || activity.FocusMode || CompanionWindowSurfaces.ForegroundIsFullscreen() ||
+                    CompanionWindowSurfaces.ForegroundHandle()!=attached.Handle)
+                {AbortAcePossession("AUTO_CONTEXT_CHANGED");return;}
+            }
             if(possessionTarget!=attached.Handle || possessionPid!=attached.Pid || possessionThread!=attached.Thread)
             {CancelAcePossession("TARGET_LOST");return;}
             if(!possessionEntering && possessionFxStarted<0 && possessionTravel==null && liveFace is {Visible:true,IsDisposed:false})
@@ -265,6 +273,8 @@ public sealed partial class AvatarForm
         {CancelAcePossession("AUTO_CONTEXT_CHANGED");return;}
         if(!CompanionWindowSurfaces.TryAceWindow(target.Handle,out var current) || !CapriAcePossessionPolicy.Same(target,current))
         {CancelAcePossession("TARGET_CHANGED");return;}
+        if(aceFollowOwned && current.Bounds!=target.Bounds)
+        {CancelAcePossession("AUTO_TARGET_MOVED");return;}
         if(!modeBodyCleared || now-modeStartedAt<modeOptions.TotalMs)return;
         bool transferring=aceTransferSource.HasValue;
         if(transferring)
