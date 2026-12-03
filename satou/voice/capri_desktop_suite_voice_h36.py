@@ -110,7 +110,12 @@ def respond(engine, recognized, cancel, *, confirmed, feed, progress=None):
             kwargs["contextual"]=True
         if tool=="agent_desktop_task_plan" and callable(progress):
             kwargs["progress"]=progress
+        from satou.voice.capri_sfx import task_cue
+        task_cue(engine,settings,"task-prepare",cancel,lambda:not revoked())
+        task_cue(engine,settings,"task-execute",cancel,lambda:not revoked())
         data = execute(settings,tool,cancelled=revoked,intent=item,**kwargs)
+        if isinstance(data,dict) and data.get("ok") is True and data.get("reason")=="verified":
+            task_cue(engine,settings,"task-complete",cancel,lambda:not revoked())
         if revoked():
             return None
         message = natural_result(tool,data,intent=item)

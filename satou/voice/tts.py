@@ -99,7 +99,7 @@ def warmup_piper(settings) -> float | None:
     return PIPER_ENGINE.load(model)
 
 
-def speak(text: str, settings, cancel, on_speaking=None, *, cache_path=None) -> str:
+def speak(text: str, settings, cancel, on_speaking=None, *, cache_path=None, sfx_event="before-speech") -> str:
     """Speak one response and return the actual backend used."""
     from satou.voice.text_cleaner import speech_text
     text = speech_text(text)
@@ -131,15 +131,17 @@ def speak(text: str, settings, cancel, on_speaking=None, *, cache_path=None) -> 
         # Only an explicitly supplied fixed confirmation phrase may use
         # persistent audio. Cached WAVs already contain the final voice
         # studio effects, so cache hits skip synthesis AND styling.
-        player = _play_file
+        from satou.voice.capri_sfx import speech_player
+        player = speech_player(_play_file, settings, sfx_event)
         if cache_path is not None:
             from satou.voice.audio_cache_store import valid_wav, store_if_valid
             target = Path(cache_path)
             if not cancel.is_set() and valid_wav(target):
-                _play_file(target, cancel, on_speaking)
+                player(target, cancel, on_speaking)
                 if profile:
                     print("[Profile] Capri confirmation audio cache: HIT")
                 return backend
+            cached_player = player
             def save_and_play(source, stopped, on_start=None):
                 if stopped.is_set():
                     return 0.0
@@ -153,7 +155,7 @@ def speak(text: str, settings, cancel, on_speaking=None, *, cache_path=None) -> 
                 if stopped.is_set():
                     return 0.0
                 stored = store_if_valid(Path(source), target, stopped)
-                return _play_file(target if stored else Path(source),
+                return cached_player(target if stored else Path(source),
                                   stopped, on_start)
             player = save_and_play
             if profile:

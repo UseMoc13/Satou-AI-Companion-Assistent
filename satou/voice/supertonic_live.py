@@ -34,6 +34,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
     preset = preset_for(settings, "supertonic")
     settings = voice_settings(settings, preset)
     production_worker = synth is None
+    production_player = player is None
     if production_worker:
         synth = WORKER.synthesize
     reuse_device = bool(getattr(settings, "supertonic_reuse_audio_device", False))
@@ -91,6 +92,9 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
         return False
 
     with playback_context as raw_play_audio, tempfile.TemporaryDirectory(prefix="satou-supertonic-live-") as folder:
+        if production_player and production_worker:
+            from satou.voice.capri_sfx import speech_player
+            raw_play_audio = speech_player(raw_play_audio, settings, existing_mixer=reuse_device)
         prepare_audio = style_renderer(settings, preset)
         protect_edges = managed
         def producer():

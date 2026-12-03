@@ -153,6 +153,8 @@ def speak_action_feedback(cue, settings, cancel, on_speaking=None):
         print(f"[ACE-AUDIO] first_playback_ms={(time.perf_counter()-started)*1000:.0f}")
         if on_speaking is not None:
             on_speaking()
-    speak(spoken, settings, cancel, on_speaking=ready, cache_path=path)
+    event = ("startup-speech" if cue.startswith("living-start-") else
+             "random-speech" if cue.startswith("living-") else "before-speech")
+    speak(spoken, settings, cancel, on_speaking=ready, cache_path=path, sfx_event=event)
     print("[ACE-AUDIO] done cue=" + cue + " cancelled=" + str(cancel.is_set()))
     return not cancel.is_set()
