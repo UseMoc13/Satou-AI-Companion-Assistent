@@ -484,12 +484,19 @@ def valid_geometry(action: str) -> bool:
     return bool(m and 320 <= int(m[1]) <= 3840 and 240 <= int(m[2]) <= 2160)
 
 
+def valid_monitor_move(action: str) -> bool:
+    return action == "monitor-primary" or re.fullmatch(r"monitor-(?:[1-9]|1[0-6])", action) is not None
+
+
 def valid_window_action(wire: str) -> bool:
     if not isinstance(wire, str) or len(wire) > 80:
         return False
     parts = wire.split(":")
-    return (len(parts) == 3 and parts[0] == "window" and
-            (parts[1] in ("maximize", "minimize", "restore", "close") or valid_geometry(parts[1])) and
+    if len(parts) != 3 or parts[0] != "window":
+        return False
+    if parts[1] == "monitor-list" or valid_monitor_move(parts[1]):
+        return parts[2] == "current"
+    return ((parts[1] in ("maximize", "minimize", "restore", "close") or valid_geometry(parts[1])) and
             (parts[2] == "current" or bool(parts[2]) and window_app(parts[2]) == parts[2]))
 
 
@@ -517,6 +524,12 @@ def recognize_window_action(text: str, *, explicit_voice: bool = False) -> str |
         if value.endswith(suffix):
             value = value[:-len(suffix)].strip()
             break
+    if value in ("daftar monitor possession", "lihat monitor possession"):
+        return "window:monitor-list:current"
+    monitor = re.fullmatch(r"(?:pindah(?:kan)?|geser) (?:jendela|jendelanya) ke monitor (utama|[1-9][0-9]?)", value)
+    if monitor:
+        wire = "window:monitor-" + ("primary" if monitor[1] == "utama" else monitor[1]) + ":current"
+        return wire if valid_window_action(wire) else None
     geometry = _GEOMETRY.get(value)
     if not geometry:
         size = re.fullmatch(r"(?:ubah ukuran jendela|resize jendela) (?:jadi |ke )?([0-9]{3,4}) *x *([0-9]{3,4})", value)

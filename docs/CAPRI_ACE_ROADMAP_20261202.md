@@ -117,3 +117,6 @@ Owner accepted 320cd8d2: 2800 managed, 50 ACE Python, 7 CIAE audio, all six manu
 
 ## ACE-04C1.3C.1 — Settings syntax hotfix candidate
 Owner 1cf1ed39 automated 2824/50/7 PASS; desktop build and launcher FAIL due to extra closing parenthesis at SettingsForm.CapriAvatarCommand.cs:54. Correct event subscription only, no policy, action, audio or router changes. Preserve automated evidence; current Windows build/runtime/manual acceptance pending. Next ACE-04C2 after successful retest.
+
+## ACE-04C2A — Bounded multi-monitor window control candidate
+Owner accepted 5a0d333d with successful build/startup and 5/5 manual; prior 2824/50/7 PASS. Add bounded Capri monitor listing, deterministic primary-first ordering, numbered selection requires fresh unchanged list (60s); primary can be targeted directly. Move only attached normal window, preserve raw size and relative offset with clamping, no activation/no z-order/no resize, destination topology and identity rechecked before request and during observation. Existing permission and reviewed voice scope retained. Settings list/number/primary controls and canonical examples. 21 managed checks target 2845, four ACE Python tests target 54, 7 CIAE unchanged, 62 ACE cues unchanged. Native build and multi-monitor QA pending. C2B verified focus separate.

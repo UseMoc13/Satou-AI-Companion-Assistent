@@ -261,6 +261,25 @@ internal static class CompanionWindowSurfaces
         return SetWindowPos(expected.Handle,IntPtr.Zero,destination.X,destination.Y,destination.Width,destination.Height,0x4014);
     }
 
+    internal static CapriAceMonitor[] AceMonitors()
+    {
+        var rows=new List<CapriAceMonitor>();
+        foreach(var screen in Screen.AllScreens)
+            rows.Add(new CapriAceMonitor(screen.DeviceName,screen.Bounds,screen.WorkingArea,screen.Primary));
+        return CapriAceWindowControlPolicy.OrderMonitors(rows);
+    }
+    internal static bool RequestAceMonitorMove(CapriAceWindow expected,Rectangle original,Rectangle destination,
+        string sourceDevice,CapriAceMonitor monitor,CapriAceMonitor[] layout)
+    {
+        if(!TryAceGeometry(expected,out var raw) || raw!=original || !IsWindowEnabled(expected.Handle) ||
+            IsHungAppWindow(expected.Handle) || Screen.FromHandle(expected.Handle).DeviceName!=sourceDevice ||
+            !CapriAceWindowControlPolicy.SameMonitorLayout(layout,AceMonitors()) ||
+            !monitor.Work.Contains(destination) || original.Size!=destination.Size)return false;
+        // SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS.
+        // Unlike same-monitor resize, this request cannot change size.
+        return SetWindowPos(expected.Handle,IntPtr.Zero,destination.X,destination.Y,0,0,0x4015);
+    }
+
     internal static bool RequestAceWindowAction(CapriAceWindow expected,string action)
     {
         if(!TryAceWindow(expected.Handle,out var current) || !CapriAcePossessionPolicy.Same(expected,current))return false;

@@ -61,6 +61,24 @@ internal sealed partial class SettingsForm
         foreach(string op in new[]{"maximize","minimize","restore","close","move-left","move-right","move-up","move-down","snap-left","snap-right","center","resize-800x600","resize-1024x768"})
             panel.Controls.Add(MakeButton("Jalankan · "+op,(_,_)=>{windowResult.Text=aieProbeCommand?.Invoke("ace-preview:window:"+op+":current") ?? "UNAVAILABLE";Status();}));
         panel.Controls.Add(windowResult);
+        panel.Controls.Add(TextLine("POSSESSED · MULTI-MONITOR",38,true));
+        panel.Controls.Add(TextLine("Rasuki jendela normal dan aktifkan izin Window Control untuk memindahkannya. Baca daftar Capri terlebih dahulu; nomor berlaku 60 detik. Monitor utama bisa dipilih langsung. Ukuran dipertahankan, tanpa aktivasi fokus. Jika tidak muat, aksi ditolak.",140));
+        var monitorResult=TextLine("Rasuki jendela, lalu baca daftar monitor.",230);
+        panel.Controls.Add(MakeButton("Baca daftar monitor Capri",(_,_)=>{
+            monitorResult.Text=aieProbeCommand?.Invoke("ace-preview:window:monitor-list:current") ?? "UNAVAILABLE";
+        }));
+        var monitorChoice=MakeChoice(Array.ConvertAll(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Range(1,CapriAceWindowControlPolicy.MaxMonitors)),n=>n.ToString()),0);
+        panel.Controls.Add(SettingRow("Monitor tujuan","Nomor dari daftar Capri terbaru, bukan nomor Windows.",monitorChoice,88));
+        panel.Controls.Add(MakeButton("Pindahkan ke monitor terpilih",(_,_)=>{
+            if(monitorChoice.SelectedIndex<0)return;
+            monitorResult.Text=aieProbeCommand?.Invoke("ace-preview:window:monitor-"+(monitorChoice.SelectedIndex+1)+":current") ?? "UNAVAILABLE";
+            Status();
+        }));
+        panel.Controls.Add(MakeButton("Pindahkan ke monitor utama",(_,_)=>{
+            monitorResult.Text=aieProbeCommand?.Invoke("ace-preview:window:monitor-primary:current") ?? "UNAVAILABLE";
+            Status();
+        }));
+        panel.Controls.Add(monitorResult);
         panel.Controls.Add(TextLine("POSSESSED · TARGET SELECTION",38,true));
         panel.Controls.Add(TextLine("Chat: tolong masuk ke aplikasi Firefox; Capri, jadi possessed; balas angka saat daftar ditawarkan. Voice: pilih nomor dua setelah review F8. Status teknis tetap di Settings.",105));
         var targetInput=new TextBox {Text="firefox",Width=240,MaxLength=48};

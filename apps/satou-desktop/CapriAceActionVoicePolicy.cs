@@ -179,7 +179,9 @@ internal static class CapriAceActionVoicePolicy
     internal static string Window(string status,string action)
     {
         if(status.StartsWith("PENDING",StringComparison.Ordinal))return "";
-        if(status.StartsWith("VERIFIED",StringComparison.Ordinal))return action is "maximize" or "minimize" or "restore" or "close"?action:CapriAceWindowControlPolicy.IsGeometry(action)?"geometry":"unverified";
+        if(status=="MONITOR_LIST" && action=="monitor-list")return "avatar-info";
+        if(status.StartsWith("VERIFIED",StringComparison.Ordinal))return action is "maximize" or "minimize" or "restore" or "close"?action:
+            (CapriAceWindowControlPolicy.IsGeometry(action)||CapriAceWindowControlPolicy.IsMonitorMove(action))?"geometry":"unverified";
         if(status.StartsWith("ALREADY",StringComparison.Ordinal))return "already";
         if(status.Contains("NO_POSSESSION"))return "no-target";
         if(status.Contains("TARGET_MISMATCH"))return "mismatch";

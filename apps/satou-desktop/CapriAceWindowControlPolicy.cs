@@ -2,15 +2,59 @@ using System;
 using System.IO;
 using System.Drawing;
 using System.Globalization;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace Satou.Desktop;
 
 // Commands are constrained to the currently attached window; no fuzzy search
 // over other processes, arbitrary handles, or executable paths.
+internal readonly record struct CapriAceMonitor(string Device,Rectangle Bounds,Rectangle Work,bool Primary);
+
 internal static class CapriAceWindowControlPolicy
 {
-    internal const int TimeoutMs=8000;
+    internal const int TimeoutMs=8000, MaxMonitors=16;
+    internal static bool IsMonitorMove(string action)=>action=="monitor-primary" ||
+        (action.StartsWith("monitor-",StringComparison.Ordinal) &&
+        int.TryParse(action.AsSpan(8),NumberStyles.None,CultureInfo.InvariantCulture,out int n) &&
+        n>=1 && n<=MaxMonitors && action=="monitor-"+n.ToString(CultureInfo.InvariantCulture));
+    internal static CapriAceMonitor[] OrderMonitors(IEnumerable<CapriAceMonitor> source)
+    {
+        var rows=source.Take(MaxMonitors+1).ToArray();
+        if(rows.Length==0 || rows.Length>MaxMonitors || rows.Count(x=>x.Primary)!=1 ||
+            rows.Any(x=>string.IsNullOrWhiteSpace(x.Device) || x.Bounds.Width<=0 || x.Bounds.Height<=0 ||
+                x.Work.Width<=0 || x.Work.Height<=0 || !x.Bounds.Contains(x.Work)) ||
+            rows.Select(x=>x.Device).Distinct(StringComparer.Ordinal).Count()!=rows.Length)
+            return Array.Empty<CapriAceMonitor>();
+        return rows.OrderByDescending(x=>x.Primary).ThenBy(x=>x.Bounds.X).ThenBy(x=>x.Bounds.Y)
+            .ThenBy(x=>x.Device,StringComparer.Ordinal).ToArray();
+    }
+    internal static bool SameMonitorLayout(CapriAceMonitor[] a,CapriAceMonitor[] b)=>
+        a.Length>0 && a.SequenceEqual(b);
+    internal static bool TryMonitorTarget(string action,CapriAceMonitor[] monitors,out CapriAceMonitor target)
+    {
+        target=default;
+        if(monitors.Length==0 || !IsMonitorMove(action))return false;
+        int index=action=="monitor-primary"?Array.FindIndex(monitors,x=>x.Primary):
+            int.Parse(action.AsSpan(8),CultureInfo.InvariantCulture)-1;
+        if(index<0 || index>=monitors.Length)return false;
+        target=monitors[index];return true;
+    }
+    // Preserve the exact current window size; translate the offset from
+    // the source working area, clamping only the position at destination.
+    internal static bool TryMonitorGeometry(Rectangle current,Rectangle source,Rectangle destination,out Rectangle target)
+    {
+        target=Rectangle.Empty;
+        if(current.Width<=0 || current.Height<=0 || source.Width<=0 || source.Height<=0 ||
+            current.Width>destination.Width || current.Height>destination.Height)return false;
+        long x=(long)destination.Left+current.Left-source.Left;
+        long y=(long)destination.Top+current.Top-source.Top;
+        x=Math.Clamp(x,(long)destination.Left,(long)destination.Right-current.Width);
+        y=Math.Clamp(y,(long)destination.Top,(long)destination.Bottom-current.Height);
+        target=new Rectangle((int)x,(int)y,current.Width,current.Height);
+        return destination.Contains(target);
+    }
     internal static string App(string name)=>CapriAcePossessionPolicy.Normalize(name.Trim().ToLowerInvariant() switch
         {"notpad" or "noteped"=>"notepad","fire fox"=>"firefox",_=>name});
     internal static bool TryWire(string? wire,out string action,out string app)
@@ -18,7 +62,9 @@ internal static class CapriAceWindowControlPolicy
         action=app="";
         if(string.IsNullOrEmpty(wire)||wire.Length>80||!wire.StartsWith("window:",StringComparison.Ordinal))return false;
         var parts=wire.Split(':');
-        if(parts.Length!=3 || (parts[1] is not ("maximize" or "minimize" or "restore" or "close") && !IsGeometry(parts[1])))return false;
+        if(parts.Length!=3 || (parts[1] is not ("maximize" or "minimize" or "restore" or "close" or "monitor-list") &&
+            !IsGeometry(parts[1]) && !IsMonitorMove(parts[1])))return false;
+        if((parts[1]=="monitor-list" || IsMonitorMove(parts[1])) && parts[2]!="current")return false;
         if(parts[2]!="current" && (parts[2].Length==0 || App(parts[2])!=parts[2]))return false;
         action=parts[1];app=parts[2];return true;
     }
@@ -37,6 +83,14 @@ internal static class CapriAceWindowControlPolicy
         value=Regex.Replace(value.TrimEnd('.','!').Trim(),@" +"," ");
         foreach(string suffix in new[]{" dong"," ya"," please"})
             if(value.EndsWith(suffix,StringComparison.Ordinal)){value=value[..^suffix.Length].Trim();break;}
+        if(value is "daftar monitor possession" or "lihat monitor possession")
+        {wire="window:monitor-list:current";return true;}
+        var monitor=Regex.Match(value,@"^(?:pindah(?:kan)?|geser) (?:jendela|jendelanya) ke monitor (utama|[1-9][0-9]?)$");
+        if(monitor.Success)
+        {
+            wire="window:monitor-"+(monitor.Groups[1].Value=="utama"?"primary":monitor.Groups[1].Value)+":current";
+            return TryWire(wire,out _,out _);
+        }
         string geometry=value switch
         {
             "geser jendela ke kiri" or "geser ke kiri" => "move-left",
