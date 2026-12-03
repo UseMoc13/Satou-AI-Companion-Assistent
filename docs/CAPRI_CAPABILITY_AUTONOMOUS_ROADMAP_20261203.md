@@ -222,3 +222,7 @@ Settings > Voice menampilkan timer Whisper di bawah timer Supertonic. Nilai 0 (d
 ### Launcher Windows Capri
 
 Log owner mengonfirmasi timer Whisper melepas model dan worker Supertonic keluar dengan working set 465.1 MiB sebelum exit. Jalankan Build-CapriExe.ps1 (opsional -IconPath untuk PNG atau ICO lokal) lalu klik ganda workspace/capri-launcher/Capri.exe. Launcher WinExe memakai checkout, Python, model dan .NET yang sudah terpasang. Launcher meneruskan F7 pada Capri ke editor konfirmasi GUI. Keluar dari avatar mematikan voice owner dalam mode launcher dan jalur CMD tetap tersedia untuk diagnosis. Build launcher Windows, proses Python sintetis tanpa konsol, serta embed ikon dari PNG sintetis sudah diverifikasi. Pengujian dengan ikon owner, mic, dan F7 asli masih perlu dilakukan.
+
+### Startup Windows untuk Capri
+
+Settings > Runtime menampilkan opsi Jalankan Capri saat masuk Windows. Centang untuk mendaftarkan Capri.exe yang sudah dibangun dari checkout ini ke startup akun Windows saat ini. Hapus centang untuk menghapus entri Capri. Tidak perlu restart Capri untuk menyimpan perubahan. Windows dapat menunda atau mematikan aplikasi startup melalui pengaturan sistem. Build WinForms terisolasi berhasil. Verifikasi login Windows, jalur launcher, dan penghapusan entri pada akun owner masih perlu dilakukan.
