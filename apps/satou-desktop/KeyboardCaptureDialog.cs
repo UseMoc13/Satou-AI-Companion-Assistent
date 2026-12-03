@@ -37,7 +37,7 @@ internal sealed class KeyboardCaptureDialog:Form
         preview=new Label{Left=16,Top=58,Width=388,Height=44,BorderStyle=BorderStyle.FixedSingle,
             Text="Menunggu tombol…",Font=new Font("Segoe UI",15,FontStyle.Bold),TextAlign=ContentAlignment.MiddleCenter};
         status=new Label{Left=16,Top=110,Width=388,Height=46,
-            Text="F1–F24 (kecuali F12), atau Ctrl/Alt + huruf/angka. ESC = batal."};
+            Text="F1–F24, NumPad (NumLock ON), atau Ctrl/Alt + huruf/angka. F12 dilindungi; ESC = batal."};
         apply=new Button{Left=210,Top=166,Width=94,Height=32,Text="Gunakan",Enabled=false,DialogResult=DialogResult.OK};
         var cancel=new Button{Left=310,Top=166,Width=94,Height=32,Text="Batal",DialogResult=DialogResult.Cancel};
         foreach(var b in new[]{apply,cancel})
@@ -81,6 +81,12 @@ internal sealed class KeyboardCaptureDialog:Form
         Keys key=data&Keys.KeyCode;
         if(key==Keys.Escape){DialogResult=DialogResult.Cancel;Close();return true;}
         if(key is Keys.Tab or Keys.Enter)return false;
+        if(key==Keys.NumLock)
+        {status.Text="NumLock mengubah mode keypad. Aktifkan lalu tekan angka NumPad.";return true;}
+        if(key is Keys.Insert or Keys.End or Keys.Down or Keys.PageDown or Keys.Left or Keys.Clear or
+            Keys.Right or Keys.Home or Keys.Up or Keys.PageUp or Keys.Delete)
+        {candidate="";apply.Enabled=false;preview.Text="NumLock ON?";
+            status.Text="Untuk angka NumPad, aktifkan NumLock. Tombol navigasi tidak digunakan.";return true;}
         if(key is Keys.ControlKey or Keys.ShiftKey or Keys.Menu or Keys.LControlKey or Keys.RControlKey or
             Keys.LShiftKey or Keys.RShiftKey or Keys.LMenu or Keys.RMenu)
         {
