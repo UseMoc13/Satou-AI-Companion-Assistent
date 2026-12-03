@@ -79,3 +79,23 @@ class SfxConfigTests(unittest.TestCase):
         self.assertIn('if(source!="living")PlayCapriSfx(cmd.Id);',face)
         living=(ROOT/"apps/satou-desktop/AvatarForm.CapriLiving.cs").read_text(encoding="utf-8")
         self.assertIn('if(!preview)PlayCapriSfx("face-ambient");',living)
+
+    def test_optional_interactions_and_mischief_edges(self):
+        source=(ROOT/"apps/satou-desktop/AvatarForm.cs").read_text(encoding="utf-8")
+        self.assertEqual(source.count('PlayCapriSfx("menu-open")'),2)
+        self.assertEqual(source.count('PlayCapriSfx("chat-open")'),3)
+        pat=(ROOT/"apps/satou-desktop/AvatarForm.CapriInteraction.cs").read_text(encoding="utf-8")
+        self.assertIn('if(!rub && !PlayCapriSfx("headpat-accept")',pat)
+        self.assertIn('if(kind=="reject")PlayCapriSfx("headpat-reject");',pat)
+        mischief=(ROOT/"apps/satou-desktop/AvatarForm.CapriMischief.cs").read_text(encoding="utf-8")
+        self.assertIn('if(fresh && !actualMischiefManual)',mischief)
+        self.assertIn('reason=="illusion completed · home unchanged"',mischief)
+        for group in ("Interaction","Mischief"):
+            self.assertFalse(self.p["groups"][group])
+    def test_event_coverage_is_complete(self):
+        coverage=json.loads((ROOT/"docs/CAPRI_SFX_EVENT_COVERAGE.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(coverage),set(self.p["events"]))
+        for key,status in coverage.items():
+            self.assertIn(status,("runtime","conditional","preview-only"))
+            if status=="preview-only":
+                self.assertFalse(self.p["events"][key]["enabled"])

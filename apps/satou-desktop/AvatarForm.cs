@@ -1433,6 +1433,7 @@ public sealed partial class AvatarForm : Form
         capriComposer.ShowNear(HoverVisualBounds(),
             Screen.FromControl(this).WorkingArea, this,
             VisibleCapriDockObstacle());
+        if(capriComposer.Visible)PlayCapriSfx("chat-open");
         EnsureTopmost(force: true);
     }
 
@@ -1444,7 +1445,10 @@ public sealed partial class AvatarForm : Form
         capriComposer?.Hide();
         capriHoverBar?.Hide();
         if (chatPanel.ToggleNear(this, owner: dock))
+        {
+            PlayCapriSfx("chat-open");
             TriggerVisual("chat.opened");
+        }
     }
 
     private void OpenDockChat()
@@ -1455,7 +1459,10 @@ public sealed partial class AvatarForm : Form
             capriHoverBar?.Hide();
             capriAnswerBox?.Hide();
             if (chatPanel.ToggleNear(dock, owner: dock, above: true))
+            {
+                PlayCapriSfx("chat-open");
                 TriggerVisual("chat.opened");
+            }
         }
     }
 
@@ -2074,6 +2081,7 @@ public sealed partial class AvatarForm : Form
                     radialMenu = null;
             };
             overlay.Show();
+            PlayCapriSfx("menu-open");
         }
         catch (Exception ex) when (ex is ArgumentException or
             System.ComponentModel.Win32Exception or InvalidOperationException)
@@ -2361,6 +2369,7 @@ public sealed partial class AvatarForm : Form
             rightHeld = false;
         };
         menu.Show(point);
+        PlayCapriSfx("menu-open");
     }
 
     private void ShowSurfaceHint(string message)

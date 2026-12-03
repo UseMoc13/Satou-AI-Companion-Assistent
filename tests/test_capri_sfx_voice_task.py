@@ -140,3 +140,13 @@ class VoiceTaskSfxTests(unittest.TestCase):
             with observe_launch("notepad",authorize=lambda:allowed,on_visible=seen.set,probe=lambda app:baseline):
                 pass
             self.assertFalse(seen.is_set())
+
+    def test_specific_result_cue_replaces_generic_when_played(self):
+        engine=SimpleNamespace(_cancel=self.cancel,settings=self.settings,_confirmation_worker=None)
+        data={"ok":True,"reason":"ok","message":"capture"}
+        with patch.object(sfx,"play_effect",return_value=True) as play:
+            sfx.task_result_cues(engine,self.settings,"agent_desktop_screenshot",data,self.cancel)
+            self.assertEqual([a.args[1] for a in play.call_args_list],["task-screenshot"])
+        with patch.object(sfx,"play_effect",side_effect=[False,True]) as play:
+            sfx.task_result_cues(engine,self.settings,"agent_desktop_screenshot",data,self.cancel)
+            self.assertEqual([a.args[1] for a in play.call_args_list],["task-screenshot","task-execute"])

@@ -9,7 +9,7 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Sound Effects");var panel=Stack(page);
         panel.Controls.Add(TextLine("CAPRI // SOUND EFFECTS",38,true));
-        panel.Controls.Add(TextLine("Master OFF secara default. Floating Face, Mischief dan Interaction juga OFF. Semua event bisa diatur. Preview, ekspresi wajah eksplisit tertentu, duduk/berbaring, teleport Body, recall/summon/hide Dock dan transisi animasi mode/possession sudah terhubung; pre-roll Supertonic serta task lokal chat/F8 sudah terhubung. Landing, hop manual, drag/drop, klik, pose dan face ambient juga tersedia. Event lain yang belum terhubung masih dapat dipreview.",110));
+        panel.Controls.Add(TextLine("Master OFF secara default. Floating Face, Mischief dan Interaction juga OFF. Semua event bisa diatur. Preview, ekspresi wajah eksplisit tertentu, duduk/berbaring, teleport Body, recall/summon/hide Dock dan transisi animasi mode/possession sudah terhubung; pre-roll Supertonic serta task lokal chat/F8 sudah terhubung. Landing, hop manual, drag/drop, klik, pose dan face ambient juga tersedia. Head Pat, menu/chat, Mischief dan hasil tool khusus juga tersedia. Event preview-only: menu-hover, recommendation, mic-start/end, task-step, gesture-start. Lihat dokumentasi coverage untuk batasan runtime.",110));
         var master=new CheckBox{Text="Enable SFX",AutoSize=true,ForeColor=Foreground,BackColor=Surface};
         NumericUpDown Number(int min,int max,int initial)
         {

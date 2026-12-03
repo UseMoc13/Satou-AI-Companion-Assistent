@@ -480,6 +480,7 @@ public sealed partial class AvatarForm
                 capriGravity.LockFloating();
                 actualMotionStarted=Environment.TickCount64;
                 actualMischiefStatus="body chase started";
+                if(!manual)PlayCapriSfx("cursor-chase");
                 UpdateAnimationCadence();
             }
             else if(expected==CapriMischiefMode.Body)
@@ -509,7 +510,13 @@ public sealed partial class AvatarForm
     }
     private void EndActualMotion(string reason)
     {
+        string exitCue="";
+        if(!actualMischiefManual && illusionSurfaces.Count>0 &&
+            reason=="illusion completed · home unchanged")
+            exitCue=actualMotionKind==CapriMischiefEvent.Clone?"clone-vanish":
+                actualMotionKind==CapriMischiefEvent.FakeCursor?"fake-cursor-vanish":"";
         StopMischiefAvatarTeleport();
+        if(exitCue.Length>0)PlayCapriSfx(exitCue);
         actualMischiefStatus=reason;
     }
     private void TickActualBodyChase(long now)
@@ -599,6 +606,7 @@ public sealed partial class AvatarForm
         }
         actualMotionStarted=Environment.TickCount64;
         actualMischiefStatus="peek started · "+mode+" / "+kind;
+        if(!actualMischiefManual)PlayCapriSfx("peek");
         if(mode==CapriMischiefMode.Body) { UpdateAnimationCadence(); Invalidate(); }
     }
     private string PeekRuntimeBlock(CapriMischiefMode mode,long now)
@@ -781,6 +789,12 @@ public sealed partial class AvatarForm
                     else surface.Show(this);
                 }
             }
+            if(fresh && !actualMischiefManual)
+            {
+                string cue=actualMotionKind==CapriMischiefEvent.Clone?"clone-appear":
+                    actualMotionKind==CapriMischiefEvent.FakeCursor?"fake-cursor-appear":"glitch";
+                PlayCapriSfx(cue);
+            }
         }
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or ExternalException or
             System.ComponentModel.Win32Exception or OutOfMemoryException)
@@ -831,6 +845,7 @@ public sealed partial class AvatarForm
         }
         actualMotionStarted=Environment.TickCount64;
         actualMischiefStatus="exploration started · "+mode+" / "+kind+(explorePoseClip.Length>0?" / "+explorePoseClip:"");
+        if(!actualMischiefManual)PlayCapriSfx("explore");
         if(mode==CapriMischiefMode.Body) { UpdateAnimationCadence(); Invalidate(); }
     }
     private void TickMischiefExploreBody(long now)

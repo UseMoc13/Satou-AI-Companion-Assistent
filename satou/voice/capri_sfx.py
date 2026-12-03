@@ -175,7 +175,16 @@ def task_result_cues(engine,settings,tool,data,cancel,permitted=lambda:True,*,ap
         if not (verified or read_ok):
             return
         if appearance is None or not appearance.played:
-            task_cue(engine,settings,"task-execute",cancel,permitted)
+            # Explicit opt-in detail events replace the generic success cue
+            # rather than adding another consecutive sound.
+            detail={"agent_desktop_screenshot":"task-screenshot",
+                    "agent_desktop_ocr":"task-ocr",
+                    "agent_desktop_find":"task-find",
+                    "agent_desktop_read_notepad":"task-read",
+                    "agent_desktop_get":"task-read",
+                    "agent_desktop_notepad_summary":"task-read"}.get(tool)
+            if detail is None or not task_cue(engine,settings,detail,cancel,permitted):
+                task_cue(engine,settings,"task-execute",cancel,permitted)
         if verified:
             task_cue(engine,settings,"task-complete",cancel,permitted)
     except Exception:

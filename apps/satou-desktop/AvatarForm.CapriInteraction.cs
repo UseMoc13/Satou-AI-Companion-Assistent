@@ -269,6 +269,9 @@ public sealed partial class AvatarForm
         {
             NoteLiveHappyPat(now);
             NoteLocalMood(rub ? CapriMoodEvent.AcceptedRub : CapriMoodEvent.AcceptedPat,now);
+            // One optional cue per admitted pat, not per rub sample.
+            if(!rub && !PlayCapriSfx("headpat-accept").StartsWith("Requested · ",StringComparison.Ordinal))
+                PlayCapriSfx("headpat-start");
         }
         else liveHappyPatUntil = -1;
         if (reaction != CapriHeadPatReaction.None)
@@ -408,6 +411,7 @@ public sealed partial class AvatarForm
         patBubble.ShowAnswerNear(HoverVisualBounds(),
             System.Windows.Forms.Screen.FromControl(this).WorkingArea, this, ActiveCapriOverlayReservation());
         patHintUntil = now + 3000;
+        if(kind=="reject")PlayCapriSfx("headpat-reject");
         SendPatReactionVoice(kind, index, lines[index]);
     }
 
