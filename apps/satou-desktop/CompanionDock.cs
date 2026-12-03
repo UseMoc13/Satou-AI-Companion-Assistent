@@ -23,6 +23,13 @@ internal sealed class CompanionDock : Form
     private bool inputOpen, inlineChatMode;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal bool InlineChatMode => Modular && state.Orientation != "vertical" && inlineChatMode;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal bool DockInputOpen => inputOpen;
+    internal void SetDockInputAvailable(bool available)
+    {
+        dockInput.Enabled=available;
+        dockSend.Enabled=available;
+    }
     internal void SetInlineChatMode(bool enabled)
     {
         inlineChatMode=enabled && Modular && state.Orientation!="vertical";
@@ -61,10 +68,10 @@ internal sealed class CompanionDock : Form
     }
     private void SubmitDockDraft()
     {
-        if(!inputOpen||submitDockInput==null)return;
+        if(!inputOpen||!dockInput.Enabled||submitDockInput==null)return;
         string text=dockInput.Text.Trim();
         if(text.Length==0||text.Equals("capri,",StringComparison.OrdinalIgnoreCase))return;
-        if(submitDockInput(text)){dockInput.Clear();inputDraft="";CloseDockInput(true);}
+        if(submitDockInput(text)){dockInput.Clear();inputDraft="";}
     }
     private readonly Action<string>? moduleAction;
     private bool Modular=>moduleAction!=null && state.Modular &&
