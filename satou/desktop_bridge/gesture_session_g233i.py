@@ -32,13 +32,11 @@ class ManagedGestureMicSignal:
     purpose: str = "assistant"
 
 
-_HOLD_POSES = frozenset(
-    {"pinky_only", "ring_only", "middle_only", "thumb_only"})
+# Preserve legacy assistant-only poses, restrict dual mode to the
+# exact single-finger subset until physical dual-mode acceptance.
+from satou.control.gesture_mic_pose_edges_g233k import POSES as _HOLD_POSES
 
-
-# Initial dual-purpose wire uses the proven exact single-finger subset.
-# Future pose expansion needs Python/C# parity and physical acceptance.
-_DICTATION_POSES = _HOLD_POSES
+_DICTATION_POSES = frozenset({"pinky_only", "ring_only", "middle_only", "thumb_only"})
 
 
 def _unique(pairs):
@@ -91,7 +89,8 @@ def validate_managed_gesture_lifecycle(line):
     review = payload.get("dictation_review", False)
     if (type(dictation) is not str or type(review) is not bool or
             (dictation and (dictation not in _DICTATION_POSES or
-                            dictation == pose or payload["action"] != "start")) or
+                            dictation == pose or (allowed and pose not in _DICTATION_POSES)
+                            or payload["action"] != "start")) or
             (review and not dictation)):
         return None
     return ManagedGestureLifecycle(

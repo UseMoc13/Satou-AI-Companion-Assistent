@@ -16,6 +16,45 @@ void Verify(bool valid, string label)
     if (verbose) Console.WriteLine("OK: " + label);
 }
 
+// CUI: no live capture, audio, or OS input in managed policy smoke.
+Verify(CapriScreenCommandPolicy.Parse("Capri, screenshot layar ini") is { Action: "capture", Scope: "screen" },
+    "CUI addressed primary screenshot");
+Verify(CapriScreenCommandPolicy.Parse("Capri, screenshot area") is { Action: "capture", Scope: "crop" },
+    "CUI manual crop");
+Verify(CapriScreenCommandPolicy.Parse("Capri, screenshot jendela di bawah kursor") is { Action: "capture", Scope: "window" },
+    "CUI visible cursor window");
+Verify(CapriScreenCommandPolicy.Parse("Capri, baca teks di layar") is { Action: "read" },
+    "CUI local OCR");
+Verify(CapriScreenCommandPolicy.Parse("Capri, cari tulisan Login") is { Action: "find", Query: "Login" },
+    "CUI preserve literal search label");
+Verify(CapriScreenCommandPolicy.Parse("Capri, cari tulisan Settings di jendela ini") is { Scope: "window", Query: "Settings" },
+    "CUI window find scope");
+Verify(CapriScreenCommandPolicy.Parse("/screen find Login") is { Action: "find", Query: "Login" },
+    "CUI explicit slash path");
+Verify(CapriScreenCommandPolicy.Parse("Capri, screenshot Firefox") is { Action: "help" },
+    "CUI unsupported named screenshot is local guidance");
+Verify(CapriScreenCommandPolicy.Parse("Capri, cari tulisan Login lalu klik") is { Action: "help" },
+    "CUI no compound action");
+Verify(CapriScreenCommandPolicy.Parse("Apa itu screenshot?") == null,
+    "CUI ordinary question is not a screen action");
+Verify(CapriScreenCommandPolicy.Parse("/screen") is { Action: "help" },
+    "CUI local command discovery");
+Verify(CapriCapabilityIntentPolicy.GestureAction("Capri, aktifkan gesture") == "start",
+    "CUI old natural gesture route");
+Verify(new CapriGesturePreferences().DictationEnabled == false &&
+       new CapriGesturePreferences().DictationPose == "",
+    "CUI dictation default off and unassigned");
+Verify(!(new CapriGesturePreferences(HoldToTalkEnabled:true, HoldToTalkPose:"ring_only") {
+        DictationEnabled=true, DictationPose="ring_only" }).Valid,
+    "CUI rejects identical mic poses");
+Verify((new CapriGesturePreferences(HoldToTalkEnabled:true, HoldToTalkPose:"pinky_only") {
+        DictationEnabled=true, DictationPose="ring_only" }).Valid,
+    "CUI distinct single finger mic poses");
+Verify(SafeEnvSettings.Defaults["SATOU_SCREEN_CAPTURE_ENABLED"] == "false" &&
+       SafeEnvSettings.Defaults["SATOU_SCREEN_OCR_ENABLED"] == "false" &&
+       SafeEnvSettings.Defaults["SATOU_WINDOW_INSPECTION_ENABLED"] == "false",
+    "CUI screen preferences default off");
+
 // H39-NE1B2: synthetic-only .env API key save/read/clear checks.
 // Never read the real root .env, log key bytes or contact any provider.
 string keysSandbox = Path.Combine(Path.GetTempPath(),

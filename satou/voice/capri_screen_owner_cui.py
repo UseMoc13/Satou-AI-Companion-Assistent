@@ -1,6 +1,7 @@
 """Capri screen owner: dedicated local worker, never a chat/LLM tool."""
 from __future__ import annotations
 import json
+from pathlib import Path
 import subprocess
 import sys
 import threading
@@ -28,7 +29,7 @@ def run_worker(req, settings, cancel):
         proc = subprocess.Popen([sys.executable, "-m", "satou.tools.capri_screen_worker_cui"],
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
-                                shell=False)
+                                shell=False, cwd=Path(__file__).resolve().parents[2])
         deadline = time.monotonic() + MAX_SECONDS
         pending = payload
         while True:

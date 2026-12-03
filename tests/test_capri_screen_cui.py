@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from satou.desktop_bridge.capri_screen_cui import validate_request, validate_result, result, allowed
 from satou.voice.capri_screen_owner_cui import run_worker
+from satou.desktop_bridge.gesture_session_g233i import validate_managed_gesture_lifecycle
 
 ID = "cuiscreen-" + "a"*32
 
@@ -61,3 +62,12 @@ class ScreenContractTests(TestCase):
             self.assertEqual(run_worker(validate_request(request()), SimpleNamespace(), cancel),
                              result("cancelled"))
             spawn.assert_not_called()
+
+    def test_legacy_shaka_and_dual_subset(self):
+        p = dict(action="start", session_id="a"*32, character="capri",
+                 mic_allowed=True, hold_pose="shaka")
+        obj = dict(version=1, type="gesture.session", request_id="gmic-"+"b"*32, payload=p)
+        self.assertIsNotNone(validate_managed_gesture_lifecycle(json.dumps(obj)))
+        obj["version"] = 2
+        p.update(dictation_pose="ring_only", dictation_review=False)
+        self.assertIsNone(validate_managed_gesture_lifecycle(json.dumps(obj)))

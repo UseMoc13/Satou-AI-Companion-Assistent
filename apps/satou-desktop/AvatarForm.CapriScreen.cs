@@ -5,10 +5,11 @@ using System.Windows.Forms;
 
 namespace Satou.Desktop;
 
-internal partial class AvatarForm
+public sealed partial class AvatarForm
 {
     private string? cuiScreenId;
     private string? cuiScreenReceipt;
+    private long cuiScreenExpires;
     private string? TryCapriScreenChat(string text)
     {
         var intent = CapriScreenCommandPolicy.Parse(text);
@@ -17,10 +18,16 @@ internal partial class AvatarForm
         if (closing || managedPack != "capri-desktop" || characterName != "Capri" ||
             chatPanel is not { IsDisposed: false, Visible: true } || !voiceReady)
             return "Tool layar memerlukan Capri managed dan VoiceEngine siap.";
+        if (cuiScreenId != null && Environment.TickCount64 >= cuiScreenExpires &&
+            voicePhase == "idle")
+        {
+            // Only discard an expired UI receipt; never retry its capture.
+            cuiScreenId = cuiScreenReceipt = null;
+        }
         if (cuiScreenId != null || voicePhase != "idle" || gestureProcess.IsRunning || pcControl.HasSession)
             return "Selesaikan aktivitas suara atau STOP Gesture/PC Control terlebih dahulu.";
         string scope = intent.Scope switch {
-            "window" => "Wilayah jendela di bawah kursor yang terlihat pada monitor utama (bukan isi jendela tersembunyi).",
+            "window" => "Ambil gambar monitor utama di RAM, lalu gunakan wilayah jendela di bawah kursor yang terlihat. Jendela tertutup/overlay dapat ikut terlihat; preview pencarian lama bisa menampilkan monitor utama.",
             "crop" => "Monitor utama; setelah capture pilih area pada gambar beku.",
             _ => "Monitor utama termasuk aplikasi lain yang terlihat."
         };
@@ -44,6 +51,7 @@ internal partial class AvatarForm
             " diterima. Siapkan tampilan selama 3 detik; ESC membatalkan.";
         cuiScreenId = id;
         cuiScreenReceipt = receipt;
+        cuiScreenExpires = Environment.TickCount64 + 140_000;
         if (!WriteGuiPacket(JsonSerializer.Serialize(new {
             version = 1, type = "capri.screen.request", request_id = id,
             payload = new { action = intent.Action, scope = intent.Scope,
@@ -64,12 +72,12 @@ internal partial class AvatarForm
         if (closing || managedPack != "capri-desktop" || characterName != "Capri") return;
         string result = state switch {
             "saved" when Regex.IsMatch(file, @"\Asatou-(?:screen|crop|window)-[a-f0-9]{32}\.png\z")
-                => "Screenshot tersimpan lokal di folder workspace/screenshots: " + file,
+                => "Screenshot tersimpan lokal di folder screenshots pada workspace yang dikonfigurasi: " + file,
             "read" => "OCR selesai. Teks hanya ditampilkan pada jendela lokal sementara.",
             "found" when count >= 1 && count <= 20 && source is ("uia" or "ocr" or "hybrid")
                 => "Ditemukan " + count + " kecocokan (" + source + "). Highlight ditampilkan pada gambar beku, bukan target klik.",
             "not_found" => "Belum menemukan teks tersebut pada pemindaian yang disetujui.",
-            "disabled" => "Izin fitur layar belum aktif di .env. " + CapriScreenCommandPolicy.Help,
+            "disabled" => "Izin layar belum aktif. Buka Settings > PC Control > Screen Tools, simpan dan restart Capri. " + CapriScreenCommandPolicy.Help,
             "busy" => "Aku sedang sibuk; tidak jadi membaca layar.",
             "cancelled" => "Permintaan dibatalkan. Jika PNG sudah selesai disimpan, file tetap ada.",
             "unavailable" => "Tool layar tidak tersedia. Periksa Windows, Pillow, Tesseract, dan izin lokal.",

@@ -46,6 +46,11 @@ internal static class SafeEnvSettings
             ["SATOU_CAPRI_SUITE_CLIPBOARD"] = "off",
             ["SATOU_CAPRI_SUITE_NOTIFICATIONS"] = "off",
             ["SATOU_CAPRI_SUITE_CAPTURE"] = "off",
+            // Legacy S9 capabilities, not per-operation approval.
+            ["SATOU_SCREEN_CAPTURE_ENABLED"] = "false",
+            ["SATOU_SCREEN_OCR_ENABLED"] = "false",
+            ["SATOU_WINDOW_INSPECTION_ENABLED"] = "false",
+            ["SATOU_SCREEN_SEARCH_MODE"] = "fallback",
             ["SATOU_CAPRI_SUITE_PHYSICAL"] = "off",
             ["SATOU_CAPRI_SUITE_ORCHESTRATION"] = "off",
             ["SATOU_CAPRI_SUITE_VOICE"] = "off",
@@ -193,6 +198,9 @@ internal static class SafeEnvSettings
               or "SATOU_CAPRI_VOICE_TOOL_SELECTION"
               or "SATOU_CAPRI_NATURAL_INTENT_SHADOW"
                 => value is "true" or "false",
+            "SATOU_SCREEN_CAPTURE_ENABLED" or "SATOU_SCREEN_OCR_ENABLED"
+              or "SATOU_WINDOW_INSPECTION_ENABLED" => value is "true" or "false",
+            "SATOU_SCREEN_SEARCH_MODE" => value is "fallback" or "combined",
             "SATOU_CAPRI_CLOUD_TOOL_SYSTEM_STATUS" or "SATOU_CAPRI_CLOUD_TOOL_AGENT_STATUS"
                 => value is "true" or "false",
             "SATOU_MODEL_CHAT" or "SATOU_MODEL_FAST" or "SATOU_MODEL_VISION"

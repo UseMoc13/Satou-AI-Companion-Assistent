@@ -10,6 +10,8 @@
   <ItemGroup>
     <Compile Include="../satou-desktop/AvatarPreferences.cs" Link="AvatarPreferences.cs" />
     <Compile Include="../satou-desktop/SafeEnvSettings.cs" Link="SafeEnvSettings.cs" />
+    <Compile Include="../satou-desktop/CapriCapabilityIntentPolicy.cs" Link="CapriCapabilityIntentPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriScreenCommandPolicy.cs" Link="CapriScreenCommandPolicy.cs" />
     <Compile Include="../satou-desktop/ApiKeyEnvStore.cs" Link="ApiKeyEnvStore.cs" />
     <Compile Include="../satou-desktop/ChatPreferences.cs" Link="ChatPreferences.cs" />
     <Compile Include="../satou-desktop/ChatChoices.cs" Link="ChatChoices.cs" />

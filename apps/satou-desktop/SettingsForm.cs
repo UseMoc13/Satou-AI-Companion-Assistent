@@ -5738,6 +5738,55 @@ internal sealed partial class SettingsForm : Form
         }));
     }
 
+    private void BuildCapriScreenTools(FlowLayoutPanel panel)
+    {
+        panel.Controls.Add(TextLine("CAPRI // SCREEN TOOLS (LOKAL)", 36, true));
+        panel.Controls.Add(TextLine(
+            "Preferensi S9 terpisah dari izin cloud dan PC Control. " +
+            "Simpan lalu restart Capri. Setiap capture/OCR/find tetap memerlukan dialog izin baru; " +
+            "tidak ada pembacaan layar otomatis.", 105));
+        string[] keys = { "SATOU_SCREEN_CAPTURE_ENABLED", "SATOU_SCREEN_OCR_ENABLED",
+                          "SATOU_WINDOW_INSPECTION_ENABLED" };
+        string[] names = { "Screenshot", "OCR lokal", "UIA / jendela" };
+        string[] descriptions = {
+            "Mengizinkan permintaan screenshot/area. PNG tersimpan lokal jika diminta.",
+            "Membaca teks dengan Tesseract. Teks OCR hanya di viewer lokal sementara.",
+            "Diperlukan untuk Text Finder (UIA + OCR) dan scope jendela di bawah kursor."
+        };
+        var boxes = new CheckBox[keys.Length];
+        for (int i = 0; i < keys.Length; i++)
+        {
+            boxes[i] = new CheckBox {
+                Text = "Aktifkan untuk permintaan berikutnya",
+                Checked = initialValues.TryGetValue(keys[i], out var v) && v == "true",
+                AutoSize = true, BackColor = Surface, ForeColor = Foreground
+            };
+            panel.Controls.Add(SettingRow(names[i], descriptions[i], boxes[i], 94));
+        }
+        var mode = MakeChoice(new[] { "Fallback · UIA dahulu", "Combined · UIA + OCR" },
+            initialValues.TryGetValue("SATOU_SCREEN_SEARCH_MODE", out var m) && m == "combined" ? 1 : 0);
+        panel.Controls.Add(SettingRow("Text Finder mode",
+            "Fallback lebih ringan; Combined juga menjalankan OCR ketika UIA menemukan hasil.", mode, 94));
+        var status = TextLine("Izin tersimpan tidak menyalakan layar. Restart diperlukan.", 62);
+        status.ForeColor = Accent;
+        panel.Controls.Add(status);
+        panel.Controls.Add(MakeButton("SIMPAN SCREEN TOOLS · restart Capri", (_, _) => {
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (int i = 0; i < keys.Length; i++) values[keys[i]] = boxes[i].Checked ? "true" : "false";
+            values["SATOU_SCREEN_SEARCH_MODE"] = mode.SelectedIndex == 1 ? "combined" : "fallback";
+            if (SafeEnvSettings.TrySave(projectRoot, values, out string response))
+            {
+                foreach (var pair in values) initialValues[pair.Key] = pair.Value;
+                status.Text = "Tersimpan; restart Capri untuk menerapkan perubahan, termasuk OFF.";
+            }
+            else status.Text = "Gagal menyimpan: " + response;
+        }));
+        panel.Controls.Add(MakeButton("PREVIEW PANDUAN SCREEN TOOLS", (_, _) =>
+            MessageBox.Show(this, CapriScreenCommandPolicy.Help +
+                "\n\nPreview ini tidak membaca layar atau menjalankan OCR.",
+                "Capri · Panduan lokal", MessageBoxButtons.OK, MessageBoxIcon.Information)));
+    }
+
     private Panel BuildCapriPcControl()
     {
         var page = NewPage("Capri PC Control");
@@ -5746,6 +5795,7 @@ internal sealed partial class SettingsForm : Form
         var saved = CapriPcControlPreferences.Load(projectRoot);
 
         BuildCapriLocalToolPermissions(panel);
+        BuildCapriScreenTools(panel);
 
         panel.Controls.Add(TextLine("CAPRI // PC CONTROL MANAGER", 36, true));
         panel.Controls.Add(TextLine(

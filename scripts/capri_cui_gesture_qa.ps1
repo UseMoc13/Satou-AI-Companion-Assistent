@@ -4,6 +4,7 @@ Push-Location (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 try {
     $patterns = @(
         'test_capri_cui_foundation.py',
+        'test_capri_screen_cui.py',
         'test_gesture*_cui.py',
         'test_c16_g233*.py',
         'test_c16_g231_mic_owner_protocol.py',
