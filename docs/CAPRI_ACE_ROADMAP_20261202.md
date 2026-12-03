@@ -91,3 +91,6 @@ Owner retest 0ffd3028: managed 2704, Python 41, build/startup PASS; manual popup
 
 ## ACE-04C1.2A.1 lifecycle and natural feedback candidate
 Owner retest 78d30b27 automated 2719/45 PASS, build/startup PASS; compact reopen and action feedback partial. Logical grip visibility independent of parent, reapply on show, session-local compact position and width. Shared finite local avatar text/cue, rotating variants and deliberate silence for expressive actions (one of three slots), failures/structural actions audible; info includes detail below spoken summary. Verified window receipt shares existing cue phrase. Detailed possession/PC error and summary audio remains for subsequent audit. 50 cues, 11 new managed checks target 2730, Python 45 methods with text parity assertion. Native testing pending; no new cloud calls. Next C1.2B then C1.3.
+
+## ACE-04C1.2A.2 smoke linkage hotfix
+Owner retest 0266b039: manual checklist PASS, Python 45/45 PASS, desktop build/startup PASS. Managed smoke CS0103 due to missing linked CapriChatPanelModePolicy source. Add source link only; no runtime feature changes. Target remains 2730 managed checks, pending owner rerun. Next C1.2B Dynamic Command Catalog after managed test acceptance.
