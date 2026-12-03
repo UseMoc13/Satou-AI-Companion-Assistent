@@ -1077,7 +1077,8 @@ internal sealed class ChatPanel : Form
 
     internal void ApplyGroqReplyBackend(string requestId, string provider)
     {
-        if (!IsCapriPanel || awaitingId != requestId ||
+        if (!IsCapriPanel ||
+            (awaitingId != requestId && (acceptedVoiceId != requestId||discardPendingVoice)) ||
             provider is not ("groq" or "qwen" or "local")) return;
         lastChatBackend = provider;
         RefreshGroqChrome();
@@ -1087,7 +1088,8 @@ internal sealed class ChatPanel : Form
     {
         if (IsCapriPanel && !capriHistoryView)
             capriHeaderTitle.Text = groqActive
-                ? lastChatBackend == "qwen" ? "CAPRI // GROQ · QWEN FALLBACK" : "CAPRI // GROQ"
+                ? lastChatBackend == "qwen" ? "CAPRI // GROQ · QWEN FALLBACK" :
+                    lastChatBackend == "local" ? "CAPRI // GROQ · LOCAL" : "CAPRI // GROQ"
                 : "CAPRI // CHAT";
     }
 
@@ -2543,7 +2545,9 @@ internal sealed class ChatPanel : Form
             x=Math.Clamp(saved.X,savedArea.Left,Math.Max(savedArea.Left,savedArea.Right-Width));
             y=Math.Clamp(saved.Y,savedArea.Top,Math.Max(savedArea.Top,savedArea.Bottom-Height));
         }
-        Location = new Point(x, y);
+        Location = IsCapriPanel&&dockSnapSide is { } edge&&attachmentParent is {Visible:true,IsDisposed:false} parent
+            ?CapriChatPlacement.AttachedLocation(parent.Bounds,Size,edge,attachmentOffset)
+            :new Point(x,y);
         anchorBottom = Bottom;
         TopMost = avatar.TopMost;
         passiveShow = !activate;
