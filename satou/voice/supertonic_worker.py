@@ -9,9 +9,41 @@ import argparse
 from contextlib import redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import time
+
+
+def _working_set_bytes() -> int | None:
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class MemoryCounters(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [
+                (field, ctypes.c_size_t) for field in (
+                    "PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage",
+                    "QuotaPagedPoolUsage", "QuotaPeakNonPagedPoolUsage",
+                    "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage"
+                )
+            ]
+
+        get_current = ctypes.WinDLL("kernel32").GetCurrentProcess
+        get_current.argtypes = []
+        get_current.restype = wintypes.HANDLE
+        get_memory = ctypes.WinDLL("psapi").GetProcessMemoryInfo
+        get_memory.argtypes = [wintypes.HANDLE, ctypes.POINTER(MemoryCounters), wintypes.DWORD]
+        get_memory.restype = wintypes.BOOL
+        counters = MemoryCounters()
+        counters.cb = ctypes.sizeof(counters)
+        if get_memory(get_current(), ctypes.byref(counters), counters.cb):
+            return int(counters.WorkingSetSize)
+    except (OSError, AttributeError):
+        pass
+    return None
 
 
 def main() -> int:
@@ -37,6 +69,10 @@ def main() -> int:
     for line in sys.stdin:
         try:
             request = json.loads(line)
+            if request == {"action": "shutdown"}:
+                print(json.dumps({"stopping": True, "pid": os.getpid(),
+                                  "working_set_bytes": _working_set_bytes()}), flush=True)
+                return 0
             if not isinstance(request, dict) or request.get("action") != "synthesize":
                 raise ValueError("Unknown worker action")
             text = request.get("text")
