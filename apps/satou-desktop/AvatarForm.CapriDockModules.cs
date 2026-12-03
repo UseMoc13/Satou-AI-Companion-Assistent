@@ -138,11 +138,14 @@ public sealed partial class AvatarForm
             case "capri-chat":
                 dockTools?.Hide();
                 if(dock.InlineChatMode)ShowDockInput(action=="capri-chat");
-                else
+                else if (chatPanel is { IsDisposed: false, CanSwitchCharacter: true } panel)
                 {
-                    OnDesktopShortcut(action);
-                    if(action=="chat"&&chatPanel is {Visible:true,IsDisposed:false})
-                        chatPanel.ClearUnusedDockAddress();
+                    OpenDockChat();
+                    if (panel.Visible)
+                    {
+                        if (action == "capri-chat") panel.TryPrefillCapriAddress();
+                        else panel.ClearUnusedDockAddress();
+                    }
                 }
                 break;
             case "tools":dock.CloseDockInput();ToggleDockTools();break;
