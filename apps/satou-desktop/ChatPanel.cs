@@ -1635,7 +1635,7 @@ internal sealed class ChatPanel : Form
         if(CapriCommandSuggestionPolicy.TryQuery(input.Text,out _))
         {
             var suggestions=selectedCommandDraft==input.Text?Array.Empty<CapriSlashCatalog.Entry>():
-                CapriCommandSuggestionPolicy.Search(input.Text).ToArray();
+                CapriCommandSuggestionPolicy.Search(input.Text,SettingsForm.ReadLaunchDiscovery(projectRoot)).ToArray();
             if(suggestions.Length==0){CloseSlashSuggestions();return;}
             slashList.BeginUpdate();slashList.Items.Clear();
             foreach(var suggestion in suggestions)slashList.Items.Add(suggestion);
@@ -1673,7 +1673,12 @@ internal sealed class ChatPanel : Form
     {
         if(!Visible || !suggestionPopup.Visible || !CanSwitchCharacter || !IsCapriPanel ||
             capriHistoryView || pathTool!=null || toolPreviewToken!=null || !input.Enabled)return false;
-        if(!CapriCommandSuggestionPolicy.TrySelectDraft(input.Text,suggested,out string draft))return false;
+        if(!CapriCommandSuggestionPolicy.TrySelectDraft(input.Text,suggested,out string draft,SettingsForm.ReadLaunchDiscovery(projectRoot)))
+        {
+            // Registration can change while the popup is open.
+            RefreshSlashSuggestions();
+            return false;
+        }
         // Set suppression first: TextChanged is synchronous and must not
         // reopen/repopulate the popup while the selected draft is installed.
         selectedCommandDraft=draft;

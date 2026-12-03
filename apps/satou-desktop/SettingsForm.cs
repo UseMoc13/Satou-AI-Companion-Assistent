@@ -5147,12 +5147,30 @@ internal sealed partial class SettingsForm : Form
     private string? LaunchListPath() => string.IsNullOrWhiteSpace(projectRoot) ? null :
         Path.Combine(projectRoot,"data","capri-launch-list.json");
 
-    private bool TryReadLaunchList(out List<LaunchListEntry> rows, out bool exists)
+    private bool TryReadLaunchList(out List<LaunchListEntry> rows, out bool exists)=>
+        TryReadLaunchList(LaunchListPath(),out rows,out exists);
+
+    // The same bounded local Settings reader is used for draft discovery.
+    // Never expose executable paths, URL destinations, or receipts.
+    internal static IReadOnlyList<CapriCommandSuggestionPolicy.RegisteredShortcut> ReadLaunchDiscovery(string? root)
+    {
+        if(string.IsNullOrWhiteSpace(root))return Array.Empty<CapriCommandSuggestionPolicy.RegisteredShortcut>();
+        try
+        {
+            var path=Path.Combine(root,"data","capri-launch-list.json");
+            if(!TryReadLaunchList(path,out var rows,out bool exists) || !exists)
+                return Array.Empty<CapriCommandSuggestionPolicy.RegisteredShortcut>();
+            return rows.Select(r=>new CapriCommandSuggestionPolicy.RegisteredShortcut(r.name,r.kind)).ToArray();
+        }
+        catch(Exception ex) when(ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException)
+        {return Array.Empty<CapriCommandSuggestionPolicy.RegisteredShortcut>();}
+    }
+
+    private static bool TryReadLaunchList(string? path,out List<LaunchListEntry> rows, out bool exists)
     {
         rows=new(); exists=false;
         try
         {
-            var path=LaunchListPath();
             if (path==null) return false;
             var folder=Path.GetDirectoryName(path)!;
             if (Directory.Exists(folder) && (File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0) return false;
@@ -5160,8 +5178,18 @@ internal sealed partial class SettingsForm : Form
             exists=true;
             var info=new FileInfo(path);
             if (info.Length>256*1024 || (info.Attributes&FileAttributes.ReparsePoint)!=0) return false;
-            var raw=File.ReadAllBytes(path);
-            if (raw.Length>256*1024) return false;
+            // Bound the actual read as well as the initial stat.
+            using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+            var raw=new byte[256*1024+1];
+            int count=0;
+            while(count<raw.Length)
+            {
+                int n=stream.Read(raw,count,raw.Length-count);
+                if(n==0)break;
+                count+=n;
+            }
+            if(count>256*1024)return false;
+            Array.Resize(ref raw,count);
             using var doc=JsonDocument.Parse(raw);
             if (doc.RootElement.ValueKind!=JsonValueKind.Array || doc.RootElement.GetArrayLength()>128) return false;
             foreach (var item in doc.RootElement.EnumerateArray()) {

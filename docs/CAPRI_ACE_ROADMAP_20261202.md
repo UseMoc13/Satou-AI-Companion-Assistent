@@ -94,3 +94,7 @@ Owner retest 78d30b27 automated 2719/45 PASS, build/startup PASS; compact reopen
 
 ## ACE-04C1.2A.2 smoke linkage hotfix
 Owner retest 0266b039: manual checklist PASS, Python 45/45 PASS, desktop build/startup PASS. Managed smoke CS0103 due to missing linked CapriChatPanelModePolicy source. Add source link only; no runtime feature changes. Target remains 2730 managed checks, pending owner rerun. Next C1.2B Dynamic Command Catalog after managed test acceptance.
+
+
+## ACE-04C1.2B — Dynamic registered command discovery candidate
+Owner retest 14857254: 2730 managed PASS; close smoke linkage hotfix. Main ChatPanel natural recommendation uses same bounded Generic Launch Settings reader, projects only local registered names and kind, fresh revalidation on click/Tab; all 128 registered aliases browsable, exact search priority and distinct static/dynamic entries. Existing CIAE launch authorization, startup receipt, fingerprint and tool consent remain unchanged. Registered window suggestions deliberately deferred until ACE/CIAE route parity; curated additional suite examples, not full dynamic tool metadata. No new model calls or IPC. 15 managed checks target 2745; Python 45 unchanged. Native QA pending; next C1.3 response settings/possession CIAE feedback, route/catalog parity before closure.

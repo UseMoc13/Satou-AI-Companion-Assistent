@@ -2349,3 +2349,29 @@ Check(CapriAceActionVoicePolicy.SelectLocal("ALREADY · Body","body",0).Cue=="av
 Check(CapriAceActionVoicePolicy.SelectLocal("QUEUED · plan","plan:dance,3",2).Cue.StartsWith("avatar-sequence-"),"ACE04C1.2A.1 sequence not silent");
 Check(CapriAceActionVoicePolicy.Cues.All(x=>CapriAceActionVoicePolicy.Phrase(x).Length>0),"ACE04C1.2A.1 all phrases");
 Console.WriteLine($"ACE-04C1.2A.1 compact lifecycle and natural feedback policy: {passed}/{passed} PASS");
+
+var ace042bRegistered=new[]{
+    new CapriCommandSuggestionPolicy.RegisteredShortcut("discord","app"),
+    new CapriCommandSuggestionPolicy.RegisteredShortcut("portal kampus","url"),
+    new CapriCommandSuggestionPolicy.RegisteredShortcut("firefox","app")
+};
+var ace042bBrowse=CapriCommandSuggestionPolicy.Search("Capri,",ace042bRegistered);
+Check(ace042bBrowse.Any(x=>x.Id=="Capri, buka discord" && x.Description.Contains("Aplikasi")),"ACE04C1.2B registered app");
+Check(ace042bBrowse.Any(x=>x.Id=="Capri, buka portal kampus" && x.Description.Contains("Website")),"ACE04C1.2B registered URL alias");
+Check(ace042bBrowse.Take(8).Any(x=>x.Description.Contains("Possession")),"ACE04C1.2B featured stable");
+var ace042bSearch=CapriCommandSuggestionPolicy.Search("Capri, portal",ace042bRegistered);
+Check(ace042bSearch.Any(x=>x.Id=="Capri, jalankan portal kampus"),"ACE04C1.2B shortcut alias");
+var ace042bDraftRow=ace042bSearch.First(x=>x.Id=="Capri, buka portal kampus");
+Check(CapriCommandSuggestionPolicy.TrySelectDraft("Capri, portal",ace042bDraftRow,out var ace042bDraft,ace042bRegistered) && ace042bDraft=="Capri, buka portal kampus","ACE04C1.2B draft only");
+Check(!CapriCommandSuggestionPolicy.TrySelectDraft("Capri, portal",ace042bDraftRow,out _,Array.Empty<CapriCommandSuggestionPolicy.RegisteredShortcut>()),"ACE04C1.2B removed registration");
+Check(CapriCommandSuggestionPolicy.RegisteredGroups(new[]{new CapriCommandSuggestionPolicy.RegisteredShortcut("cmd","app")}).Length==0,"ACE04C1.2B protected name");
+Check(CapriCommandSuggestionPolicy.RegisteredGroups(new[]{new CapriCommandSuggestionPolicy.RegisteredShortcut("discord lalu buka","app")}).Length==0,"ACE04C1.2B chained alias");
+Check(CapriCommandSuggestionPolicy.RegisteredGroups(new[]{new CapriCommandSuggestionPolicy.RegisteredShortcut("firefox","url")}).Length==0,"ACE04C1.2B browser spoof");
+Check(CapriCommandSuggestionPolicy.RegisteredGroups(new[]{ace042bRegistered[0],ace042bRegistered[0]}).Length==0,"ACE04C1.2B duplicate");
+var ace042bMany=Enumerable.Range(0,128).Select(i=>new CapriCommandSuggestionPolicy.RegisteredShortcut("fixture"+i,"app")).ToArray();
+Check(ace042bMany.All(a=>CapriCommandSuggestionPolicy.Search("Capri,",ace042bMany).Any(x=>x.Id=="Capri, buka "+a.Name)),"ACE04C1.2B full registration capacity");
+Check(CapriCommandSuggestionPolicy.RegisteredGroups(ace042bMany.Append(new CapriCommandSuggestionPolicy.RegisteredShortcut("overflow","app"))).Length==0,"ACE04C1.2B overflow");
+Check(CapriCommandSuggestionPolicy.Search("Capri, buka fixture127",ace042bMany).First().Id=="Capri, buka fixture127","ACE04C1.2B exact priority");
+Check(CapriCommandSuggestionPolicy.Search("Capri, keyboard").Any(x=>x.Id=="Capri, tekan ctrl+f di Notepad"),"ACE04C1.2B tool discovery");
+Check(CapriCommandSuggestionPolicy.Search("Capri,",ace042bRegistered).All(x=>x.Kind=="command" && x.Id.StartsWith("Capri, ")),"ACE04C1.2B no dispatch authority");
+Console.WriteLine($"ACE-04C1.2B dynamic registered command discovery policy: {passed}/{passed} PASS");
