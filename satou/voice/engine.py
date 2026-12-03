@@ -4263,6 +4263,12 @@ class VoiceEngine:
             self._visual("publish_voice_ready")
             while True:
                 self._gesture_dictation.tick()
+                settings = self.settings
+                idle_seconds = getattr(settings, "supertonic_idle_seconds", 0)
+                if (idle_seconds and getattr(settings, "character_id", "") == "capri"
+                        and getattr(settings, "tts_backend", "") in {"supertonic", "hybrid"}):
+                    from satou.voice.supertonic_backend import WORKER
+                    WORKER.reap_if_idle(idle_seconds, idle=self._workspace_idle())
                 reaction_cancel = getattr(self, "_headpat_voice_cancel", None)
                 if reaction_cancel is not None and not reaction_cancel.is_set():
                     from satou.voice.aie_headpat_audio import mode_allows, read_mode
