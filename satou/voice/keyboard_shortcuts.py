@@ -24,6 +24,9 @@ def capture_window_active():
 DEFAULTS={"mic":"F9","confirm":"F8","edit":"F7","cancel-extra":"","gesture-stop-extra":"","chat":"Ctrl+Alt+C","capri-chat":"Ctrl+Alt+P","all-chat":"","quick-input":"","tools":"","settings":"","recall":"","hide":"","body-face":"","gesture-start":"","pc-stop":"","dock-toggle":"Ctrl+Alt+D"}
 VOICE={"mic":"f9","confirm":"f8","edit":"f7","cancel-extra":"esc"}
 MOD={"Alt":1,"Ctrl":2,"Shift":4}
+NUMPAD={f"Num{i}":0x60+i for i in range(10)}
+NUMPAD.update({"NumMultiply":0x6A,"NumAdd":0x6B,"NumSubtract":0x6D,
+               "NumDecimal":0x6E,"NumDivide":0x6F})
 MOD_VK={0x12:1,0xA4:1,0xA5:1,0x11:2,0xA2:2,0xA3:2,0x10:4,0xA0:4,0xA1:4,0x5B:8,0x5C:8}
 KEY_NAMES={"alt":0x12,"alt_l":0xA4,"alt_r":0xA5,"alt_gr":0xA5,
            "ctrl":0x11,"ctrl_l":0xA2,"ctrl_r":0xA3,"shift":0x10,"shift_l":0xA0,
@@ -43,6 +46,8 @@ def parse_chord(text):
     key=parts[-1]
     if key.startswith("F") and key[1:].isascii() and key[1:].isdigit() and 1<=int(key[1:])<=24 and int(key[1:])!=12 and key=="F"+str(int(key[1:])):
         vk=0x70+int(key[1:])-1
+    elif key in NUMPAD:
+        vk=NUMPAD[key]
     elif len(key)==1 and key in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" and mods&3:
         vk=ord(key)
     else:raise ValueError("invalid key")
@@ -104,9 +109,11 @@ class VoiceShortcuts:
 def virtual_key(key):
     name=getattr(key,"name",None)
     if name in KEY_NAMES:return KEY_NAMES[name]
+    vk=getattr(key,"vk",None)
+    if vk is None:vk=getattr(getattr(key,"value",None),"vk",None)
+    # NumPad digits often carry char="1" too; preserve the native VK.
+    if type(vk) is int and vk in NUMPAD.values():return vk
     char=getattr(key,"char",None)
     if type(char) is str and len(char)==1 and char.upper() in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789":
         return ord(char.upper())
-    vk=getattr(key,"vk",None)
-    if vk is None:vk=getattr(getattr(key,"value",None),"vk",None)
     return vk if type(vk) is int else None
