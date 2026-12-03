@@ -25,6 +25,7 @@ class DictationOwner:
         self.token = None
         self.job = None
         self.last_poll = -1000
+        self.request_id = None
         self.outcome = "idle"
 
     def enable(self, session, *, review=False):
@@ -40,6 +41,13 @@ class DictationOwner:
         self.outcome = value
         # Fixed status only; no transcript, focused control or audio logging.
         print("[CUI-DICTATION] " + value)
+        publish = getattr(getattr(self.engine, "_visual_feed", None),
+                          "publish_gesture_dictation_state", None)
+        if callable(publish) and self.session and self.request_id:
+            try:
+                publish(self.session, self.request_id, value)
+            except Exception:
+                pass
 
     def begin(self, signal):
         e = self.engine
@@ -51,6 +59,7 @@ class DictationOwner:
                 or e._pending_correction is not None
                 or (e._worker is not None and e._worker.is_alive())):
             return False
+        self.request_id = signal.request_id
         now = self.clock()
         token = self.tx.begin(self.session, now, recorder_idle=True, input_idle=True)
         if token is None:

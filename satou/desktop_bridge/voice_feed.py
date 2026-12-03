@@ -1110,6 +1110,20 @@ class VisualVoiceFeed:
             "request_id": request_id, "payload": {"state": state},
         }, separators=(",", ":"))))
 
+    def publish_gesture_dictation_state(self, session_id, request_id, state):
+        """Owner status only; never publish the dictated transcript."""
+        import re
+        if (type(session_id) is not str or re.fullmatch(r"[a-f0-9]{32}", session_id) is None
+                or type(request_id) is not str or re.fullmatch(r"gmic-[a-f0-9]{32}", request_id) is None
+                or state not in ("recording", "transcribing", "submitted", "target_blocked",
+                                 "invalid_text", "cancelled", "blocked", "unverified", "recorder_blocked")
+                or self._closed or self._process.poll() is not None):
+            return
+        self._enqueue(_VoiceControlAck(json.dumps({
+            "version": 1, "type": "gesture.dictation.state", "request_id": request_id,
+            "payload": {"session_id": session_id, "state": state},
+        }, separators=(",", ":"))))
+
     def publish_gesture_mic_state(self, state: str) -> None:
         """Display-only owned mic status; no frame, audio or transcript."""
         if state not in ("started", "ended", "cancelled", "failed"):

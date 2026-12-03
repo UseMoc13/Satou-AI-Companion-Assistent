@@ -34,6 +34,12 @@ internal sealed class CapriGestureProcess
     internal event Action<string>? TrustedSessionExited;
     internal event Action<string, string>? TrustedMicSignal;
     private bool activeMicConsent;
+    private bool activeDictationConsent;
+    private int dictationSequence;
+    private string? dictationRequest;
+    private string dictationStatus = "";
+    internal event Action<string, bool, string, string>? TrustedDictationSessionStarted;
+    internal event Action<string, string, string>? TrustedDictationSignal;
     private string status = "OFF · Kamera mati";
     private bool stopSent;
     private bool mappingSession;
@@ -189,7 +195,7 @@ internal sealed class CapriGestureProcess
     // person clicks Mulai on the local consent popup.
     internal static bool TryBuildMappingSnapshot(
         string? root, out string? encoded, out string error,
-        string? reservedMicPose = null)
+        string? reservedMicPose = null, string? reservedDictationPose = null)
     {
         encoded = null;
         error = "";
@@ -198,7 +204,11 @@ internal sealed class CapriGestureProcess
             return false;
         }
         string path = CapriGestureMappingPreferences.PathFor(root);
-        if (!File.Exists(path)) return true; // first install / legacy G15
+        if (!File.Exists(path)) {
+            if (reservedDictationPose == null) return true;
+            error = "Simpan Gesture Mapping dahulu; pose dikte harus bebas.";
+            return false;
+        }
         if (!CapriGestureMappingPreferences.TryLoad(root, out var profile)) {
             error = "File mapping G19 rusak atau tidak valid. Kamera OFF. " +
                     "Buka Gesture Mapping dan simpan konfigurasi yang benar.";
@@ -207,6 +217,11 @@ internal sealed class CapriGestureProcess
         if (!profile.RuntimeSupported) {
             error = "Mapping tidak dapat dijalankan: ada pose aktif " +
                     "dengan aksi belum didukung. Edit lalu Simpan Mapping.";
+            return false;
+        }
+        if (reservedDictationPose != null && profile.Poses.Any(row =>
+            row.PoseId == reservedDictationPose && row.Enabled && row.ActionId != "none")) {
+            error = "Pose dikte masih memiliki aksi aktif. Nonaktifkan di Gesture Mapping.";
             return false;
         }
         // When the *separately consented* Gesture Control mic is enabled,
@@ -219,7 +234,8 @@ internal sealed class CapriGestureProcess
                 profile.Poses.Select(row =>
                     row.PoseId == reservedMicPose ? row with {
                         ActionId = "none", Enabled = false, MoveCursor = false,
-                        TriggerEnabled = true, HoldEnabled = false
+                        TriggerEnabled = true, HoldEnabled = false,
+                        AutoRearmEnabled = false, CursorMoveWhileHoldingOnly = false
                     } : row).ToList()
         };
         string json = System.Text.Json.JsonSerializer.Serialize(active);
@@ -313,7 +329,8 @@ internal sealed class CapriGestureProcess
     }
 
     internal string Start(string? root, CapriGesturePreferences preferences,
-                          string confirmedSessionToken, bool micConsent = false)
+                          string confirmedSessionToken, bool micConsent = false,
+                          bool dictationConsent = false)
     {
         if (confirmedSessionToken != Consent)
             return "Izin sesi G20 tidak valid (token konfirmasi).";
@@ -321,6 +338,8 @@ internal sealed class CapriGestureProcess
             return "Pengaturan gesture tidak valid.";
         if (preferences.HoldToTalkEnabled && !micConsent)
             return "Izin microphone Hold-to-Talk belum diberikan.";
+        if (preferences.DictationEnabled && !dictationConsent)
+            return "Izin dikte belum diberikan.";
         if (!TrustedPython(root))
             return "Python gesture lokal atau repo tidak ditemukan. Periksa workspace/.venv-gesture.";
 
@@ -330,7 +349,8 @@ internal sealed class CapriGestureProcess
         bool micEnabled = preferences.HoldToTalkEnabled && micConsent;
         if (!TryBuildMappingSnapshot(root, out var mappedSnapshot,
                                      out var mappingError,
-                                     micEnabled ? effectiveMicPose : null))
+                                     micEnabled ? effectiveMicPose : null,
+                                     preferences.DictationEnabled ? preferences.DictationPose : null))
             return mappingError;
         lock (sync)
         {
@@ -416,9 +436,13 @@ internal sealed class CapriGestureProcess
                 }
                 // Child sees only a fixed allowlisted pose, never a mic
                 // owner token or private voice permission handle.
+                psi.Environment.Remove("SATOU_GESTURE_MIC_POSE");
+                psi.Environment.Remove("SATOU_GESTURE_DICTATION_POSE");
                 if (micEnabled)
                     psi.Environment["SATOU_GESTURE_MIC_POSE"] =
                         effectiveMicPose;
+                if (preferences.DictationEnabled && dictationConsent)
+                    psi.Environment["SATOU_GESTURE_DICTATION_POSE"] = preferences.DictationPose;
                 process = new Process { StartInfo = psi };
                 if (!process.Start())
                 {
@@ -446,11 +470,21 @@ internal sealed class CapriGestureProcess
                 }
                 activeSessionId = Guid.NewGuid().ToString("N");
                 activeMicConsent = preferences.HoldToTalkEnabled && micConsent;
+                activeDictationConsent = preferences.DictationEnabled && dictationConsent;
+                dictationSequence = 0;
+                dictationRequest = null;
+                dictationStatus = activeDictationConsent ? "DIKTE · Siap" : "";
                 // Owner GUI is the only producer. Event contains no pose,
                 // transcript, camera frame, audio or machine data.
-                try { TrustedSessionStarted?.Invoke(
-                    activeSessionId, micEnabled,
-                    micEnabled ? effectiveMicPose : ""); }
+                try {
+                    if (activeDictationConsent)
+                        TrustedDictationSessionStarted?.Invoke(activeSessionId, micEnabled,
+                            micEnabled ? effectiveMicPose : "", preferences.DictationPose);
+                    else
+                        TrustedSessionStarted?.Invoke(
+                            activeSessionId, micEnabled,
+                            micEnabled ? effectiveMicPose : "");
+                }
                 catch (Exception) { /* session notification is best effort */ }
                 mappingSession = mappedSnapshot != null;
                 performanceStatus = "";
@@ -600,6 +634,9 @@ internal sealed class CapriGestureProcess
         if (stopSent) return;
         bool starting = status.StartsWith("STARTING · ", StringComparison.Ordinal);
         stopSent = true;
+        if (activeDictationConsent && activeSessionId != null && dictationRequest != null)
+            try { TrustedDictationSignal?.Invoke(activeSessionId, "cancel",
+                "gmic-" + Guid.NewGuid().ToString("N")); } catch (Exception) { }
         cursorFeedback?.RequestHide();
         status = starting
             ? "STOPPING · Stop dikirim; menunggu import native selesai jika masih berjalan"
@@ -623,6 +660,55 @@ internal sealed class CapriGestureProcess
     // Safe for avatar exit or character/pack change. No forced process kill;
     // the Python stdin watcher stops and releases via its finally block.
     internal void RequestShutdown() => Stop();
+
+    internal string DictationStatus
+    {
+        get { lock (sync) return dictationStatus; }
+    }
+
+    // Only an owner-loop receipt correlated to the current hold unlocks
+    // the child input gate. Stale receipts cannot unlock a later hold.
+    internal bool AcceptDictationStatus(string session, string request, string state)
+    {
+        lock (sync)
+        {
+            if (current == null || stopSent || !activeDictationConsent ||
+                session != activeSessionId || request != dictationRequest)
+                return false;
+            string next = state switch {
+                "recording" => "DIKTE · Sedang merekam",
+                "transcribing" => "DIKTE · Memproses Whisper",
+                "submitted" => "DIKTE · Teks dikirim ke Windows (hasil belum diverifikasi)",
+                "target_blocked" => "DIKTE · Kolom input tidak terverifikasi",
+                "invalid_text" => "DIKTE · Teks kosong/tidak valid",
+                "cancelled" => "DIKTE · Dibatalkan",
+                "blocked" => "DIKTE · Tidak tersedia / sibuk",
+                "unverified" => "DIKTE · Input tidak terverifikasi",
+                "recorder_blocked" => "DIKTE · Recorder tidak aman; STOP",
+                _ => ""
+            };
+            if (next.Length == 0) return false;
+            dictationStatus = next;
+            if (state is "recording" or "transcribing") return true;
+            if (state is "recorder_blocked" or "unverified")
+            {
+                RequestStopInternal(current);
+                return true;
+            }
+            try
+            {
+                current.StandardInput.WriteLine("CUI DICTATION DONE " + dictationSequence);
+                current.StandardInput.Flush();
+                dictationRequest = null;
+                return true;
+            }
+            catch (Exception e) when (e is IOException or InvalidOperationException or ObjectDisposedException)
+            {
+                RequestStopInternal(current);
+                return false;
+            }
+        }
+    }
 
     private async Task WatchProcessAsync(Process process)
     {
@@ -667,6 +753,35 @@ internal sealed class CapriGestureProcess
                 // Only exact, local G17.2 stage tokens are allowed. Any
                 // startup wait is visible (with elapsed seconds) without
                 // dumping arbitrary Python stdout or private camera data.
+                if (line.StartsWith("[CUI-DICTATION] ", StringComparison.Ordinal))
+                {
+                    var match = System.Text.RegularExpressions.Regex.Match(line,
+                        @"\A\[CUI-DICTATION\] (hold|release|cancel) ([1-9][0-9]{0,2})\z");
+                    if (match.Success && int.TryParse(match.Groups[2].Value, out int sequence))
+                    {
+                        lock (sync)
+                        {
+                            if (ReferenceEquals(current, process) && activeDictationConsent &&
+                                !stopSent && activeSessionId != null)
+                            {
+                                string action = match.Groups[1].Value;
+                                if (action == "hold" && dictationRequest == null && sequence > dictationSequence)
+                                {
+                                    dictationSequence = sequence;
+                                    dictationRequest = "gmic-" + Guid.NewGuid().ToString("N");
+                                    dictationStatus = "DIKTE · Meminta mic";
+                                    try { TrustedDictationSignal?.Invoke(activeSessionId, action, dictationRequest); }
+                                    catch (Exception) { RequestStopInternal(process); }
+                                }
+                                else if (action != "hold" && sequence == dictationSequence && dictationRequest != null)
+                                    try { TrustedDictationSignal?.Invoke(activeSessionId, action,
+                                        "gmic-" + Guid.NewGuid().ToString("N")); }
+                                    catch (Exception) { RequestStopInternal(process); }
+                            }
+                        }
+                    }
+                    continue;
+                }
                 if (line is "[C16-G23MIC] hold" or
                              "[C16-G23MIC] release" or
                              "[C16-G23MIC] cancel")
@@ -943,6 +1058,9 @@ internal sealed class CapriGestureProcess
                         exitSessionId = activeSessionId;
                         activeSessionId = null;
                         activeMicConsent = false;
+                        activeDictationConsent = false;
+                        dictationRequest = null;
+                        dictationStatus = "";
                     }
                     if (!exitConfirmed)
                     {

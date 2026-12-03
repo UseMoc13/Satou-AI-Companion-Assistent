@@ -3305,7 +3305,11 @@ class VoiceEngine:
                 if dictation is None or dictation.session != signal.session_id:
                     return True
                 if signal.action == "hold":
-                    dictation.begin(signal)
+                    if not dictation.begin(signal):
+                        if (dictation.token is None and dictation.job is None
+                                or dictation.request_id != signal.request_id):
+                            self._visual("publish_gesture_dictation_state",
+                                         signal.session_id, signal.request_id, "blocked")
                 elif signal.action == "release":
                     dictation.release(signal)
                 elif signal.action == "cancel":

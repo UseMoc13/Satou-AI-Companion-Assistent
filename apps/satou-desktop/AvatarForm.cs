@@ -457,6 +457,10 @@ public sealed partial class AvatarForm : Form
             SendManagedGestureLifecycle("exit", id, false, "");
         gestureProcess.TrustedMicSignal += (id, action) =>
             SendManagedGestureMicSignal(id, action);
+        gestureProcess.TrustedDictationSessionStarted += (id, allowed, pose, dictation) =>
+            SendManagedGestureLifecycle("start", id, allowed, pose, dictation);
+        gestureProcess.TrustedDictationSignal += (id, action, request) =>
+            SendManagedDictationSignal(id, action, request);
         Text = "Satou Desktop Preview — no AI/tools";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -4451,6 +4455,13 @@ public sealed partial class AvatarForm : Form
         // camera, desktop control AND optional per-session Mic access.
         // "MULAI + MIC" is the positive permission for this session only.
         // No second Yes/No prompt and no auto-start from a saved preference.
+        if (preferences.DictationEnabled)
+        {
+            if (managedPack != "capri-desktop" || !voiceReady || voicePhase != "idle")
+                return "Dikte memerlukan Capri managed dan VoiceEngine siap/idle.";
+            return gestureProcess.Start(root, preferences, confirmedToken,
+                preferences.HoldToTalkEnabled, dictationConsent: true);
+        }
         return gestureProcess.Start(
             root, preferences, confirmedToken, preferences.HoldToTalkEnabled);
     }
@@ -5194,14 +5205,47 @@ public sealed partial class AvatarForm : Form
             }));
     }
 
+    private void SendManagedDictationSignal(string sessionId, string action, string request)
+    {
+        if (managedPack != "capri-desktop" || closing ||
+            action is not ("hold" or "release" or "cancel"))
+            return;
+        if (action == "hold" && IsHandleCreated && !IsDisposed)
+            BeginInvoke((Action)(() => {
+                if (closing || IsDisposed) return;
+                guiMicCaptureActive = true;
+                guiMicBubblePending = true;
+                guiMicQuestionAccepted = false;
+                guiMicIdleAt = -1;
+            }));
+        if (!WriteGuiPacket(JsonSerializer.Serialize(new {
+            version = 2, type = "gesture.mic.signal", request_id = request,
+            payload = new { action, session_id = sessionId, character = "capri",
+                purpose = "dictation" }
+        }), 512))
+            gestureProcess.Stop();
+    }
+
     private void SendManagedGestureLifecycle(
-        string action, string sessionId, bool micAllowed, string holdPose)
+        string action, string sessionId, bool micAllowed, string holdPose,
+        string dictationPose = "")
     {
         // Managed process signal only: no gesture frames, audio, transcript
         // or owner token. This cannot start a microphone by itself.
         if (managedPack != "capri-desktop" || closing ||
             (action != "start" && action != "exit"))
             return;
+        if (dictationPose.Length != 0)
+        {
+            if (!WriteGuiPacket(JsonSerializer.Serialize(new {
+                version = 2, type = "gesture.session",
+                request_id = "gmic-" + Guid.NewGuid().ToString("N"),
+                payload = new { action, session_id = sessionId, character = "capri",
+                    mic_allowed = micAllowed, hold_pose = holdPose,
+                    dictation_pose = dictationPose, dictation_review = false }
+            }), 512)) gestureProcess.Stop();
+            return;
+        }
         string packet = JsonSerializer.Serialize(new {
             version = 1, type = "gesture.session",
             request_id = "gmic-" + Guid.NewGuid().ToString("N"),
@@ -6235,6 +6279,33 @@ public sealed partial class AvatarForm : Form
                             voiceReady = true;
                             TryResumeRememberedGroq();
                         }));
+                    continue;
+                }
+                if (packetType == "gesture.dictation.state")
+                {
+                    if (!root.TryGetProperty("request_id", out var dictationId) ||
+                        dictationId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("session_id", out var dictationSession) ||
+                        dictationSession.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("state", out var dictationState) ||
+                        dictationState.ValueKind != JsonValueKind.String) continue;
+                    string state = dictationState.GetString()!;
+                    if (gestureProcess.AcceptDictationStatus(dictationSession.GetString()!,
+                            dictationId.GetString()!, state) &&
+                        !closing && !IsDisposed && IsHandleCreated)
+                    {
+                        string hint = gestureProcess.DictationStatus;
+                        BeginInvoke((Action)(() => {
+                            if (closing || IsDisposed) return;
+                            ShowSurfaceHint(hint);
+                            if (state is not ("recording" or "transcribing"))
+                            {
+                                guiMicCaptureActive = false;
+                                guiMicBubblePending = false;
+                                guiMicQuestionAccepted = false;
+                            }
+                        }));
+                    }
                     continue;
                 }
                 if (packetType == "gesture.mic.state")

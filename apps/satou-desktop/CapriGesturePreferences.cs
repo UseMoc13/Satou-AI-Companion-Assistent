@@ -32,6 +32,18 @@ internal sealed record CapriGesturePreferences(
 {
     // Preview controls are display-only, never camera/mic/gesture consent.
     // Init-only fields preserve the old positional JSON record shape.
+    // CUI: saving preferences grants no live session.
+    public bool DictationEnabled { get; init; } = false;
+    public string DictationPose { get; init; } = "";
+    internal static readonly string[] DictationPoseChoices = {
+        "", "pinky_only", "ring_only", "middle_only", "thumb_only"
+    };
+    internal bool DictationValid =>
+        DictationPose != null && Array.IndexOf(DictationPoseChoices, DictationPose) >= 0 &&
+        (!DictationEnabled || (DictationPose.Length > 0 &&
+            DictationPose != NeutralRearmPose &&
+            (!HoldToTalkEnabled || (HoldToTalkPose != DictationPose &&
+                Array.IndexOf(DictationPoseChoices, HoldToTalkPose) > 0))));
     public string PreviewMode { get; init; } = "shown"; // shown/hidden/off
     public string PreviewSize { get; init; } = "medium";
     public string PreviewPosition { get; init; } = "top_right";
@@ -120,7 +132,7 @@ internal sealed record CapriGesturePreferences(
         ScrollActionLimit is (50 or 100 or 150) &&
         DragRateWindowSeconds is (10 or 20 or 30) &&
         ScrollRateWindowSeconds is (15 or 30 or 60) &&
-        Array.IndexOf(HoldToTalkPoseChoices, HoldToTalkPose) >= 0 &&
+        Array.IndexOf(HoldToTalkPoseChoices, HoldToTalkPose) >= 0 && DictationValid &&
         NeutralRearmPose is ("cursor_move" or "open_palm" or
             "index_only" or "thumb_only" or "middle_only" or
             "ring_only" or "pinky_only");

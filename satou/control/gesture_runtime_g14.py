@@ -18,6 +18,7 @@ from pathlib import Path
 import sys
 import time
 import threading
+import queue
 
 from satou.control.exclusive_modes_c16 import (
     ControlMode, ExclusiveControl, NextStep,
@@ -117,7 +118,8 @@ def run_g14(*, control, lease, approved: bool = False,
             cv2_module=None, mp_module=None, cursor_factory=None,
             clock=time.monotonic, tuning: GestureTuning | None = None,
             stop_requested=None,
-            mapping: MappingSnapshot | None = None) -> G14Result:
+            mapping: MappingSnapshot | None = None,
+            dictation_acks=None) -> G14Result:
     _require_gesture(control, lease)
     if approved is not True:
         return G14Result("blocked", "explicit_approval_required")
@@ -215,6 +217,17 @@ def run_g14(*, control, lease, approved: bool = False,
                        if tuning is not None else "")
     mic_edges = (HoldToTalkPoseEdges(chosen_mic_pose)
                  if chosen_mic_pose in POSES else None)
+    dual_mic = None
+    dictation_pose = (os.environ.get("SATOU_GESTURE_DICTATION_POSE", "")
+                      if tuning is not None and dictation_acks is not None else "")
+    if dictation_pose:
+        from satou.control.gesture_camera_dictation_cui import CameraDictationGate
+        try:
+            dual_mic = CameraDictationGate(chosen_mic_pose, dictation_pose,
+                                          lambda line: print(line, flush=True))
+        except ValueError:
+            return G14Result("blocked", "invalid_dual_mic_poses")
+        mic_edges = dual_mic
     last_mic_pose_report_ms = -2000
     last_gate_report_ms = -1500
     # G24.5b: display-only fixed vocabulary, no extra device operation.
@@ -336,6 +349,15 @@ def run_g14(*, control, lease, approved: bool = False,
                         if cursor.f12_pressed():
                             reason = "emergency_f12"
                             break
+                        if dual_mic is not None:
+                            while True:
+                                try:
+                                    dual_mic.acknowledge(dictation_acks.get_nowait())
+                                except queue.Empty:
+                                    break
+                            if dual_mic.expired(max(0, int((clock() - start) * 1000))):
+                                reason = "dictation_owner_timeout"
+                                break
                         # A foreground change is a cross-application handoff,
                         # not permission to quit the camera or inject clicks.
                         # Never log an HWND, window title or process metadata.
@@ -596,6 +618,8 @@ def run_g14(*, control, lease, approved: bool = False,
                                 recognize_pose,
                             )
                             exact_mic_pose = recognize_pose(hand, pattern)
+                            raw_mic_pose = exact_mic_pose
+                            tuned_mic_pose = exact_mic_pose
                             if mic_edges is not None and hand is not None:
                                 from satou.control.gesture_finger_states_g12 import (
                                     classify_fingers,
@@ -617,6 +641,14 @@ def run_g14(*, control, lease, approved: bool = False,
                                     if strong_shaka_thumb_geometry(
                                             hand, raw_pattern):
                                         exact_mic_pose = "shaka"
+                            if dual_mic is not None:
+                                # Exact single-finger raw evidence; ambiguous
+                                # classifications cannot trigger another mic.
+                                exact_mic_pose = (raw_mic_pose if
+                                    hand is not None and raw_mic_pose in dual_mic.reserved and
+                                    resolve_mic_pose(raw_mic_pose, tuned_mic_pose, raw_mic_pose) == raw_mic_pose
+                                    else tuned_mic_pose if tuned_mic_pose == raw_mic_pose
+                                    else "neutral_none")
                             # Fullscreen apps can legitimately warp the OS
                             # cursor on foreground takeover. Never treat an
                             # invalid native reading as permission to rebase.
@@ -656,6 +688,11 @@ def run_g14(*, control, lease, approved: bool = False,
                             # mic edge detector sees only exact finger pose.
                             mic_is_selected = (mic_edges is not None and
                                                exact_mic_pose == chosen_mic_pose)
+                            if dual_mic is not None:
+                                mic_is_selected = (dual_mic.freeze or
+                                    exact_mic_pose in dual_mic.reserved or
+                                    raw_mic_pose in dual_mic.reserved or
+                                    tuned_mic_pose in dual_mic.reserved)
                             # Open Palm is a protected no-action pose and
                             # MUST reach the mapping gate to establish its
                             # own 150ms rearm. Passing UNKNOWN here leaves
@@ -742,7 +779,7 @@ def run_g14(*, control, lease, approved: bool = False,
                             if mic_edges is not None:
                                 # Report only bounded pose names, no landmarks
                                 # or images, at most once every 2 seconds.
-                                if ts - last_mic_pose_report_ms >= 2000:
+                                if dual_mic is None and ts - last_mic_pose_report_ms >= 2000:
                                     print("[C16-G23MIC] pose selected=" +
                                           chosen_mic_pose + " observed=" +
                                           exact_mic_pose, flush=True)
@@ -1176,15 +1213,25 @@ def main(argv=None) -> int:
         _capri_phase(tuning, "dependencies_preloaded")
 
     stop_event = threading.Event() if tuning else None
+    dictation_acks = queue.Queue(maxsize=8) if tuning else None
     if stop_event is not None:
         # Private redirected pipe. An EOF (Capri exit) requests the same
         # graceful cleanup as the explicit Stop button.
         def _listen_for_capri_stop():
             try:
                 for line in sys.stdin:
-                    if line.strip() == "STOP GESTURE G15":
+                    command = line.strip()
+                    if command == "STOP GESTURE G15":
                         stop_event.set()
                         return
+                    if command.startswith("CUI DICTATION DONE ") and dictation_acks is not None:
+                        suffix = command[len("CUI DICTATION DONE "):]
+                        if suffix.isascii() and suffix.isdecimal() and 1 <= len(suffix) <= 3:
+                            try:
+                                dictation_acks.put_nowait(int(suffix))
+                            except queue.Full:
+                                stop_event.set()
+                                return
                 stop_event.set()
             except (OSError, UnicodeError, ValueError):
                 stop_event.set()
@@ -1210,7 +1257,7 @@ def main(argv=None) -> int:
                 control=owner, lease=lease, approved=True, speed=speed,
                 tuning=tuning, stop_requested=stop_event,
                 cv2_module=preloaded[0], mp_module=preloaded[1],
-                mapping=mapping)
+                mapping=mapping, dictation_acks=dictation_acks)
         finally:
             if owner.fail_closed() is NextStep.STOP_OLD:
                 owner.acknowledge_stopped(ControlMode.GESTURE)

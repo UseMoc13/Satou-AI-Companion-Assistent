@@ -5983,6 +5983,42 @@ internal sealed partial class SettingsForm : Form
             "hanya untuk aksi mouse/scroll. F12 tetap STOP.",
             micPoseSelect, 88));
 
+        panel.Controls.Add(TextLine("VOICE-TO-TEXT // DIKTE WINDOWS", 34, true));
+        var dictationEnabled = new CheckBox {
+            Text = "Aktifkan dikte langsung pada sesi berikutnya",
+            AutoSize = true, Checked = current.DictationEnabled,
+            BackColor = Surface, ForeColor = Foreground
+        };
+        panel.Controls.Add(SettingRow("Dikte universal (opt-in)",
+            "Tahan pose untuk bicara, lepas untuk mengetik pada kolom aktif. " +
+            "Whisper lokal; bukan pesan AI. Tidak menekan Enter otomatis.",
+            dictationEnabled, 100));
+        var dictationChoices = CapriGesturePreferences.DictationPoseChoices;
+        var dictationPose = MakeChoice(new[] {
+            "Belum dipilih", "Kelingking", "Manis", "Tengah", "Jempol"
+        }, Math.Max(0, Array.IndexOf(dictationChoices, current.DictationPose)));
+        panel.Controls.Add(SettingRow("Pose dikte",
+            "Pilih pose bebas (nonaktifkan aksi pose itu di Gesture Mapping). " +
+            "Pada sesi dual mic, Hold-to-Talk juga harus pose satu jari lain. " +
+            "F12/ESC membatalkan.", dictationPose, 118));
+        var dictationPreview = TextLine("", 60);
+        void UpdateDictationPreview()
+        {
+            string pose = dictationChoices[Math.Clamp(dictationPose.SelectedIndex, 0, dictationChoices.Length - 1)];
+            string mic = micPoseChoices[Math.Clamp(micPoseSelect.SelectedIndex, 0, micPoseChoices.Length - 1)];
+            dictationPreview.Text = !dictationEnabled.Checked ? "DIKTE OFF" :
+                pose.Length == 0 || (micHoldEnabled.Checked &&
+                    (pose == mic || Array.IndexOf(dictationChoices, mic) < 1))
+                    ? "Pilih pose satu jari bebas dan berbeda." :
+                    "PREVIEW · " + pose + " → Tahan: rekam · Lepas: ketik · Tidak kirim/Enter.";
+        }
+        dictationEnabled.CheckedChanged += (_, _) => UpdateDictationPreview();
+        dictationPose.SelectedIndexChanged += (_, _) => UpdateDictationPreview();
+        micHoldEnabled.CheckedChanged += (_, _) => UpdateDictationPreview();
+        micPoseSelect.SelectedIndexChanged += (_, _) => UpdateDictationPreview();
+        UpdateDictationPreview();
+        panel.Controls.Add(dictationPreview);
+
         var speed = MakeChoice(new[] { "Balanced", "Fast" },
                                current.Speed == "fast" ? 1 : 0);
         panel.Controls.Add(SettingRow("Kecepatan cursor",
@@ -6492,7 +6528,10 @@ internal sealed partial class SettingsForm : Form
                 cursorFeedbackPositions.Length - 1)],
             HoldToTalkEnabled = micHoldEnabled.Checked,
             HoldToTalkPose = micPoseChoices[Math.Clamp(
-                micPoseSelect.SelectedIndex, 0, micPoseChoices.Length - 1)]
+                micPoseSelect.SelectedIndex, 0, micPoseChoices.Length - 1)],
+            DictationEnabled = dictationEnabled.Checked,
+            DictationPose = dictationChoices[Math.Clamp(
+                dictationPose.SelectedIndex, 0, dictationChoices.Length - 1)]
         };
 
         var feedback = TextLine("", 62);
