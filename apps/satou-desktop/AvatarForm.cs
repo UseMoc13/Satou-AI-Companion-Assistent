@@ -40,6 +40,9 @@ public sealed partial class AvatarForm : Form
         bool effective = packId == "capri-desktop"
             ? requestedTopmost
             : CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
+        // Never raise our HWNDs above the Windows snipping selection or
+        // Capri's explicitly authorized local screen operation.
+        if(ScreenCaptureOwnsSurface)return;
         if (!closing && TopMost != effective) TopMost = effective;
         if(exclusiveFace) return;
         // A dock Tools popup owns the foreground surface while open. Do not
