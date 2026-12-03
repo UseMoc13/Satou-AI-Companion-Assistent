@@ -19,7 +19,6 @@ internal sealed class CompanionDock : Form
     private readonly DockButton menu = new("menu"), summon = new("summon"), collapse = new("collapse");
     private readonly DockButton chatButton=new("chat"),toolsButton=new("tools");
     private readonly TextBox dockInput=new(){MaxLength=500,BorderStyle=BorderStyle.FixedSingle};
-    private readonly Button dockSend=new(){Text="➤",FlatStyle=FlatStyle.Flat,AccessibleName="Kirim chat Dock"};
     private bool inputOpen, inlineChatMode;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal bool InlineChatMode => Modular && state.Orientation != "vertical" && inlineChatMode;
@@ -28,33 +27,34 @@ internal sealed class CompanionDock : Form
     internal void SetDockInputAvailable(bool available)
     {
         dockInput.Enabled=available;
-        dockSend.Enabled=available;
     }
     internal void SetInlineChatMode(bool enabled)
     {
         inlineChatMode=enabled && Modular && state.Orientation!="vertical";
-        if(!inlineChatMode)CloseDockInput();
+        // Mode selection is independent of opening/closing the editor.
         name.SetChatMode(InlineChatMode);
         UpdateChatHints();
     }
     private void UpdateChatHints()
     {
-        tips.SetToolTip(name,Modular && state.Orientation!="vertical"
-            ? (InlineChatMode ? "Capri · input Dock aktif · kiri: mode menu · kanan: buka/tutup input"
-                : "Capri · mode menu · kiri/kanan: input Dock")
-            : sourceModel);
-        tips.SetToolTip(chatButton,InlineChatMode
+        name.AccessibleName=Modular && state.Orientation!="vertical"
+            ? (InlineChatMode ? "Capri · mode chat Dock aktif · toggle ke Chatbox penuh"
+                : "Capri · mode Chatbox penuh · toggle ke chat Dock")
+            : sourceModel;
+        chatButton.AccessibleName=InlineChatMode
             ? "Input Dock · kiri: capri, · kanan: tanpa awalan"
-            : "Chatbox · kiri: capri, · kanan: tanpa awalan");
+            : "Chatbox · kiri: capri, · kanan: tanpa awalan";
+        menu.AccessibleName=Modular?"Settings":"Menu: klik kiri settings; klik kanan chat";
     }
     private string inputDraft="";
     private Func<string,bool>? submitDockInput;
     internal void BindDockInput(Func<string,bool> submit)=>submitDockInput=submit;
-    internal void OpenDockInput(bool addressed, bool toggle=false)
+    internal void OpenDockInput(bool addressed)
     {
         if(!InlineChatMode||state.Collapsed)return;
-        if(inputOpen&&toggle){CloseDockInput();return;}
         if(!inputOpen){inputOpen=true;dockInput.Text=inputDraft;}
+        if(!addressed&&dockInput.Text.Trim().Equals("capri,",StringComparison.OrdinalIgnoreCase))
+            dockInput.Clear();
         if(addressed&&dockInput.TextLength==0)dockInput.Text="capri, ";
         LayoutDock(Location,true);Activate();
         dockInput.SelectionStart=dockInput.TextLength;dockInput.SelectionLength=0;dockInput.Focus();
@@ -76,7 +76,8 @@ internal sealed class CompanionDock : Form
     private readonly Action<string>? moduleAction;
     private bool Modular=>moduleAction!=null && state.Modular &&
         sourceModel is ("Capri Desktop" or "Capri Face");
-    private readonly ToolTip tips = new();
+    // Retain existing status descriptions, but never display hover popups.
+    private readonly ToolTip tips = new() { Active = false };
     private readonly System.Windows.Forms.Timer summonHold = new() { Interval = 480 };
     private bool summonRightPending, summonRightHeld;
     private Point summonRightScreen;
@@ -181,10 +182,10 @@ internal sealed class CompanionDock : Form
         summon.AccessibleName = "Klik kiri: panggil/recall; klik kanan Capri: Body/Face; Shift+klik kanan: hide; tahan kanan: emote";
         collapse.AccessibleName = "Ciutkan atau tampilkan dock";
         menu.Click += (_, _) => settings();
-        menu.MouseUp += (_, e) => { if (e.Button == MouseButtons.Right) chat(); };
+        menu.MouseUp += (_, e) => { if (!Modular && e.Button == MouseButtons.Right) chat(); };
         menu.KeyDown += (_, e) =>
         {
-            if (e.KeyCode == Keys.Apps || (e.Shift && e.KeyCode == Keys.F10))
+            if (!Modular && (e.KeyCode == Keys.Apps || (e.Shift && e.KeyCode == Keys.F10)))
             {
                 e.SuppressKeyPress = true;
                 chat();
@@ -226,10 +227,13 @@ internal sealed class CompanionDock : Form
             summonRightHeld = false;
             if (quick) quickHide();
         };
-        collapse.Click += (_, _) => ChangeCollapsed();
+        collapse.Click += (_, _) => { if(inputOpen)CloseDockInput();else ChangeCollapsed(); };
         collapse.MouseUp += (_, e) =>
         {
-            if (e.Button == MouseButtons.Right) ChangeCompact();
+            if (e.Button == MouseButtons.Right)
+            {
+                if(inputOpen)CloseDockInput();else ChangeCompact();
+            }
         };
         tips.SetToolTip(menu, "Klik kiri: Settings · klik kanan: Chat");
         tips.SetToolTip(summon, "Klik kiri: panggil/recall · klik kanan Capri: Body/Face · Shift+kanan: hide · tahan kanan: emote");
@@ -250,17 +254,17 @@ internal sealed class CompanionDock : Form
         toolsButton.Click+=(_,_)=>moduleAction?.Invoke("tools");
         name.MouseClick+=(_,e)=>{
             if(!Modular||state.Orientation=="vertical")return;
-            if(e.Button==MouseButtons.Left)moduleAction?.Invoke("name-chat-mode");
-            else if(e.Button==MouseButtons.Right)moduleAction?.Invoke("name-chat-input");
+            if(e.Button is MouseButtons.Left or MouseButtons.Right)
+                SetInlineChatMode(!InlineChatMode);
         };
         dockInput.KeyDown+=(_,e)=>{
             if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;SubmitDockDraft();}
             else if(e.KeyCode==Keys.Escape){e.SuppressKeyPress=true;CloseDockInput();}
         };
-        dockSend.Click+=(_,_)=>SubmitDockDraft();
         UpdateChatHints();
         tips.SetToolTip(toolsButton,"Desktop Tools · buka panel");
-        Controls.AddRange(new Control[] { grip, name, signal, menu, summon, collapse,chatButton,toolsButton,dockInput,dockSend });
+        dockInput.AccessibleName="Input chat Dock; Enter untuk kirim, Escape untuk batal";
+        Controls.AddRange(new Control[] { grip, name, signal, menu, summon, collapse,chatButton,toolsButton,dockInput });
 
         grip.Paint += (_, e) =>
         {
@@ -390,8 +394,6 @@ internal sealed class CompanionDock : Form
             ? "Klik kiri: ciutkan · klik kanan: Normal/Compact"
             : "Klik kiri: buka dock · klik kanan: Normal/Compact");
         dockInput.BackColor=visual.NamePlate;dockInput.ForeColor=visual.Text;
-        dockSend.BackColor=visual.ButtonFill;dockSend.ForeColor=visual.Text;
-        dockSend.FlatAppearance.BorderColor=visual.ButtonBorder;
         foreach (var button in new[] { menu, summon, collapse,chatButton,toolsButton })
             button.Configure(visual, value.Glow);
 
@@ -433,16 +435,22 @@ internal sealed class CompanionDock : Form
             // Previously we disposed oldFont on every layout change. Paint
             // messages can still refer to it, producing GDI+ "Parameter is
             // not valid" during Graphics.DrawString. Reuse fonts until close.
-            float size = Math.Max(4.5f, 9f * geometry.FontScale);
-            int fontKey = (int)Math.Round(size * 100f);
-            if (!fontCache.TryGetValue(fontKey, out var font))
+            Font CachedFont(float points)
             {
-                font = new Font("Segoe UI", size);
-                fontCache[fontKey] = font;
+                int key = (int)Math.Round(points * 100f);
+                if (!fontCache.TryGetValue(key, out var cached))
+                {
+                    cached = new Font("Segoe UI", points);
+                    fontCache[key] = cached;
+                }
+                return cached;
             }
+            var font=CachedFont(Math.Max(4.5f,9f*geometry.FontScale));
             scaledFont = font;
-            foreach (var control in new Control[] { grip, signal, menu, summon, collapse,chatButton,toolsButton,dockInput,dockSend })
+            foreach (var control in new Control[] { grip, signal, menu, summon, collapse,chatButton,toolsButton })
                 if (!ReferenceEquals(control.Font, font)) control.Font = font;
+            var inputFont=CachedFont(Math.Max(5.5f,11.5f*geometry.FontScale));
+            if(!ReferenceEquals(dockInput.Font,inputFont))dockInput.Font=inputFont;
             name.Configure(visual, geometry.Vertical, state.VerticalTextDirection,
                 geometry.FontScale);
 
@@ -460,12 +468,12 @@ internal sealed class CompanionDock : Form
             Place(chatButton,geometry.Chat);Place(toolsButton,geometry.Tools);
             if(inputOpen&&Modular&&!geometry.Input.IsEmpty)
             {
-                var r=geometry.Input;int send=Math.Min(Math.Max(1,r.Width/3),Math.Max(18,r.Height));
+                var r=geometry.Input;
                 int h=Math.Min(r.Height,dockInput.PreferredHeight);
-                Place(dockInput,new Rectangle(r.X,r.Y+(r.Height-h)/2,Math.Max(1,r.Width-send-3),h));
-                Place(dockSend,new Rectangle(r.Right-send,r.Y,send,r.Height));
+                Place(dockInput,new Rectangle(r.X,r.Y+(r.Height-h)/2,r.Width,h));
             }
-            else{Place(dockInput,Rectangle.Empty);Place(dockSend,Rectangle.Empty);}
+            else Place(dockInput,Rectangle.Empty);
+            collapse.SetCancelMode(!geometry.Input.IsEmpty);
             name.Cursor=Modular?Cursors.Hand:(state.LockPosition?Cursors.Default:Cursors.SizeAll);
             Size = geometry.Size;
             using (var outline = Outline(ClientRectangle, Px(visual.Angular ? 9 : 6),
@@ -818,7 +826,14 @@ internal sealed class CompanionDock : Form
     private sealed class DockButton : Button
     {
         private readonly string kind;
-        private bool expanded = true, hover, pressed;
+        private bool expanded = true, hover, pressed, cancelMode;
+        internal void SetCancelMode(bool enabled)
+        {
+            if(cancelMode==enabled)return;
+            cancelMode=enabled;
+            AccessibleName=enabled?"Batal input Dock":"Ciutkan atau tampilkan dock";
+            Invalidate();
+        }
         private DockVisualStyle palette = DockVisualStyle.ForTheme("dark");
         private string glow = "medium";
 
@@ -933,8 +948,16 @@ internal sealed class CompanionDock : Form
                     g.DrawLine(pen,x-r,y+i*r*.65f,x+r,y+i*r*.65f);
             else if (kind == "collapse")
             {
-                g.DrawLine(pen,x-r,y,x+r,y);
-                if (!expanded) g.DrawLine(pen,x,y-r,x,y+r);
+                if(cancelMode)
+                {
+                    g.DrawLine(pen,x-r,y-r,x+r,y+r);
+                    g.DrawLine(pen,x-r,y+r,x+r,y-r);
+                }
+                else
+                {
+                    g.DrawLine(pen,x-r,y,x+r,y);
+                    if (!expanded) g.DrawLine(pen,x,y-r,x,y+r);
+                }
             }
             else if (expanded)
             {
