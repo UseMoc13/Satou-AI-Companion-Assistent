@@ -346,6 +346,18 @@ def _local_result(ai, text, backend, cancel=None):
     return ("", "cancelled") if cancel is not None and cancel.is_set() else (reply, backend)
 
 
+def managed_mic_route(ai, settings, *, managed: bool) -> str:
+    """Routing decision only; existing cloud gateway still validates text."""
+    if (managed is not True or getattr(settings, "character_id", "") != "capri"
+            or getattr(settings, "companion_enabled", False) is not True):
+        return "legacy"
+    current = state(ai)
+    if current.active:
+        return ("groq" if getattr(settings, "groq_voice_transcript_enabled", False) is True
+                else "legacy")
+    return "local" if current.local_only else "legacy"
+
+
 def process_local_only_turn(ai, text: str, *, cancel=None) -> tuple[str, str]:
     """Manual Groq-off route; explicit local recall is handled without a model."""
     if not state(ai).local_only or state(ai).active:
