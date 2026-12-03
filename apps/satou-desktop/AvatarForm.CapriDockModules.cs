@@ -17,8 +17,10 @@ public sealed partial class AvatarForm
     {
         dockMusic=new CapriMusicPanel(()=>dock,()=>dockPrefs,
             ()=>CanUseDockModules(true,true),CanShowDockModules,
-            ()=>chatPanel is {Visible:true,IsDisposed:false}?chatPanel.Bounds:Rectangle.Empty,
-            ()=>FollowDockSeat());
+            ()=>chatPanel is {Visible:true,IsDisposed:false}&&
+                chatPanel.AttachmentParent!=dockMusic?.VisibleSurface?chatPanel:null,
+            ()=>{chatPanel?.FollowDockAttachment();FollowDockSeat();});
+        chatPanel?.BindMusicSnapTarget(()=>dockMusic?.AttachmentParent==chatPanel?null:dockMusic?.VisibleSurface);
         dock?.BindDockInput(SubmitDockInline);
     }
     private bool CanShowDockModules()=>CanUseDockModules(false);
