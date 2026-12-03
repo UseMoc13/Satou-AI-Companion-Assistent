@@ -62,6 +62,18 @@ internal static class CapriAceActionVoicePolicy
         _=>""
     };
     internal readonly record struct Feedback(string Text,string Cue);
+    internal static bool SpeechFirst(string action)=>CapriBodySequencePolicy.TryWire(action,out _) ||
+        CapriAceFacePolicy.TryId(action,out _) ||
+        (CapriAvatarCommandPolicy.TryId(action,out _) && action is not ("help" or "status" or "stop" or "possess"));
+    internal static bool AudioId(string? id)
+    {
+        if(id==null || id.Length!=41 || !id.StartsWith("acevoice-",StringComparison.Ordinal))return false;
+        foreach(char c in id.AsSpan(9))if(!(c is >= '0' and <= '9' or >= 'a' and <= 'f'))return false;
+        return true;
+    }
+    internal static bool AudioOutcome(string value)=>value is "completed" or "cancelled" or "failed" or "rejected";
+    internal static bool CanStartAfterSpeech(string expectedId,string receivedId,string outcome,bool idle,bool valid,long now,long deadline)=>
+        AudioId(expectedId) && expectedId==receivedId && outcome=="completed" && idle && valid && now<deadline;
     internal static Feedback SelectLocal(string status,string action,int variant,string mode="natural")
     {
         var selected=SelectNatural(status,action,variant);

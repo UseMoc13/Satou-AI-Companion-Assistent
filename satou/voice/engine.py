@@ -2871,6 +2871,8 @@ class VoiceEngine:
                     "_pc_action_running", "_planner_gui_review", "_planner_gui_running",
                     "_planner_auto_running", "_capri_local_tool_pending",
                     "_capri_voice_tool_mode"))):
+            if feed is self._visual_feed and feed is not None and valid_id(ident):
+                feed.publish_ace_action_voice_result(ident, "rejected")
             return
         seen = getattr(self, "_ace_voice_seen", [])
         if ident in seen:
@@ -2879,15 +2881,22 @@ class VoiceEngine:
         self._cancel = cancel = threading.Event()
         settings = self.settings
         def run():
+            started = False
+            outcome = "failed"
             try:
                 def ready():
+                    nonlocal started
                     if not cancel.is_set():
+                        started = True
                         self.events.put(("speaking", None))
-                speak_action_feedback(cue, settings, cancel, on_speaking=ready)
+                ok = speak_action_feedback(cue, settings, cancel, on_speaking=ready)
+                if started and ok and not cancel.is_set():
+                    outcome = "completed"
             except Exception as exc:
                 print("[ACE-AUDIO] unavailable: " + type(exc).__name__)
             finally:
                 self.events.put(("done", cancel))
+                self.events.put(("ace_action_voice_done", (ident, outcome, cancel, feed)))
         self.phase = VoicePhase.PROCESSING
         self._worker = threading.Thread(target=run, daemon=True, name="satou-ace-action-voice")
         self._worker.start()
@@ -3886,6 +3895,14 @@ class VoiceEngine:
         elif action == "speaking":
             if self.phase == VoicePhase.PROCESSING and not self._cancel.is_set():
                 self.phase = VoicePhase.SPEAKING
+        elif action == "ace_action_voice_done":
+            ident, outcome, cancel, feed = payload
+            if feed is self._visual_feed:
+                # This event follows the worker's done event. Never report
+                # success for a superseded or interrupted voice session.
+                if cancel.is_set() or cancel is not self._cancel or self.phase != VoicePhase.IDLE:
+                    outcome = "cancelled"
+                feed.publish_ace_action_voice_result(ident, outcome)
         elif action == "done":
             # A previous worker may finish after F9 has already opened a new
             # recording, or while the user reviews a pending transcript.

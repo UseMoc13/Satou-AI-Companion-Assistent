@@ -1307,6 +1307,15 @@ class VisualVoiceFeed:
             "request_id": "face-caption", "payload": {"text": text[:12000]}},
             ensure_ascii=False, separators=(",", ":")))
 
+    def publish_ace_action_voice_result(self, request_id: str, outcome: str) -> None:
+        from satou.voice.ace_action_audio import valid_id
+        if not valid_id(request_id) or outcome not in ("completed", "cancelled", "failed", "rejected"):
+            return
+        self._enqueue(_VoiceToolChoice(json.dumps({
+            "version": 1, "type": "avatar.action.voice.result",
+            "request_id": request_id, "payload": {"outcome": outcome},
+        }, separators=(",", ":"))))
+
     def publish_reviewed_avatar_command(self, request_id: str, action: str) -> None:
         """Fixed action enum from the reviewed VoiceEngine path, never model text."""
         from satou.voice.capri_avatar_command_ace01 import valid_action

@@ -17,7 +17,7 @@ public sealed partial class AvatarForm
         exclusiveFace ? (possessionTarget!=IntPtr.Zero ? CapriAvatarCommandMode.Possessed :
             liveFace is {Visible:true,IsDisposed:false} ? CapriAvatarCommandMode.Face : CapriAvatarCommandMode.Hidden) :
         Visible && !restVisualSuppressed ? CapriAvatarCommandMode.Body : CapriAvatarCommandMode.Hidden;
-    private bool AcePriority(long now)=>aceBodyPlan!=null || acePossessionPending.HasValue || acePossessionAttaching.HasValue || now<acePriorityUntil;
+    private bool AcePriority(long now)=>aceSpeechAction!=null || aceBodyPlan!=null || acePossessionPending.HasValue || acePossessionAttaching.HasValue || now<acePriorityUntil;
     private string AceStatus()=>$"Avatar Control={(aceEnabled?"ON":"OFF")} · Mode={AceMode()} · Pose={scenePose}\r\n"+
         $"Voice pending={(aceVoicePending.HasValue?"YES":"NO")} · Manual priority={(AcePriority(Environment.TickCount64)?"ON":"OFF")}\r\n"+
         $"Sequence: {acePlanStatus}\r\nPossession: {acePossessionStatus}\r\n"+
@@ -25,6 +25,99 @@ public sealed partial class AvatarForm
         $"Last: {aceLastResult}";
     private (string Cue,long Expires)? aceLocalFeedback;
     private int aceFeedbackVariant;
+    private sealed record SpeechAction(string Id,string Action,string Source,string Receipt,CapriAvatarCommandMode Mode,long Deadline,string Outcome="");
+    private SpeechAction? aceSpeechAction;
+    private void CancelAceSpeechAction(string reason)
+    {
+        var pending=aceSpeechAction;aceSpeechAction=null;
+        if(pending==null)return;
+        aceLastResult="CANCELLED · speech-first · "+reason;
+        if(!closing && MoodSessionActive)
+        {
+            string message="Aksi belum dijalankan: "+reason+".";
+            chatPanel?.CompleteLocalAvatarPossession(pending.Receipt,message);
+            ShowSurfaceHint(message);
+        }
+    }
+    private string RunAceLocalAction(string action,string source)=>
+        CapriBodySequencePolicy.TryWire(action,out var steps)?StartAcePlan(steps,source):ExecuteAvatarCommand(action,source);
+    private string SpeechActionBlock(string action)
+    {
+        if(aceBodyPlan!=null || acePossessionPending.HasValue || acePossessionAttaching.HasValue || aceWindowOperation.HasValue)
+            return "AVATAR_ACTION_ACTIVE";
+        if(CapriBodySequencePolicy.TryWire(action,out _))
+            return AcePlanSafe() && !AceBusy()?"":"MODE_OR_ACTIVITY";
+        if(CapriAceFacePolicy.TryId(action,out _))
+            return CapriAceFacePolicy.Block(aceEnabled,MoodSessionActive && pendingCharacterSwitch==null && !closing,
+                AceMode()==CapriAvatarCommandMode.Face,AceFaceSafe());
+        if(!CapriAvatarCommandPolicy.TryId(action,out var command))return "INVALID";
+        string block=CapriAvatarCommandPolicy.Block(command,AceMode(),aceEnabled,
+            MoodSessionActive && pendingCharacterSwitch==null && !closing,AceBusy());
+        if(block.Length!=0)return block;
+        if(action=="hop" && !CanPlayCapriEmote())return "HOP_UNAVAILABLE";
+        if(action is "up" or "down" && (stayWalking || !behaviorPreferences.WalkEnabled))return "WALK_LOCK";
+        if(action is "teleport" or "perch-taskbar" or "lay-taskbar" or "perch-window" or "lay-window" && stayTeleport)return "TELEPORT_LOCK";
+        return "";
+    }
+    private string BeginAceLocalAction(string action,string source)
+    {
+        if(action=="stop")CancelAceSpeechAction("dihentikan pengguna");
+        if(!CapriAceActionVoicePolicy.SpeechFirst(action))
+            return AceLocalFeedback(RunAceLocalAction(action,source),action);
+        if(aceSpeechAction!=null)return "Aku masih menunggu respons suara untuk aksi sebelumnya.";
+        string block=SpeechActionBlock(action);
+        if(block.Length!=0)return AceLocalFeedback("BLOCKED · "+block,action);
+        if(action=="body" && AceMode()==CapriAvatarCommandMode.Body)
+            return AceLocalFeedback(RunAceLocalAction(action,source),action);
+        int variant=aceFeedbackVariant++;
+        string mode=AceResponseMode();
+        string proposed=action.StartsWith("plan:",StringComparison.Ordinal)?"QUEUED · speech-first":"STARTED · speech-first";
+        var feedback=CapriAceActionVoicePolicy.SelectLocal(proposed,action,variant,mode);
+        if(feedback.Cue.Length==0)
+        {
+            string actual=RunAceLocalAction(action,source);
+            var result=CapriAceActionVoicePolicy.SelectLocal(actual,action,variant,mode);
+            aceLocalFeedback=result.Cue.Length==0?null:(result.Cue,Environment.TickCount64+125000);
+            return result.Text;
+        }
+        string id="acevoice-"+Guid.NewGuid().ToString("N");
+        aceLocalFeedback=null;
+        aceSpeechAction=new SpeechAction(id,action,source,feedback.Text,AceMode(),Environment.TickCount64+60000);
+        if(!SpeakAceAction(feedback.Cue,id))
+        {
+            aceSpeechAction=null;
+            return "Audio belum tersedia. Aksi belum dijalankan; coba lagi atau pilih Silent.";
+        }
+        return feedback.Text;
+    }
+    private void ReceiveAceSpeechOutcome(string id,string outcome)
+    {
+        if(aceSpeechAction is not { } p || p.Id!=id || !CapriAceActionVoicePolicy.AudioOutcome(outcome))return;
+        if(outcome!="completed"){CancelAceSpeechAction("audio "+outcome);return;}
+        aceSpeechAction=p with {Outcome=outcome};
+    }
+    private void TickAceSpeechAction()
+    {
+        if(aceSpeechAction is not { } p)return;
+        long now=Environment.TickCount64;
+        if(now>=p.Deadline || !MoodSessionActive || closing || pendingCharacterSwitch!=null || !aceEnabled ||
+            AceMode()!=p.Mode || voicePhase is "recording" or "confirming" || guiMicCaptureActive ||
+            dragging || pcControl.HasSession || gestureProcess.IsRunning)
+        {CancelAceSpeechAction("konteks berubah atau waktu tunggu habis");return;}
+        if(p.Outcome!="completed" || voicePhase!="idle")return;
+        string block=SpeechActionBlock(p.Action);
+        if(block.Length!=0){CancelAceSpeechAction(block);return;}
+        if(!CapriAceActionVoicePolicy.CanStartAfterSpeech(p.Id,p.Id,p.Outcome,true,true,now,p.Deadline))return;
+        aceSpeechAction=null;
+        string actual=RunAceLocalAction(p.Action,p.Source);
+        if(CapriAceActionVoicePolicy.Local(actual,p.Action)!="action-received")
+        {
+            string reply=CapriAceActionVoicePolicy.SelectLocal(actual,p.Action,0,"silent").Text;
+            chatPanel?.CompleteLocalAvatarPossession(p.Receipt,reply);
+            ShowSurfaceHint(reply);
+        }
+        // No second acknowledgement: the voice has already finished.
+    }
     private int aceResponsePreviewVariant;
     private string AceResponseMode()=>CapriAceResponsePreferences.Load(FindProjectRoot());
     private string AceLocalFeedback(string result,string action)
@@ -47,6 +140,7 @@ public sealed partial class AvatarForm
     }
     private string? TryAvatarChat(string text)
     {
+        CancelAceSpeechAction("perintah baru");
         aceLocalFeedback=null; // do not speak a stale acknowledgement after a new owner turn
         string choiceText=CapriAceNaturalPolicy.Addressed(text)?text.Trim()[6..].Trim():text;
         if(aceChoiceOpen && (choiceText.Trim().ToLowerInvariant().TrimEnd('.','!') is "batal" or "batalkan" or "cancel"))
@@ -88,11 +182,11 @@ public sealed partial class AvatarForm
         string? Parse(string input)
         {
             if(CapriAcePossessionPolicy.TryParse(input,out var target)) return ExecuteAcePossession(target,"chat");
-            if(CapriAceFacePolicy.TryParse(input,out var face)) return AceLocalFeedback(ExecuteAvatarCommand(face.Id,"chat"),face.Id);
-            if(CapriBodySequencePolicy.TryParse(input,out var steps)) return AceLocalFeedback(StartAcePlan(steps,"chat"),"sequence");
+            if(CapriAceFacePolicy.TryParse(input,out var face)) return BeginAceLocalAction(face.Id,"chat");
+            if(CapriBodySequencePolicy.TryParse(input,out var steps)) return BeginAceLocalAction(CapriBodySequencePolicy.Wire(steps),"chat");
             if(!CapriAvatarCommandPolicy.TryParse(input,out var command,out bool slash))
                 return slash ? "Perintah avatar itu belum kukenal. Ketik /avatar untuk melihat katalog." : null;
-            return AceLocalFeedback(ExecuteAvatarCommand(command.Id,"chat"),command.Id);
+            return BeginAceLocalAction(command.Id,"chat");
         }
         return Parse(text) ?? (natural!=text?Parse(natural):null);
     }
@@ -106,6 +200,7 @@ public sealed partial class AvatarForm
             if(!CapriAceResponsePreferences.Valid(mode))return "INVALID";
             if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return "CAPRI_INACTIVE";
             if(!CapriAceResponsePreferences.Save(FindProjectRoot(),mode))return "SAVE_FAILED";
+            CancelAceSpeechAction("mode respons berubah");
             aceLocalFeedback=null; // a mode change cancels undispatched old acknowledgements
             aceResponsePreviewVariant=0;
             return mode;
@@ -118,7 +213,7 @@ public sealed partial class AvatarForm
                 ?CapriAceActionVoicePolicy.SelectLocal("STARTED · preview","dance",aceResponsePreviewVariant++,mode)
                 :CapriAceActionVoicePolicy.SelectLocal("BLOCKED · CONTROL_OFF","dance",0,mode);
             if(feedback.Cue.Length==0)return "Teks: "+feedback.Text+"\r\nAudio: diam (sesuai mode). Tidak ada aksi.";
-            if(AceBusy() || aceLocalFeedback.HasValue || aceVoicePending.HasValue || aceBodyPlan!=null ||
+            if(AceBusy() || aceSpeechAction!=null || aceLocalFeedback.HasValue || aceVoicePending.HasValue || aceBodyPlan!=null ||
                 aceWindowOperation.HasValue || acePossessionPending.HasValue || acePossessionAttaching.HasValue)
                 return "Teks: "+feedback.Text+"\r\nAudio: Capri sibuk; coba preview lagi. Tidak ada aksi.";
             bool sent=SpeakAceAction(feedback.Cue);
@@ -135,6 +230,7 @@ public sealed partial class AvatarForm
         if(command=="ace-disable")
         {
             if(!CapriAvatarControlPreferences.Save(FindProjectRoot(),false)) return "SAVE_FAILED · izin tidak berubah.";
+            CancelAceSpeechAction("izin dicabut");
             CancelAceWindowObservation("CONTROL_OFF");AbortAcePossession("CONTROL_OFF");possessionSelectAt=-1;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;
             ClearAceFace("CONTROL_OFF");CancelAcePlan("CONTROL_OFF",true);aceEnabled=false;aceVoicePending=null;aceLocalFeedback=null;acePriorityUntil=-1;return AceStatus();
         }
@@ -177,6 +273,7 @@ public sealed partial class AvatarForm
         if(id=="status") return AceStatus();
         if(id=="stop")
         {
+            CancelAceSpeechAction("dihentikan pengguna");
             CancelAceWindowObservation("USER_STOP");AbortAcePossession("USER_STOP");ClearAceFace("USER_STOP");CancelAcePlan("USER_STOP",true);aceVoicePending=null;acePriorityUntil=-1;
             mischief.Cancel(Environment.TickCount64,"avatar-command-stop");StopMischiefCue();
             possessionSelectAt=-1;
@@ -233,6 +330,7 @@ public sealed partial class AvatarForm
             || !aceVoiceSeen.Add(id)) return;
         aceVoiceHistory.Enqueue(id);
         while(aceVoiceHistory.Count>64) aceVoiceSeen.Remove(aceVoiceHistory.Dequeue());
+        CancelAceSpeechAction("perintah suara baru");
         if(aceVoicePending.HasValue) {ShowSurfaceHint("Avatar command sebelumnya masih menunggu.");return;}
         aceVoiceWindowTarget=null;
         if(CapriAceWindowControlPolicy.TryWire(action,out _,out _) && CurrentAceWindow(out var current))aceVoiceWindowTarget=current;
@@ -240,6 +338,7 @@ public sealed partial class AvatarForm
     }
     private void TickAceVoice()
     {
+        TickAceSpeechAction();
         if(!MoodSessionActive) {CancelAceWindowObservation("SESSION_INACTIVE");CancelAcePossession("SESSION_INACTIVE");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_INACTIVE");CancelAcePlan("SESSION_INACTIVE",false);aceVoicePending=null;aceLocalFeedback=null;acePriorityUntil=-1;return;}
         if(!aceVoicePending.HasValue) {TickAceLocalFeedback();return;}
         var p=aceVoicePending.Value;
@@ -254,10 +353,9 @@ public sealed partial class AvatarForm
         if(CapriAceWindowControlPolicy.TryWire(p.Action,out _,out _) &&
             (!expectedWindow.HasValue || !CurrentAceWindow(out var current) || !CapriAcePossessionPolicy.Same(expectedWindow.Value,current)))
             result="Jendela yang kurasuki sudah berubah atau belum tersedia. Ucapkan perintahnya lagi setelah target siap.";
-        else result=CapriBodySequencePolicy.TryWire(p.Action,out var steps)?StartAcePlan(steps,"voice"):ExecuteAvatarCommand(p.Action,"voice");
-        if(!CapriAcePossessionPolicy.TryWire(p.Action) && !CapriAceWindowControlPolicy.TryWire(p.Action,out _,out _))
-            result=AceLocalFeedback(result,p.Action);
-        else result=CapriAceNaturalPolicy.Reply(result,p.Action);
+        else if(!CapriAcePossessionPolicy.TryWire(p.Action) && !CapriAceWindowControlPolicy.TryWire(p.Action,out _,out _))
+            result=BeginAceLocalAction(p.Action,"voice");
+        else result=CapriAceNaturalPolicy.Reply(ExecuteAvatarCommand(p.Action,"voice"),p.Action);
         chatPanel?.ShowLocalAvatarVoiceResult("/avatar "+p.Action,result);
         ShowSurfaceHint(result);
     }

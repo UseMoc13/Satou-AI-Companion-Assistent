@@ -2404,3 +2404,19 @@ try
 }
 finally{if(System.IO.Directory.Exists(aceResponseTemp))System.IO.Directory.Delete(aceResponseTemp,true);}
 Console.WriteLine($"ACE-04C1.3A action response mode policy: {passed}/{passed} PASS");
+
+string aceSpeechFixture="acevoice-"+new string('a',32);
+string aceSpeechOther="acevoice-"+new string('b',32);
+Check(CapriAceActionVoicePolicy.SpeechFirst("dance"),"ACE04C1.3A.1 dance speech first");
+Check(CapriAceActionVoicePolicy.SpeechFirst("face-smile"),"ACE04C1.3A.1 face speech first");
+Check(CapriAceActionVoicePolicy.SpeechFirst("plan:dance,5"),"ACE04C1.3A.1 timed sequence speech first");
+Check(!CapriAceActionVoicePolicy.SpeechFirst("stop") && !CapriAceActionVoicePolicy.SpeechFirst("help"),"ACE04C1.3A.1 immediate stop/info");
+Check(!CapriAceActionVoicePolicy.SpeechFirst("window:maximize:current"),"ACE04C1.3A.1 window verified receipt");
+Check(CapriAceActionVoicePolicy.AudioId(aceSpeechFixture) && !CapriAceActionVoicePolicy.AudioId("acevoice-invalid"),"ACE04C1.3A.1 id validation");
+Check(CapriAceActionVoicePolicy.CanStartAfterSpeech(aceSpeechFixture,aceSpeechFixture,"completed",true,true,100,200),"ACE04C1.3A.1 complete idle");
+Check(!CapriAceActionVoicePolicy.CanStartAfterSpeech(aceSpeechFixture,aceSpeechOther,"completed",true,true,100,200),"ACE04C1.3A.1 mismatched receipt");
+Check(!CapriAceActionVoicePolicy.CanStartAfterSpeech(aceSpeechFixture,aceSpeechFixture,"completed",false,true,100,200),"ACE04C1.3A.1 busy");
+Check(!CapriAceActionVoicePolicy.CanStartAfterSpeech(aceSpeechFixture,aceSpeechFixture,"completed",true,false,100,200),"ACE04C1.3A.1 changed context");
+Check(!CapriAceActionVoicePolicy.CanStartAfterSpeech(aceSpeechFixture,aceSpeechFixture,"completed",true,true,200,200),"ACE04C1.3A.1 timeout");
+Check(new[]{"cancelled","failed","rejected",""}.All(s=>!CapriAceActionVoicePolicy.CanStartAfterSpeech(aceSpeechFixture,aceSpeechFixture,s,true,true,100,200)),"ACE04C1.3A.1 failure cannot start");
+Console.WriteLine($"ACE-04C1.3A.1 speech before action policy: {passed}/{passed} PASS");

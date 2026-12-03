@@ -4909,7 +4909,7 @@ public sealed partial class AvatarForm : Form
         if (nextName != characterName)
         {
             moodEngine.SetEnabled(false,Environment.TickCount64);
-            mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); CancelAceWindowObservation("SESSION_CHANGED");CancelAcePossession("SESSION_CHANGED");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_CHANGED");CancelAcePlan("SESSION_CHANGED",false); aceVoicePending=null; acePriorityUntil=-1;
+            mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); CancelAceWindowObservation("SESSION_CHANGED");CancelAcePossession("SESSION_CHANGED");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_CHANGED");CancelAcePlan("SESSION_CHANGED",false); CancelAceSpeechAction("sesi berubah"); aceVoicePending=null; acePriorityUntil=-1;
             if(exclusiveFace) StopLiveFace("character-switch");
             try
             {
@@ -5335,7 +5335,7 @@ public sealed partial class AvatarForm : Form
             if (characterName != previewCharacter)
             {
                 moodEngine.SetEnabled(false,Environment.TickCount64);
-                mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); CancelAceWindowObservation("SESSION_CHANGED");CancelAcePossession("SESSION_CHANGED");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_CHANGED");CancelAcePlan("SESSION_CHANGED",false); aceVoicePending=null; acePriorityUntil=-1;
+                mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); CancelAceWindowObservation("SESSION_CHANGED");CancelAcePossession("SESSION_CHANGED");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_CHANGED");CancelAcePlan("SESSION_CHANGED",false); CancelAceSpeechAction("sesi berubah"); aceVoicePending=null; acePriorityUntil=-1;
                 characterName = previewCharacter;
                 chatPanel?.SwitchCharacter(previewCharacter);
                 chatPanel?.ApplyCapriNightCityTheme(dockPrefs.Theme);
@@ -5974,6 +5974,16 @@ public sealed partial class AvatarForm : Form
                             id, stage, tool)));
                     continue;
                 }
+                if(packetType=="avatar.action.voice.result")
+                {
+                    if(!root.TryGetProperty("request_id",out var audioId) || audioId.ValueKind!=JsonValueKind.String ||
+                        !payload.TryGetProperty("outcome",out var audioOutcome) || audioOutcome.ValueKind!=JsonValueKind.String)continue;
+                    string id=audioId.GetString()??"", outcome=audioOutcome.GetString()??"";
+                    if(!CapriAceActionVoicePolicy.AudioId(id) || !CapriAceActionVoicePolicy.AudioOutcome(outcome))continue;
+                    if(!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(()=>ReceiveAceSpeechOutcome(id,outcome)));
+                    continue;
+                }
                 if (packetType == "avatar.command.reviewed")
                 {
                     if(!root.TryGetProperty("request_id",out var commandId) || commandId.ValueKind!=JsonValueKind.String ||
@@ -6337,6 +6347,7 @@ public sealed partial class AvatarForm : Form
                     if (voicePhase != value)
                         pendingMicRequestId = null;
                     voicePhase = value;
+                    if(value is "recording" or "confirming")CancelAceSpeechAction("input suara baru");
                     if (value is "idle" or "recording" or "confirming") ClearLiveCaption();
                     if (value == "idle" && patVoiceEnding) patVoiceOwned = patVoiceEnding = false;
                     if (value is "recording" or "confirming") ClearPatReaction();
@@ -6562,7 +6573,7 @@ public sealed partial class AvatarForm : Form
         if (closing) return;
         closing = true;
         moodEngine.SetEnabled(false,Environment.TickCount64);
-        mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); CancelAceWindowObservation("SESSION_CHANGED");CancelAcePossession("SESSION_CHANGED");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_CHANGED");CancelAcePlan("SESSION_CHANGED",false); aceVoicePending=null; acePriorityUntil=-1;
+        mischief.SetEnabled(false,Environment.TickCount64); actualMischiefAuto=false; StopMischiefCue(); CancelAceWindowObservation("SESSION_CHANGED");CancelAcePossession("SESSION_CHANGED");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_CHANGED");CancelAcePlan("SESSION_CHANGED",false); CancelAceSpeechAction("sesi berubah"); aceVoicePending=null; acePriorityUntil=-1;
         animation.Stop();
         if (bridge == null) return;
         try
