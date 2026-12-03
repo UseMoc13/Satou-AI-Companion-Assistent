@@ -114,3 +114,6 @@ Owner accepted 7039763d (2785 managed, 50 ACE Python, 7 CIAE, 6/6 manual). Merge
 
 ## ACE-04C1.3C — Flexible address and contextual feedback candidate
 Owner accepted 320cd8d2: 2800 managed, 50 ACE Python, 7 CIAE audio, all six manual PASS. Preserve comma/no-comma and address casing for canonical and possession suggestion drafts; shared Quick Input and main editor use same search. Local session mood maps Happy/Playful, Curious/Focused, Sleepy to three action-specific response styles, Calm/OFF legacy. One of three existing variant slots uses mood-specific wording without altering silence policy, action, consent, outcome or speech-first receipt. 12 finite cues (62 total), preview uses real session mood and Settings shows style. 24 additional managed checks target 2824; Python counts unchanged. Freeform conversation personality integration deferred; no cloud or prompt parsing. Next C2 or contextual follow-up after QA.
+
+## ACE-04C1.3C.1 — Settings syntax hotfix candidate
+Owner 1cf1ed39 automated 2824/50/7 PASS; desktop build and launcher FAIL due to extra closing parenthesis at SettingsForm.CapriAvatarCommand.cs:54. Correct event subscription only, no policy, action, audio or router changes. Preserve automated evidence; current Windows build/runtime/manual acceptance pending. Next ACE-04C2 after successful retest.

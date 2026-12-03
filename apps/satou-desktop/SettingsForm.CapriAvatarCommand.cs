@@ -51,7 +51,7 @@ internal sealed partial class SettingsForm
         void ReadContext()=>contextResult.Text=aieProbeCommand?.Invoke("ace-response-context") ?? "UNAVAILABLE";
         panel.Controls.Add(MakeButton("Baca mood & gaya respons",(_,_)=>ReadContext()));
         panel.Controls.Add(contextResult);
-        page.VisibleChanged+=(_,_)=>{if(page.Visible){ReadResponseMode();ReadContext();}});
+        page.VisibleChanged+=(_,_)=>{if(page.Visible){ReadResponseMode();ReadContext();}};
         ReadResponseMode();ReadContext();
         panel.Controls.Add(TextLine("POSSESSED · WINDOW CONTROL",38,true));
         panel.Controls.Add(TextLine("Izin terpisah untuk memperbesar, minimize, restore dan tutup jendela yang sedang dirasuki. Default OFF; pengaturan tersimpan. Tutup memerlukan konfirmasi, tidak force kill.",125));
