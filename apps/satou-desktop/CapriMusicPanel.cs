@@ -30,6 +30,7 @@ internal sealed class CapriMusicPanel:IDisposable
     private bool positioned, draggingPanel, movedPanel;
     private Point dragOrigin, panelOrigin;
     private bool manualHidden, lastPlaying;
+    internal Form Surface=>panel;
     internal Form? VisibleSurface => panel is {Visible:true,IsDisposed:false}?panel:null;
     private readonly CapriDockModuleForm panel=new(true);
     private readonly CapriDockModuleForm mini=new(true);
@@ -207,6 +208,14 @@ internal sealed class CapriMusicPanel:IDisposable
         {
             panel.Size=new Size(Math.Min(Math.Max(340,owner.Width),work.Width),168);
             attachmentParent=owner;attachmentOffset=(owner.Width-panel.Width)/2;
+            // Choose an initial clear stack once; never reselect its edge
+            // during movement. A visible Chatbox can support the music.
+            if(chatTarget() is {Visible:true,IsDisposed:false} chat&&
+                new Rectangle(CapriChatPlacement.AttachedLocation(owner.Bounds,panel.Size,
+                    CapriChatPlacement.DockSide.Above,attachmentOffset),panel.Size).IntersectsWith(chat.Bounds))
+            {
+                attachmentParent=chat;attachmentOffset=(chat.Width-panel.Width)/2;
+            }
             positioned=true;
         }
         if(attachedSide is { } side&&attachmentParent is {Visible:true,IsDisposed:false} parent)
