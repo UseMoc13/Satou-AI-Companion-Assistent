@@ -347,9 +347,16 @@ def _local_result(ai, text, backend, cancel=None):
 
 
 def process_local_only_turn(ai, text: str, *, cancel=None) -> tuple[str, str]:
-    """Manual Groq-off local route: never contacts Groq or reads memory."""
+    """Manual Groq-off route; explicit local recall is handled without a model."""
     if not state(ai).local_only or state(ai).active:
         raise ValueError("Qwen-only session belum aktif")
+    if cancel is not None and cancel.is_set():
+        return "", "cancelled"
+    from satou.memory.capri_memory_recall_mi01 import recall_reply
+    recalled=recall_reply(ai,text)
+    if recalled is not None:
+        clear_history_after_external_answer(ai)
+        return recalled,"local-capri-memory"
     from satou.core.groq_dialogue_grounding_h39 import locally_grounded_model_reply
     direct = locally_grounded_model_reply(
         text, character_id=getattr(ai.settings, "character_id", ""),
@@ -417,6 +424,11 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
     epoch = current.session_epoch
     if cancel is not None and cancel.is_set():
         return "", "cancelled"
+    from satou.memory.capri_memory_recall_mi01 import recall_reply
+    recalled=recall_reply(ai,text)
+    if recalled is not None:
+        clear_history_after_external_answer(ai)
+        return recalled,"local-capri-memory"
     _record_intent_shadow(ai, current, text)
     current.last_social_flags = ()
     current.last_total_tokens = None

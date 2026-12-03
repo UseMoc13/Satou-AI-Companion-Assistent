@@ -75,6 +75,10 @@ internal sealed partial class SettingsForm
         });
         panel.Controls.Add(saveCloudScope);
 
+        panel.Controls.Add(TextLine(
+            "Recall lokal tanpa model, termasuk saat Groq aktif: ketik atau ucapkan " +
+            "‘Capri, cek memori Capri tentang proyek’ atau ‘Apa isi memori Capri?’. " +
+            "Maksimal empat catatan relevan; tidak mengubah data atau izin berbagi.", 100));
         var status = TextLine("Muat daftar terlebih dahulu.", 68);
         panel.Controls.Add(status);
         var kind = new ComboBox {

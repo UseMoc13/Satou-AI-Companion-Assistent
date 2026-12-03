@@ -934,6 +934,11 @@ class Assistant:
         runtime_backend = backend  # Preserve explicit !cloud/!fast routing on fallback.
         if not prompt:
             raise ValueError('Pesan kosong')
+        if backend!="cloud" and prompt==text.strip():
+            from satou.memory.capri_memory_recall_mi01 import recall_reply
+            recalled=recall_reply(self,prompt)
+            if recalled is not None:
+                return recalled,"local-capri-memory"
         topic_eligible = backend == "chat" and prompt == text.strip()
         auto_memory_kwargs = (
             {"allow_auto": True}
@@ -1070,6 +1075,13 @@ class Assistant:
                 self.settings, "memory_safe_auto_approve_enabled", False))
             else {}
         )
+        if backend!="cloud" and prompt==text.strip():
+            from satou.memory.capri_memory_recall_mi01 import recall_reply
+            recalled=recall_reply(self,prompt)
+            if recalled is not None:
+                if cancel is None or not cancel.is_set():
+                    yield recalled
+                return
         private_turn = self._no_memory_requested(prompt)
         if cancel is not None and cancel.is_set():
             return
