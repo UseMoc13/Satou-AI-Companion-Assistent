@@ -11,11 +11,11 @@ internal sealed record DockGeometry(
     Rectangle Menu, Rectangle Summon, Rectangle Collapse,
     bool Vertical, bool Compact, bool Collapsed, float FontScale,
     Rectangle Chat = default, Rectangle Mic = default, Rectangle Tools = default,
-    Rectangle Music = default)
+    Rectangle Music = default, Rectangle Input = default)
 {
     internal IEnumerable<Rectangle> VisibleControls()
     {
-        foreach (var r in new[] { Grip, Status, Name, Menu, Summon, Collapse, Chat, Mic, Tools, Music })
+        foreach (var r in new[] { Grip, Status, Name, Menu, Summon, Collapse, Chat, Mic, Tools, Music, Input })
             if (!r.IsEmpty) yield return r;
     }
 }
@@ -28,14 +28,16 @@ internal static class DockLayout
         bool vertical = pref.Orientation == "vertical";
         bool compact = pref.Compact;
         bool collapsed = pref.Collapsed;
-        bool showName = !collapsed && (!compact && pref.ShowName || modular && input);
+        bool inline = modular && input && !vertical && !collapsed;
+        // Horizontal modular docks keep the nameplate available as the mode switch.
+        bool showName = !collapsed && ((!compact && pref.ShowName) || (modular && !vertical));
         bool showStatus = !collapsed && pref.ShowStatus;
         bool chip = pref.Theme is "capricorn" or "cyberchip";
         int margin = chip ? 13 : 8;
         int gap = chip ? 5 : 4;
         Rectangle grip = Rectangle.Empty, led = Rectangle.Empty, name = Rectangle.Empty;
         Rectangle menu = Rectangle.Empty, summon = Rectangle.Empty, collapse = Rectangle.Empty;
-        Rectangle chat=Rectangle.Empty,mic=Rectangle.Empty,tools=Rectangle.Empty,music=Rectangle.Empty;
+        Rectangle chat=Rectangle.Empty,mic=Rectangle.Empty,tools=Rectangle.Empty,music=Rectangle.Empty,editor=Rectangle.Empty;
         Size baseSize;
 
         if (!vertical)
@@ -51,11 +53,15 @@ internal static class DockLayout
             if (!collapsed)
             {
                 if (showStatus) led = Next(15);
-                if (showName) name = Next(modular&&input?260:122);
-                if(modular)chat=Next(38);
-                if(!modular)menu=Next(38);
-                summon=Next(38);
-                if(modular){tools=Next(38);menu=Next(38);}
+                if (showName) name = Next(modular&&compact?76:122);
+                if(inline)editor=Next(260);
+                else
+                {
+                    if(modular)chat=Next(38);
+                    if(!modular)menu=Next(38);
+                    summon=Next(38);
+                    if(modular){tools=Next(38);menu=Next(38);}
+                }
             }
             collapse = Next(36);
             baseSize = new Size(x - gap + margin, h + margin * 2);
@@ -99,6 +105,6 @@ internal static class DockLayout
             new Size(Math.Max(1,S(baseSize.Width)),Math.Max(1,S(baseSize.Height))),
             Scale(grip),Scale(led),Scale(name),Scale(menu),Scale(summon),Scale(collapse),
             vertical,compact,collapsed, (float)(pref.ScalePercent / 100d * fit),
-            Scale(chat),Scale(mic),Scale(tools),Scale(music));
+            Scale(chat),Scale(mic),Scale(tools),Scale(music),Scale(editor));
     }
 }
