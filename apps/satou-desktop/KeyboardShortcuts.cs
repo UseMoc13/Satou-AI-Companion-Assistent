@@ -47,6 +47,10 @@ internal static class KeyboardShortcuts
         var k=parts[^1];
         if(k.Length>=2&&k[0]=='F'&&int.TryParse(k[1..],out int n)&&n>=1&&n<=24&&n!=12&&k=="F"+n)
             key=(uint)(0x70+n-1);
+        else if(k.Length==4&&k.StartsWith("Num",StringComparison.Ordinal)&&k[3]>='0'&&k[3]<='9')
+            key=(uint)(0x60+k[3]-'0');
+        else if((key=k switch{"NumMultiply"=>0x6Au,"NumAdd"=>0x6Bu,"NumSubtract"=>0x6Du,
+            "NumDecimal"=>0x6Eu,"NumDivide"=>0x6Fu,_=>0u})!=0){}
         else if(k.Length==1&&((k[0]>='A'&&k[0]<='Z')||(k[0]>='0'&&k[0]<='9'))&&(mods&3)!=0)
             key=k[0];
         else return false;
@@ -61,7 +65,10 @@ internal static class KeyboardShortcuts
         Keys key=data&Keys.KeyCode;
         int vk=(int)key;
         string suffix=vk>=0x70&&vk<=0x87?"F"+(vk-0x70+1):
-            (vk>=0x41&&vk<=0x5A)||(vk>=0x30&&vk<=0x39)?((char)vk).ToString():"";
+            vk>=0x60&&vk<=0x69?"Num"+(vk-0x60):
+            vk switch {0x6A=>"NumMultiply",0x6B=>"NumAdd",0x6D=>"NumSubtract",
+                0x6E=>"NumDecimal",0x6F=>"NumDivide",
+                _=>(vk>=0x41&&vk<=0x5A)||(vk>=0x30&&vk<=0x39)?((char)vk).ToString():""};
         if(suffix.Length==0)return false;
         string candidate=((data&Keys.Control)!=0?"Ctrl+":"")+
             ((data&Keys.Alt)!=0?"Alt+":"")+((data&Keys.Shift)!=0?"Shift+":"")+suffix;
