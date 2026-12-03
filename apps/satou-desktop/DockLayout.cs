@@ -30,7 +30,7 @@ internal static class DockLayout
         bool collapsed = pref.Collapsed;
         bool inline = modular && input && !vertical && !collapsed;
         // Horizontal modular docks keep the nameplate available as the mode switch.
-        bool showName = !inline && !collapsed && ((!compact && pref.ShowName) || (modular && !vertical));
+        bool showName = !collapsed && ((!compact && pref.ShowName) || (modular && !vertical));
         bool showStatus = !collapsed && pref.ShowStatus;
         bool chip = pref.Theme is "capricorn" or "cyberchip";
         int margin = chip ? 13 : 8;
@@ -42,7 +42,7 @@ internal static class DockLayout
 
         if (!vertical)
         {
-            int h = inline ? 44 : 38, x = margin;
+            int h = 38, x = margin;
             Rectangle Next(int width)
             {
                 var rect = new Rectangle(x, margin, width, h);
@@ -54,13 +54,16 @@ internal static class DockLayout
             {
                 if (showStatus) led = Next(15);
                 if (showName) name = Next(modular&&compact?76:122);
-                if(inline)editor=Next(360);
-                else
+                if(modular)chat=Next(38);
+                if(!modular)menu=Next(38);
+                summon=Next(38);
+                if(modular){tools=Next(38);menu=Next(38);}
+                // Allocate the ordinary menu first. The inline editor only
+                // replaces its span; shell, grip, LED and cancel stay fixed.
+                if(inline)
                 {
-                    if(modular)chat=Next(38);
-                    if(!modular)menu=Next(38);
-                    summon=Next(38);
-                    if(modular){tools=Next(38);menu=Next(38);}
+                    editor=Rectangle.FromLTRB(name.Left,name.Top,menu.Right,menu.Bottom);
+                    name=chat=summon=tools=menu=Rectangle.Empty;
                 }
             }
             collapse = Next(36);
