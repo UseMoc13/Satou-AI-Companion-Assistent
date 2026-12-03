@@ -870,12 +870,11 @@ class VoiceEngine:
             if (getattr(self.settings, "character_id", "") == "capri"
                     and visual_id is not None and not cancel.is_set()):
                 from satou.core.groq_chat_gateway_h39 import (
-                    state as groq_state, process_typed_turn, process_local_only_turn,
+                    managed_mic_route, process_typed_turn, process_local_only_turn,
                 )
-                session = groq_state(self.assistant)
-                voice_cloud = (session.active and
-                    getattr(self.settings, "groq_voice_transcript_enabled", False) is True)
-                if voice_cloud or session.local_only:
+                route = managed_mic_route(self.assistant, self.settings, managed=True)
+                voice_cloud = route == "groq"
+                if voice_cloud or route == "local":
                     if voice_cloud:
                         self._desktop_groq_turn = visual_id
                     try:
@@ -2829,6 +2828,10 @@ class VoiceEngine:
             self.settings = refresh_groq_owner_settings(
                 self.settings, self.assistant)
         except (ValueError, OSError):
+            if session.active:
+                select_desktop_local(self.assistant)
+                if self._desktop_groq_turn is not None:
+                    self._cancel.set()
             feed.publish_groq_control_result(
                 ident, active=False, reason="not_configured")
             return
