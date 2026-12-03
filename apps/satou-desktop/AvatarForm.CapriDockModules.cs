@@ -10,6 +10,9 @@ public sealed partial class AvatarForm
     private CapriDockModuleForm? dockTools;
     private CapriMusicPanel? dockMusic;
     private string? dockToolsTheme;
+    private bool openingDockTools;
+    private bool DockToolsOwnsSurface => openingDockTools ||
+        dockTools is {Visible:true,IsDisposed:false};
     private void StartDockModules()
     {
         dockMusic=new CapriMusicPanel(()=>dock,()=>dockPrefs,CanShowDockModules);
@@ -37,7 +40,7 @@ public sealed partial class AvatarForm
         {
             if(dockToolsTheme!=dockPrefs.Theme)
             {dockTools.ApplyPalette(DockVisualStyle.ForTheme(dockPrefs.Theme));dockToolsTheme=dockPrefs.Theme;}
-            dockTools.PlaceAbove(dock,new Size(354,232));
+            if(!dockTools.PlaceAbove(dock,new Size(354,232)))dockTools.Hide();
         }
         dockMusic?.Tick(dockTools?.Visible==true);
     }
@@ -106,12 +109,29 @@ public sealed partial class AvatarForm
             }
             panel.Controls.Add(grid);
             panel.Deactivate+=(_,_)=>panel.Hide();
+            panel.VisibleChanged+=(_,_)=>{
+                if(panel.Visible||closing||IsDisposed||!IsHandleCreated)return;
+                // Let the popup's own Hide/Deactivate finish before restoring
+                // the avatar z-order, once rather than on every panel tick.
+                BeginInvoke((Action)(()=>{
+                    if(!closing&&!IsDisposed&&!DockToolsOwnsSurface)
+                        EnsureTopmost(force:true);
+                }));
+            };
             dockTools=panel;
         }
-        dockMusic?.HideTemporarily();
-        dockTools.ApplyPalette(DockVisualStyle.ForTheme(dockPrefs.Theme));dockToolsTheme=dockPrefs.Theme;
-        if(dockTools.PlaceAbove(dock,new Size(354,232)))
-        {dockTools.Show(dock);dockTools.Activate();}
+        openingDockTools=true;
+        try
+        {
+            // The hover strip and answer popup must not compete with the
+            // interactive grid. This does not stop the avatar or its animation.
+            capriHoverBar?.Hide();capriComposer?.Hide();capriAnswerBox?.Hide();
+            dockMusic?.HideTemporarily();
+            dockTools.ApplyPalette(DockVisualStyle.ForTheme(dockPrefs.Theme));dockToolsTheme=dockPrefs.Theme;
+            if(dockTools.PlaceAbove(dock,new Size(354,232)))
+            {dockTools.Show(dock);dockTools.Activate();}
+        }
+        finally{openingDockTools=false;}
     }
     private void OpenDockTool(string action)
     {
