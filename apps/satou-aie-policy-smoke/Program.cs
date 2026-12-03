@@ -2614,3 +2614,38 @@ Check(!CapriPossessionPolicy.VisualAllowed(true,true,true,false,true,false),"ACE
 Check(!CapriPossessionPolicy.VisualAllowed(true,true,true,true,false,false),"ACE visual exposure guard");
 Check(!CapriPossessionPolicy.VisualAllowed(true,true,true,true,true,true),"ACE visual static motion guard");
 Console.WriteLine($"ACE-04G/H advanced visual interaction policy: {passed}/{passed} PASS");
+
+var aceFinalDefault=CapriAceVisualPreferences.Default;
+var aceFinalOff=CapriAceVisualPreferences.SafeOff;
+Check(aceFinalDefault.Profile=="off" && !aceFinalDefault.Echo && aceFinalDefault.Reactions,"ACE final default compatibility");
+Check(!aceFinalOff.Reactions && !aceFinalOff.Echo && aceFinalOff.Profile=="off","ACE final corrupt safe off");
+Check(CapriAceVisualPreferences.Parse("bouncy,1,0")==new CapriAceVisualPreferences("bouncy",true,false),"ACE final valid parse");
+Check(CapriAceVisualPreferences.Parse("soft,0,1").Format()=="soft,0,1","ACE final roundtrip");
+Check(CapriAceVisualPreferences.Parse("off,0,1")==aceFinalDefault,"ACE final default roundtrip");
+Check(CapriAceVisualPreferences.Parse("bouncy,1,1,1")==aceFinalOff,"ACE final no fourth field");
+Check(CapriAceVisualPreferences.Parse("bouncy,yes,1")==aceFinalOff,"ACE final invalid bool");
+Check(CapriAceVisualPreferences.Parse("unknown,1,1")==aceFinalOff,"ACE final invalid profile");
+Check(CapriAceVisualPreferences.Parse("soft,1,1\n")==aceFinalOff,"ACE final no trailing text");
+Check(CapriAceVisualPreferences.Parse(null)==aceFinalOff && CapriAceVisualPreferences.Load(null)==aceFinalOff,"ACE final missing root");
+var aceFinalRoot=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"capri-ace-final-"+Guid.NewGuid().ToString("N"));
+try
+{
+    Check(CapriAceVisualPreferences.Load(aceFinalRoot)==aceFinalDefault,"ACE final absent preference");
+    var value=new CapriAceVisualPreferences("bouncy",true,false);
+    Check(CapriAceVisualPreferences.Save(aceFinalRoot,value),"ACE final save");
+    Check(CapriAceVisualPreferences.Load(aceFinalRoot)==value,"ACE final persisted reload");
+    Check(!CapriAceVisualPreferences.Save(aceFinalRoot,new CapriAceVisualPreferences("invalid",true,true)) &&
+        CapriAceVisualPreferences.Load(aceFinalRoot)==value,"ACE final invalid save no mutation");
+    Check(CapriAceVisualPreferences.Save(aceFinalRoot,aceFinalDefault) && CapriAceVisualPreferences.Load(aceFinalRoot)==aceFinalDefault,"ACE final reset");
+    System.IO.File.WriteAllText(CapriAceVisualPreferences.PathFor(aceFinalRoot),"bouncy,1,1,1");
+    Check(CapriAceVisualPreferences.Load(aceFinalRoot)==aceFinalOff,"ACE final corrupt file");
+}
+finally{if(System.IO.Directory.Exists(aceFinalRoot))System.IO.Directory.Delete(aceFinalRoot,true);}
+Check(CapriCommandSuggestionPolicy.Guide("menarilah").Contains("Capri, joget") &&
+    !CapriCommandSuggestionPolicy.Guide("menarilah").Contains("Capri, menarilah"),"ACE final alias guide");
+Check(CapriCommandSuggestionPolicy.Guide("Capri layout").Contains("Capri layout kiri atas"),"ACE final flexible address guide");
+Check(CapriCommandSuggestionPolicy.Guide("window").Contains("fokuskan jendela"),"ACE final window guide");
+Check(CapriCommandSuggestionPolicy.Guide("possession").Contains("daftar jendela"),"ACE final possession guide");
+Check(CapriCommandSuggestionPolicy.Guide("x\ny")=="Filter tidak valid.","ACE final control rejection");
+Check(CapriCommandSuggestionPolicy.Guide("zzzzzzzzzz")=="Tidak ada contoh yang cocok.","ACE final no invented result");
+Console.WriteLine($"ACE finalization preferences and command guide: {passed}/{passed} PASS");

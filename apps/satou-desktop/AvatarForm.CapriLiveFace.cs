@@ -52,6 +52,27 @@ public sealed partial class AvatarForm
     private CapriLiveFaceOverlay? aceEchoSurface;
     private Rectangle aceEchoBounds;
     private string aceVisualLast="IDLE";
+    private long aceVisualPauseUntil=-1;
+    private CapriAceVisualPreferences CurrentAceVisualPreferences()=>new(aceVisualProfile,aceEchoEnabled,aceWindowReactions);
+    private void ApplyAceVisualPreferences(CapriAceVisualPreferences preferences)
+    {
+        ClearAceVisual();ResetAceWindowReaction();
+        aceVisualProfile=preferences.Profile;aceEchoEnabled=preferences.Echo;aceWindowReactions=preferences.Reactions;
+    }
+    private bool SaveAceVisualPreferences(CapriAceVisualPreferences preferences)
+    {
+        if(!CapriAceVisualPreferences.Save(FindProjectRoot(),preferences))return false;
+        ApplyAceVisualPreferences(preferences);
+        return true;
+    }
+    private void StopAceVisualActivity(long now)
+    {
+        ClearAceVisual();ResetAceWindowReaction();ClosePossessionBorder();
+        possessionAmbientKind=possessionPeekStep=0;
+        possessionAmbientNext=possessionAmbientUntil=-1;
+        possessionRedraw=true;aceVisualPauseUntil=now+5000;
+        aceVisualLast="STOPPED";
+    }
     private void CloseAceVisualEcho()
     {
         var old=aceEchoSurface;aceEchoSurface=null;
@@ -66,7 +87,7 @@ public sealed partial class AvatarForm
     }
     private bool AceVisualSafe(long now)
     {
-        return CapriPossessionPolicy.VisualAllowed(aceEnabled && MoodSessionActive && !closing &&
+        return CapriPossessionPolicy.VisualAllowed(aceEnabled && now>=aceVisualPauseUntil && MoodSessionActive && !closing &&
                 pendingCharacterSwitch==null,AceMode()==CapriAvatarCommandMode.Possessed,
             !AceBusy() && !AcePriority(now) && !aceWindowOperation.HasValue &&
                 !aceVoicePending.HasValue && !aceLocalFeedback.HasValue && aceFaceCache==null &&
@@ -79,7 +100,7 @@ public sealed partial class AvatarForm
             motionMode=="static");
     }
     private string AceVisualStatus()=>
-        $"Elastic profile: {aceVisualProfile} · Echo: {(aceEchoEnabled?"ON":"OFF")} (sesi)\r\n"+
+        $"Elastic profile: {aceVisualProfile} · Echo: {(aceEchoEnabled?"ON":"OFF")} (tersimpan)\r\n"+
         $"Settle: {(aceSettleAt>=0?"ACTIVE":aceSettlePreviewUntil>=0?"QUEUED":"IDLE")} · "+
         $"Echo surface: {(aceEchoSurface!=null?1:0)}/1 · {aceVisualLast}";
     private string AceVisualSettings(string command)
@@ -90,11 +111,17 @@ public sealed partial class AvatarForm
         {
             string profile=command["ace-visual-profile:".Length..];
             if(!CapriPossessionPolicy.VisualProfile(profile))return "INVALID";
-            ClearAceVisual();aceVisualProfile=profile;
+            if(!SaveAceVisualPreferences(CurrentAceVisualPreferences() with {Profile=profile}))return "SAVE_FAILED · pengaturan tidak berubah.";
         }
-        else if(command=="ace-visual-echo-on")aceEchoEnabled=true;
-        else if(command=="ace-visual-echo-off"){aceEchoEnabled=false;CloseAceVisualEcho();}
-        else if(command=="ace-visual-stop"){ClearAceVisual();aceVisualLast="STOPPED";}
+        else if(command is "ace-visual-echo-on" or "ace-visual-echo-off")
+        {
+            if(!SaveAceVisualPreferences(CurrentAceVisualPreferences() with {Echo=command=="ace-visual-echo-on"}))return "SAVE_FAILED · pengaturan tidak berubah.";
+        }
+        else if(command=="ace-visual-defaults")
+        {
+            if(!SaveAceVisualPreferences(CapriAceVisualPreferences.Default))return "SAVE_FAILED · pengaturan tidak berubah.";
+        }
+        else if(command=="ace-visual-stop")StopAceVisualActivity(Environment.TickCount64);
         else if(command=="ace-visual-preview-settle")
         {
             if(!aceEnabled || AceMode()!=CapriAvatarCommandMode.Possessed || aceVisualProfile=="off")return "Aktifkan Avatar Control, Possessed dan profil Soft/Bouncy.";
@@ -191,7 +218,7 @@ public sealed partial class AvatarForm
     {aceReactionBounds=Rectangle.Empty;aceReactionFocused=false;aceReactionPending="";aceReactionChangedAt=-1;aceReactionNext=-1;}
     private int TickAceWindowReaction(long now,bool allowed)
     {
-        if(!aceWindowReactions || !aceEnabled || !MoodSessionActive || !allowed ||
+        if(!aceWindowReactions || now<aceVisualPauseUntil || !aceEnabled || !MoodSessionActive || !allowed ||
             AceBusy() || aceWindowOperation.HasValue || acePossessionPending.HasValue || acePossessionAttaching.HasValue ||
             aceSpeechAction!=null || aceVoicePending.HasValue || aceLocalFeedback.HasValue)
         {aceReactionBounds=Rectangle.Empty;aceReactionPending="";aceReactionChangedAt=-1;return 0;}
@@ -279,6 +306,7 @@ public sealed partial class AvatarForm
         bool allowed=CapriPossessionPolicy.AmbientAllowed(possessionTarget!=IntPtr.Zero,
             !possessionEntering && possessionFxStarted<0 && possessionReleaseAt<0,
             voicePhase=="idle",liveFace!=null && CapriPossessionPolicy.FullyExposed(liveFace.Size,possessionFragments),motionMode=="static");
+        allowed=allowed && now>=aceVisualPauseUntil;
         var tuning=modeOptions.EffectiveBorder;
         int next=possessionAmbientKind;
         int reaction=TickAceWindowReaction(now,allowed);

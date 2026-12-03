@@ -9,15 +9,27 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Avatar Control");
         var panel=Stack(page);
-        panel.Controls.Add(TextLine("Avatar Control // ACE-04B · Window Transfer",40,true));
+        panel.Controls.Add(TextLine("Avatar Control // ACE Finalization",40,true));
         panel.Controls.Add(TextLine("Izin lokal tersimpan hingga dinonaktifkan. Default ON sesuai preferensi pengguna; OFF tersimpan. Mengaktifkan pose manual melalui ACE; tidak mengaktifkan event otomatis, akses file, tool CIAE atau izin Groq.",100));
-        var status=TextLine("Membaca status...",220);
+        var status=TextLine("Membaca status...",320);
         void Status(string command="ace-status")
         {status.Text=aieProbeCommand?.Invoke(command) ?? "UNAVAILABLE";}
         panel.Controls.Add(MakeButton("ON · simpan izin Avatar Control",(_,_)=>Status("ace-enable")));
         panel.Controls.Add(MakeButton("OFF · cabut izin Avatar Control",(_,_)=>Status("ace-disable")));
         panel.Controls.Add(MakeButton("Baca status / hasil terakhir",(_,_)=>Status()));
+        panel.Controls.Add(MakeButton("■ Stop aksi lokal ACE",(_,_)=>{
+            Status("ace-preview:stop");
+        }));
         panel.Controls.Add(status);
+        panel.Controls.Add(TextLine("COMMAND GUIDE · READ ONLY",38,true));
+        panel.Controls.Add(TextLine("Cari nama aksi, kategori atau alias. Panduan hanya membaca contoh canonical lokal, tidak menjalankan perintah. Rekomendasi aplikasi terdaftar dan jendela aktual tetap tersedia di input chat.",105));
+        var guideFilter=new TextBox {Width=300,MaxLength=120,PlaceholderText="Contoh: joget, possession, layout"};
+        DarkNative(guideFilter);
+        var guideResult=new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Height=240,Width=400,WordWrap=true};
+        DarkNative(guideResult);
+        void Guide()=>guideResult.Text=CapriCommandSuggestionPolicy.Guide(guideFilter.Text);
+        guideFilter.TextChanged+=(_,_)=>Guide();
+        panel.Controls.Add(guideFilter);panel.Controls.Add(guideResult);Guide();
         panel.Controls.Add(TextLine("ACTION RESPONSE · VOICE FREQUENCY",38,true));
         panel.Controls.Add(TextLine("Atur suara untuk perintah ACE (Body, Face, Possession, Window). Silent: tanpa suara ACE. Minimal: aksi ekspresif diam; konfirmasi penting tetap bersuara. Natural: variasi dan jeda diam. Always Speak: semua feedback yang memiliki cue diucapkan jika voice siap. Teks tetap ditampilkan. Tidak mengubah suara percakapan, CIAE, izin atau Audio Bank.",170));
         var responseModes=CapriAceResponsePreferences.Modes;
@@ -102,7 +114,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(livingResult);
         Living();
         panel.Controls.Add(TextLine("ADVANCED VISUAL INTERACTION",38,true));
-        panel.Controls.Add(TextLine("Elastic Soft/Bouncy menggambar squash & settle di dalam wajah saat posisi/ukuran jendela stabil. Echo menampilkan bayangan singkat pada jendela sebelumnya jika terlihat dan tidak tertutup. Hanya satu target possession yang bisa dikontrol. Keduanya opsional per sesi, OFF saat startup.",150));
+        panel.Controls.Add(TextLine("Elastic Soft/Bouncy menggambar squash & settle di dalam wajah saat posisi/ukuran jendela stabil. Echo menampilkan bayangan singkat pada jendela sebelumnya jika terlihat dan tidak tertutup. Hanya satu target possession yang bisa dikontrol. Profil dan Echo disimpan lokal; default OFF. Reaksi jendela juga tersimpan. Auto Follow tetap hanya per sesi.",150));
         var visualResult=TextLine("Baca status efek visual.",120);
         void Visual(string cmd="ace-visual-status") {visualResult.Text=aieProbeCommand?.Invoke(cmd) ?? "UNAVAILABLE";}
         foreach(string profile in new[]{"off","soft","bouncy"})
@@ -112,6 +124,9 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("Preview elastic (tutup Settings)",(_,_)=>Visual("ace-visual-preview-settle")));
         panel.Controls.Add(MakeButton("Preview echo (tutup Settings)",(_,_)=>Visual("ace-visual-preview-echo")));
         panel.Controls.Add(MakeButton("Stop visual preview",(_,_)=>Visual("ace-visual-stop")));
+        panel.Controls.Add(MakeButton("Reset preferensi visual (bukan izin)",(_,_)=>{
+            Visual("ace-visual-defaults");Living();
+        }));
         panel.Controls.Add(MakeButton("Baca status visual",(_,_)=>Visual()));
         panel.Controls.Add(visualResult);
         Visual();
@@ -172,7 +187,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(TextLine("Chat: Capri, menari. Voice: F9, ucapkan perintah yang sama, review dan F8. Slash di full Chat: /avatar dance. /avatar menampilkan katalog. ACE-02: hop 1–5 kali, dance/sleep 1–15 detik, maksimal 8 langkah dengan kata lalu. Target possession nama proses dan nomor tersedia; perintah bebas dan negasi belum didukung.",112));
         panel.Controls.Add(TextLine(CapriAvatarCommandPolicy.Help(),520));
         panel.Controls.Add(TextLine(CapriAceFacePolicy.Help(),640));
-        page.VisibleChanged+=(_,_)=>{if(page.Visible) Status();};
+        page.VisibleChanged+=(_,_)=>{if(page.Visible){Status();Living();Visual();}};
         Status();
         return page;
     }

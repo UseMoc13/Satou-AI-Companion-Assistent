@@ -335,3 +335,41 @@ internal static class CapriPossessionPolicy
     }
     internal static bool MayDisplay(bool foreground,bool occluded) => !occluded;
 }
+
+
+// Only visual preferences; deliberately no permission, auto-follow, HWND,
+// previous target, runtime timers, or model-generated text in this file.
+internal readonly record struct CapriAceVisualPreferences(string Profile,bool Echo,bool Reactions)
+{
+    internal static CapriAceVisualPreferences Default=>new("off",false,true);
+    internal static CapriAceVisualPreferences SafeOff=>new("off",false,false);
+    internal bool Valid=>CapriPossessionPolicy.VisualProfile(Profile);
+    internal static string PathFor(string root)=>System.IO.Path.Combine(root,"workspace","avatar","capri-ace-visual-v1.txt");
+    internal string Format()=>Profile+","+(Echo?"1":"0")+","+(Reactions?"1":"0");
+    internal static CapriAceVisualPreferences Parse(string? value)
+    {
+        var parts=value?.Split(',');
+        if(parts==null || parts.Length!=3 || !CapriPossessionPolicy.VisualProfile(parts[0]) ||
+            parts[1] is not ("0" or "1") || parts[2] is not ("0" or "1"))return SafeOff;
+        return new(parts[0],parts[1]=="1",parts[2]=="1");
+    }
+    internal static CapriAceVisualPreferences Load(string? root)
+    {
+        if(string.IsNullOrWhiteSpace(root))return SafeOff;
+        try
+        {
+            var path=PathFor(root);
+            if(!CapriHeadPatPreferences.SafePath(path))return SafeOff;
+            using var stream=new System.IO.FileStream(path,System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.Read);
+            if(stream.Length is <7 or >10)return SafeOff;
+            var bytes=new byte[(int)stream.Length];stream.ReadExactly(bytes);
+            return Parse(System.Text.Encoding.ASCII.GetString(bytes));
+        }
+        catch(System.IO.FileNotFoundException){return Default;}
+        catch(System.IO.DirectoryNotFoundException){return Default;}
+        catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {return SafeOff;}
+    }
+    internal static bool Save(string? root,CapriAceVisualPreferences value)=>
+        !string.IsNullOrWhiteSpace(root) && value.Valid && CapriHeadPatPreferences.SaveText(PathFor(root),value.Format());
+}

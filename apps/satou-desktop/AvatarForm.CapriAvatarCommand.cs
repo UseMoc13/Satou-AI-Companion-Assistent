@@ -22,6 +22,8 @@ public sealed partial class AvatarForm
         $"Voice pending={(aceVoicePending.HasValue?"YES":"NO")} · Manual priority={(AcePriority(Environment.TickCount64)?"ON":"OFF")}\r\n"+
         $"Sequence: {acePlanStatus}\r\nPossession: {acePossessionStatus}\r\n"+
         $"Possessed Window Control={(aceWindowControlEnabled?"ON":"OFF")} · {aceWindowStatus}\r\n"+
+        $"Action Response: {AceResponseMode()} · Auto Follow: {(aceAutoFollow?"ON (sesi)":"OFF")}\r\n"+
+        AceVisualStatus()+"\r\n"+
         $"Last: {aceLastResult}";
     private (string Cue,long Expires)? aceLocalFeedback;
     private int aceFeedbackVariant;
@@ -248,7 +250,8 @@ public sealed partial class AvatarForm
         if(command=="ace-disable")
         {
             if(!CapriAvatarControlPreferences.Save(FindProjectRoot(),false)) return "SAVE_FAILED · izin tidak berubah.";
-            ClearAceVisual();
+            StopAceVisualActivity(Environment.TickCount64);
+            aceChoiceOpen=false;aceVoiceWindowTarget=null;
             CancelAceSpeechAction("izin dicabut");
             ClearAceMonitorList();CancelAceWindowObservation("CONTROL_OFF");AbortAcePossession("CONTROL_OFF");possessionSelectAt=-1;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;
             ClearAceFace("CONTROL_OFF");CancelAcePlan("CONTROL_OFF",true);aceEnabled=false;aceVoicePending=null;aceLocalFeedback=null;acePriorityUntil=-1;return AceStatus();
@@ -288,11 +291,12 @@ public sealed partial class AvatarForm
         string block=CapriAvatarCommandPolicy.Block(command,mode,aceEnabled,session,
             id is "help" or "status" or "stop" ? false : AceBusy());
         if(block.Length!=0) return Finish("BLOCKED · "+block);
-        if(id=="help") return CapriAvatarCommandPolicy.Help()+"\r\n\r\nFLOATING FACE\r\n"+CapriAceFacePolicy.Help()+"\r\n\r\nPOSSESSION\r\n/avatar possess-list\r\n/avatar possess-app:firefox\r\n/avatar possess-index:1\r\n/avatar possess-previous\r\n/avatar window:maximize:current\r\n/avatar window:minimize:current\r\n/avatar window:restore:current\r\n/avatar window:close:current";
+        if(id=="help") return CapriAvatarCommandPolicy.Help()+"\r\n\r\nFLOATING FACE\r\n"+CapriAceFacePolicy.Help()+"\r\n\r\nPOSSESSION & WINDOW\r\n"+CapriCommandSuggestionPolicy.Guide("possession")+"\r\n"+CapriCommandSuggestionPolicy.Guide("window")+"\r\n\r\nContoh natural: Settings > Avatar Control > Command Guide. Perintah window memerlukan target dan izin sesuai tindakan.";
         if(id=="status") return AceStatus();
         if(id=="stop")
         {
-            ClearAceVisual();
+            StopAceVisualActivity(Environment.TickCount64);
+            aceLocalFeedback=null;aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;aceVoiceWindowTarget=null;
             CancelAceSpeechAction("dihentikan pengguna");
             ClearAceMonitorList();CancelAceWindowObservation("USER_STOP");AbortAcePossession("USER_STOP");ClearAceFace("USER_STOP");CancelAcePlan("USER_STOP",true);aceVoicePending=null;acePriorityUntil=-1;
             mischief.Cancel(Environment.TickCount64,"avatar-command-stop");StopMischiefCue();
@@ -360,7 +364,7 @@ public sealed partial class AvatarForm
     private void TickAceVoice()
     {
         TickAceSpeechAction();
-        if(!MoodSessionActive) {ClearAceMonitorList();CancelAceWindowObservation("SESSION_INACTIVE");CancelAcePossession("SESSION_INACTIVE");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_INACTIVE");CancelAcePlan("SESSION_INACTIVE",false);aceVoicePending=null;aceLocalFeedback=null;acePriorityUntil=-1;return;}
+        if(!MoodSessionActive) {ClearAceVisual();aceChoiceOpen=false;aceVoiceWindowTarget=null;ClearAceMonitorList();CancelAceWindowObservation("SESSION_INACTIVE");CancelAcePossession("SESSION_INACTIVE");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_INACTIVE");CancelAcePlan("SESSION_INACTIVE",false);aceVoicePending=null;aceLocalFeedback=null;acePriorityUntil=-1;return;}
         if(!aceVoicePending.HasValue) {TickAceLocalFeedback();return;}
         var p=aceVoicePending.Value;
         if(!MoodSessionActive || pendingCharacterSwitch!=null || closing)

@@ -183,6 +183,18 @@ internal static class CapriCommandSuggestionPolicy
         draft=entry.Id;
         return true;
     }
+    // Static, read-only help: never dispatch, enumerate HWNDs, or project
+    // private registered shortcuts into help. Same canonical catalog as editor.
+    internal static string Guide(string? filter)
+    {
+        string term=(filter??"").Trim();
+        if(term.Length>120 || term.Any(char.IsControl))return "Filter tidak valid.";
+        string query=term.StartsWith("capri,",StringComparison.OrdinalIgnoreCase) || term.StartsWith("capri ",StringComparison.OrdinalIgnoreCase) ||
+            term.Equals("capri",StringComparison.OrdinalIgnoreCase)?term:"Capri, "+term;
+        var rows=Search(query);
+        if(rows.Count==0)return "Tidak ada contoh yang cocok.";
+        return string.Join("\r\n",rows.Select(x=>x.Id+" — "+x.Description));
+    }
     internal static IReadOnlyList<CapriSlashCatalog.Entry> Search(string? text,IEnumerable<RegisteredShortcut>? registered=null,
         IEnumerable<string>? openApps=null)
     {

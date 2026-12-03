@@ -53,10 +53,13 @@ public sealed partial class AvatarForm
     private void ResetAceFollowCandidate(){aceFollowCandidate=null;aceFollowSince=-1;}
     private string AceLivingSettings(string command)
     {
-        if(command=="ace-living-status")return $"Reaksi: {(aceWindowReactions?"ON":"OFF")} · Ikuti foreground: {(aceAutoFollow?"ON":"OFF")} (sesi)\r\n"+acePossessionStatus;
+        if(command=="ace-living-status")return $"Reaksi: {(aceWindowReactions?"ON":"OFF")} (tersimpan) · Ikuti foreground: {(aceAutoFollow?"ON":"OFF")} (sesi)\r\n"+acePossessionStatus;
         if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return "CAPRI_INACTIVE";
-        if(command=="ace-living-reactions-on")aceWindowReactions=true;
-        else if(command=="ace-living-reactions-off"){aceWindowReactions=false;ResetAceWindowReaction();}
+        if(command is "ace-living-reactions-on" or "ace-living-reactions-off")
+        {
+            if(!SaveAceVisualPreferences(CurrentAceVisualPreferences() with {Reactions=command=="ace-living-reactions-on"}))
+                return "SAVE_FAILED · pengaturan tidak berubah.";
+        }
         else if(command=="ace-living-follow-on")
         {
             if(!aceEnabled)return "Avatar Control belum aktif.";

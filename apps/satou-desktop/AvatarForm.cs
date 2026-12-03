@@ -516,6 +516,7 @@ public sealed partial class AvatarForm : Form
             Text = CapriPreviewIdentityPolicy.PreviewWindowTitle(packId);
         aceEnabled=CapriAvatarControlPreferences.Load(root);
         aceWindowControlEnabled=CapriAceWindowControlPolicy.Load(root);
+        ApplyAceVisualPreferences(CapriAceVisualPreferences.Load(root));
         moodEngine.Initialize(CapriMoodTuning.Load(root),MoodSessionActive,Environment.TickCount64);
         mischief.Configure(CapriMischiefTuning.Load(root),Environment.TickCount64);
         var primaryArea = Screen.PrimaryScreen?.WorkingArea
