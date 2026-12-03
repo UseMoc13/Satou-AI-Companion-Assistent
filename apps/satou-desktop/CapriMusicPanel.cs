@@ -110,7 +110,7 @@ internal sealed class CapriMusicPanel:IDisposable
     private Manager? manager;
     private Session? selected;
     private string source="";
-    private string suppressed="";
+    private bool playbackStarted, expandAfterPause;
     private bool expanded,manualOpen,disposed,busy,commandBusy,toolsOpen;
     private long nextPoll;
     private string? lastTheme,miniTheme;
@@ -235,14 +235,20 @@ internal sealed class CapriMusicPanel:IDisposable
         progress.Text="";stateLabel.Text=diagnostic;cover.Invalidate();meter.Invalidate();
     }
     private static string Clean(string? text)=>new string((text??"").Where(c=>!char.IsControl(c)).Take(110).ToArray()).Trim();
-    private void Collapse(){expanded=manualOpen=false;suppressed=source;panel.Hide();ShowMini(preferences());}
+    private void Collapse()
+    {
+        expanded = manualOpen = expandAfterPause = false;
+        panel.Hide();
+        ShowMini(preferences());
+    }
     internal void HideTemporarily(){ReleasePanelCapture();if(panel.Visible)panel.Hide();if(mini.Visible)mini.Hide();}
     internal void Toggle()
     {
         if(disposed||!preferences().MusicEnabled)return;
         if(expanded||mini.Visible)
         {
-            manualHidden=true;expanded=manualOpen=false;suppressed=source;
+            manualHidden=true;expanded=manualOpen=false;
+            expandAfterPause=false;
             panel.Hide();mini.Hide();return;
         }
         OpenMusic();
@@ -250,7 +256,7 @@ internal sealed class CapriMusicPanel:IDisposable
     private void OpenMusic()
     {
         if(disposed||!preferences().MusicEnabled)return;
-        manualHidden=false;expanded=manualOpen=true;suppressed="";mini.Hide();
+        manualHidden=false;expanded=manualOpen=true;expandAfterPause=false;mini.Hide();
         if(selected==null)ClearMedia("Mencari media…");
         ShowPanel(preferences());
         nextPoll=0;Tick(false);
@@ -282,7 +288,8 @@ internal sealed class CapriMusicPanel:IDisposable
         if(!p.Modular||!p.MusicEnabled)
         {
             missingSessionSince=-1;
-            expanded=manualOpen=manualHidden=lastPlaying=false;source=suppressed=pinnedSource="";sourceIds=Array.Empty<string>();manager=null;ClearMedia("");panel.Hide();mini.Hide();return;
+            playbackStarted=expandAfterPause=false;
+            expanded=manualOpen=manualHidden=lastPlaying=false;source=pinnedSource="";sourceIds=Array.Empty<string>();manager=null;ClearMedia("");panel.Hide();mini.Hide();return;
         }
         if(captureActive()){ReleasePanelCapture();return;}
         if(!allowed()||toolsOpen){lastPlaybackAt=-1;HideTemporarily();return;}
@@ -372,7 +379,7 @@ internal sealed class CapriMusicPanel:IDisposable
                 // A temporary GSMTC gap must not destroy the visible
                 // overlay or its seat/attachment. Transport stays disabled.
                 if(missingSessionSince<0)missingSessionSince=Environment.TickCount64;
-                if((panel.Visible||mini.Visible)&&Environment.TickCount64-missingSessionSince<SessionGraceMs)
+                if(Environment.TickCount64-missingSessionSince<SessionGraceMs)
                 {
                     selected=null;seekEnabled=false;
                     previous.Enabled=play.Enabled=next.Enabled=false;
@@ -380,7 +387,8 @@ internal sealed class CapriMusicPanel:IDisposable
                     return;
                 }
                 selected=null;mini.Hide();lastPlaying=false;
-                source=suppressed="";
+                source="";
+                playbackStarted=expandAfterPause=false;
                 if(!manualOpen)expanded=false;
                 if(expanded&&!manualHidden)
                 {ClearMedia("Belum ada media");ShowPanel(p);}
@@ -391,15 +399,29 @@ internal sealed class CapriMusicPanel:IDisposable
             string id=chosen.SourceAppUserModelId;
             var info=chosen.GetPlaybackInfo();
             bool playing=info.PlaybackStatus==Playback.Playing;
-            bool newPlayback=playing&&(id!=source||!lastPlaying);
-            if(id!=source){source=id;suppressed="";}
-            if(newPlayback){manualHidden=false;suppressed="";}
+            // Source and metadata can change between tracks in one playback run.
+            bool firstPlayback = playing && !playbackStarted;
+            if (playing) playbackStarted = true;
+            if (firstPlayback) manualHidden = false;
+            source = id;
             lastPlaying=playing;
             lastPlaybackAt=Environment.TickCount64;
             selected=chosen;play.Invalidate();
             if(manualHidden){panel.Hide();mini.Hide();return;}
-            if(!playing&&p.MusicCollapsePaused&&!manualOpen){expanded=false;panel.Hide();ShowMini(p);return;}
-            if(playing&&p.MusicAutoExpand&&suppressed!=source)expanded=true;
+            if (!playing && p.MusicCollapsePaused && !manualOpen)
+            {
+                if (expanded) expandAfterPause = true;
+                expanded = false;
+                panel.Hide();
+                ShowMini(p);
+                return;
+            }
+            if (playing)
+            {
+                if (expandAfterPause || (firstPlayback && p.MusicAutoExpand))
+                    expanded = true;
+                expandAfterPause = false;
+            }
             if(!expanded){panel.Hide();ShowMini(p);return;}
             mini.Hide();
             title.Text="NOW PLAYING";
@@ -412,7 +434,7 @@ internal sealed class CapriMusicPanel:IDisposable
                 GlobalSystemMediaTransportControlsSessionMediaProperties? props=null;
                 try{props=await chosen.TryGetMediaPropertiesAsync();}catch{ /* metadata optional */ }
                 if(disposed||captureActive()||!allowed()||toolsOpen||!preferences().MusicEnabled||
-                    !Permits(id,preferences())||!expanded||manualHidden||suppressed==id)return;
+                    !Permits(id,preferences())||!expanded||manualHidden)return;
                 if(preferences().MusicShowTitle)
                 {
                     var track=Clean(props?.Title);var artist=Clean(props?.Artist);
