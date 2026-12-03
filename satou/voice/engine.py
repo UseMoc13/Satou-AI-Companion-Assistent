@@ -3063,6 +3063,11 @@ class VoiceEngine:
         self._worker.start()
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "gui_capri_exit":
+            if (payload is None or payload is not self._visual_feed
+                    or getattr(self.settings, "character_id", "") != "capri"):
+                return True
+            action, payload = "quit", None
         from satou.voice.capri_living_conversation import (
             cancel_owned as cancel_living, passive_reminder_event)
         # Timer polling / delivery receipts are not user interruptions.
