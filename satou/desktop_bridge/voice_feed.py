@@ -441,6 +441,10 @@ class VisualVoiceFeed:
 
     def bind_capri_exit_callback(self, callback) -> None:
         self._on_capri_exit = callback
+        if (os.environ.get("SATOU_CAPRI_WINDOWED_LAUNCH") == "1"
+                and (getattr(self, "_launcher_pipe_ended", False)
+                     or self._process.poll() is not None)):
+            callback()
 
     def bind_voice_control_callback(self, callback) -> None:
         """Queue an authorized GUI mic toggle; never touch sounddevice here."""
@@ -1052,6 +1056,12 @@ class VisualVoiceFeed:
             # voice. Surface an unexpected exit in the owning terminal,
             # without attempting an unapproved automatic UI relaunch.
             if not self._closed:
+                if os.environ.get("SATOU_CAPRI_WINDOWED_LAUNCH") == "1":
+                    # No terminal remains to supervise an orphaned voice session.
+                    self._launcher_pipe_ended = True
+                    exit_callback = getattr(self, "_on_capri_exit", None)
+                    if exit_callback is not None:
+                        exit_callback()
                 poll = getattr(self._process, "poll", None)
                 code = poll() if callable(poll) else None
                 if code is not None:
@@ -1270,8 +1280,8 @@ class VisualVoiceFeed:
         self._enqueue(line)
 
     def publish_voice_confirmation(self, request_id: str, transcript: str,
-                                   dialogue: str = "") -> None:
-        """Show a pending confirmation; informational only, no approval."""
+                                   dialogue: str = "", *, open_editor: bool = False) -> None:
+        """Show a pending confirmation or open its existing correction editor."""
         if (type(request_id) is not str or
                 _CONFIRM_ID.fullmatch(request_id) is None or
                 type(transcript) is not str or len(transcript) > 500 or
@@ -1283,7 +1293,8 @@ class VisualVoiceFeed:
         self._enqueue(_VoiceConfirmationPrompt(json.dumps({
             "version": 1, "type": "voice.confirm.prompt",
             "request_id": request_id,
-            "payload": {"text": transcript, "message": dialogue},
+            "payload": {"text": transcript, "message": dialogue,
+                        **({"open_editor": True} if open_editor else {})},
         }, ensure_ascii=False, separators=(",", ":"))))
 
     def publish_guided_options(self, request_id: str, stage: str) -> None:
