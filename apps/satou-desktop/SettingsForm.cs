@@ -3930,6 +3930,8 @@ internal sealed partial class SettingsForm : Form
             v=>setDock(getDock() with {MusicSpotify=v}));
         Toggle("Detect Browser Media","YouTube dan media browser lain bila dipublikasikan ke Windows.",getDock().MusicBrowser,
             v=>setDock(getDock() with {MusicBrowser=v}));
+        Toggle("Detect Other Media","Baca sesi media aplikasi lain yang dipublikasikan ke Windows; tanpa membaca browser atau merekam audio.",getDock().MusicOther,
+            v=>setDock(getDock() with {MusicOther=v}));
         Toggle("Auto-collapse saat pause","Saat media dijeda, tutup panel sampai resume atau klik Music.",getDock().MusicCollapsePaused,
             v=>setDock(getDock() with {MusicCollapsePaused=v}));
         Toggle("Tampilkan judul / artis","Metadata media lokal saja; OFF menyembunyikan judul dan artis.",getDock().MusicShowTitle,
