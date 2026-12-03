@@ -13,9 +13,44 @@ internal sealed class CapriDockModuleForm:Form
     internal void UseMusicChrome()
     {
         musicChrome=true;Padding=new Padding(5,7,5,7);
+        UpdateMusicRegion();
         SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|
             ControlStyles.UserPaint|ControlStyles.ResizeRedraw,true);
     }
+    private Point[] MusicOutline(int inset)
+    {
+        int right = ClientSize.Width - inset;
+        int bottom = ClientSize.Height - inset;
+        int corner = palette.Angular ? 8 : 4;
+        return new[]
+        {
+            new Point(inset + corner, inset), new Point(right - corner, inset),
+            new Point(right, inset + corner), new Point(right, bottom - corner),
+            new Point(right - corner, bottom), new Point(inset + corner, bottom),
+            new Point(inset, bottom - corner), new Point(inset, inset + corner)
+        };
+    }
+
+    private void UpdateMusicRegion()
+    {
+        if (!musicChrome) return;
+        var previousRegion = Region;
+        if (ClientSize.Width >= 18 && ClientSize.Height >= 18)
+        {
+            using var path = new GraphicsPath();
+            path.AddPolygon(MusicOutline(0));
+            Region = new Region(path);
+        }
+        else Region = null;
+        previousRegion?.Dispose();
+    }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        UpdateMusicRegion();
+        base.OnSizeChanged(e);
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
@@ -23,11 +58,7 @@ internal sealed class CapriDockModuleForm:Form
         var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
         using var edge=new Pen(palette.Border);
         using var rail=new Pen(palette.RailPrimary,2);
-        int c=palette.Angular?8:4;
-        g.DrawPolygon(edge,new[]{new Point(c,1),new Point(Width-c-1,1),
-            new Point(Width-2,c),new Point(Width-2,Height-c-1),
-            new Point(Width-c-1,Height-2),new Point(c,Height-2),
-            new Point(1,Height-c-1),new Point(1,c)});
+        g.DrawPolygon(edge, MusicOutline(1));
         g.DrawLine(rail,12,4,Width-13,4);
         g.DrawLine(rail,12,Height-5,Width-13,Height-5);
     }
@@ -57,7 +88,9 @@ internal sealed class CapriDockModuleForm:Form
     }
     internal void ApplyPalette(DockVisualStyle style)
     {
+        bool shapeChanged = palette.Angular != style.Angular;
         palette=style;
+        if (shapeChanged) UpdateMusicRegion();
         BackColor=musicChrome?style.ShellBase:style.RailPrimary;ForeColor=style.Text;
         void Walk(Control parent)
         {
