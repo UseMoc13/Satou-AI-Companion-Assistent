@@ -111,7 +111,7 @@ class OwnerConfigRefreshTests(unittest.TestCase):
                                    groq_voice_transcript_enabled=False)
         self.assertEqual(managed_mic_route(self.ai,settings,managed=True),"legacy")
         state(self.ai).active=True
-        self.assertEqual(managed_mic_route(self.ai,settings,managed=True),"legacy")
+        self.assertEqual(managed_mic_route(self.ai,settings,managed=True),"voice_consent_required")
         settings.groq_voice_transcript_enabled=True
         self.assertEqual(managed_mic_route(self.ai,settings,managed=True),"groq")
         self.assertEqual(managed_mic_route(self.ai,settings,managed=False),"legacy")
