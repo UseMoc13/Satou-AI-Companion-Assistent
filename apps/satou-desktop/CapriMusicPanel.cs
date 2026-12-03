@@ -24,6 +24,15 @@ internal sealed class CapriMusicPanel:IDisposable
     internal Form? AttachmentParent=>attachmentParent;
     private CapriChatPlacement.DockSide? attachedSide=CapriChatPlacement.DockSide.Above;
     private double fraction;
+    private bool seekEnabled;
+    private string pinnedSource="";
+    private string[] sourceIds=Array.Empty<string>();
+    private string diagnostic="Menunggu sesi Windows";
+    private readonly Button sources=new(){Text="AUTO",Dock=DockStyle.Fill,AccessibleName="Ganti sumber media"};
+    private readonly Button refresh=new(){Text="↻",Dock=DockStyle.Fill,AccessibleName="Refresh sesi media"};
+    private readonly Label stateLabel=new(){Dock=DockStyle.Fill,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft};
+    private readonly Panel cover=new(){Dock=DockStyle.Fill,Margin=new Padding(3,3,7,3)};
+    private bool activePlayback;
     private DockVisualStyle musicPalette=DockVisualStyle.ForTheme("dark");
     private readonly Panel meter=new(){Dock=DockStyle.Fill,Margin=new Padding(4,4,4,4)};
     private readonly Label artist=new(){Dock=DockStyle.Fill,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft};
@@ -59,9 +68,9 @@ internal sealed class CapriMusicPanel:IDisposable
         panel.Resize+=(_,_)=>surfaceChanged();
         panel.VisibleChanged+=(_,_)=>surfaceChanged();
         panel.UseMusicChrome();
-        var grid=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=5,RowCount=6,Padding=new Padding(8,4,8,5)};
-        for(int i=0;i<5;i++)grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,20));
-        foreach(int h in new[]{25,27,20,10,19})grid.RowStyles.Add(new RowStyle(SizeType.Absolute,h));
+        var grid=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=6,RowCount=7,Padding=new Padding(8,4,8,5)};
+        for(int i=0;i<6;i++)grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100f/6));
+        foreach(int h in new[]{28,30,24,19,14,20})grid.RowStyles.Add(new RowStyle(SizeType.Absolute,h));
         grid.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         title.Text="MUSIC";title.Font=new Font("Segoe UI",9,FontStyle.Bold);
         detail.Font=new Font("Segoe UI",11,FontStyle.Bold);
@@ -69,14 +78,47 @@ internal sealed class CapriMusicPanel:IDisposable
         close.Margin=new Padding(10,2,2,2);
         progress.Font=new Font("Segoe UI",8);
         progress.TextAlign=ContentAlignment.MiddleRight;
-        grid.Controls.Add(title,0,0);grid.SetColumnSpan(title,4);grid.Controls.Add(close,4,0);
-        grid.Controls.Add(detail,0,1);grid.SetColumnSpan(detail,5);
-        grid.Controls.Add(artist,0,2);grid.SetColumnSpan(artist,5);
-        grid.Controls.Add(meter,0,3);grid.SetColumnSpan(meter,5);
-        grid.Controls.Add(progress,0,4);grid.SetColumnSpan(progress,5);
-        grid.Controls.Add(previous,1,5);grid.Controls.Add(play,2,5);grid.Controls.Add(next,3,5);
+        grid.Controls.Add(title,0,0);grid.SetColumnSpan(title,3);
+        grid.Controls.Add(sources,3,0);grid.Controls.Add(refresh,4,0);grid.Controls.Add(close,5,0);
+        grid.Controls.Add(cover,0,1);grid.SetRowSpan(cover,3);
+        grid.Controls.Add(detail,1,1);grid.SetColumnSpan(detail,5);
+        grid.Controls.Add(artist,1,2);grid.SetColumnSpan(artist,5);
+        grid.Controls.Add(stateLabel,1,3);grid.SetColumnSpan(stateLabel,5);
+        stateLabel.Font=new Font("Segoe UI",8);
+        grid.Controls.Add(meter,0,4);grid.SetColumnSpan(meter,6);
+        grid.Controls.Add(progress,0,5);grid.SetColumnSpan(progress,6);
+        grid.Controls.Add(previous,1,6);grid.Controls.Add(play,2,6);grid.SetColumnSpan(play,2);grid.Controls.Add(next,4,6);
         foreach(var button in new[]{previous,play,next})
         {button.Margin=new Padding(3,1,3,1);button.Font=new Font("Segoe UI",12,FontStyle.Bold);}
+        sources.Font=new Font("Segoe UI",8,FontStyle.Bold);
+        refresh.Font=new Font("Segoe UI",11,FontStyle.Bold);
+        cover.Paint+=(_,e)=>{
+            var r=cover.ClientRectangle;
+            int side=Math.Max(1,Math.Min(r.Width,r.Height)-4);
+            var tile=new Rectangle((r.Width-side)/2,(r.Height-side)/2,side,side);
+            using var background=new SolidBrush(musicPalette.NamePlate);
+            using var ink=new SolidBrush(musicPalette.RailPrimary);
+            using var border=new Pen(musicPalette.ButtonBorder);
+            e.Graphics.FillRectangle(background,tile);e.Graphics.DrawRectangle(border,tile);
+            TextRenderer.DrawText(e.Graphics,"♫",detail.Font,tile,musicPalette.Text,
+                TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+            if(activePlayback)
+                for(int i=0;i<3;i++)e.Graphics.FillRectangle(ink,tile.Left+5+i*4,tile.Bottom-5-i*3,2,3+i*3);
+        };
+        sources.Click+=(_,_)=>{
+            if(sourceIds.Length==0)return;
+            int index=Array.IndexOf(sourceIds,pinnedSource)+1;
+            pinnedSource=index>=sourceIds.Length?"":sourceIds[index];
+            sources.Text=pinnedSource.Length==0?"AUTO":"SRC";
+            selected=null;previous.Enabled=play.Enabled=next.Enabled=false;seekEnabled=false;
+            nextPoll=0;Tick(toolsOpen);
+        };
+        refresh.Click+=(_,_)=>{nextPoll=0;Tick(toolsOpen);};
+        meter.AccessibleName="Posisi pemutaran; klik untuk seek jika didukung";
+        meter.MouseClick+=async (_,e)=>{
+            if(e.Button==MouseButtons.Left&&seekEnabled&&meter.Width>0)
+                await ControlAsync("seek",(double)e.X/meter.Width);
+        };
         meter.Paint+=(_,e)=>{
             var r=meter.ClientRectangle;
             if(r.Width<1||r.Height<1)return;
@@ -113,21 +155,22 @@ internal sealed class CapriMusicPanel:IDisposable
         play.Click+=async (_,_)=>await ControlAsync("toggle");
         next.Click+=async (_,_)=>await ControlAsync("next");
     }
-    private static string Kind(string id)
+    private static string Kind(string id)=>CapriMediaPolicy.Kind(id);
+    private bool Permits(string id,DockPreferences p)=>CapriMediaPolicy.Permits(id,p);
+    private static bool Playing(Session s)
     {
-        // App identity only. Browser sessions do not reliably reveal website.
-        var s=id.ToLowerInvariant();
-        if(s=="spotify.exe"||s=="spotify"||s.StartsWith("spotifyab.spotifymusic_"))return "Spotify";
-        if(s=="chrome.exe"||s=="chrome"||s=="msedge.exe"||s=="msedge"||
-           s=="firefox.exe"||s=="firefox"||s=="opera.exe"||s=="brave.exe"||
-           s.StartsWith("mozilla.firefox")||s.StartsWith("microsoft.microsoftedge_")||
-           s.StartsWith("chrome.")||s.StartsWith("microsoftedge."))return "Browser media";
-        return "";
+        try{return s.GetPlaybackInfo().PlaybackStatus==Playback.Playing;}catch{return false;}
     }
-    private bool Permits(string id,DockPreferences p)
+    private static bool Paused(Session s)
     {
-        var k=Kind(id);
-        return p.MusicEnabled&&(k=="Spotify"?p.MusicSpotify:k=="Browser media"&&p.MusicBrowser);
+        try{return s.GetPlaybackInfo().PlaybackStatus==Playback.Paused;}catch{return false;}
+    }
+    private void ClearMedia(string message)
+    {
+        selected=null;activePlayback=false;seekEnabled=false;fraction=0;
+        previous.Enabled=play.Enabled=next.Enabled=false;meter.Cursor=Cursors.Default;
+        title.Text="MUSIC";detail.Text=message;artist.Text="";
+        progress.Text="";stateLabel.Text=diagnostic;cover.Invalidate();meter.Invalidate();
     }
     private static string Clean(string? text)=>new string((text??"").Where(c=>!char.IsControl(c)).Take(110).ToArray()).Trim();
     private void Collapse(){expanded=manualOpen=false;suppressed=source;panel.Hide();ShowMini(preferences());}
@@ -146,11 +189,7 @@ internal sealed class CapriMusicPanel:IDisposable
     {
         if(disposed||!preferences().MusicEnabled)return;
         manualHidden=false;expanded=manualOpen=true;suppressed="";mini.Hide();
-        if(selected==null)
-        {
-            title.Text="MUSIC";detail.Text="Tidak ada sesi media yang didukung.";
-            progress.Text="";artist.Text="";fraction=0;meter.Invalidate();previous.Enabled=play.Enabled=next.Enabled=false;
-        }
+        if(selected==null)ClearMedia("Mencari media…");
         ShowPanel(preferences());
         nextPoll=0;Tick(false);
     }
@@ -179,7 +218,7 @@ internal sealed class CapriMusicPanel:IDisposable
         var p=preferences();
         if(!p.Modular||!p.MusicEnabled)
         {
-            expanded=manualOpen=manualHidden=lastPlaying=false;source=suppressed="";selected=null;manager=null;panel.Hide();mini.Hide();detail.Text="";progress.Text="";return;
+            expanded=manualOpen=manualHidden=lastPlaying=false;source=suppressed=pinnedSource="";sourceIds=Array.Empty<string>();manager=null;ClearMedia("");panel.Hide();mini.Hide();return;
         }
         if(!allowed()||toolsOpen){HideTemporarily();return;}
         if(!p.MusicShowTitle){detail.Text="Media lokal";artist.Text="";}
@@ -206,7 +245,7 @@ internal sealed class CapriMusicPanel:IDisposable
         var work=Screen.FromControl(owner).WorkingArea;
         if(!positioned)
         {
-            panel.Size=new Size(Math.Min(Math.Max(340,owner.Width),work.Width),168);
+            panel.Size=new Size(Math.Min(Math.Max(360,owner.Width),work.Width),204);
             attachmentParent=owner;attachmentOffset=(owner.Width-panel.Width)/2;
             // Choose an initial clear stack once; never reselect its edge
             // during movement. A visible Chatbox can support the music.
@@ -234,21 +273,32 @@ internal sealed class CapriMusicPanel:IDisposable
             if(disposed||!allowed()||toolsOpen)return;
             var p=preferences();
             if(!p.MusicEnabled||!p.Modular)return;
-            var sessions=manager.GetSessions().Where(s=>Permits(s.SourceAppUserModelId,p)).ToList();
+            var all=manager.GetSessions().ToList();
+            var sessions=all.Where(s=>Permits(s.SourceAppUserModelId,p)).ToList();
             var current=manager.GetCurrentSession();
-            bool Playing(Session s)=>s.GetPlaybackInfo().PlaybackStatus==Playback.Playing;
-            bool Paused(Session s)=>s.GetPlaybackInfo().PlaybackStatus==Playback.Paused;
-            Session? chosen=current!=null&&Permits(current.SourceAppUserModelId,p)&&Playing(current)
+            // Current session may be exposed before it appears in enumeration.
+            if(current!=null&&Permits(current.SourceAppUserModelId,p)&&
+                !sessions.Any(s=>s.SourceAppUserModelId==current.SourceAppUserModelId))
+                sessions.Add(current);
+            sourceIds=sessions.GroupBy(s=>s.SourceAppUserModelId).Where(g=>g.Count()==1)
+                .Select(g=>g.Key).OrderBy(x=>x,StringComparer.Ordinal).ToArray();
+            if(!sourceIds.Contains(pinnedSource))pinnedSource="";
+            sources.Enabled=sourceIds.Length>0;
+            sources.Text=pinnedSource.Length==0?"AUTO":"SRC";
+            diagnostic=$"{sessions.Count} tersedia · Windows";
+            if(sessions.Count==0)diagnostic=all.Count==0?"Windows: 0 sesi · cek media controls":$"Windows: {all.Count} sesi · semua terfilter";
+            Session? chosen=pinnedSource.Length>0?sessions.FirstOrDefault(s=>s.SourceAppUserModelId==pinnedSource):null;
+            chosen??=current!=null&&Permits(current.SourceAppUserModelId,p)&&Playing(current)
                 ?current:sessions.FirstOrDefault(Playing);
             chosen??=sessions.FirstOrDefault(s=>s.SourceAppUserModelId==source&&Paused(s));
-            chosen??=expanded?sessions.FirstOrDefault(Paused):null;
+            chosen??=expanded?sessions.FirstOrDefault(Paused)??sessions.FirstOrDefault():null;
             if(chosen==null)
             {
                 selected=null;mini.Hide();lastPlaying=false;
                 source=suppressed="";
                 if(!manualOpen)expanded=false;
                 if(expanded&&!manualHidden)
-                {title.Text="MUSIC";detail.Text="Tidak ada sesi media yang didukung.";progress.Text="";artist.Text="";fraction=0;meter.Invalidate();previous.Enabled=play.Enabled=next.Enabled=false;ShowPanel(p);}
+                {ClearMedia("Belum ada media");ShowPanel(p);}
                 else panel.Hide();
                 return;
             }
@@ -265,12 +315,15 @@ internal sealed class CapriMusicPanel:IDisposable
             if(playing&&p.MusicAutoExpand&&suppressed!=source)expanded=true;
             if(!expanded){panel.Hide();ShowMini(p);return;}
             mini.Hide();
-            title.Text="MUSIC  /  "+Kind(id);
+            title.Text="NOW PLAYING";
+            activePlayback=playing;cover.Invalidate();
+            stateLabel.Text=(playing?"● PLAYING":Paused(chosen)?"Ⅱ PAUSED":"○ READY")+"  ·  "+Kind(id)+"  ·  "+sessions.Count+" sesi";
             string caption=playing?"Playing":"Paused";
             string artistCaption=Kind(id);
             if(p.MusicShowTitle)
             {
-                var props=await chosen.TryGetMediaPropertiesAsync();
+                GlobalSystemMediaTransportControlsSessionMediaProperties? props=null;
+                try{props=await chosen.TryGetMediaPropertiesAsync();}catch{ /* metadata optional */ }
                 if(disposed||!allowed()||toolsOpen||!preferences().MusicEnabled||
                     !Permits(id,preferences())||!expanded||manualHidden||suppressed==id)return;
                 if(preferences().MusicShowTitle)
@@ -282,9 +335,15 @@ internal sealed class CapriMusicPanel:IDisposable
             }
             detail.Text=caption;
             artist.Text=artistCaption;
-            var timeline=chosen.GetTimelineProperties();
-            var total=timeline.EndTime-timeline.StartTime;
-            var pos=timeline.Position-timeline.StartTime;
+            TimeSpan total=TimeSpan.Zero,pos=TimeSpan.Zero;
+            try{
+                var timeline=chosen.GetTimelineProperties();
+                total=timeline.EndTime-timeline.StartTime;
+                pos=timeline.Position-timeline.StartTime;
+                if(playing&&info.PlaybackRate is double rate&&rate>0&&rate<=4)
+                    pos+=TimeSpan.FromSeconds(Math.Clamp((DateTimeOffset.UtcNow-timeline.LastUpdatedTime).TotalSeconds,0,30)*rate);
+                if(total>TimeSpan.Zero)pos=TimeSpan.FromTicks(Math.Clamp(pos.Ticks,0,total.Ticks));
+            }catch{ /* live/unknown timeline */ }
             progress.Text=total>TimeSpan.Zero&&pos>=TimeSpan.Zero&&pos<=total
                 ?$"{pos:mm\\:ss} / {total:mm\\:ss}":"";
             fraction=total>TimeSpan.Zero?Math.Clamp(pos.TotalSeconds/total.TotalSeconds,0,1):0;
@@ -296,13 +355,21 @@ internal sealed class CapriMusicPanel:IDisposable
             bool unique=sessions.Count(s=>s.SourceAppUserModelId==id)==1;
             previous.Enabled=unique&&controls.IsPreviousEnabled;
             next.Enabled=unique&&controls.IsNextEnabled;
-            play.Enabled=unique&&controls.IsPlayPauseToggleEnabled;
+            play.Enabled=unique&&(controls.IsPlayPauseToggleEnabled||(playing?controls.IsPauseEnabled:controls.IsPlayEnabled));
+            seekEnabled=unique&&controls.IsPlaybackPositionEnabled&&total>TimeSpan.Zero;
+            meter.Cursor=seekEnabled?Cursors.Hand:Cursors.Default;
             if(!unique)progress.Text="Beberapa sesi dari app yang sama · kontrol dinonaktifkan.";
             ShowPanel(preferences());
         }
         catch(Exception)
         {
-            if(!disposed){selected=null;manager=null;HideTemporarily();nextPoll=Environment.TickCount64+5000;}
+            if(!disposed){
+                manager=null;sourceIds=Array.Empty<string>();sources.Enabled=false;
+                diagnostic="Windows media API gagal · coba refresh";
+                ClearMedia("Media belum tersedia");
+                if(manualOpen&&allowed()&&!toolsOpen)ShowPanel(preferences());else HideTemporarily();
+                nextPoll=Environment.TickCount64+5000;
+            }
         }
         finally{busy=false;}
     }
@@ -325,7 +392,7 @@ internal sealed class CapriMusicPanel:IDisposable
         if(!expanded||manualHidden||!p.MusicEnabled||!Position(p)||dock() is not Form owner)return;
         if(!panel.Visible)panel.Show(owner); // passive: no Activate()
     }
-    private async Task ControlAsync(string action)
+    private async Task ControlAsync(string action,double seekFraction=0)
     {
         if(disposed||commandBusy||busy||!expanded||!panel.Visible||!allowed()||!controlAllowed()||
             selected is not Session session||!Permits(session.SourceAppUserModelId,preferences()))return;
@@ -338,11 +405,21 @@ internal sealed class CapriMusicPanel:IDisposable
             // Keep the exact object displayed, never substitute another session.
             var active=session;
             var controls=active.GetPlaybackInfo().Controls;
+            long target=-1;
+            if(action=="seek"&&controls.IsPlaybackPositionEnabled)
+            {
+                var timeline=active.GetTimelineProperties();
+                target=CapriMediaPolicy.SeekTicks(timeline.StartTime.Ticks,timeline.EndTime.Ticks,seekFraction);
+                if(target<timeline.MinSeekTime.Ticks||target>timeline.MaxSeekTime.Ticks)target=-1;
+            }
             bool ok=action switch
             {
                 "previous" when controls.IsPreviousEnabled=>await active.TrySkipPreviousAsync(),
                 "next" when controls.IsNextEnabled=>await active.TrySkipNextAsync(),
                 "toggle" when controls.IsPlayPauseToggleEnabled=>await active.TryTogglePlayPauseAsync(),
+                "toggle" when Playing(active)&&controls.IsPauseEnabled=>await active.TryPauseAsync(),
+                "toggle" when !Playing(active)&&controls.IsPlayEnabled=>await active.TryPlayAsync(),
+                "seek" when target>=0&&controls.IsPlaybackPositionEnabled=>await active.TryChangePlaybackPositionAsync(target),
                 _=>false
             };
             if(!ok&&!disposed)progress.Text="Kontrol tidak tersedia.";
