@@ -2649,3 +2649,21 @@ Check(CapriCommandSuggestionPolicy.Guide("possession").Contains("daftar jendela"
 Check(CapriCommandSuggestionPolicy.Guide("x\ny")=="Filter tidak valid.","ACE final control rejection");
 Check(CapriCommandSuggestionPolicy.Guide("zzzzzzzzzz")=="Tidak ada contoh yang cocok.","ACE final no invented result");
 Console.WriteLine($"ACE finalization preferences and command guide: {passed}/{passed} PASS");
+
+// CUI discovery uses the existing AIE/ACE policy dependency graph.
+Check(CapriCommandSuggestionPolicy.Search("Capri, start gesture").Any(x=>x.Id=="Capri, aktifkan gesture") &&
+       CapriCommandSuggestionPolicy.Search("Capri, OCR").Any(x=>x.Id=="Capri, baca teks di layar") &&
+       CapriCommandSuggestionPolicy.Search("Capri, buka folder screenshot").Any(x=>x.Id=="Capri, buka folder screenshot"),
+    "CUI local commands discoverable as drafts");
+Check(CapriCommandSuggestionPolicy.Search("Capri, cari tombol Settings").Any(x=>x.Id=="Capri, cari tombol Settings"),
+    "CUI distinct literal target in suggestion");
+var cuiDraftRows=CapriCommandSuggestionPolicy.Search("Capri, screenshot");
+Check(cuiDraftRows.Any(x=>x.Id=="Capri, screenshot layar ini") &&
+      cuiDraftRows.Any(x=>x.Id=="Capri, screenshot area") &&
+      cuiDraftRows.Any(x=>x.Id=="Capri, screenshot jendela di bawah kursor"),"CUI screenshot scopes discoverable");
+var cuiOpenDraft=CapriCommandSuggestionPolicy.Search("Capri, buka screenshot terakhir").First(x=>x.Id=="Capri, buka screenshot terakhir");
+Check(CapriCommandSuggestionPolicy.TrySelectDraft("Capri, buka screenshot terakhir",cuiOpenDraft,out var cuiSelectedDraft) &&
+      cuiSelectedDraft==cuiOpenDraft.Id && cuiOpenDraft.Kind=="command","CUI saved screenshot selection remains draft only");
+Check(CapriCommandSuggestionPolicy.Search("Capri, stop gesture").Any(x=>x.Id=="Capri, matikan gesture") &&
+      CapriCommandSuggestionPolicy.Search("Capri, status gesture").Any(x=>x.Id=="Capri, status gesture"),"CUI gesture lifecycle discovery");
+Console.WriteLine($"CUI recommendation policy: {passed}/{passed} PASS");
