@@ -151,3 +151,32 @@ def task_cue(engine,settings,event,cancel,permitted=lambda:True):
     worker=getattr(engine,"_confirmation_worker",None)
     if revoked() or (worker is not None and worker.is_alive()): return False
     return play_effect(settings,event,revoked)
+
+def task_result_cues(engine,settings,tool,data,cancel,permitted=lambda:True):
+    """Bolt is a verified result cue, not a dispatch or artificial timer.
+
+    Mutating operations require the existing verified receipt. Explicitly
+    validated read-only successes may also sound; unverified delivery,
+    invalid/failed receipts and revoked owners never produce Bolt.
+    """
+    try:
+        from satou.tools.capri_local_tool_consent_h36c7b import safe_result
+        from satou.tools.agent_desktop_suite_catalog_h36 import SPECS
+        checked=safe_result(tool,data)
+        if checked is None:
+            return
+        reason=checked.get("reason")
+        group=SPECS[tool].group if tool in SPECS else ""
+        verified=checked.get("ok") is True and reason=="verified"
+        read_ok=(tool=="system_status" or
+                 (tool=="agent_desktop_status" and checked.get("ready") is True and reason=="read_only_ok") or
+                 (tool=="agent_desktop_notepad_summary" and checked.get("ok") is True and reason=="read_only_ok") or
+                 (group in {"discovery","observe","capture"} and checked.get("ok") is True and reason=="ok"))
+        if not (verified or read_ok):
+            return
+        task_cue(engine,settings,"task-execute",cancel,permitted)
+        if verified:
+            task_cue(engine,settings,"task-complete",cancel,permitted)
+    except Exception:
+        # Diagnostics/audio must not change the executor's outcome.
+        return

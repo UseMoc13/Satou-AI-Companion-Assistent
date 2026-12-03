@@ -145,7 +145,7 @@ class RoutingTests(unittest.TestCase):
         with patch("satou.voice.capri_local_tool_routing_h36c7b.mode", return_value="auto"), \
              patch("satou.voice.capri_local_tool_routing_h36c7b.granted", return_value=False), \
              patch("satou.voice.capri_local_tool_routing_h36c7b.threading.Thread") as worker:
-            self.assertTrue(try_route(e, "chat-x", "cek status komputer", f, research=False))
+            self.assertTrue(try_route(e, "chat-x", "Capri, cek status komputer", f, research=False))
         worker.assert_not_called()
         self.assertIn("Izin Tool Lokal", f.publish_result.call_args.args[1])
 
@@ -154,7 +154,7 @@ class RoutingTests(unittest.TestCase):
         with patch("satou.voice.capri_local_tool_routing_h36c7b.mode", return_value="auto"), \
              patch("satou.voice.capri_local_tool_routing_h36c7b.granted", return_value=True), \
              patch("satou.voice.capri_local_tool_routing_h36c7b.threading.Thread") as worker:
-            self.assertTrue(try_route(e, "chat-x", "cek status komputer", f, research=False))
+            self.assertTrue(try_route(e, "chat-x", "Capri, cek status komputer", f, research=False))
         worker.return_value.start.assert_called_once()
         f.publish_result.assert_not_called()
         self.assertEqual(e._capri_local_tool_pending[1], "system_status")
@@ -182,6 +182,15 @@ class RoutingTests(unittest.TestCase):
         with patch("satou.voice.capri_local_tool_routing_h36c7b.mode", return_value="auto"), \
              patch("satou.voice.capri_local_tool_routing_h36c7b.granted", return_value=True), \
              patch("satou.voice.capri_local_tool_routing_h36c7b.threading.Thread") as worker:
-            self.assertTrue(try_route(e, "chat-x", "cek status komputer", f, research=False))
+            self.assertTrue(try_route(e, "chat-x", "Capri, cek status komputer", f, research=False))
         worker.assert_not_called()
         self.assertTrue(f.publish_result.call_args.kwargs["error"])
+
+    def test_unaddressed_action_remains_blocked(self):
+        e,f=self.engine()
+        with patch("satou.voice.capri_local_tool_routing_h36c7b.mode",return_value="auto"), \
+             patch("satou.voice.capri_local_tool_routing_h36c7b.granted",return_value=True), \
+             patch("satou.voice.capri_local_tool_routing_h36c7b.threading.Thread") as worker:
+            self.assertTrue(try_route(e,"chat-x","cek status komputer",f,research=False))
+        worker.assert_not_called()
+        self.assertIn("Awali perintah tindakan dengan Capri",f.publish_result.call_args.args[1])

@@ -345,14 +345,12 @@ def _worker(engine, ident, tool, cancel, feed, settings, intent=None, adaptive=F
                     if message and not cancel.is_set() and engine._cancel is cancel and engine.settings is settings and _available(engine,feed,idle=False):
                         progress(feed,ident,message)
                 kwargs["progress"]=update
-            from satou.voice.capri_sfx import task_cue
+            from satou.voice.capri_sfx import task_cue, task_result_cues
             def still_owned():
                 return (_available(engine,feed,idle=False) and granted(settings,tool))
             task_cue(engine,settings,"task-prepare",cancel,still_owned)
-            task_cue(engine,settings,"task-execute",cancel,still_owned)
             data = execute(settings, tool, cancelled=cancel.is_set, intent=intent, **kwargs)
-            if isinstance(data,dict) and data.get("ok") is True and data.get("reason")=="verified":
-                task_cue(engine,settings,"task-complete",cancel,still_owned)
+            task_result_cues(engine,settings,tool,data,cancel,still_owned)
     except (ValueError, TypeError, PermissionError, RuntimeError, OSError):
         pass
     finally:

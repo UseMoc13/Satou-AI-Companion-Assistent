@@ -63,3 +63,45 @@ class VoiceTaskSfxTests(unittest.TestCase):
         with patch.object(sfx,"play_effect") as play:
             self.assertFalse(sfx.task_cue(engine,self.settings,"task-prepare",self.cancel))
             play.assert_not_called()
+
+    def test_bolt_requires_verified_receipt(self):
+        engine=SimpleNamespace(_cancel=self.cancel,settings=self.settings,_confirmation_worker=None)
+        tool="agent_desktop_launch"
+        with patch.object(sfx,"play_effect",return_value=True) as play:
+            for data in (None, {"ok":True,"reason":"unverified","message":"sent"},
+                         {"ok":False,"reason":"timeout","message":"failed"},
+                         {"ok":True,"reason":"verified","message":"opened","extra":1}):
+                sfx.task_result_cues(engine,self.settings,tool,data,self.cancel)
+            play.assert_not_called()
+            sfx.task_result_cues(engine,self.settings,tool,{"ok":True,"reason":"verified","message":"opened"},self.cancel)
+            self.assertEqual([a.args[1] for a in play.call_args_list],["task-execute","task-complete"])
+            self.cancel.set()
+            sfx.task_result_cues(engine,self.settings,tool,{"ok":True,"reason":"verified","message":"opened"},self.cancel)
+            self.assertEqual(play.call_count,2)
+    def test_bolt_after_executor_returns(self):
+        from satou.voice import capri_local_tool_routing_h36c7b as routing
+        from unittest.mock import Mock
+        seen=[]
+        feed=Mock()
+        engine=SimpleNamespace(_cancel=self.cancel,settings=self.settings,
+                               _confirmation_worker=None,events=Mock())
+        def execute(*a,**k):
+            seen.append("dispatch")
+            self.assertEqual(seen,["task-prepare","dispatch"])
+            seen.append("window verified")
+            return {"ok":True,"reason":"verified","message":"opened"}
+        with patch.object(routing,"execute",side_effect=execute), \
+             patch.object(routing,"_available",return_value=True), \
+             patch.object(routing,"granted",return_value=True), \
+             patch.object(sfx,"play_effect",side_effect=lambda settings,event,*a,**k:seen.append(event)):
+            routing._worker(engine,"chat-x","agent_desktop_launch",self.cancel,feed,self.settings)
+        self.assertEqual(seen,["task-prepare","dispatch","window verified","task-execute","task-complete"])
+    def test_read_success_and_unverified_browser(self):
+        engine=SimpleNamespace(_cancel=self.cancel,settings=self.settings,_confirmation_worker=None)
+        with patch.object(sfx,"play_effect",return_value=True) as play:
+            sfx.task_result_cues(engine,self.settings,"agent_desktop_browser_navigate",
+                                 {"ok":True,"reason":"unverified","message":"sent"},self.cancel)
+            play.assert_not_called()
+            sfx.task_result_cues(engine,self.settings,"system_status",
+                                 {"os":"Windows","release":"11","architecture":"AMD64","python":"3.12.4"},self.cancel)
+            self.assertEqual([a.args[1] for a in play.call_args_list],["task-execute"])
