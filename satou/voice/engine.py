@@ -2939,6 +2939,8 @@ class VoiceEngine:
         if cue.startswith("living-"):
             self._living_invitation = None
             self._living_voice_owner = (ident, cue, living_preview, cancel)
+            source = "preview" if living_preview else ("startup" if cue.startswith("living-start-") else "random")
+            print(f"[LIVING-AUDIO] source={source} cue={cue} state=accepted")
         def run():
             started = False
             outcome = "failed"
@@ -4052,6 +4054,8 @@ class VoiceEngine:
                 current = getattr(self, "_living_voice_owner", None)
                 if current is not None and current[0] == ident and current[3] is cancel:
                     self._living_voice_owner = None
+                    source = "preview" if current[2] else ("startup" if current[1].startswith("living-start-") else "random")
+                    print(f"[LIVING-AUDIO] source={source} cue={current[1]} state={outcome}")
                     from satou.voice.capri_living_conversation import completed_invitation
                     self._living_invitation = completed_invitation(
                         ident, current[1], current[2], outcome, time.monotonic())

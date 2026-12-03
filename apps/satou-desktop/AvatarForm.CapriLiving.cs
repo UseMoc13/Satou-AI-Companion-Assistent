@@ -10,6 +10,8 @@ public sealed partial class AvatarForm
     private long livingVoiceDeadline=-1,livingNextSample=-1;
     private string livingLastCue="",livingLastExpression="",livingStatus="Menunggu VoiceEngine.";
     private bool livingReadySeen,livingPreview,livingCancelSent;
+    private long livingStartupReadyAt=-1;
+    private string livingStartupGate="",livingStartupResult="not requested";
     private string? livingInvitationId;
     private long livingBodyReactionAt=-1, livingFaceReactionAt=-1;
     private bool LivingExpressionAvailable() =>
@@ -99,7 +101,9 @@ public sealed partial class AvatarForm
     private void LivingVoiceReady()
     {
         if(livingReadySeen)return;livingReadySeen=true;
-        livingSchedule.Ready(Environment.TickCount64,managedPack=="capri-desktop" && MoodSessionActive);
+        livingStartupReadyAt=Environment.TickCount64;
+        livingSchedule.Ready(livingStartupReadyAt,managedPack=="capri-desktop" && MoodSessionActive);
+        Program.LogDesktopLifecycle("living_startup_"+livingSchedule.StartupState);
     }
     private string LivingBlock(long now,bool preview,bool startup=false)
     {
@@ -132,7 +136,8 @@ public sealed partial class AvatarForm
         string countdown=livingSchedule.DueAt<0?"not scheduled":
             Math.Max(0,(livingSchedule.DueAt-now+999)/1000).ToString()+"s";
         return $"Startup={(p.Startup?"ON":"OFF")} ({livingSchedule.StartupState}) · Random={(p.Speech?"ON":"OFF")} · Expression={(p.Expression?"ON":"OFF")}\r\n"+
-            $"Audio={(speechAllowed?"ON":"OFF")} · Gate={(block.Length==0?"READY":block)} · Countdown={countdown}\r\n"+livingStatus;
+            $"Audio={(speechAllowed?"ON":"OFF")} · Gate={(block.Length==0?"READY":block)} · Countdown={countdown}\r\n"+
+            $"Startup last gate={livingStartupGate} · Result={livingStartupResult}\r\n"+livingStatus;
     }
     private bool StartLivingVoice(string cue,long now,bool preview=false)
     {
@@ -155,6 +160,11 @@ public sealed partial class AvatarForm
         if(outcome=="completed" && !livingPreview && !livingCancelSent &&
             livingLastCue.StartsWith("living-talk-",StringComparison.Ordinal))
             livingInvitationId=id;
+        if(!livingPreview && livingLastCue.StartsWith("living-start-",StringComparison.Ordinal))
+        {
+            livingStartupResult=outcome+" · "+Math.Max(0,Environment.TickCount64-livingStartupReadyAt)+"ms after ready";
+            Program.LogDesktopLifecycle("living_startup_result_"+outcome);
+        }
         livingVoiceId=null;livingVoiceDeadline=-1;livingCancelSent=false;
         livingStatus="Audio · "+outcome;
     }
@@ -167,7 +177,14 @@ public sealed partial class AvatarForm
                 CancelLivingVoice(now>=livingVoiceDeadline?"timeout":"aktivitas berubah");
             // Hold the reservation until the receipt; no automatic retry.
             if(now>=livingVoiceDeadline+5000)
-            {livingVoiceId=null;livingVoiceDeadline=-1;livingStatus="Audio outcome tidak terverifikasi.";}
+            {
+                if(!livingPreview && livingLastCue.StartsWith("living-start-",StringComparison.Ordinal))
+                {
+                    livingStartupResult="outcome unverified";
+                    Program.LogDesktopLifecycle("living_startup_outcome_unverified");
+                }
+                livingVoiceId=null;livingVoiceDeadline=-1;livingStatus="Audio outcome tidak terverifikasi.";
+            }
         }
         if(livingBodyReactionAt>=0 || livingFaceReactionAt>=0)
         {
@@ -185,15 +202,32 @@ public sealed partial class AvatarForm
         if(!livingReadySeen)return;
         bool active=managedPack=="capri-desktop" && MoodSessionActive && pendingCharacterSwitch==null;
         var p=livingSchedule.Preferences;
-        var kind=livingSchedule.Tick(now,active,LivingEligible(now,false,livingSchedule.StartupPending),
+        bool startupPending=livingSchedule.StartupPending;
+        string gate=LivingBlock(now,false,startupPending);
+        if(startupPending)
+        {
+            string nextGate=gate.Length==0?"READY":gate;
+            if(nextGate!=livingStartupGate)
+            {
+                livingStartupGate=nextGate;
+                Program.LogDesktopLifecycle("living_startup_gate_"+nextGate);
+            }
+        }
+        var kind=livingSchedule.Tick(now,active,gate.Length==0,
             LivingExpressionAvailable(),
             livingRandom.Next(Math.Max(1,(p.MaxMinutes-p.MinMinutes)*60000+1)),livingRandom.Next(),
             CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),"living-talk-a"));
         CapriMood? mood=EffectiveMischiefMood();
-        if(kind is CapriLivingEvent.Startup or CapriLivingEvent.Speech)
-            StartLivingVoice(kind==CapriLivingEvent.Startup
-                ? CapriLivingSchedule.StartupCue(DateTime.Now.Hour,livingRandom.Next())
-                : CapriLivingSchedule.Cue(kind,mood,livingRandom.Next(),livingLastCue),now);
+        if(startupPending && !livingSchedule.StartupPending && kind!=CapriLivingEvent.Startup)
+            Program.LogDesktopLifecycle("living_startup_"+livingSchedule.StartupState);
+        if(kind==CapriLivingEvent.Startup)
+        {
+            bool sent=StartLivingVoice(CapriLivingSchedule.StartupCue(DateTime.Now.Hour,livingRandom.Next()),now);
+            livingStartupResult=(sent?"requested":"not sent")+" · "+Math.Max(0,now-livingStartupReadyAt)+"ms after ready";
+            Program.LogDesktopLifecycle(sent?"living_startup_requested":"living_startup_not_sent");
+        }
+        else if(kind==CapriLivingEvent.Speech)
+            StartLivingVoice(CapriLivingSchedule.Cue(kind,mood,livingRandom.Next(),livingLastCue),now);
         else if(kind==CapriLivingEvent.Expression)
             livingStatus=PresentLivingExpression(now,false);
     }
