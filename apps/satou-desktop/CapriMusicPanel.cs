@@ -42,6 +42,34 @@ internal sealed class CapriMusicPanel:IDisposable
     private readonly Label stateLabel=new(){Dock=DockStyle.Fill,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft};
     private readonly Panel cover=new(){Dock=DockStyle.Fill,Margin=new Padding(3,3,7,3)};
     private bool activePlayback;
+    private long lastPlaybackAt=-1;
+    // Independent of panel visibility/minimize. Expire a stale observation.
+    internal bool IsPlaying=>!disposed&&lastPlaying&&selected!=null&&lastPlaybackAt>=0&&
+        Environment.TickCount64-lastPlaybackAt<=4500&&preferences().MusicEnabled&&
+        preferences().Modular;
+    private void PaintGlyph(Button button,string glyph,PaintEventArgs e)
+    {
+        var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        float x=button.ClientSize.Width/2f,y=button.ClientSize.Height/2f;
+        float r=Math.Min(7f,Math.Min(x,y)-3);
+        if(r<=1)return;
+        var color=button.Enabled?button.ForeColor:musicPalette.ContactMetal;
+        using var pen=new Pen(color,1.7f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round};
+        using var brush=new SolidBrush(color);
+        if(glyph=="refresh"){
+            g.DrawArc(pen,x-r,y-r,2*r,2*r,-70,285);
+            g.DrawLines(pen,new[]{new PointF(x+r,y-r),new PointF(x+r,y),new PointF(x+r-5,y)});
+        }else if(glyph=="close"){
+            g.DrawLines(pen,new[]{new PointF(x-r,y-2),new PointF(x,y+3),new PointF(x+r,y-2)});
+        }else if(glyph=="play"&&lastPlaying){
+            g.FillRectangle(brush,x-4,y-r,3,2*r);g.FillRectangle(brush,x+1,y-r,3,2*r);
+        }else{
+            bool prev=glyph=="previous",nextGlyph=glyph=="next";
+            float cx=x+(prev?2:nextGlyph?-2:0);
+            g.FillPolygon(brush,new[]{new PointF(cx+(prev?r:-r),y-r),new PointF(cx+(prev?-r:r),y),new PointF(cx+(prev?r:-r),y+r)});
+            if(prev||nextGlyph)g.DrawLine(pen,x+(prev?-r-2:r+2),y-r,x+(prev?-r-2:r+2),y+r);
+        }
+    }
     private DockVisualStyle musicPalette=DockVisualStyle.ForTheme("dark");
     private readonly Panel meter=new(){Dock=DockStyle.Fill,Margin=new Padding(4,4,4,4)};
     private readonly Label artist=new(){Dock=DockStyle.Fill,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft};
@@ -100,6 +128,12 @@ internal sealed class CapriMusicPanel:IDisposable
         foreach(var button in new[]{previous,play,next})
         {button.Margin=new Padding(3,1,3,1);button.Font=new Font("Segoe UI",12,FontStyle.Bold);}
         sources.Font=new Font("Segoe UI",8,FontStyle.Bold);
+        foreach(var b in new[]{sources,refresh,close})b.Margin=new Padding(3,3,3,3);
+        foreach(var pair in new[]{(previous,"previous"),(play,"play"),(next,"next"),(refresh,"refresh"),(close,"close")})
+        {
+            var button=pair.Item1;var glyph=pair.Item2;
+            button.Text="";button.Paint+=(_,e)=>PaintGlyph(button,glyph,e);
+        }
         refresh.Font=new Font("Segoe UI",11,FontStyle.Bold);
         cover.Paint+=(_,e)=>{
             var r=cover.ClientRectangle;
@@ -229,7 +263,7 @@ internal sealed class CapriMusicPanel:IDisposable
         {
             expanded=manualOpen=manualHidden=lastPlaying=false;source=suppressed=pinnedSource="";sourceIds=Array.Empty<string>();manager=null;ClearMedia("");panel.Hide();mini.Hide();return;
         }
-        if(!allowed()||toolsOpen){HideTemporarily();return;}
+        if(!allowed()||toolsOpen){lastPlaybackAt=-1;HideTemporarily();return;}
         if(!p.MusicShowTitle){detail.Text="Media lokal";artist.Text="";}
         if(selected!=null&&!Permits(selected.SourceAppUserModelId,p))
         {selected=null;panel.Hide();}
@@ -250,8 +284,9 @@ internal sealed class CapriMusicPanel:IDisposable
         {panel.Hide();return false;}
         if(lastTheme!=p.Theme){
             musicPalette=DockVisualStyle.ForTheme(p.Theme);panel.ApplyPalette(musicPalette);
-            play.BackColor=musicPalette.RailPrimary;play.ForeColor=musicPalette.ShellBase;
-            play.FlatAppearance.MouseOverBackColor=musicPalette.Trace;
+            play.BackColor=musicPalette.ButtonHover;play.ForeColor=musicPalette.Text;
+            play.FlatAppearance.BorderColor=musicPalette.RailPrimary;
+            play.FlatAppearance.MouseOverBackColor=musicPalette.NamePlate;
             lastTheme=p.Theme;meter.Invalidate();cover.Invalidate();
         }
         if(panel.TopMost!=owner.TopMost)panel.TopMost=owner.TopMost;
@@ -323,7 +358,8 @@ internal sealed class CapriMusicPanel:IDisposable
             if(id!=source){source=id;suppressed="";}
             if(newPlayback){manualHidden=false;suppressed="";}
             lastPlaying=playing;
-            selected=chosen;
+            lastPlaybackAt=Environment.TickCount64;
+            selected=chosen;play.Invalidate();
             if(manualHidden){panel.Hide();mini.Hide();return;}
             if(!playing&&p.MusicCollapsePaused&&!manualOpen){expanded=false;panel.Hide();ShowMini(p);return;}
             if(playing&&p.MusicAutoExpand&&suppressed!=source)expanded=true;
@@ -363,7 +399,7 @@ internal sealed class CapriMusicPanel:IDisposable
                 ?$"{pos:mm\\:ss} / {total:mm\\:ss}":"";
             fraction=total>TimeSpan.Zero?Math.Clamp(pos.TotalSeconds/total.TotalSeconds,0,1):0;
             meter.Invalidate();
-            play.Text=playing?"Ⅱ":"▶";
+            play.Invalidate();
             var controls=info.Controls;
             // GSMTC can report multiple sessions with the same app identity.
             // Never silently route a command to a different tab/session.
