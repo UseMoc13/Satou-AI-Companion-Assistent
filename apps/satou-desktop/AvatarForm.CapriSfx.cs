@@ -21,6 +21,7 @@ public sealed partial class AvatarForm
         if(!CapriSfxPreferences.Catalog.ContainsKey(id))return "INVALID";
         lastSfxAttempt=(preview?"Preview":"Event")+" · "+id+" · "+result;
         Program.LogDesktopLifecycle("sfx_"+id+"_"+result);
+        Program.LogDesktopLifecycle("sfx_source_"+(preview?"preview":"event")+"_"+id+"_"+result);
         return result;
     }
     private void TickCapriSfx()
@@ -37,8 +38,9 @@ public sealed partial class AvatarForm
         {
             var root=FindProjectRoot();if(string.IsNullOrWhiteSpace(root))return ReportSfx(id,preview,"ROOT_UNAVAILABLE");
             var p=CapriSfxPreferences.Load(root);
-            if(!capriSfx.Active)sfxPreview=preview;
-            return ReportSfx(id,preview,capriSfx.Play(root,p,id,Environment.TickCount64,preview));
+            string result=capriSfx.Play(root,p,id,Environment.TickCount64,preview);
+            if(result.StartsWith("Requested · ",StringComparison.Ordinal))sfxPreview=preview;
+            return ReportSfx(id,preview,result);
         }
         catch(Exception){return ReportSfx(id,preview,"INVALID_CONFIG · SFX OFF");}
     }

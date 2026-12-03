@@ -2696,6 +2696,8 @@ public sealed partial class AvatarForm : Form
                 window != IntPtr.Zero ? behaviorPreferences.CapriPerchWindowEdgeMode : 0,
                 behaviorPreferences.CapriPerchFacingMode, lastFacingDirection);
         scenePose = pose;
+        if(priorPose!=pose && sceneSeated && pose is ("perch" or "laydown"))
+            PlayCapriSfx(pose=="perch"?"sit":"lay");
         nextRestBlinkAt = long.MaxValue;
         restBlinkStartedAt = -1;
         scenePoseAmbient = ambient;

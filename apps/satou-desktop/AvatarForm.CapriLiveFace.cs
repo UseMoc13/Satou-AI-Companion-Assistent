@@ -450,6 +450,8 @@ public sealed partial class AvatarForm
         possessionAmbientNext=possessionAmbientUntil=-1;
         possessionFxStarted=now;
         possessionFxExit=exiting;
+        sfxPossessionRevealUntil=exiting?-1:now+Math.Min(10000,modeOptions.TotalMs+500);
+        if(exiting)PlayCapriSfx("possession-vanish");
         possessionFxEffect=chosen ?? CapriAvatarModePolicy.ResolveEffect(modeOptions.Effect,
             modeOptions.Effect=="random" ? sceneRandom.Next(3) : 0);
         possessionRedraw=true;
@@ -482,6 +484,7 @@ public sealed partial class AvatarForm
         possessionFxEffect="fade";
         possessionPaintAlpha=255;
         possessionEntering=false;
+        sfxPossessionRevealUntil=-1;
         if(!preserveTravel) ClosePossessionTravel();
     }
 
@@ -636,6 +639,7 @@ public sealed partial class AvatarForm
     {
         // Transfer has a dedicated reveal path: do not try to render the
         // new target's face at an old, potentially covered source anchor.
+        if(route && liveFace!.Visible)PlayCapriSfx("possession-vanish");
         liveFace!.Hide();
         liveFace.Location=destination.Location;liveFace.TopMost=true;
         possessionOriginalBounds=original;possessionLastAnchor=destination;
@@ -775,6 +779,7 @@ public sealed partial class AvatarForm
         }
         return true;
     }
+    private long sfxModeRevealUntil=-1,sfxPossessionRevealUntil=-1;
     private DockTransitOverlay? modeTravel;
     private string modeBodyClip="";
     private string modeBodyPose="idle";
@@ -913,6 +918,8 @@ public sealed partial class AvatarForm
         if(Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)
         { StopLiveFace("switch-cancelled"); return LiveFaceStatus(); }
         modeReturning=true;
+        sfxModeRevealUntil=-1;
+        PlayCapriSfx("mode-vanish");
         PlanModeBodyReturn();
         modeEffect=CapriAvatarModePolicy.ResolveEffect(modeOptions.Effect,modeOptions.Effect=="random" ? sceneRandom.Next(3) : 0);
         modeStartedAt=Environment.TickCount64;
@@ -1090,6 +1097,7 @@ public sealed partial class AvatarForm
 
     private void StopLiveFace(string reason = "manual", bool preserveBodyHidden = false)
     {
+        sfxModeRevealUntil=-1;
         CancelAcePossession("SURFACE_STOP");
         ClearAceFace("surface-stop");
         StopMischiefCue();
@@ -1265,7 +1273,12 @@ public sealed partial class AvatarForm
                 emoteMenu?.Close();
                 surfaceHint.Hide(this);
                 RefreshDock();
-                if(!refreshing) { BeginModeTravel(false,bounds); Invalidate(); }
+                if(!refreshing)
+                {
+                    PlayCapriSfx("mode-vanish");
+                    sfxModeRevealUntil=started+Math.Min(10000,modeOptions.TotalMs+500);
+                    BeginModeTravel(false,bounds); Invalidate();
+                }
                 Program.LogDesktopLifecycle(refreshing ? "aie-mode-floating-refresh" : "aie-mode-floating-start");
                 bool tracking = gaze && CapriFaceExpressionPolicy.CanTrack(eye);
                 bool blinking = blink && CapriFaceExpressionPolicy.CanBlink(eye);
@@ -1331,7 +1344,7 @@ public sealed partial class AvatarForm
                         PrepareBodyReturn(true);
                     }
                     if(modeReturning && transitionFrame.Finished)
-                    { StopLiveFace("body-return"); return; }
+                    { StopLiveFace("body-return"); PlayCapriSfx("mode-appear"); return; }
                     bool paintBody=transitionFrame.BodyAlpha>0;
                     if(modePaintBody!=paintBody)
                     {
@@ -1424,6 +1437,19 @@ public sealed partial class AvatarForm
                     possessionPaintAlpha=renderAlpha;
                     possessionRedraw=false;
                     if(deferredShow) liveFace.Show(this);
+                    if(renderAlpha>0 && liveFace.Visible)
+                    {
+                        if(sfxPossessionRevealUntil>=0)
+                        {
+                            if(now<=sfxPossessionRevealUntil)PlayCapriSfx("possession-appear");
+                            sfxPossessionRevealUntil=-1;
+                        }
+                        if(sfxModeRevealUntil>=0)
+                        {
+                            if(now<=sfxModeRevealUntil)PlayCapriSfx("mode-appear");
+                            sfxModeRevealUntil=-1;
+                        }
+                    }
                     currentEye = desired;
                     currentMouth = desiredMouth;
                     }

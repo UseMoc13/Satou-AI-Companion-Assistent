@@ -36,7 +36,9 @@ internal sealed class CapriSfxPlayer:IDisposable
         if(!preview&&last.TryGetValue(id,out var at)&&now-at<e.Cooldown)return "COOLDOWN";
         // Arrival may replace only its own short departure cue, never a
         // preview, other effect or speech. Fast teleport may shorten vanish.
-        if(Active&&!preview&&id=="teleport-appear"&&activeEvent=="teleport-vanish")Stop();
+        if(Active&&preview&&activeEvent=="preview")Stop();
+        if(Active&&!preview&&id is ("teleport-appear" or "mode-appear" or "possession-appear") &&
+            activeEvent==id.Replace("-appear","-vanish",StringComparison.Ordinal))Stop();
         if(Active)return "BUSY";
         string cue=e.Sound;
         if(cue=="random-blip")
@@ -68,7 +70,7 @@ internal sealed class CapriSfxPlayer:IDisposable
             }
             buffer=new MemoryStream(raw,false);player=new SoundPlayer(buffer);
             player.Load();player.Play();
-            until=now+(long)Math.Ceiling(count/88.2)+100;
+            until=Environment.TickCount64+(long)Math.Ceiling(count/88.2)+100;
             if(!preview)last[id]=now;
             activeEvent=preview?"preview":id;
             previous=cue;return Status="Requested · "+cue;

@@ -35,3 +35,17 @@ class SfxConfigTests(unittest.TestCase):
         player=(ROOT/"apps/satou-desktop/CapriSfxPlayer.cs").read_text(encoding="utf-8")
         for code in ("MASTER_OFF","CATEGORY_OFF","EVENT_OFF","MISSING_WAV","COOLDOWN"):
             self.assertIn(code,player)
+
+    def test_mode_possession_and_seat_hooks(self):
+        face=(ROOT/"apps/satou-desktop/AvatarForm.CapriLiveFace.cs").read_text(encoding="utf-8")
+        for cue in ("mode-vanish","mode-appear","possession-vanish","possession-appear"):
+            self.assertIn('PlayCapriSfx("'+cue+'")',face)
+        self.assertIn('if(renderAlpha>0 && liveFace.Visible)',face)
+        self.assertIn('sfxPossessionRevealUntil=-1;',face)
+        avatar=(ROOT/"apps/satou-desktop/AvatarForm.cs").read_text(encoding="utf-8")
+        self.assertIn('priorPose!=pose && sceneSeated',avatar)
+    def test_preview_replaces_only_preview(self):
+        player=(ROOT/"apps/satou-desktop/CapriSfxPlayer.cs").read_text(encoding="utf-8")
+        self.assertIn('if(Active&&preview&&activeEvent=="preview")Stop();',player)
+        self.assertIn('until=Environment.TickCount64+',player)
+        self.assertIn('if(Active)return "BUSY";',player)
