@@ -23,9 +23,9 @@ class ModularDockTests(unittest.TestCase):
     def test_manual_collapse_does_not_pause(self):
         s=read("CapriMusicPanel.cs")
         body=s.split("private void Collapse()",1)[1].split("internal void HideTemporarily",1)[0]
-        self.assertIn("suppressed=source",body)
+        self.assertIn("expanded = manualOpen = expandAfterPause = false;",body)
         self.assertNotIn("Try",body)
-        self.assertIn("suppressed!=source",s)
+        self.assertIn("expandAfterPause || (firstPlayback && p.MusicAutoExpand)",s)
     def test_tools_preserve_permissions(self):
         s=read("AvatarForm.CapriDockModules.cs")
         self.assertIn("CapriGestureStartFlow.PromptAndStart",s)
@@ -190,8 +190,9 @@ class ModularDockTests(unittest.TestCase):
         self.assertNotIn("toolsButton.Click+=",s)
         self.assertIn('case "music-toggle":dockTools?.Hide();dockMusic?.Toggle();break;',read("AvatarForm.CapriDockModules.cs"))
         self.assertIn("manualHidden=true;expanded=manualOpen=false",m)
-        self.assertIn("bool newPlayback=playing&&(id!=source||!lastPlaying);",m)
-        self.assertIn("if(newPlayback){manualHidden=false;suppressed=",m)
+        self.assertIn("bool firstPlayback = playing && !playbackStarted;",m)
+        self.assertIn("if (firstPlayback) manualHidden = false;",m)
+        self.assertNotIn("suppressed",m)
         self.assertIn("if(manualHidden){panel.Hide();mini.Hide();return;}",m)
     def test_music_overlay_drag_snap_and_passive_position(self):
         m=read("CapriMusicPanel.cs")
@@ -233,6 +234,10 @@ class ModularDockTests(unittest.TestCase):
     def test_themed_music_progress_and_metadata(self):
         m=read("CapriMusicPanel.cs")
         self.assertIn("panel.UseMusicChrome()",m)
+        chrome=read("CapriDockModules.cs")
+        self.assertIn("path.AddPolygon(MusicOutline(0));",chrome)
+        self.assertIn("Region = new Region(path);",chrome)
+        self.assertIn("g.DrawPolygon(edge, MusicOutline(1));",chrome)
         self.assertIn("artist.Text=artistCaption",m)
         self.assertIn("Math.Clamp(pos.TotalSeconds/total.TotalSeconds,0,1)",m)
         self.assertIn("musicPalette.RailPrimary",m)
@@ -331,7 +336,8 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn("hwnd==IntPtr.Zero||hwnd==GetShellWindow()",w)
         self.assertIn("||IsZoomed(hwnd))return false",w)
         self.assertIn("SessionGraceMs=4500",m)
-        self.assertIn("Environment.TickCount64-missingSessionSince<SessionGraceMs",m)
+        self.assertLess(m.index("if(Environment.TickCount64-missingSessionSince<SessionGraceMs)"),
+                        m.index("playbackStarted=expandAfterPause=false;",m.index("if(chosen==null)")))
         self.assertIn("selected=null;seekEnabled=false;",m)
         self.assertIn("if(mini.Visible&&missingSessionSince<0)ShowMini(p);",m)
 
