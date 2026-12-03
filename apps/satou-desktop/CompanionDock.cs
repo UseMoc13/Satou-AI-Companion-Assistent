@@ -247,7 +247,7 @@ internal sealed class CompanionDock : Form
                 changed(state.ToggleDim());
         };
         chatButton.AccessibleName="Chat";
-        toolsButton.AccessibleName="Desktop Tools";
+        toolsButton.AccessibleName="Desktop Tools: klik kiri Tools; klik kanan Music";
         // One mouse dispatch path: right-click must never also invoke left-click.
         chatButton.MouseUp+=(_,e)=>{
             if(!chatButton.ClientRectangle.Contains(e.Location))return;
@@ -260,7 +260,17 @@ internal sealed class CompanionDock : Form
             else if(e.KeyCode==Keys.Apps||(e.Shift&&e.KeyCode==Keys.F10))
             {e.Handled=true;e.SuppressKeyPress=true;moduleAction?.Invoke("capri-chat");}
         };
-        toolsButton.Click+=(_,_)=>moduleAction?.Invoke("tools");
+        toolsButton.MouseUp+=(_,e)=>{
+            if(!toolsButton.ClientRectangle.Contains(e.Location))return;
+            if(e.Button==MouseButtons.Left)moduleAction?.Invoke("tools");
+            else if(e.Button==MouseButtons.Right)moduleAction?.Invoke("music-toggle");
+        };
+        toolsButton.KeyDown+=(_,e)=>{
+            if(e.KeyCode is Keys.Enter or Keys.Space)
+            {e.Handled=true;e.SuppressKeyPress=true;moduleAction?.Invoke("tools");}
+            else if(e.KeyCode==Keys.Apps||(e.Shift&&e.KeyCode==Keys.F10))
+            {e.Handled=true;e.SuppressKeyPress=true;moduleAction?.Invoke("music-toggle");}
+        };
         name.MouseClick+=(_,e)=>{
             if(!Modular||state.Orientation=="vertical")return;
             if(e.Button is MouseButtons.Left or MouseButtons.Right)
