@@ -197,29 +197,40 @@ internal sealed class ChatPanel : Form
     private bool resizing;
     private bool manualAdaptiveHold;
     private int? anchorBottom;
-    private Form? dockSnapTarget;
+    private Form? dockSnapTarget, attachmentParent;
+    private Func<Form?>? musicSnapTarget;
+    private int attachmentOffset;
+    internal Form? AttachmentParent=>attachmentParent;
+    internal void BindMusicSnapTarget(Func<Form?> target)=>musicSnapTarget=target;
     private CapriChatPlacement.DockSide? dockSnapSide;
     private bool dockDragMoved, followingDockSnap;
 
     internal void BindDockSnapTarget(Form target)
     {
         dockSnapTarget=target;
-        dockSnapSide=null;
+        attachmentParent=null;dockSnapSide=null;
     }
     private void MarkDockDrag(Point next)
     {
         if(next==Location)return;
         dockDragMoved=true;
-        dockSnapSide=null;
+        dockSnapSide=null;attachmentParent=null;
     }
     private void FinishDockDrag()
     {
         if(!dockDragMoved)return;
         dockDragMoved=false;
-        if(!IsCapriPanel||dockSnapTarget is not {Visible:true,IsDisposed:false} target)return;
-        var work=Screen.FromControl(target).WorkingArea;
-        dockSnapSide=CapriChatPlacement.DetectDockSnap(target.Bounds,Bounds,work,
-            Math.Max(12,24*target.DeviceDpi/96));
+        if(!IsCapriPanel)return;
+        foreach(var target in new[]{musicSnapTarget?.Invoke(),dockSnapTarget})
+        {
+            if(target is not {Visible:true,IsDisposed:false})continue;
+            var side=CapriChatPlacement.DetectDockSnap(target.Bounds,Bounds,Screen.FromControl(target).Bounds,
+                Math.Max(12,24*target.DeviceDpi/96));
+            if(side is not { } edge)continue;
+            attachmentParent=target;dockSnapSide=edge;
+            attachmentOffset=CapriChatPlacement.AttachmentOffset(target.Bounds,Bounds,edge);
+            break;
+        }
         FollowDockAttachment();
     }
     internal void FollowDockAttachment()
@@ -227,21 +238,8 @@ internal sealed class ChatPanel : Form
         if(!IsCapriPanel){dockSnapSide=null;return;}
         if(IsDisposed||Disposing||!Visible||resizing||dockDragMoved||followingDockSnap||
             dockSnapSide is not { } side||
-            dockSnapTarget is not {Visible:true,IsDisposed:false} target)return;
-        var work=Screen.FromControl(target).WorkingArea;
-        Point? position=CapriChatPlacement.DockSnapLocation(target.Bounds,Size,work,side);
-        if(position is null)
-        {
-            // Try a different edge when the dock is moved to a screen boundary.
-            foreach(var alternative in new[]{CapriChatPlacement.DockSide.Above,
-                CapriChatPlacement.DockSide.Below,CapriChatPlacement.DockSide.Left,
-                CapriChatPlacement.DockSide.Right})
-            {
-                position=CapriChatPlacement.DockSnapLocation(target.Bounds,Size,work,alternative);
-                if(position is not null){dockSnapSide=alternative;break;}
-            }
-        }
-        if(position is not Point pos){dockSnapSide=null;return;}
+            attachmentParent is not {Visible:true,IsDisposed:false} target)return;
+        var pos=CapriChatPlacement.AttachedLocation(target.Bounds,Size,side,attachmentOffset);
         followingDockSnap=true;
         try
         {
