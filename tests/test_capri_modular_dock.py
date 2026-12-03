@@ -72,8 +72,10 @@ class ModularDockTests(unittest.TestCase):
 
     def test_dock_chat_modes_and_mouse_mapping(self):
         s=read("CompanionDock.cs")
-        self.assertIn('chatButton.Click+=(_,_)=>moduleAction?.Invoke("capri-chat")',s)
-        self.assertIn('if(e.Button==MouseButtons.Right)moduleAction?.Invoke("chat")',s)
+        self.assertIn('if(e.Button==MouseButtons.Left)moduleAction?.Invoke("chat")',s)
+        self.assertIn('else if(e.Button==MouseButtons.Right)moduleAction?.Invoke("capri-chat")',s)
+        self.assertNotIn("chatButton.Click+=",s)
+        self.assertIn("chatButton.ClientRectangle.Contains(e.Location)",s)
         self.assertIn("SetInlineChatMode(!InlineChatMode);",s)
         toggle=s.split("name.MouseClick+=",1)[1].split("dockInput.KeyDown+=",1)[0]
         self.assertNotIn("moduleAction",toggle)
@@ -89,7 +91,8 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn('if(addressed&&dockInput.TextLength==0)dockInput.Text="capri, "',s)
         m=read("AvatarForm.CapriDockModules.cs")
         self.assertIn('if(dock.InlineChatMode)ShowDockInput(action=="capri-chat")',m)
-        self.assertIn("else OnDesktopShortcut(action)",m)
+        self.assertIn("OnDesktopShortcut(action);",m)
+        self.assertIn("chatPanel.ClearUnusedDockAddress();",m)
         self.assertNotIn('case "name-chat-',m)
         self.assertIn("if (!Modular && e.Button == MouseButtons.Right) chat();",s)
     def test_dock_input_only_retains_history_without_passive_preview(self):
@@ -129,3 +132,21 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn("Keys.Enter",s)
         self.assertIn("Keys.Escape",s)
         self.assertIn("inputDraft=clear?",s)
+
+    def test_chat_snap_lifecycle_and_draft_preservation(self):
+        c=read("ChatPanel.cs")
+        a=read("AvatarForm.cs")
+        self.assertIn("CapriChatPlacement.DetectDockSnap",c)
+        self.assertIn("CapriChatPlacement.DockSnapLocation",c)
+        self.assertIn("dockSnapSide=null;",c)
+        self.assertIn("MarkDockDrag(nextLocation)",c)
+        self.assertIn("if(!dockDragMoved)return;",c)
+        self.assertIn("capriHeaderTitle.MouseCaptureChanged",c)
+        self.assertIn("compactDragHandle.MouseCaptureChanged",c)
+        self.assertIn("chatPanel?.BindDockSnapTarget(dock);",a)
+        self.assertIn("dock.Move += (_, _) => {FollowDockSeat();chatPanel?.FollowDockAttachment();};",a)
+        self.assertIn("dock.Resize += (_, _) => {FollowDockSeat();chatPanel?.FollowDockAttachment();};",a)
+        plain=c.split("internal void ClearUnusedDockAddress()",1)[1].split("internal bool TryPrefillDockTool",1)[0]
+        self.assertIn('input.Text.Trim().Equals("capri,",StringComparison.OrdinalIgnoreCase)',plain)
+        self.assertNotIn("TrySubmit",plain)
+        self.assertNotIn("SendCurrent",plain)
