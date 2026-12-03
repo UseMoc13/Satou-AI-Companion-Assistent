@@ -414,6 +414,9 @@ class VisualVoiceFeed:
     def bind_capri_screen_callback(self, callback) -> None:
         self._on_capri_screen = callback
 
+    def bind_living_voice_callback(self, callback) -> None:
+        self._on_living_voice = callback
+
     def bind_ace_action_voice_callback(self, callback) -> None:
         self._on_ace_action_voice = callback
 
@@ -723,6 +726,17 @@ class VisualVoiceFeed:
                     if screen_request is not None:
                         try:
                             screen_callback(screen_request)
+                        except Exception:
+                            pass
+                        continue
+                living_callback = getattr(self, "_on_living_voice", None)
+                if living_callback is not None:
+                    from satou.voice.capri_living_conversation import validate_packet as validate_living
+                    import time
+                    living = validate_living(line)
+                    if living is not None:
+                        try:
+                            living_callback(*living, time.monotonic())
                         except Exception:
                             pass
                         continue

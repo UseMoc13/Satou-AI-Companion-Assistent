@@ -314,6 +314,7 @@ public sealed partial class AvatarForm
         if(id=="status") return AceStatus();
         if(id=="stop")
         {
+            LivingCommand("living-stop");
             StopAceVisualActivity(Environment.TickCount64);
             aceLocalFeedback=null;aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;aceVoiceWindowTarget=null;
             CancelAceSpeechAction("dihentikan pengguna");

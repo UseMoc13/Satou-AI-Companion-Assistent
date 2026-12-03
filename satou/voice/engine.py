@@ -660,6 +660,18 @@ class VoiceEngine:
                         threshold=getattr(self.settings, "voice_confirm_logprob", -0.85)):
                     self.events.put(("confirm_required", transcript))
                     return
+            if (getattr(self.settings, "character_id", "") == "capri"
+                    and self._visual_feed is not None and not cancel.is_set()):
+                from satou.voice.capri_living_conversation import consume
+                living_reply = consume(self, transcript, time.monotonic())
+                if living_reply is not None:
+                    visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
+                    self._visual("publish_voice_text", "voice.question", visual_id, transcript)
+                    visual_answer(living_reply)
+                    if not cancel.is_set() and self._await_confirmation_audio_idle():
+                        self._speak_gui_answer(visual_id, living_reply, cancel, self._visual_feed,
+                                               user_text=transcript, force_full=True)
+                    return
             # Exact short human responses to an existing guided speech offer
             # may use F9 too, after the established Whisper/confirmation gates.
             # Choices never become tools or provider prompts. An unrelated
@@ -1344,7 +1356,7 @@ class VoiceEngine:
                on_chunk=on_chunk)
 
     def _process_gui_chat(self, request_id: str, text: str, cancel: threading.Event,
-                          feed, *, avatar_scene=None) -> None:
+                          feed, *, avatar_scene=None, living_reply=None) -> None:
         """Run normal local text Q&A, with shared voice/GUI turn exclusion.
 
         Typed prompts never call the voice tool planner or command dispatcher.
@@ -1352,6 +1364,16 @@ class VoiceEngine:
         remains local and deterministic clock/arithmetic answers still work.
         """
         try:
+            if living_reply is not None:
+                if cancel.is_set():
+                    feed.publish_result(request_id, "Percakapan dibatalkan.", error=True)
+                else:
+                    feed.publish_chat_backend(request_id, "local")
+                    feed.publish_result(request_id, living_reply)
+                    if self._await_confirmation_audio_idle() and not cancel.is_set():
+                        self._speak_gui_answer(request_id, living_reply, cancel, feed,
+                                               user_text=text, force_full=True)
+                return
             if (getattr(self.settings, "character_id", "") == "capri"
                     and feed is not None and feed is self._visual_feed
                     and not request_id.startswith(("chat-ws-", "chat-voice-"))
@@ -2875,7 +2897,7 @@ class VoiceEngine:
             ("selected", tool_id) if tool_id in available
             else ("blocked", ""))
 
-    def _start_ace_action_voice(self, payload) -> None:
+    def _start_ace_action_voice(self, payload, *, living_preview=None) -> None:
         from satou.voice.ace_action_audio import PHRASES, valid_id, speak_action_feedback
         if type(payload) is not tuple or len(payload) != 4:
             return
@@ -2890,8 +2912,11 @@ class VoiceEngine:
                 or not getattr(self.settings, "companion_enabled", False)
                 or self._gesture_mic_adapter.owner is not None
                 or (cue.startswith("living-") and (
+                    type(living_preview) is not bool or
                     self._managed_gesture_session.session_id is not None or
-                    getattr(self, "_cui_screen_active", None) is not None))
+                    getattr(self, "_cui_screen_active", None) is not None or
+                    getattr(self, "_capri_guided_speech_pending", None) is not None or
+                    getattr(self, "_living_voice_owner", None) is not None))
                 or self._pc_session.state != "off"
                 or any(getattr(self, key, None) is not None for key in (
                     "_avatar_tool", "_pc_action_preparing", "_pc_action_pending",
@@ -2907,6 +2932,9 @@ class VoiceEngine:
         self._ace_voice_seen = (seen + [ident])[-64:]
         self._cancel = cancel = threading.Event()
         settings = self.settings
+        if cue.startswith("living-"):
+            self._living_invitation = None
+            self._living_voice_owner = (ident, cue, living_preview, cancel)
         def run():
             started = False
             outcome = "failed"
@@ -2975,6 +3003,32 @@ class VoiceEngine:
         self._worker.start()
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        from satou.voice.capri_living_conversation import cancel_owned as cancel_living
+        if action == "gui_living_voice":
+            if type(payload) is tuple and len(payload) == 6:
+                ident, command, cue, preview, stamp, feed = payload
+                if (feed is self._visual_feed and feed is not None and
+                        not getattr(feed, "_closed", True) and
+                        type(stamp) in (int,float) and 0 <= time.monotonic()-stamp <= 2):
+                    if command == "cancel":
+                        from satou.voice.ace_action_audio import valid_id
+                        if valid_id(ident):
+                            cancel_living(self, ident)
+                    elif command == "play" and type(preview) is bool and type(cue) is str and cue.startswith("living-"):
+                        self._start_ace_action_voice((ident,cue,stamp,feed), living_preview=preview)
+            return True
+        # Clear completed invitations on independent lifecycle/tool paths.
+        # F9/chat preserve a completed invitation until the real text is known.
+        if action in ("esc","quit","character_switch","gui_gesture_session",
+                      "gui_gesture_disconnect","gui_pc_session","gui_pc_action",
+                      "gui_pc_disconnect","gui_tool_prepare","gui_tool_decision",
+                      "gui_planner","gui_groq_control","studio_request",
+                      "workspace_change","gui_capri_screen","gui_research"):
+            cancel_living(self)
+        elif action in ("f9","gui_voice_control","gui_chat"):
+            current = getattr(self, "_living_voice_owner", None)
+            if current is not None:
+                cancel_living(self, current[0])
         from satou.voice.capri_screen_owner_cui import handle_screen_event
         if handle_screen_event(self, action, payload):
             return True
@@ -3684,6 +3738,19 @@ class VoiceEngine:
                                     f"{getattr(self.settings, 'name', 'Satou')} sedang sibuk; selesaikan voice terlebih dahulu.",
                                     error=True)
                 return True
+            if not research and feed is self._visual_feed and feed is not None:
+                from satou.voice.capri_living_conversation import consume
+                living_reply = consume(self, text, time.monotonic())
+                if living_reply is not None:
+                    self._cancel = threading.Event()
+                    self.phase = VoicePhase.PROCESSING
+                    self._worker = threading.Thread(
+                        target=self._process_gui_chat,
+                        args=(request_id,text,self._cancel,feed),
+                        kwargs={"living_reply":living_reply},
+                        daemon=True,name="capri-living-reply")
+                    self._worker.start()
+                    return True
             # C7A.1 answers capability questions from local contract metadata,
             # independently of the C7A preview flag; no worker or model call.
             from satou.tools.capri_tool_capability_h36c7a1 import capability_answer
@@ -3977,7 +4044,18 @@ class VoiceEngine:
                 # success for a superseded or interrupted voice session.
                 if cancel.is_set() or cancel is not self._cancel or self.phase != VoicePhase.IDLE:
                     outcome = "cancelled"
+                current = getattr(self, "_living_voice_owner", None)
+                if current is not None and current[0] == ident and current[3] is cancel:
+                    self._living_voice_owner = None
+                    from satou.voice.capri_living_conversation import completed_invitation
+                    self._living_invitation = completed_invitation(
+                        ident, current[1], current[2], outcome, time.monotonic())
                 feed.publish_ace_action_voice_result(ident, outcome)
+            else:
+                current = getattr(self, "_living_voice_owner", None)
+                if current is not None and current[0] == ident and current[3] is cancel:
+                    self._living_voice_owner = None
+                    self._living_invitation = None
         elif action == "done":
             # A previous worker may finish after F9 has already opened a new
             # recording, or while the user reviews a pending transcript.

@@ -27,8 +27,8 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("PREVIEW AJAKAN NGOBROL",(_,_)=>status.Text=aieProbeCommand?.Invoke("living-preview-talk")??"UNAVAILABLE"));
         panel.Controls.Add(MakeButton("PREVIEW PILIHAN EKSPRESI (teks)",(_,_)=>status.Text="Senyum · kedip · wink · jahil · tertawa · mengantuk. Preview visual di Avatar Control."));
         panel.Controls.Add(MakeButton("BACA STATUS",(_,_)=>status.Text=aieProbeCommand?.Invoke("living-status")??"UNAVAILABLE"));
-        panel.Controls.Add(MakeButton("RESET COUNTDOWN",(_,_)=>status.Text=aieProbeCommand?.Invoke("living-stop")??"UNAVAILABLE"));
-        panel.Controls.Add(TextLine("Audio mengikuti mode respons Avatar Control (Silent mematikan suara). ESC menghentikan playback. Gesture, tugas desktop, voice busy, fullscreen, Settings dan interaksi aktif mencegah event otomatis baru.",105));
+        panel.Controls.Add(MakeButton("STOP / RESET COUNTDOWN",(_,_)=>status.Text=aieProbeCommand?.Invoke("living-stop")??"UNAVAILABLE"));
+        panel.Controls.Add(TextLine("Audio mengikuti mode respons Avatar Control (Silent mematikan suara). ESC atau STOP membatalkan audio Living. Perubahan aktivitas juga meminta pembatalan audio miliknya. Tidak menghentikan audio AI lain. Gesture, PC Control, fullscreen dan Settings memblokir event otomatis baru.",105));
         return page;
     }
 }
