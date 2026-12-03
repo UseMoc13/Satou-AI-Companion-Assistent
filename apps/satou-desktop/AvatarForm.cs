@@ -3652,7 +3652,7 @@ public sealed partial class AvatarForm : Form
 
     private void TickRestBlink(long now)
     {
-        bool allowed = companionEnabled && CapriPhysicsActive &&
+        bool allowed = CurrentMusicEnjoyment().Length==0 && companionEnabled && CapriPhysicsActive &&
             behaviorPreferences.EnableBlink && sceneSeated &&
             scenePose is ("perch" or "laydown") &&
             Visible && !closing && !dragging && !capriGravity.Falling &&
@@ -3689,6 +3689,12 @@ public sealed partial class AvatarForm : Form
 
     private void TickMicroGlitch(long now)
     {
+        if(CurrentMusicEnjoyment().Length>0)
+        {
+            microGlitchStartedAt=-1;microGlitchClip="";
+            nextMicroGlitchAt=long.MaxValue;
+            return;
+        }
         const long durationMs = 670; // all selected native strips last ~2/3 sec
         if (microGlitchStartedAt >= 0 &&
             now - microGlitchStartedAt >= durationMs)
@@ -4040,7 +4046,7 @@ public sealed partial class AvatarForm : Form
                 nextRandomMoveAt = nextRandomTurnAt = long.MaxValue;
             return;
         }
-        if (behaviorPreferences.SceneIdleGlitchEnabled)
+        if (behaviorPreferences.SceneIdleGlitchEnabled && CurrentMusicEnjoyment().Length==0)
         {
             if (nextIdleGlitchAt == long.MaxValue)
                 nextIdleGlitchAt = now +
@@ -7375,7 +7381,7 @@ public sealed partial class AvatarForm : Form
                         g.ScaleTransform(1f, squash);
                     }
                 }
-                if (!painted && sceneTeleportStartedAt < 0 &&
+                if (!painted && musicMode.Length==0 && sceneTeleportStartedAt < 0 &&
                     !dragging && !capriGravity.Falling &&
                     microGlitchStartedAt >= 0 &&
                     now - microGlitchStartedAt < 670 &&
