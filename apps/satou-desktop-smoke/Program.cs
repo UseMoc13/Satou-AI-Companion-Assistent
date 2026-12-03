@@ -2080,10 +2080,10 @@ try
     }
     Verify(modularSafe,"modular controls remain bounded, non-overlapping and collapse correctly");
     var anchor=new Rectangle(1200,980,450,56);
-    var workArea=new Rectangle(0,0,1920,1040);
-    var above=CapriDockPanelPlacement.Above(anchor,new Size(450,132),workArea);
-    Verify(above.Bottom==anchor.Top-6&&workArea.Contains(above),"music panel anchors above without changing dock");
-    Verify(CapriDockPanelPlacement.Above(new Rectangle(0,10,450,56),new Size(450,132),workArea).IsEmpty,
+    var modularMusicWorkArea=new Rectangle(0,0,1920,1040);
+    var above=CapriDockPanelPlacement.Above(anchor,new Size(450,132),modularMusicWorkArea);
+    Verify(above.Bottom==anchor.Top-6&&modularMusicWorkArea.Contains(above),"music panel anchors above without changing dock");
+    Verify(CapriDockPanelPlacement.Above(new Rectangle(0,10,450,56),new Size(450,132),modularMusicWorkArea).IsEmpty,
         "music panel avoids overflow near top edge");
     var negativeWork=new Rectangle(-1280,0,1280,720);
     var negativeAnchor=new Rectangle(-180,650,160,52);
