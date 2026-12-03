@@ -673,8 +673,10 @@ public sealed partial class AvatarForm : Form
             dock.Shown += (_, _) => EnsureTopmost(force: true);
             // Follow the dock while its own grip is being dragged. Waiting
             // for the 180ms physics tick makes the perch visibly slide away.
-            dock.Move += (_, _) => FollowDockSeat();
-            dock.Resize += (_, _) => FollowDockSeat();
+            chatPanel?.BindDockSnapTarget(dock);
+            dock.Move += (_, _) => {FollowDockSeat();chatPanel?.FollowDockAttachment();};
+            dock.Resize += (_, _) => {FollowDockSeat();chatPanel?.FollowDockAttachment();};
+            dock.VisibleChanged += (_, _) => chatPanel?.FollowDockAttachment();
             dock.Show();
             StartDesktopShortcuts();
             StartDockModules();
