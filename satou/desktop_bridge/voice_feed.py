@@ -1196,7 +1196,7 @@ class VisualVoiceFeed:
         """Fixed display-only label, not user/model-generated metadata."""
         # A cached Guided replay/clarification is an owner-local operation,
         # not a new Qwen/Groq inference. Do not mislabel it as Qwen fallback.
-        label = ("local" if backend == "local-guided" else
+        label = ("local" if backend in ("local-guided","local-capri-memory") else
                  "groq" if backend == "groq" else "qwen"
                  if backend.startswith(("qwen-", "local-")) else "local")
         if (type(request_id) is not str or _REQUEST_ID.fullmatch(request_id) is None

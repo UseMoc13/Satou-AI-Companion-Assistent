@@ -1619,7 +1619,10 @@ class VoiceEngine:
                 print("[H39-NE1D.1] typed Capri reply backend=" + backend)
                 feed.publish_chat_backend(request_id, backend)
                 feed.publish_result(request_id, answer)
-                self._capri_recent_model_answer = (answer, time.monotonic())
+                # Explicit database recall is not a model answer and must
+                # not survive as a stale summary after a correction.
+                self._capri_recent_model_answer = (None if backend=="local-capri-memory"
+                                                   else (answer, time.monotonic()))
                 try:
                     if not cancel.is_set() and self._await_confirmation_audio_idle():
                         if not cancel.is_set():

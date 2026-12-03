@@ -1075,6 +1075,8 @@ class Assistant:
                 self.settings, "memory_safe_auto_approve_enabled", False))
             else {}
         )
+        if cancel is not None and cancel.is_set():
+            return
         if backend!="cloud" and prompt==text.strip():
             from satou.memory.capri_memory_recall_mi01 import recall_reply
             recalled=recall_reply(self,prompt)

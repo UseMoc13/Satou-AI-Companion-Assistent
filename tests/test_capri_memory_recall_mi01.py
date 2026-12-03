@@ -86,3 +86,10 @@ class ManualRecallTests(unittest.TestCase):
         answer=recall_reply(self.ai,"Apa isi memori Capri?")
         self.assertIn("teh",answer)
         self.assertNotIn("kopi",answer)
+
+    def test_backend_label_and_summary_boundary(self):
+        root=Path(__file__).resolve().parents[1]
+        feed=(root/"satou/desktop_bridge/voice_feed.py").read_text(encoding="utf-8")
+        engine=(root/"satou/voice/engine.py").read_text(encoding="utf-8")
+        self.assertIn('backend in ("local-guided","local-capri-memory")',feed)
+        self.assertIn('None if backend=="local-capri-memory"',engine)
