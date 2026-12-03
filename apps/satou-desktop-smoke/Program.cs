@@ -2139,6 +2139,19 @@ try
         "falling avatar can cross chat overlay top");
     Verify(!CapriLandingGeometry.CrossesTop(chatSeat05,new Rectangle(10,0,80,1),300,320),
         "chat overlay requires horizontal contact");
+    Verify(CapriMusicEnjoymentPolicy.Mode(true,true,false,true,"perch",false,true)=="perch","music perch maintains seat");
+    Verify(CapriMusicEnjoymentPolicy.Mode(true,true,false,false,"idle",true,true)=="float","music float");
+    Verify(CapriMusicEnjoymentPolicy.Mode(true,false,false,true,"perch",false,true)=="","pause clears enjoyment");
+    Verify(CapriMusicEnjoymentPolicy.Mode(false,true,false,true,"perch",false,true)=="","disabled enjoyment");
+    Verify(CapriMusicEnjoymentPolicy.Mode(true,true,true,true,"perch",false,true)=="","activity overrides enjoyment");
+    Verify(CapriMusicEnjoymentPolicy.Mode(true,true,false,true,"laydown",false,true)=="","laydown unchanged");
+    Verify(CapriMusicEnjoymentPolicy.Mode(true,true,false,true,"perch",false,false)=="","missing perch sprite falls back");
+    Verify(CapriMusicEnjoymentPolicy.Mode(true,true,false,false,"idle",false,true)=="","no forced floating");
+    Verify(CapriMusicEnjoymentPolicy.FloatAccent(0,200)==PointF.Empty,"float accent enters smoothly");
+    var accent08=CapriMusicEnjoymentPolicy.FloatAccent(900,200);
+    Verify(Math.Abs(accent08.X)<=3.5f&&Math.Abs(accent08.Y)<=2.6f,"bounded local float movement");
+    Verify(CapriMusicEnjoymentPolicy.NotePhase(0,0)==0f&&CapriMusicEnjoymentPolicy.NotePhase(0,1)==.25f,"staggered notes");
+    Verify(CapriMusicEnjoymentPolicy.NotePhase(2400,0)==0f,"note phase loops");
     Verify(CapriMediaPolicy.Kind("308046B0AF4A39CB")=="Firefox","Firefox hashed default AUMID");
     Verify(CapriMediaPolicy.Kind("0123456789ABCDEF")=="Browser media","unknown Firefox-style hash");
     Verify(CapriMediaPolicy.Kind("Firefox-1234")=="Firefox","Firefox installation suffix");
