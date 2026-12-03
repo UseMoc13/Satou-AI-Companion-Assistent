@@ -10,6 +10,20 @@ internal static class CapriAcePossessionPolicy
 {
     internal const int ListLifetimeMs=60000, SelectionTimeoutMs=20000, MaxCandidates=64;
     internal const int ReactionSettleMs=450, ReactionCooldownMs=5000, FollowDwellMs=8000, FollowCooldownMs=60000;
+    internal const int ActivationTimeoutMs=8000;
+    internal static string ActivationStep(string state,bool focused,bool permitted,bool restored,bool focusRequested)
+    {
+        if(state is not ("normal" or "maximized" or "minimized"))return "invalid";
+        if((restored || focusRequested) && !permitted)return "permission";
+        if(state!="minimized" && focused)return "ready";
+        if(!permitted)return "permission";
+        if(state=="minimized")return focusRequested?"invalid":restored?"wait":"restore";
+        return focusRequested?"wait":"focus";
+    }
+    internal static bool ActivationContextStable(IntPtr origin,IntPtr target,IntPtr foreground)=>
+        target!=IntPtr.Zero && (foreground==origin || foreground==target || foreground==IntPtr.Zero);
+    internal static string SelectionLabel(CapriAceWindow w)=>w.Bounds.IsEmpty?"minimized":
+        $"{w.Bounds.Width}×{w.Bounds.Height} · ({w.Bounds.X},{w.Bounds.Y})";
     internal static bool TransferRoute(bool visible,bool sourceExposed,bool destinationExposed,bool safe,Rectangle from,Rectangle to)=>
         visible && sourceExposed && destinationExposed && safe && from.Width>0 && from.Height>0 &&
         to.Width>0 && to.Height>0 && CapriPossessionPolicy.Center(from)!=CapriPossessionPolicy.Center(to);

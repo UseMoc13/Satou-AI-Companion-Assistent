@@ -115,7 +115,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(SettingRow("Nomor target","Nomor sesuai daftar terakhir (60 detik).",targetNumber,80));
         panel.Controls.Add(MakeButton("▶ Rasuki nomor target",(_,_)=>targetResult.Text=aieProbeCommand?.Invoke("ace-possession:possess-index:"+(targetNumber.SelectedIndex+1)) ?? "UNAVAILABLE"));
         panel.Controls.Add(MakeButton("Kembali ke jendela sebelumnya (Possessed)",(_,_)=>targetResult.Text=aieProbeCommand?.Invoke("ace-possession:possess-previous") ?? "UNAVAILABLE"));
-        panel.Controls.Add(TextLine("Saat Possessed, pilih nama atau nomor target lain untuk transfer langsung. Tampilkan target jika tertutup; jendela asal tetap terikat selama menunggu. Tidak mengaktifkan atau mengubah jendela Windows.",110));
+        panel.Controls.Add(TextLine("Perintah manual berdasarkan nama, nomor atau target sebelumnya mendukung jendela minimized dan tertutup. Dengan izin Possessed Window Control, Capri meminta restore dan fokus, lalu memverifikasi target sebelum masuk. Windows dapat menolak fokus; tidak ada retry paksa. Autonomous Possession tetap tanpa aktivasi.",148));
         panel.Controls.Add(MakeButton("Pilih foreground dalam 3 detik (Face)",(_,_)=>targetResult.Text=aieProbeCommand?.Invoke("ace-possession:possess-active") ?? "UNAVAILABLE"));
         var targetList=new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Height=220,Width=400,WordWrap=true};
         DarkNative(targetList);

@@ -204,6 +204,38 @@ internal static class CompanionWindowSurfaces
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
             System.ComponentModel.Win32Exception or NotSupportedException or OverflowException){return false;}
     }
+    // Selection may discover an iconic ordinary application, but never
+    // make a minimized HWND eligible for attachment or geometry control.
+    internal static bool TryAceSelectionWindow(IntPtr handle,out CapriAceWindow window)
+    {
+        if(TryAceWindow(handle,out window))return true;
+        window=default;
+        try
+        {
+            if(handle==IntPtr.Zero || !IsWindow(handle) || !IsIconic(handle) || !IsWindowVisible(handle) ||
+                handle==GetShellWindow() || IsDesktopShellSurface(handle) || GetWindow(handle,4)!=IntPtr.Zero ||
+                !IsWindowEnabled(handle) || IsHungAppWindow(handle))return false;
+            if(DwmGetInt(handle,14,out int cloaked,sizeof(int))!=0 || cloaked!=0)return false;
+            uint thread=GetWindowThreadProcessId(handle,out uint pid);
+            if(thread==0 || pid==0 || pid==(uint)Environment.ProcessId)return false;
+            using var process=System.Diagnostics.Process.GetProcessById(checked((int)pid));
+            string app=CapriAcePossessionPolicy.Normalize(process.ProcessName);
+            if(app.Length==0)return false;
+            // Empty bounds explicitly mean minimized inventory only.
+            window=new CapriAceWindow(handle,pid,thread,app,Rectangle.Empty);
+            return true;
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+            System.ComponentModel.Win32Exception or NotSupportedException or OverflowException or
+            DllNotFoundException or EntryPointNotFoundException){return false;}
+    }
+    internal static bool RequestAceSelectionRestore(CapriAceWindow expected)
+    {
+        if(!TryAceSelectionWindow(expected.Handle,out var current) ||
+            !CapriAcePossessionPolicy.Same(expected,current) || AceWindowState(expected)!="minimized" ||
+            !IsWindowEnabled(expected.Handle) || IsHungAppWindow(expected.Handle))return false;
+        return ShowWindowAsync(expected.Handle,9);
+    }
     [DllImport("user32.dll",SetLastError=true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ShowWindowAsync(IntPtr hwnd,int command);
@@ -318,7 +350,7 @@ internal static class CompanionWindowSurfaces
         };
     }
 
-    internal static CapriAceWindow[] AceWindows(out bool complete)
+    internal static CapriAceWindow[] AceWindows(out bool complete,bool includeMinimized=false)
     {
         var list=new List<CapriAceWindow>();
         int visited=0;bool limited=false;
@@ -326,7 +358,8 @@ internal static class CompanionWindowSurfaces
         {
             bool ok=EnumWindows((handle,_)=>{
                 if(++visited>4096){limited=true;return false;}
-                if(!TryAceWindow(handle,out var candidate))return true;
+                CapriAceWindow candidate;
+                if(!(includeMinimized?TryAceSelectionWindow(handle,out candidate):TryAceWindow(handle,out candidate)))return true;
                 if(list.Count>=CapriAcePossessionPolicy.MaxCandidates){limited=true;return false;}
                 list.Add(candidate);return true;
             },IntPtr.Zero);

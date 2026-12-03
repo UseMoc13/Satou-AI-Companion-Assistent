@@ -52,7 +52,7 @@ internal static class CapriCommandDiscovery
     private static string[] Apps(string text)
     {
         if(!CapriCommandSuggestionPolicy.WantsPossessionTargets(text))return Array.Empty<string>();
-        var windows=CompanionWindowSurfaces.AceWindows(out bool complete);
+        var windows=CompanionWindowSurfaces.AceWindows(out bool complete,includeMinimized:true);
         return complete?windows.Select(w=>w.App).Distinct(StringComparer.Ordinal).ToArray():Array.Empty<string>();
     }
     internal static IReadOnlyList<CapriSlashCatalog.Entry> Search(string text,string? root)=>

@@ -14,6 +14,42 @@ public sealed partial class AvatarForm
     private CapriAceWindow? aceFollowCandidate;
     private long aceFollowSince=-1,aceFollowNext=-1,aceFollowPoll=-1;
     private bool aceFollowOwned;
+    private bool aceRestoreRequested,aceFocusRequested;
+    private long aceActivationDeadline=-1;
+    private IntPtr aceActivationOrigin;
+    private void ResetAceActivation()
+    {aceRestoreRequested=aceFocusRequested=false;aceActivationDeadline=-1;aceActivationOrigin=IntPtr.Zero;}
+    private string AceActivationStep(CapriAceWindow target,long now)
+    {
+        string state=CompanionWindowSurfaces.AceWindowState(target);
+        var foreground=CompanionWindowSurfaces.ForegroundHandle();
+        if(aceActivationDeadline>=0)
+        {
+            if(now>=aceActivationDeadline)return "ACTIVATION_TIMEOUT";
+            if(!CapriAcePossessionPolicy.ActivationContextStable(aceActivationOrigin,target.Handle,foreground))
+                return "ACTIVATION_CONTEXT_CHANGED";
+        }
+        string step=CapriAcePossessionPolicy.ActivationStep(state,foreground==target.Handle,
+            aceWindowControlEnabled,aceRestoreRequested,aceFocusRequested);
+        if(step=="permission")return "ACTIVATION_PERMISSION";
+        if(step=="invalid")return "TARGET_CHANGED";
+        if(step=="ready")return "READY";
+        if(step=="wait")return "WAIT";
+        if(aceActivationDeadline<0)
+        {aceActivationDeadline=now+CapriAcePossessionPolicy.ActivationTimeoutMs;aceActivationOrigin=foreground;}
+        if(step=="restore")
+        {
+            aceRestoreRequested=true;
+            acePossessionStatus="RESTORING · "+target.App;
+            return CompanionWindowSurfaces.RequestAceSelectionRestore(target)?"WAIT":"RESTORE_FAILED";
+        }
+        aceFocusRequested=true;
+        acePossessionStatus="FOCUSING · "+target.App;
+        // Windows may deny foreground activation. Observe instead of
+        // retrying or using input-injection or topmost workarounds.
+        CompanionWindowSurfaces.RequestAceFocus(target);
+        return "WAIT";
+    }
     private void ResetAceFollowCandidate(){aceFollowCandidate=null;aceFollowSince=-1;}
     private string AceLivingSettings(string command)
     {
@@ -76,7 +112,7 @@ public sealed partial class AvatarForm
         SpeakAceAction(feedback.Cue);
         return feedback.Text;
     }
-    private string FormatAceWindows(CapriAceWindow[] list)=>string.Join("\r\n",list.Select((w,i)=>$"{i+1}. {w.App} · {w.Bounds.Width}×{w.Bounds.Height} · ({w.Bounds.X},{w.Bounds.Y})"));
+    private string FormatAceWindows(CapriAceWindow[] list)=>string.Join("\r\n",list.Select((w,i)=>$"{i+1}. {w.App} · {CapriAcePossessionPolicy.SelectionLabel(w)}"));
     private void CompleteAcePossessionReceipt(string result)
     {
         string? prior=acePossessionReceipt;acePossessionReceipt=null;
@@ -85,7 +121,7 @@ public sealed partial class AvatarForm
     }
     private string AceWindowList(string source)
     {
-        aceWindowList=CompanionWindowSurfaces.AceWindows(out bool complete);
+        aceWindowList=CompanionWindowSurfaces.AceWindows(out bool complete,includeMinimized:true);
         aceWindowListAt=Environment.TickCount64;
         aceChoiceOpen=AceConversation(source) && aceWindowList.Length>0;
         if(aceWindowList.Length==0)
@@ -95,7 +131,7 @@ public sealed partial class AvatarForm
         }
         if(AceConversation(source))return AceResultFeedback("choose","Ini jendela yang bisa kupilih"+(complete?".": " (daftar belum lengkap).")+"\r\n"+FormatAceWindows(aceWindowList)+"\r\nPilih nomornya saja, ya. Daftar berlaku 60 detik.");
         return (complete?"TARGET LIST":"TARGET LIST · terbatas")+" (60 detik)\r\n"+
-            string.Join("\r\n",aceWindowList.Select((w,i)=>$"{i+1}. {w.App} · {w.Bounds.Width}×{w.Bounds.Height} · ({w.Bounds.X},{w.Bounds.Y})"))+
+            FormatAceWindows(aceWindowList)+
             "\r\nPilih: Capri, rasuki nomor 1.";
     }
     private void CancelAcePossession(string reason)
@@ -106,7 +142,7 @@ public sealed partial class AvatarForm
             acePossessionStatus="CANCELLED · "+reason;
         if(acePossessionPending.HasValue || acePossessionAttaching.HasValue) acePriorityUntil=-1;
         acePossessionPending=acePossessionAttaching=aceTransferSource=null;acePossessionDeadline=-1;
-        aceFollowOwned=false;ResetAceFollowCandidate();
+        aceFollowOwned=false;ResetAceFollowCandidate();ResetAceActivation();
         if(reason is "SESSION_INACTIVE" or "SESSION_CHANGED" or "SURFACE_STOP" or "CONTROL_OFF" or "USER_STOP")
         {
             aceAutoFollow=false;
@@ -114,7 +150,14 @@ public sealed partial class AvatarForm
         }
         if(owned && acePossessionReceipt!=null && !closing && MoodSessionActive)
         {
-            string detail=reason=="USER_STOP"?"Pemilihan jendela dibatalkan.":reason is "TARGET_LOST" or "TARGET_CHANGED"?"Target berubah; pemilihan dibatalkan.":"Aku belum bisa menyelesaikan possession tadi, jadi aku hentikan permintaannya.";
+            string detail=reason switch {
+                "USER_STOP"=>"Pemilihan jendela dibatalkan.",
+                "TARGET_LOST" or "TARGET_CHANGED"=>"Target berubah; pemilihan dibatalkan.",
+                "ACTIVATION_PERMISSION"=>"Izin Possessed Window Control diperlukan untuk restore atau fokus. Aktifkan di Settings > Avatar Control.",
+                "ACTIVATION_TIMEOUT"=>"Windows belum memfokuskan target atau target masih tertutup. Tampilkan target secara manual, lalu coba lagi.",
+                "ACTIVATION_CONTEXT_CHANGED"=>"Fokus berpindah ke aplikasi lain; permintaan possession dibatalkan.",
+                "RESTORE_FAILED"=>"Windows belum menerima permintaan restore. Tampilkan jendelanya secara manual, lalu coba lagi.",
+                _=>"Aku belum bisa menyelesaikan possession tadi, jadi aku hentikan permintaannya."};
             string cue=reason=="USER_STOP"?"cancelled":reason is "TARGET_LOST" or "TARGET_CHANGED"?"changed":"unverified";
             if(reason is not ("SESSION_CHANGED" or "SESSION_INACTIVE" or "SURFACE_STOP"))
                 detail=AceResultFeedback(cue,detail);
@@ -173,7 +216,7 @@ public sealed partial class AvatarForm
         }
         else
         {
-            var list=CompanionWindowSurfaces.AceWindows(out bool complete);
+            var list=CompanionWindowSurfaces.AceWindows(out bool complete,includeMinimized:true);
             var matches=CapriAcePossessionPolicy.Matches(list,wire[12..]);
             aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;
             string resolution=CapriAcePossessionPolicy.Resolution(complete,matches.Length);
@@ -198,9 +241,16 @@ public sealed partial class AvatarForm
             }
             candidate=list[matches[0]];
         }
-        if(!CompanionWindowSurfaces.TryAceWindow(candidate.Handle,out var current) || !CapriAcePossessionPolicy.Same(candidate,current))
+        if(!CompanionWindowSurfaces.TryAceSelectionWindow(candidate.Handle,out var current) || !CapriAcePossessionPolicy.Same(candidate,current))
             return Finish("BLOCKED · TARGET_CHANGED");
-        if(from.HasValue && CapriAcePossessionPolicy.Same(from.Value,current))
+        bool focused=CompanionWindowSurfaces.AceWindowFocused(current);
+        if(!focused && !aceWindowControlEnabled)
+        {
+            aceLastResult="BLOCKED · ACTIVATION_PERMISSION";
+            string detail="Aktifkan Possessed Window Control di Settings > Avatar Control untuk restore dan fokus target, atau fokuskan jendelanya secara manual.";
+            return AceConversation(source)?AceResultFeedback("unverified",detail):detail;
+        }
+        if(focused && from.HasValue && CapriAcePossessionPolicy.Same(from.Value,current))
         {
             aceLastResult=wire+" · "+source+" · ALREADY · "+current.App;
             string detail="Target: "+current.App+".";
@@ -212,13 +262,14 @@ public sealed partial class AvatarForm
             ShowLiveFace(CapriFacePreferences.Load(FindProjectRoot()).Payload);
             if(!exclusiveFace)return Finish("NOT_STARTED · transformasi Face gagal.");
         }
+        ResetAceActivation();
         aceTransferSource=from;
         acePossessionPending=current;acePossessionDeadline=Environment.TickCount64+CapriAcePossessionPolicy.SelectionTimeoutMs;
-        acePossessionStatus=(transfer?"TRANSFER_PENDING":"PENDING")+" · "+current.App+" · tampilkan target.";
+        acePossessionStatus=(transfer?"TRANSFER_PENDING":"PENDING")+" · "+current.App+" · siapkan fokus target.";
         acePriorityUntil=acePossessionDeadline;
         aceLastResult=acePossessionStatus;
         if(!AceConversation(source))return acePossessionStatus;
-        string reply=(transfer?"Oke, aku coba pindah ke ":(acePossessionReplyVariant++%2==0?"Oke, aku coba masuk ke ":"Baik, aku akan merasuki "))+current.App+". Kalau jendelanya tertutup, tampilkan dulu, ya.";
+        string reply=(transfer?"Oke, aku coba pindah ke ":(acePossessionReplyVariant++%2==0?"Oke, aku coba masuk ke ":"Baik, aku akan merasuki "))+current.App+". Aku siapkan jendelanya dulu.";
         acePossessionReceipt=reply;
         return reply;
     }
@@ -247,7 +298,7 @@ public sealed partial class AvatarForm
                 if(transferred)acePreviousWindow=aceTransferSource;
                 aceTransferSource=null;
                 acePossessionStatus=(transferred?"TRANSFERRED":"ATTACHED")+" · "+attached.App;aceLastResult=acePossessionStatus;
-                acePossessionAttaching=null;acePossessionDeadline=-1;acePriorityUntil=now+1000;
+                acePossessionAttaching=null;acePossessionDeadline=-1;acePriorityUntil=now+1000;ResetAceActivation();
                 bool automatic=aceFollowOwned;aceFollowOwned=false;
                 if(automatic)
                 {
@@ -255,7 +306,8 @@ public sealed partial class AvatarForm
                     Program.LogDesktopLifecycle("ace-living-auto-transfer-complete");
                 }
                 bool hadReceipt=acePossessionReceipt!=null;
-                string detail=(transferred?"Target perpindahan: ":"Target possession: ")+attached.App+".";
+                string detail=(transferred?"Target perpindahan: ":"Target possession: ")+attached.App+
+                    (CompanionWindowSurfaces.AceWindowFocused(attached)?". Fokus aktif.":". Fokus sudah berubah.");
                 if(automatic){acePossessionReceipt=null;ShowSurfaceHint("Capri mengikuti jendela "+attached.App+".");}
                 else CompleteAcePossessionReceipt(hadReceipt?AceResultFeedback("attached",detail):detail);
             }
@@ -271,7 +323,7 @@ public sealed partial class AvatarForm
             settingsPanel is {Visible:true} || chatPanel is {Visible:true} || capriComposer is {Visible:true} ||
             capriAnswerBox is {Visible:true}))
         {CancelAcePossession("AUTO_CONTEXT_CHANGED");return;}
-        if(!CompanionWindowSurfaces.TryAceWindow(target.Handle,out var current) || !CapriAcePossessionPolicy.Same(target,current))
+        if(!CompanionWindowSurfaces.TryAceSelectionWindow(target.Handle,out var current) || !CapriAcePossessionPolicy.Same(target,current))
         {CancelAcePossession("TARGET_CHANGED");return;}
         if(aceFollowOwned && current.Bounds!=target.Bounds)
         {CancelAcePossession("AUTO_TARGET_MOVED");return;}
@@ -288,10 +340,33 @@ public sealed partial class AvatarForm
         {CancelAcePossession("OTHER_POSSESSION");return;}
         if(!CanShowLiveFace()) {CancelAcePossession("BUSY");return;}
         if(!transferring && !liveFace.Visible)return;
+        if(!aceFollowOwned)
+        {
+            string activation=AceActivationStep(current,now);
+            if(activation=="WAIT")return;
+            if(activation!="READY"){CancelAcePossession(activation);return;}
+            if(!CompanionWindowSurfaces.TryAceWindow(current.Handle,out var exposed) ||
+                !CapriAcePossessionPolicy.Same(current,exposed))
+            {CancelAcePossession("TARGET_CHANGED");return;}
+            current=exposed;
+            if(transferring && CapriAcePossessionPolicy.Same(aceTransferSource!.Value,current))
+            {
+                acePossessionPending=aceTransferSource=null;acePossessionDeadline=-1;acePriorityUntil=now+1000;
+                ResetAceActivation();aceLastResult=acePossessionStatus="ALREADY · focused · "+current.App;
+                string detail="Target: "+current.App+". Possession tetap aktif.";
+                CompleteAcePossessionReceipt(acePossessionReceipt!=null?AceResultFeedback("window-focus",detail):detail);
+                return;
+            }
+        }
         if(!PossessionBounds(current.Bounds,out var destination))
         {CancelAcePossession("NO_SAFE_BOUNDS");return;}
         if(CompanionWindowSurfaces.RestOcclusionRects(current.Handle,destination).Length!=0)
-        {acePossessionStatus="WAITING · tampilkan "+current.App+" agar target tidak tertutup.";return;}
+        {
+            acePossessionStatus="WAITING · target "+current.App+" masih tertutup.";
+            if(!aceFollowOwned && aceActivationDeadline<0)
+            {aceActivationDeadline=now+CapriAcePossessionPolicy.ActivationTimeoutMs;aceActivationOrigin=CompanionWindowSurfaces.ForegroundHandle();}
+            return;
+        }
         acePossessionPending=null;acePossessionAttaching=current;
         acePossessionDeadline=now+CapriAcePossessionPolicy.SelectionTimeoutMs;
         acePriorityUntil=acePossessionDeadline;
@@ -299,7 +374,8 @@ public sealed partial class AvatarForm
         if(transferring)
         {
             // Keep the original standalone anchor across every transfer.
-            // No foreground activation, move/resize or window mutation.
+            // Manual preparation has already verified focus; the visual
+            // transfer itself never mutates windows or changes focus.
             var original=possessionOriginalBounds;
             var sourceAnchor=possessionLastAnchor;
             bool visible=liveFace.Visible && liveFace.Bounds==sourceAnchor;
