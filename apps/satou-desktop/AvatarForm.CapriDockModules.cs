@@ -61,13 +61,23 @@ public sealed partial class AvatarForm
     private bool openingDockTools;
     private bool DockToolsOwnsSurface => openingDockTools ||
         dockTools is {Visible:true,IsDisposed:false};
-    private bool ScreenCaptureOwnsSurface =>
-        (cuiScreenId!=null&&Environment.TickCount64<cuiScreenExpires)||
-        CompanionWindowSurfaces.ForegroundIsScreenCapture();
+    private long lastNativeCaptureSeen=-1;
+    private bool ScreenCaptureOwnsSurface
+    {
+        get
+        {
+            if(cuiScreenId!=null&&Environment.TickCount64<cuiScreenExpires)return true;
+            long now=Environment.TickCount64;
+            if(CompanionWindowSurfaces.ForegroundIsScreenCapture())
+            {lastNativeCaptureSeen=now;return true;}
+            // Snipping foreground can briefly disappear during transition.
+            return lastNativeCaptureSeen>=0&&now-lastNativeCaptureSeen<650;
+        }
+    }
     private long musicFullscreenSince=-1;
     private bool CanKeepMusicOverlay()
     {
-        if(!CanUseDockModules(true,true,checkFullscreen:false))return false;
+        if(!CanUseDockModules(true,true,checkFullscreen:false)){musicFullscreenSince=-1;return false;}
         if(!CompanionWindowSurfaces.ForegroundCoversPhysicalDisplay())
         {musicFullscreenSince=-1;return true;}
         long now=Environment.TickCount64;
