@@ -352,7 +352,11 @@ def run_g14(*, control, lease, approved: bool = False,
                         if dual_mic is not None:
                             while True:
                                 try:
-                                    dual_mic.acknowledge(dictation_acks.get_nowait())
+                                    if dual_mic.acknowledge(dictation_acks.get_nowait()):
+                                        # The matching owner receipt permits
+                                        # rearm, never immediate mapped clicks.
+                                        neutral_rearm_after_handoff = True
+                                        neutral_rearm_since = None
                                 except queue.Empty:
                                     break
                             if dual_mic.expired(max(0, int((clock() - start) * 1000))):

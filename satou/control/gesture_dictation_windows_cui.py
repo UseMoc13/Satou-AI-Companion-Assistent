@@ -1,4 +1,4 @@
-"""CUI native focus probe and literal Unicode input, not registered at runtime.
+"""CUI native focus probe and literal Unicode input for the dictation owner.
 
 Call only from an explicitly consented dictation owner loop on Windows.
 Read only focused UIA metadata, never field text or clipboard. Conservative

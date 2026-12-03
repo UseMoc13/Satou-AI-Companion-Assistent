@@ -2,7 +2,7 @@
 
 No separate recorder. No normal conversation worker or TTS call. Runtime
 activation requires a trusted version-2 session and explicit dictation pose.
-The desktop/camera producer is not registered by this module.
+The managed desktop/camera producer supplies the explicit session signals.
 """
 from __future__ import annotations
 

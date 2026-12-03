@@ -5243,7 +5243,7 @@ public sealed partial class AvatarForm : Form
                 payload = new { action, session_id = sessionId, character = "capri",
                     mic_allowed = micAllowed, hold_pose = holdPose,
                     dictation_pose = dictationPose, dictation_review = false }
-            }), 512)) gestureProcess.Stop();
+            }), 512)) throw new InvalidOperationException("Dictation lifecycle unavailable");
             return;
         }
         string packet = JsonSerializer.Serialize(new {

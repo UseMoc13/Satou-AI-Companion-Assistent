@@ -80,6 +80,7 @@ internal sealed class CapriGestureProcess
                        performanceStatus + activeRateStatus +
                        micPoseDiagnostic + externalAppDiagnostic +
                        previewFallbackStatus +
+                       (dictationStatus.Length == 0 ? "" : " · " + dictationStatus) +
                        (lastRateDenialTicks != 0 &&
                         Stopwatch.GetElapsedTime(lastRateDenialTicks)
                             .TotalSeconds <= 4
@@ -476,16 +477,21 @@ internal sealed class CapriGestureProcess
                 dictationStatus = activeDictationConsent ? "DIKTE · Siap" : "";
                 // Owner GUI is the only producer. Event contains no pose,
                 // transcript, camera frame, audio or machine data.
+                bool lifecycleSent = true;
                 try {
                     if (activeDictationConsent)
-                        TrustedDictationSessionStarted?.Invoke(activeSessionId, micEnabled,
+                    {
+                        if (TrustedDictationSessionStarted == null)
+                            throw new InvalidOperationException("Dictation bridge absent");
+                        TrustedDictationSessionStarted.Invoke(activeSessionId, micEnabled,
                             micEnabled ? effectiveMicPose : "", preferences.DictationPose);
+                    }
                     else
                         TrustedSessionStarted?.Invoke(
                             activeSessionId, micEnabled,
                             micEnabled ? effectiveMicPose : "");
                 }
-                catch (Exception) { /* session notification is best effort */ }
+                catch (Exception) { lifecycleSent = !activeDictationConsent; }
                 mappingSession = mappedSnapshot != null;
                 performanceStatus = "";
                 activeRateStatus = "";
@@ -504,6 +510,13 @@ internal sealed class CapriGestureProcess
                 status = "STARTING · Proses Python diluncurkan; kamera belum aktif";
                 var running = process;
                 _ = Task.Run(() => WatchProcessAsync(running));
+                if (!lifecycleSent)
+                {
+                    // Child still awaits consent. Never send the token
+                    // when the required managed dictation route failed.
+                    RequestStopInternal(running);
+                    return "Bridge dikte tidak tersedia; kamera tidak diizinkan mulai.";
+                }
                 // Only the explicit local Mulai-button confirmation can
                 // supply this per-session internal relay token. Do not
                 // persist, auto-retry or obtain it from a chat/model tool.
@@ -526,6 +539,7 @@ internal sealed class CapriGestureProcess
                     }) + ". " +
                     (micEnabled ? "Mic Hold=" + effectiveMicPose +
                         " (izin sesi ini). " : "Mic Gesture OFF. ") +
+                    (activeDictationConsent ? "Dikte=" + preferences.DictationPose + " (izin sesi ini). " : "") +
                     "STARTING. F12 / Stop tetap tersedia.";
             }
             catch (Exception e) when (e is Win32Exception or IOException
