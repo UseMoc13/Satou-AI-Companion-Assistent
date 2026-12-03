@@ -106,7 +106,7 @@ internal sealed class CapriMusicPanel:IDisposable
                 for(int i=0;i<3;i++)e.Graphics.FillRectangle(ink,tile.Left+5+i*4,tile.Bottom-5-i*3,2,3+i*3);
         };
         sources.Click+=(_,_)=>{
-            if(sourceIds.Length==0)return;
+            if(sourceIds.Length==0||busy||commandBusy)return;
             int index=Array.IndexOf(sourceIds,pinnedSource)+1;
             pinnedSource=index>=sourceIds.Length?"":sourceIds[index];
             sources.Text=pinnedSource.Length==0?"AUTO":"SRC";
@@ -333,6 +333,7 @@ internal sealed class CapriMusicPanel:IDisposable
                     if(artist.Length>0)artistCaption=artist;
                 }
             }
+            if(!preferences().MusicShowTitle){caption="Media lokal";artistCaption="";}
             detail.Text=caption;
             artist.Text=artistCaption;
             TimeSpan total=TimeSpan.Zero,pos=TimeSpan.Zero;
@@ -359,6 +360,7 @@ internal sealed class CapriMusicPanel:IDisposable
             seekEnabled=unique&&controls.IsPlaybackPositionEnabled&&total>TimeSpan.Zero;
             meter.Cursor=seekEnabled?Cursors.Hand:Cursors.Default;
             if(!unique)progress.Text="Beberapa sesi dari app yang sama · kontrol dinonaktifkan.";
+            if(!playing&&total==TimeSpan.Zero&&unique)progress.Text="Durasi tidak tersedia";
             ShowPanel(preferences());
         }
         catch(Exception)
