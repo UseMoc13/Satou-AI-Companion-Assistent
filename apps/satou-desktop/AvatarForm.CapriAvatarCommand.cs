@@ -25,9 +25,11 @@ public sealed partial class AvatarForm
         $"Last: {aceLastResult}";
     private (string Cue,long Expires)? aceLocalFeedback;
     private int aceFeedbackVariant;
+    private int aceResponsePreviewVariant;
+    private string AceResponseMode()=>CapriAceResponsePreferences.Load(FindProjectRoot());
     private string AceLocalFeedback(string result,string action)
     {
-        var feedback=CapriAceActionVoicePolicy.SelectLocal(result,action,aceFeedbackVariant++);
+        var feedback=CapriAceActionVoicePolicy.SelectLocal(result,action,aceFeedbackVariant++,AceResponseMode());
         aceLocalFeedback=feedback.Cue.Length==0?null:(feedback.Cue,Environment.TickCount64+125000);
         return feedback.Text;
     }
@@ -97,6 +99,31 @@ public sealed partial class AvatarForm
     private string AceSettingsCommand(string command)
     {
         if(command=="ace-status") return AceStatus();
+        if(command=="ace-response-status")return AceResponseMode();
+        if(command.StartsWith("ace-response-mode:",StringComparison.Ordinal))
+        {
+            string mode=command["ace-response-mode:".Length..];
+            if(!CapriAceResponsePreferences.Valid(mode))return "INVALID";
+            if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return "CAPRI_INACTIVE";
+            if(!CapriAceResponsePreferences.Save(FindProjectRoot(),mode))return "SAVE_FAILED";
+            aceLocalFeedback=null; // a mode change cancels undispatched old acknowledgements
+            aceResponsePreviewVariant=0;
+            return mode;
+        }
+        if(command is "ace-response-preview:expression" or "ace-response-preview:result")
+        {
+            if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return "CAPRI_INACTIVE";
+            string mode=AceResponseMode();
+            var feedback=command.EndsWith(":expression",StringComparison.Ordinal)
+                ?CapriAceActionVoicePolicy.SelectLocal("STARTED · preview","dance",aceResponsePreviewVariant++,mode)
+                :CapriAceActionVoicePolicy.SelectLocal("BLOCKED · CONTROL_OFF","dance",0,mode);
+            if(feedback.Cue.Length==0)return "Teks: "+feedback.Text+"\r\nAudio: diam (sesuai mode). Tidak ada aksi.";
+            if(AceBusy() || aceLocalFeedback.HasValue || aceVoicePending.HasValue || aceBodyPlan!=null ||
+                aceWindowOperation.HasValue || acePossessionPending.HasValue || acePossessionAttaching.HasValue)
+                return "Teks: "+feedback.Text+"\r\nAudio: Capri sibuk; coba preview lagi. Tidak ada aksi.";
+            bool sent=SpeakAceAction(feedback.Cue);
+            return "Teks: "+feedback.Text+"\r\nAudio: "+(sent?"permintaan playback dikirim":"belum tersedia")+". Tidak ada aksi.";
+        }
         if(command=="ace-window-enable")return AceWindowPermission(true);
         if(command=="ace-window-disable")return AceWindowPermission(false);
         if(command=="ace-enable")

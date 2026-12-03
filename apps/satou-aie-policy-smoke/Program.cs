@@ -2375,3 +2375,32 @@ Check(CapriCommandSuggestionPolicy.Search("Capri, buka fixture127",ace042bMany).
 Check(CapriCommandSuggestionPolicy.Search("Capri, keyboard").Any(x=>x.Id=="Capri, tekan ctrl+f di Notepad"),"ACE04C1.2B tool discovery");
 Check(CapriCommandSuggestionPolicy.Search("Capri,",ace042bRegistered).All(x=>x.Kind=="command" && x.Id.StartsWith("Capri, ")),"ACE04C1.2B no dispatch authority");
 Console.WriteLine($"ACE-04C1.2B dynamic registered command discovery policy: {passed}/{passed} PASS");
+
+Check(CapriAceResponsePreferences.Modes.Length==4,"ACE04C1.3A four response modes");
+Check(CapriAceResponsePreferences.Parse("natural")=="natural" && CapriAceResponsePreferences.Parse("invalid")=="silent","ACE04C1.3A invalid silent");
+Check(!CapriAceResponsePreferences.Valid("always speak"),"ACE04C1.3A bounded preference");
+var aceRespSilent=CapriAceActionVoicePolicy.SelectLocal("STARTED · dance","dance",0,"silent");
+Check(aceRespSilent.Cue=="" && aceRespSilent.Text==CapriAceActionVoicePolicy.Phrase("avatar-dance-a"),"ACE04C1.3A silent keeps text");
+Check(CapriAceActionVoicePolicy.SelectLocal("BLOCKED · CONTROL_OFF","dance",0,"silent").Cue=="","ACE04C1.3A silent includes error");
+Check(Enumerable.Range(0,3).All(i=>CapriAceActionVoicePolicy.SelectLocal("STARTED · dance","dance",i,"minimal").Cue==""),"ACE04C1.3A minimal expressive silent");
+Check(CapriAceActionVoicePolicy.SelectLocal("BLOCKED · CONTROL_OFF","dance",1,"minimal").Cue=="avatar-control-off","ACE04C1.3A minimal permission");
+Check(CapriAceActionVoicePolicy.SelectLocal("STARTED · body","body",2,"minimal").Cue!="","ACE04C1.3A minimal transition");
+Check(CapriAceActionVoicePolicy.SelectLocal("QUEUED · plan","sequence",2,"minimal").Cue!="","ACE04C1.3A minimal sequence");
+Check(CapriAceActionVoicePolicy.SelectLocal("STARTED · dance","dance",2,"natural").Cue=="","ACE04C1.3A natural silence");
+var aceRespAlways=CapriAceActionVoicePolicy.SelectLocal("STARTED · dance","dance",2,"always");
+Check(aceRespAlways.Cue=="avatar-dance-c" && aceRespAlways.Text==CapriAceActionVoicePolicy.Phrase(aceRespAlways.Cue),"ACE04C1.3A always third variant parity");
+Check(Enumerable.Range(0,3).All(i=>CapriAceActionVoicePolicy.SelectLocal("STARTED · dance","dance",i,"always").Cue!=""),"ACE04C1.3A always expressive");
+Check(!CapriAceActionVoicePolicy.AllowsCue("silent","maximize") && !CapriAceActionVoicePolicy.AllowsCue("silent","attached"),"ACE04C1.3A silent terminal gate");
+Check(CapriAceActionVoicePolicy.AllowsCue("minimal","maximize") && CapriAceActionVoicePolicy.AllowsCue("minimal","missing"),"ACE04C1.3A minimal important cues");
+Check(!CapriAceActionVoicePolicy.AllowsCue("minimal","avatar-face-a") && !CapriAceActionVoicePolicy.AllowsCue("always","unknown"),"ACE04C1.3A playback scope");
+string aceResponseTemp=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"capri-response-"+Guid.NewGuid().ToString("N"));
+try
+{
+    Check(CapriAceResponsePreferences.Load(aceResponseTemp)=="natural","ACE04C1.3A absent default");
+    Check(CapriAceResponsePreferences.Save(aceResponseTemp,"minimal") && CapriAceResponsePreferences.Load(aceResponseTemp)=="minimal","ACE04C1.3A persisted mode");
+    Check(!CapriAceResponsePreferences.Save(aceResponseTemp,"bad") && CapriAceResponsePreferences.Load(aceResponseTemp)=="minimal","ACE04C1.3A invalid save preserves");
+    System.IO.File.WriteAllText(CapriAceResponsePreferences.PathFor(aceResponseTemp),"invalid");
+    Check(CapriAceResponsePreferences.Load(aceResponseTemp)=="silent","ACE04C1.3A corrupt fails silent");
+}
+finally{if(System.IO.Directory.Exists(aceResponseTemp))System.IO.Directory.Delete(aceResponseTemp,true);}
+Console.WriteLine($"ACE-04C1.3A action response mode policy: {passed}/{passed} PASS");

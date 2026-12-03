@@ -18,6 +18,35 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("OFF · cabut izin Avatar Control",(_,_)=>Status("ace-disable")));
         panel.Controls.Add(MakeButton("Baca status / hasil terakhir",(_,_)=>Status()));
         panel.Controls.Add(status);
+        panel.Controls.Add(TextLine("ACTION RESPONSE · VOICE FREQUENCY",38,true));
+        panel.Controls.Add(TextLine("Atur suara untuk perintah ACE (Body, Face, Possession, Window). Silent: tanpa suara ACE. Minimal: aksi ekspresif diam; konfirmasi penting tetap bersuara. Natural: variasi dan jeda diam. Always Speak: semua feedback yang memiliki cue diucapkan jika voice siap. Teks tetap ditampilkan. Tidak mengubah suara percakapan, CIAE, izin atau Audio Bank.",170));
+        var responseModes=CapriAceResponsePreferences.Modes;
+        var responseChoice=MakeChoice(new[]{"Silent","Minimal","Natural (default)","Always Speak"},2);
+        var responseResult=TextLine("Membaca mode tersimpan...",135);
+        void ReadResponseMode()
+        {
+            string mode=aieProbeCommand?.Invoke("ace-response-status") ?? "UNAVAILABLE";
+            int i=Array.IndexOf(responseModes,mode);
+            if(i>=0)responseChoice.SelectedIndex=i;
+            responseResult.Text=i>=0?"Mode aktif: "+responseChoice.Items[i]:"Status: "+mode;
+        }
+        panel.Controls.Add(SettingRow("Action Response","Simpan mode lokal; langsung berlaku untuk feedback berikutnya.",responseChoice,86));
+        panel.Controls.Add(MakeButton("Simpan Action Response",(_,_)=>{
+            int i=responseChoice.SelectedIndex;
+            if(i<0 || i>=responseModes.Length)return;
+            string result=aieProbeCommand?.Invoke("ace-response-mode:"+responseModes[i]) ?? "UNAVAILABLE";
+            if(result==responseModes[i])ReadResponseMode();
+            else responseResult.Text="Gagal menyimpan: "+result;
+        }));
+        panel.Controls.Add(MakeButton("▶ Preview respons ekspresif (tanpa aksi)",(_,_)=>{
+            responseResult.Text=aieProbeCommand?.Invoke("ace-response-preview:expression") ?? "UNAVAILABLE";
+        }));
+        panel.Controls.Add(MakeButton("▶ Preview feedback izin (tanpa aksi)",(_,_)=>{
+            responseResult.Text=aieProbeCommand?.Invoke("ace-response-preview:result") ?? "UNAVAILABLE";
+        }));
+        panel.Controls.Add(responseResult);
+        page.VisibleChanged+=(_,_)=>{if(page.Visible)ReadResponseMode();};
+        ReadResponseMode();
         panel.Controls.Add(TextLine("POSSESSED · WINDOW CONTROL",38,true));
         panel.Controls.Add(TextLine("Izin terpisah untuk memperbesar, minimize, restore dan tutup jendela yang sedang dirasuki. Default OFF; pengaturan tersimpan. Tutup memerlukan konfirmasi, tidak force kill.",125));
         panel.Controls.Add(MakeButton("ON · izinkan kontrol jendela Possessed",(_,_)=>Status("ace-window-enable")));

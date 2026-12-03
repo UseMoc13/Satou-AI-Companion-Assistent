@@ -62,7 +62,34 @@ internal static class CapriAceActionVoicePolicy
         _=>""
     };
     internal readonly record struct Feedback(string Text,string Cue);
-    internal static Feedback SelectLocal(string status,string action,int variant)
+    internal static Feedback SelectLocal(string status,string action,int variant,string mode="natural")
+    {
+        var selected=SelectNatural(status,action,variant);
+        if(!CapriAceResponsePreferences.Valid(mode))mode="silent";
+        if(mode=="silent")return selected with {Cue=""};
+        bool expressive=Local(status,action)=="action-received" &&
+            action is not ("body" or "face" or "release" or "sequence" or "face-reset") &&
+            !action.StartsWith("plan:",StringComparison.Ordinal);
+        if(mode=="minimal" && expressive)return selected with {Cue=""};
+        if(mode=="always" && expressive && selected.Cue.Length==0)
+        {
+            // The silent third slot already has a finite phrase in the bank.
+            string group=action=="dance"?"dance":action=="hop"?"hop":action.StartsWith("face-",StringComparison.Ordinal) &&
+                action is not ("face-left" or "face-right")?"face":"motion";
+            return new Feedback(selected.Text,"avatar-"+group+"-c");
+        }
+        return selected;
+    }
+    internal static bool AllowsCue(string mode,string cue)
+    {
+        if(!Valid(cue) || !CapriAceResponsePreferences.Valid(mode) || mode=="silent")return false;
+        if(mode!="minimal")return true;
+        return !cue.StartsWith("avatar-dance-",StringComparison.Ordinal) &&
+            !cue.StartsWith("avatar-hop-",StringComparison.Ordinal) &&
+            !cue.StartsWith("avatar-face-",StringComparison.Ordinal) &&
+            !cue.StartsWith("avatar-motion-",StringComparison.Ordinal);
+    }
+    private static Feedback SelectNatural(string status,string action,int variant)
     {
         string fallback=CapriAceNaturalPolicy.Reply(status,action);
         string old=Local(status,action);
@@ -135,4 +162,34 @@ internal static class CapriAceActionVoicePolicy
         if(status.StartsWith("NOT_STARTED",StringComparison.Ordinal))return "unverified";
         return "";
     }
+}
+
+
+// Local feedback preference only. It cannot grant actions or bypass voice guards.
+internal static class CapriAceResponsePreferences
+{
+    internal static readonly string[] Modes={"silent","minimal","natural","always"};
+    internal static bool Valid(string? mode)=>mode is "silent" or "minimal" or "natural" or "always";
+    internal static string PathFor(string root)=>System.IO.Path.Combine(root,"workspace","avatar","capri-action-response-v1.txt");
+    internal static string Parse(string? value)=>Valid(value)?value!:"silent";
+    internal static string Load(string? root)
+    {
+        if(string.IsNullOrWhiteSpace(root))return "silent";
+        try
+        {
+            string path=PathFor(root);
+            if(!CapriHeadPatPreferences.SafePath(path))return "silent";
+            using var stream=new System.IO.FileStream(path,System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.Read);
+            if(stream.Length is <5 or >7)return "silent";
+            var bytes=new byte[(int)stream.Length];
+            stream.ReadExactly(bytes);
+            return Parse(System.Text.Encoding.ASCII.GetString(bytes));
+        }
+        catch(System.IO.FileNotFoundException){return "natural";}
+        catch(System.IO.DirectoryNotFoundException){return "natural";}
+        catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {return "silent";}
+    }
+    internal static bool Save(string? root,string mode)=>!string.IsNullOrWhiteSpace(root) && Valid(mode) &&
+        CapriHeadPatPreferences.SaveText(PathFor(root),mode);
 }

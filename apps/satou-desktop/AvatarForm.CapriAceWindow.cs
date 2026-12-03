@@ -7,11 +7,11 @@ namespace Satou.Desktop;
 public sealed partial class AvatarForm
 {
     private bool aceWindowControlEnabled;
-    private void SpeakAceAction(string cue)
+    private bool SpeakAceAction(string cue)
     {
-        if(!CapriAceActionVoicePolicy.Valid(cue) || !MoodSessionActive || closing ||
-            pendingCharacterSwitch!=null || !voiceReady || voicePhase!="idle")return;
-        WriteGuiPacket(System.Text.Json.JsonSerializer.Serialize(new {
+        if(!CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),cue) || !MoodSessionActive || closing ||
+            pendingCharacterSwitch!=null || !voiceReady || voicePhase!="idle")return false;
+        return WriteGuiPacket(System.Text.Json.JsonSerializer.Serialize(new {
             version=1,type="avatar.action.voice",request_id="acevoice-"+Guid.NewGuid().ToString("N"),
             payload=new {cue}
         }),512);
