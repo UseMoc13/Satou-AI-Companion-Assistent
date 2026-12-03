@@ -2838,6 +2838,12 @@ class VoiceEngine:
                 ident, active=False, reason="not_configured")
             return
         if session.active:
+            if getattr(self.settings, "groq_chat_enabled", False) is not True:
+                select_desktop_local(self.assistant)
+                if self._desktop_groq_turn is not None:
+                    self._cancel.set()
+                feed.publish_groq_control_result(ident, active=False, reason="not_configured")
+                return
             feed.publish_groq_control_result(ident, active=True, reason="enabled")
             return
         from satou.core.groq_desktop_preflight_h39ne1 import (
