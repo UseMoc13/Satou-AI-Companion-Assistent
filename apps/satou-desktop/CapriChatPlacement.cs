@@ -9,6 +9,33 @@ internal static class CapriChatPlacement
 {
     internal enum DockSide { Above, Below, Left, Right }
 
+    // Attachment is an edge plus a local offset, not a fresh placement search.
+    // Moving a parent never flips the side or changes the child's offset.
+    internal static int AttachmentOffset(Rectangle parent,Rectangle child,DockSide side)=>
+        side is DockSide.Above or DockSide.Below?child.Left-parent.Left:child.Top-parent.Top;
+    internal static Point AttachedLocation(Rectangle parent,Size child,DockSide side,int offset)=>
+        side switch {
+            DockSide.Above=>new Point(parent.Left+offset,parent.Top-child.Height),
+            DockSide.Below=>new Point(parent.Left+offset,parent.Bottom),
+            DockSide.Left=>new Point(parent.Left-child.Width,parent.Top+offset),
+            _=>new Point(parent.Right,parent.Top+offset)
+        };
+
+    internal static Point SnapTaskbar(Point location,Size size,Rectangle screen,Rectangle work,int threshold)
+    {
+        // Only snap on release near the work-area edge. The taskbar band
+        // remains traversable and physical screen bounds are the hard limit.
+        if(work.Bottom<screen.Bottom&&Math.Abs((long)location.Y+size.Height-work.Bottom)<=threshold)
+            return new Point(location.X,work.Bottom-size.Height);
+        if(work.Top>screen.Top&&Math.Abs((long)location.Y-work.Top)<=threshold)
+            return new Point(location.X,work.Top);
+        if(work.Right<screen.Right&&Math.Abs((long)location.X+size.Width-work.Right)<=threshold)
+            return new Point(work.Right-size.Width,location.Y);
+        if(work.Left>screen.Left&&Math.Abs((long)location.X-work.Left)<=threshold)
+            return new Point(work.Left,location.Y);
+        return location;
+    }
+
     // A snapped chat touches a dock edge without intersecting it. Keep the
     // whole chat in the dock monitor's work area, including negative coordinates.
     internal static Point? DockSnapLocation(Rectangle dock, Size chat,
