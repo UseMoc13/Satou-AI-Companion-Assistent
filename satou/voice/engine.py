@@ -865,6 +865,43 @@ class VoiceEngine:
             if getattr(self, "_visual_feed", None) is not None and not cancel.is_set():
                 visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
                 self._visual("publish_voice_text", "voice.question", visual_id, transcript)
+            # Ordinary accepted Mic transcripts follow the same managed
+            # Capri conversation route, only after local tool/review handling.
+            if (getattr(self.settings, "character_id", "") == "capri"
+                    and visual_id is not None and not cancel.is_set()):
+                from satou.core.groq_chat_gateway_h39 import (
+                    state as groq_state, process_typed_turn, process_local_only_turn,
+                )
+                session = groq_state(self.assistant)
+                voice_cloud = (session.active and
+                    getattr(self.settings, "groq_voice_transcript_enabled", False) is True)
+                if voice_cloud or session.local_only:
+                    if voice_cloud:
+                        self._desktop_groq_turn = visual_id
+                    try:
+                        answer, backend = (
+                            process_typed_turn(self.assistant, transcript, cancel=cancel)
+                            if voice_cloud else process_local_only_turn(
+                                self.assistant, transcript, cancel=cancel))
+                        if cancel.is_set() or backend == "cancelled" or not answer.strip():
+                            return
+                        from satou.core.capri_technical_prose_h39ne1f12 import prose_for_capri_technical_answer
+                        from satou.core.capri_companion_compact_c1 import compact_companion_reply
+                        answer = compact_companion_reply(transcript,
+                            prose_for_capri_technical_answer(self.settings, transcript, answer),
+                            character_id="capri")
+                        print("[DOCK-06] Mic Capri reply backend=" + backend)
+                        self._visual("publish_chat_backend", visual_id, backend)
+                        visual_answer(answer)
+                        self._capri_recent_model_answer = (None if backend=="local-capri-memory"
+                                                           else (answer,time.monotonic()))
+                        if not cancel.is_set() and self._await_confirmation_audio_idle():
+                            self._speak_gui_answer(visual_id, answer, cancel, self._visual_feed,
+                                                   user_text=transcript, reply_backend=backend)
+                    finally:
+                        if getattr(self, "_desktop_groq_turn", None) == visual_id:
+                            self._desktop_groq_turn = None
+                    return
             from satou.voice.tts import tts_backend
             from satou.voice.voice_profiles import selected_piper_model
             active_piper_model = selected_piper_model(self.settings)
@@ -1587,8 +1624,8 @@ class VoiceEngine:
             from satou.core.groq_chat_gateway_h39 import (
                 state as groq_state, process_typed_turn, process_local_only_turn,
             )
-            # Cloud is exclusively for explicit GUI-typed Capri text after
-            # an owner-confirmed toggle. Voice, tools and research stay local.
+            # GUI text uses the owner-confirmed route. Consented Mic transcripts
+            # use the same privacy gateway after local handling; tools and research stay local.
             session = groq_state(self.assistant)
             if getattr(self.settings, "character_id", "") == "capri":
                 print("[H39-NE1D.1] typed Capri route: " +
@@ -2783,9 +2820,6 @@ class VoiceEngine:
             feed.publish_groq_control_result(
                 ident, active=session.active, reason="status")
             return
-        if session.active:
-            feed.publish_groq_control_result(ident, active=True, reason="enabled")
-            return
         # The user may have just saved their masked key/route in Settings.
         # Only the Python owner reads .env (no secret-bearing IPC packets).
         from satou.core.desktop_cloud_config_h39ne1b2 import (
@@ -2797,6 +2831,9 @@ class VoiceEngine:
         except (ValueError, OSError):
             feed.publish_groq_control_result(
                 ident, active=False, reason="not_configured")
+            return
+        if session.active:
+            feed.publish_groq_control_result(ident, active=True, reason="enabled")
             return
         from satou.core.groq_desktop_preflight_h39ne1 import (
             GroqDesktopSnapshot, evaluate_groq_desktop_preflight,
