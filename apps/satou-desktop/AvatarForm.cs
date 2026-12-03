@@ -2145,6 +2145,26 @@ public sealed partial class AvatarForm : Form
         }
     }
 
+    private void RequestCapriExit()
+    {
+        if (closing || IsDisposed || characterName != "Capri") return;
+        IWin32Window owner = settingsPanel is { Visible: true, IsDisposed: false }
+            ? settingsPanel : this;
+        if (MessageBox.Show(owner, "Keluar dari Capri dan hentikan sesi suara yang aktif?",
+                "Keluar dari Capri", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            return;
+
+        if (managedPack != null && !WriteGuiPacket(
+                """{"version":1,"type":"capri.exit"}""", 64))
+        {
+            MessageBox.Show(owner, "Sesi suara tidak dapat dihubungi. Gunakan Ctrl+C di terminal Capri.",
+                "Capri belum ditutup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        Close();
+    }
+
     private List<AvatarCategoryItem> BuildRadialCategoryItems(AvatarRadialCategory category)
     {
         var items = new List<AvatarCategoryItem>();
@@ -2292,10 +2312,9 @@ public sealed partial class AvatarForm : Form
                             settingsPanel.Activate();
                         else ShowSettingsPanel();
                     });
-                Disabled("Radial Menu", "Tema Cyberpunk & Persona-inspired",
-                    "Preset visual tersedia pada UI-R3");
-                Disabled("Radial Menu", "Ukuran & sensitivitas",
-                    "Pengaturan radial tersedia pada UI-R4");
+                if (characterName == "Capri")
+                    Add("Aplikasi", "Keluar dari Capri", "Akhiri avatar dan sesi suara",
+                        RequestCapriExit);
                 break;
         }
         return items;
@@ -2389,6 +2408,15 @@ public sealed partial class AvatarForm : Form
         Add("Naik ↑", "up", behaviorPreferences.WalkEnabled && !stayWalking);
         Add("Turun ↓", "down", behaviorPreferences.WalkEnabled && !stayWalking);
         Add("Tarik & hide", "hide");
+        if (characterName == "Capri")
+        {
+            menu.Items.Add(new ToolStripSeparator());
+            var exitItem = new ToolStripMenuItem("Keluar dari Capri") {
+                BackColor = menu.BackColor, ForeColor = menu.ForeColor
+            };
+            exitItem.Click += (_, _) => BeginInvoke((Action)RequestCapriExit);
+            menu.Items.Add(exitItem);
+        }
         menu.Closed += (_, _) => {
             rightPending = false;
             rightHeld = false;
@@ -4645,7 +4673,7 @@ public sealed partial class AvatarForm : Form
                 value => { requestedTopmost = value; EnsureTopmost(force: true); SaveVisualPreferences(); },
                 () => requestedTopmost,
                 ResetPositionToPrimary,
-                () => Close(),
+                () => { if (characterName == "Capri") RequestCapriExit(); else Close(); },
                 () => chatPanel!.Preferences,
                 value => {
                     chatPanel!.ApplyPreferences(value);
