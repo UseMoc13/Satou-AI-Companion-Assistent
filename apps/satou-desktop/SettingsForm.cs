@@ -4763,8 +4763,8 @@ internal sealed partial class SettingsForm : Form
             "setelah konfirmasi pengguna, untuk Chat/Quick Input dan transkrip Mic yang lolos filter. " +
             "Audio, STT/TTS, Gesture, tools dan layar tetap lokal. Izin lama: tekan Terapkan lagi untuk Mic.", 98));
 
-        var preferredRoute = SafeEnvSettings.Read(projectRoot)
-            .GetValueOrDefault("SATOU_CAPRI_PROVIDER_PREFERENCE", "local");
+        var providerSettings = SafeEnvSettings.Read(projectRoot);
+        var preferredRoute = providerSettings.GetValueOrDefault("SATOU_CAPRI_PROVIDER_PREFERENCE", "local");
         cloudRoutePicker = MakeChoice(new[] {
             "Local · Qwen (Ollama)", "Cloud · Groq (opt-in)"
         }, readCloudActive?.Invoke() == true ? 1 :
@@ -4773,7 +4773,7 @@ internal sealed partial class SettingsForm : Form
             "Pilihan terakhir diingat setelah restart, tetapi Groq tetap tidak aktif sampai kamu tekan Terapkan dan setujui peringatannya.",
             cloudRoutePicker, 95));
         cloudRouteStatus = TextLine("Mode aktif: " +
-            (readCloudActive?.Invoke() == true ? "GROQ cloud" :
+            (readCloudActive?.Invoke() == true ? DescribeGroqRoute() :
                 "LOCAL bawaan (tekan Terapkan untuk Qwen)"),
             42, true);
         cloudRouteStatus.ForeColor = Accent;
@@ -4870,6 +4870,15 @@ internal sealed partial class SettingsForm : Form
             "izin masing-masing dan memerlukan restart Python untuk reload.", 84));
     }
 
+    private string DescribeGroqRoute()
+    {
+        bool voiceConsentSaved = SafeEnvSettings.Read(projectRoot)
+            .GetValueOrDefault("SATOU_CAPRI_GROQ_VOICE_TRANSCRIPT_ENABLED") == "true";
+        return voiceConsentSaved
+            ? "GROQ cloud · Chat dan transkrip Mic yang lolos filter"
+            : "GROQ cloud · Chat saja. Mic lokal. Tekan Terapkan untuk meninjau izin Mic.";
+    }
+
     internal void ApplyCloudRouteResult(bool active, string reason)
     {
         // Backend acknowledgements can arrive after Settings or its model
@@ -4878,7 +4887,7 @@ internal sealed partial class SettingsForm : Form
             cloudRouteStatus is not { IsDisposed: false, Disposing: false } status)
             return;
         status.Text = reason switch {
-            "enabled" => "Mode aktif: GROQ cloud (Capri teks)",
+            "enabled" => "Mode aktif: " + DescribeGroqRoute(),
             "disabled" or "already_off" => "Mode aktif: LOCAL / Qwen",
             "busy" => "Tidak diubah: sesi masih sibuk.",
             "not_configured" => "Tidak diubah: API key Groq atau flag tidak valid.",
