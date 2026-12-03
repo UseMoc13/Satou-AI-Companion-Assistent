@@ -43,25 +43,40 @@ public sealed partial class AvatarForm
     private void OnDockModuleAction(string action)
     {
         if(closing||characterName!="Capri"||pendingCharacterSwitch!=null)return;
+        if(dock==null)return;
+        // The user can always exit the selected inline mode without submitting.
+        if(action=="name-chat-mode"&&dock.InlineChatMode)
+        {dock.SetInlineChatMode(false);return;}
         if(!CanShowDockModules())return;
         switch(action)
         {
-            case "chat":dockTools?.Hide();dock?.CloseDockInput();OpenDockChat();break;
+            case "chat":
             case "capri-chat":
-            case "inline-chat":
                 dockTools?.Hide();
-                if(dockPrefs.Orientation=="vertical"){OnDesktopShortcut("capri-chat");break;}
+                if(dock.InlineChatMode)ShowDockInput(action=="capri-chat");
+                else OnDesktopShortcut(action);
+                break;
+            case "name-chat-mode":
+            case "name-chat-input":
+                if(dockPrefs.Orientation=="vertical")return;
                 if(chatPanel is not {IsDisposed:false}||!chatPanel.CanSwitchCharacter)return;
-                chatPanel.Hide();capriComposer?.Hide();capriAnswerBox?.Hide();capriHoverBar?.Hide();
-                dock?.ToggleDockInput(action=="capri-chat");break;
-            case "tools":dock?.CloseDockInput();ToggleDockTools();break;
+                dock.SetInlineChatMode(true);
+                ShowDockInput(false,action=="name-chat-input");
+                break;
+            case "tools":dock.CloseDockInput();ToggleDockTools();break;
         }
+    }
+    private void ShowDockInput(bool addressed,bool toggle=false)
+    {
+        if(dock==null||chatPanel is not {IsDisposed:false}||!chatPanel.CanSwitchCharacter)return;
+        dockTools?.Hide();chatPanel.Hide();capriComposer?.Hide();capriAnswerBox?.Hide();capriHoverBar?.Hide();
+        dock.OpenDockInput(addressed,toggle);
     }
     private bool SubmitDockInline(string text)
     {
         if(!CanShowDockModules()||chatPanel is not {IsDisposed:false,Visible:false}||
             !chatPanel.CanSwitchCharacter)return false;
-        return SubmitCapriQuick(text);
+        return SubmitCapriQuick(text,true);
     }
     private void ToggleDockTools()
     {
