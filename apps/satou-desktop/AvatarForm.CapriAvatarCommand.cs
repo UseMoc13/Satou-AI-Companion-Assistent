@@ -315,6 +315,7 @@ public sealed partial class AvatarForm
         if(id=="status") return AceStatus();
         if(id=="stop")
         {
+            capriSfx.Stop();
             LivingCommand("living-stop");
             StopAceVisualActivity(Environment.TickCount64);
             aceLocalFeedback=null;aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;aceVoiceWindowTarget=null;
@@ -359,7 +360,10 @@ public sealed partial class AvatarForm
             string result=RequestVerticalMove(id=="up"?-1:1);
             return Finish(walk.Active?"STARTED · "+result:"NOT_STARTED · "+result);
         }
+        long priorReaction=reactionStartedAt;
         RunEmoteAction(id=="hop"?CompanionBehavior.CapriPlayfulEvent:id,avatarCommand:true);
+        if(id=="hop" && reactionStartedAt!=priorReaction && behavior.IsCapriPlayfulActive(Environment.TickCount64))
+            PlayCapriSfx("hop");
         if(id=="face-left" || id=="face-right")
             return Finish(lastFacingDirection==(id=="face-right"?1:-1)?"VERIFIED · arah hadap berubah.":"NOT_VERIFIED");
         if(id=="idle") return Finish(scenePose=="idle"?"VERIFIED · pose idle.":"NOT_VERIFIED");

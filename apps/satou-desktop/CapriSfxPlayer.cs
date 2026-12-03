@@ -11,14 +11,23 @@ internal sealed class CapriSfxPlayer:IDisposable
     private MemoryStream? buffer;
     private long until=-1;
     private readonly Dictionary<string,long> last=new();
-    private string previous="",activeEvent="";
+    private string previous="",activeEvent="",activeId="";
+    private CapriSfxEvent? activeSettings;
+    private int activeMaster;
+    internal bool StillAllowed(CapriSfxPreferences p)
+    {
+        if(!Active)return true;
+        return p.Volume==activeMaster && p.Events.TryGetValue(activeId,out var e) &&
+            e==activeSettings && p.Volume>0 && e.Volume>0 && e.Sound!="none" &&
+            (activeEvent=="preview" || p.Allows(activeId));
+    }
     private readonly Random rng=new();
     internal bool Active=>player!=null;
     internal string Status{get;private set;}="Idle";
     internal void Stop()
     {
         try{player?.Stop();}catch(Exception){}
-        player?.Dispose();buffer?.Dispose();player=null;buffer=null;until=-1;activeEvent="";
+        player?.Dispose();buffer?.Dispose();player=null;buffer=null;until=-1;activeEvent=activeId="";activeSettings=null;Status="Stopped";
     }
     internal void Tick(long now,bool blocked)
     {
@@ -73,6 +82,7 @@ internal sealed class CapriSfxPlayer:IDisposable
             until=Environment.TickCount64+(long)Math.Ceiling(count/88.2)+100;
             if(!preview)last[id]=now;
             activeEvent=preview?"preview":id;
+            activeId=id;activeSettings=e;activeMaster=p.Volume;
             previous=cue;return Status="Requested · "+cue;
         }
         catch(Exception){Stop();return Status="Unavailable · import WAV / audio device";}

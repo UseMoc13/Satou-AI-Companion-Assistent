@@ -1733,6 +1733,7 @@ public sealed partial class AvatarForm : Form
         long now = Environment.TickCount64;
         if (!behavior.TryReact(eventName, now, behaviorPreferences)) return;
         reactionStartedAt = now;
+        if(eventName=="avatar.clicked")PlayCapriSfx("avatar-click");
         if (eventName != "avatar.summoned") introStartedAt = -1;
         RefreshDock();
         UpdateAnimationCadence();
@@ -2636,7 +2637,7 @@ public sealed partial class AvatarForm : Form
 
     private void SetScenePose(string pose, bool seated = false,
         IntPtr window = default, Point? target = null,
-        bool ambient = false, bool onTaskbar = false, bool onDock = false)
+        bool ambient = false, bool onTaskbar = false, bool onDock = false, bool physicsLanding = false)
     {
         if (exclusiveFace || closing || motionMode == "static" ||
             packId != "capri-desktop" || desktopAnimations == null)
@@ -2705,7 +2706,9 @@ public sealed partial class AvatarForm : Form
                 behaviorPreferences.CapriPerchFacingMode, lastFacingDirection);
         scenePose = pose;
         if(!sfxPreparingDockLanding && priorPose!=pose && sceneSeated && pose is ("perch" or "laydown"))
-            PlayCapriSfx(pose=="perch"?"sit":"lay");
+            PlayCapriSfx(physicsLanding?"landing":pose=="perch"?"sit":"lay");
+        else if(!ambient && priorPose!=pose && pose is ("sleep" or "wake" or "dance" or "glitch"))
+            PlayCapriSfx(pose);
         nextRestBlinkAt = long.MaxValue;
         restBlinkStartedAt = -1;
         scenePoseAmbient = ambient;
@@ -3455,7 +3458,7 @@ public sealed partial class AvatarForm : Form
             capriGravity.Land();
             SetScenePose("perch", seated: true, window: selected.Window,
                 target: selected.At, onTaskbar: selected.Kind == "taskbar",
-                onDock: selected.Kind == "dock");
+                onDock: selected.Kind == "dock", physicsLanding:true);
             if (sceneSeated)
             {
                 MarkPhysicsSeat(now);
@@ -3499,7 +3502,7 @@ public sealed partial class AvatarForm : Form
         }
         capriGravity.Land();
         SetScenePose("perch", seated: true, target: landing,
-            onTaskbar: taskbar);
+            onTaskbar: taskbar, physicsLanding:true);
         if (sceneSeated)
         {
             MarkPhysicsSeat(now);
@@ -6816,7 +6819,11 @@ public sealed partial class AvatarForm : Form
         int dx = pointer.X - mouseStart.X;
         int dy = pointer.Y - mouseStart.Y;
         if (Math.Abs(dx) + Math.Abs(dy) <= 6 && !dragMoved) return;
-        if (!dragMoved) CancelHeadPat();
+        if (!dragMoved)
+        {
+            CancelHeadPat();
+            PlayCapriSfx("drag");
+        }
         dragMoved = true;
         // Drag moves the avatar without turning it, including dangle.
         lastFacingDirection = CompanionScenePolicy.FacingDuringDrag(
@@ -6913,6 +6920,7 @@ public sealed partial class AvatarForm : Form
             bool deferHeadPat = clicked && scenePose != "sleep" && (headPatPressAt >= 0 || escapeTap);
             bool exceeded = dragging && dragMoved && dragDangle;
             CancelHoldRest();
+            if(dragging && dragMoved)PlayCapriSfx("drop");
             dragging = false;
             holdRestSettled = false;
             dragDangle = false;

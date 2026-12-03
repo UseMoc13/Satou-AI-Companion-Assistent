@@ -66,6 +66,7 @@ public sealed partial class AvatarForm
         if(result.EndsWith(" · STARTED",StringComparison.Ordinal))
         {
             livingLastExpression=id;livingFaceReactionAt=aceFaceStart;
+            if(!preview)PlayCapriSfx("face-ambient");
         }
         return result;
     }

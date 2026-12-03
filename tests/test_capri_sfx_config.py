@@ -59,3 +59,23 @@ class SfxConfigTests(unittest.TestCase):
         self.assertIn('if(!sfxPreparingDockLanding && priorPose!=pose',avatar)
         player=(ROOT/"apps/satou-desktop/CapriSfxPlayer.cs").read_text(encoding="utf-8")
         self.assertIn('id is ("avatar-appear" or "teleport-appear"',player)
+
+    def test_finalization_body_and_scoped_stop(self):
+        avatar=(ROOT/"apps/satou-desktop/AvatarForm.cs").read_text(encoding="utf-8")
+        self.assertIn('physicsLanding?"landing":pose=="perch"?"sit":"lay"',avatar)
+        self.assertIn('if(dragging && dragMoved)PlayCapriSfx("drop");',avatar)
+        self.assertEqual(avatar.count('PlayCapriSfx("drag")'),1)
+        command=(ROOT/"apps/satou-desktop/AvatarForm.CapriAvatarCommand.cs").read_text(encoding="utf-8")
+        self.assertIn('capriSfx.Stop();\n            LivingCommand("living-stop");',command)
+        self.assertIn('PlayCapriSfx("hop")',command)
+    def test_active_settings_and_optional_face(self):
+        player=(ROOT/"apps/satou-desktop/CapriSfxPlayer.cs").read_text(encoding="utf-8")
+        self.assertIn('e==activeSettings',player)
+        self.assertIn('p.Allows(activeId)',player)
+        owner=(ROOT/"apps/satou-desktop/AvatarForm.CapriSfx.cs").read_text(encoding="utf-8")
+        self.assertIn('sfxNextConfigCheck=now+250;',owner)
+        self.assertIn('!capriSfx.StillAllowed(',owner)
+        face=(ROOT/"apps/satou-desktop/AvatarForm.CapriAceFace.cs").read_text(encoding="utf-8")
+        self.assertIn('if(source!="living")PlayCapriSfx(cmd.Id);',face)
+        living=(ROOT/"apps/satou-desktop/AvatarForm.CapriLiving.cs").read_text(encoding="utf-8")
+        self.assertIn('if(!preview)PlayCapriSfx("face-ambient");',living)

@@ -38,7 +38,7 @@ public sealed partial class AvatarForm
         string block=CapriAceFacePolicy.Block(aceEnabled,MoodSessionActive && pendingCharacterSwitch==null && !closing,
             AceMode()==CapriAvatarCommandMode.Face,AceFaceSafe());
         if(block.Length>0)return "BLOCKED · "+block;
-        if(cmd.Id=="face-reset"){ClearAceFace("RESET");acePriorityUntil=-1;return "RESET · ekspresi asli dipulihkan.";}
+        if(cmd.Id=="face-reset"){ClearAceFace("RESET");acePriorityUntil=-1;if(source!="living")PlayCapriSfx("face-reset");return "RESET · ekspresi asli dipulihkan.";}
         if(liveFace==null)return "BLOCKED · FACE_UNAVAILABLE";
         var pair=CapriAceFacePolicy.Pair(cmd,aceFaceBaseEye,aceFaceBaseMouth,aceFaceFlip);
         if(!CapriFaceExpressionPolicy.TryPair(pair.Eye,pair.Mouth,out _,out _))return "INVALID · aset.";
@@ -56,7 +56,7 @@ public sealed partial class AvatarForm
         aceFaceEye=pair.Eye;aceFaceMouth=pair.Mouth;aceFaceStart=Environment.TickCount64;
         aceFaceDirty=true;aceFacePresented=false;acePriorityUntil=aceFaceStart+cmd.Duration+250;
         aceLastResult=cmd.Id+" · "+source+" · STARTED";
-        if(source!="living" && cmd.Id!="face-blink")PlayCapriSfx(cmd.Id);
+        if(source!="living")PlayCapriSfx(cmd.Id);
         return aceLastResult;
     }
 }
