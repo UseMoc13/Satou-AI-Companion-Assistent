@@ -218,3 +218,7 @@ Settings > Voice menerima 30–3600 detik atau 0 (default, tetap siap). Simpan d
 ### Timer idle Whisper Capri
 
 Settings > Voice menampilkan timer Whisper di bawah timer Supertonic. Nilai 0 (default) mempertahankan model, dan 30–3600 detik melepaskannya setelah sesi idle. Pengaturan memerlukan restart. Satu lock melindungi pemuatan dan seluruh transkripsi, termasuk konsumsi generator segmen. Dikte tetap memuat model dari cache lokal. Pemeriksaan terisolasi memverifikasi batas nilai, model yang aktif tidak dilepas, referensi model dilepas, dan jalur pemuatan ulang dikte. Uji build dan penggunaan RAM model asli masih perlu dilakukan. Log model dilepas tidak mengukur working set proses Python, yang tetap menjalankan Capri. Bandingkan RAM setelah Supertonic berhenti dan setelah timer Whisper selesai.
+
+### Launcher Windows Capri
+
+Log owner mengonfirmasi timer Whisper melepas model dan worker Supertonic keluar dengan working set 465.1 MiB sebelum exit. Jalankan Build-CapriExe.ps1 (opsional -IconPath untuk PNG atau ICO lokal) lalu klik ganda workspace/capri-launcher/Capri.exe. Launcher WinExe memakai checkout, Python, model dan .NET yang sudah terpasang. Launcher meneruskan F7 pada Capri ke editor konfirmasi GUI. Keluar dari avatar mematikan voice owner dalam mode launcher dan jalur CMD tetap tersedia untuk diagnosis. Build launcher Windows, proses Python sintetis tanpa konsol, serta embed ikon dari PNG sintetis sudah diverifikasi. Pengujian dengan ikon owner, mic, dan F7 asli masih perlu dilakukan.
