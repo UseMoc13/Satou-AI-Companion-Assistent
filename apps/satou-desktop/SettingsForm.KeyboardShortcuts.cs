@@ -34,7 +34,7 @@ internal sealed partial class SettingsForm
         {
             string id=entry.Key;
             panel.Controls.Add(TextLine(names[id],29,true));
-            var row=new FlowLayoutPanel{Width=564,Height=43,WrapContents=false,Margin=new Padding(0)};
+            var row=new FlowLayoutPanel{Width=564,Height=52,WrapContents=false,Margin=new Padding(0)};
             var input=MakeButton("",(_,_)=>{
                 using var capture=new KeyboardCaptureDialog(draft[id],Surface,Foreground,Border,
                     candidate=>draft.Any(x=>x.Key!=id&&x.Value.Length>0&&x.Value==candidate));
