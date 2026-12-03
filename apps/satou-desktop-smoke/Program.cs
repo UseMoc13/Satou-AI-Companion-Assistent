@@ -72,6 +72,14 @@ Verify(CapriCommandSuggestionPolicy.Search("Capri, start gesture").Any(x=>x.Id==
        CapriCommandSuggestionPolicy.Search("Capri, buka folder screenshot").Any(x=>x.Id=="Capri, buka folder screenshot"),
     "CUI local commands discoverable as drafts");
 
+Verify(CapriScreenCommandPolicy.Parse("Capri, buka folder hasil screenshot") is { Action:"open", Scope:"folder" } &&
+       CapriScreenCommandPolicy.Parse("Capri, buka folder screenshots") is { Action:"open", Scope:"folder" },
+    "CUI folder aliases routed locally");
+Verify(CapriScreenCommandPolicy.Parse("Capri, open folder") == null,
+    "CUI does not hijack unrelated folder navigation");
+Verify(CapriCommandSuggestionPolicy.Search("Capri, cari tombol Settings").Any(x=>x.Id=="Capri, cari tombol Settings"),
+    "CUI distinct literal target in suggestion");
+
 // H39-NE1B2: synthetic-only .env API key save/read/clear checks.
 // Never read the real root .env, log key bytes or contact any provider.
 string keysSandbox = Path.Combine(Path.GetTempPath(),

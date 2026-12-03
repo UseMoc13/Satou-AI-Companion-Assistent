@@ -6059,7 +6059,7 @@ internal sealed partial class SettingsForm : Form
             string mic = micPoseChoices[Math.Clamp(micPoseSelect.SelectedIndex, 0, micPoseChoices.Length - 1)];
             dictationPreview.Text = !dictationEnabled.Checked ? "DIKTE OFF" :
                 pose.Length == 0 || (micHoldEnabled.Checked &&
-                    (pose == mic || Array.IndexOf(dictationChoices, mic) < 1))
+                    pose == mic)
                     ? "Pilih pose bebas dan berbeda dari Hold-to-Talk." :
                     "PREVIEW · " + pose + " → Tahan: rekam · Lepas: ketik · Tidak kirim/Enter.";
         }

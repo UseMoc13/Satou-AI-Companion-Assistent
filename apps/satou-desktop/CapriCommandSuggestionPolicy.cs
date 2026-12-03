@@ -129,6 +129,11 @@ internal static class CapriCommandSuggestionPolicy
     private static string SemanticKey(string phrase)
     {
         string raw="Capri, "+phrase;
+        string? gesture=CapriCapabilityIntentPolicy.GestureAction(raw);
+        if(gesture!=null)return "cui:gesture:"+gesture;
+        var screen=CapriScreenCommandPolicy.Parse(raw);
+        if(screen!=null && screen.Action!="help")
+            return "cui:screen:"+screen.Action+":"+screen.Scope+":"+screen.Query.ToLowerInvariant();
         foreach(string value in new[]{raw,CapriAceNaturalPolicy.Normalize(raw)})
         {
             if(CapriAceWindowControlPolicy.TryParse(value,out var window))return "ace:"+window;
@@ -228,7 +233,9 @@ internal static class CapriCommandSuggestionPolicy
         Add("Screen Tools · Jendela",new[]{"screenshot jendela di bawah kursor","screenshot jendela ini"});
         Add("Screen Tools · OCR",new[]{"baca teks di layar","ocr","baca tulisan di layar"});
         Add("Screen Tools · OCR jendela",new[]{"baca teks di jendela ini","baca tulisan di jendela ini"});
-        Add("Screen Tools · Text Finder",new[]{"cari tulisan Login","cari tombol Settings","tunjukkan letak tombol Save"});
+        Add("Screen Tools · Text Finder",new[]{"cari tulisan Login"});
+        Add("Screen Tools · Text Finder tombol",new[]{"cari tombol Settings"});
+        Add("Screen Tools · Highlight",new[]{"tunjukkan letak tombol Save"});
         Add("Screen Tools · Text Finder jendela",new[]{"cari tulisan Login di jendela ini"});
         Add("Screen Tools · Buka hasil",new[]{"buka screenshot terakhir","buka screenshot tadi","lihat screenshot terakhir"});
         Add("Screen Tools · Folder",new[]{"buka folder screenshot","buka folder hasil screenshot"});

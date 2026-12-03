@@ -43,7 +43,7 @@ internal static class CapriScreenCommandPolicy
         string lower = c.ToLowerInvariant();
         bool slash = text.TrimStart().StartsWith("/screen", StringComparison.OrdinalIgnoreCase);
         bool screenLike = slash || Regex.IsMatch(lower,
-            @"\A(?:screenshot|ambil\s+(?:gambar|tangkapan)\s+layar|baca\s+(?:teks|tulisan|isi)\s+(?:di\s+)?(?:layar|jendela)|cari(?:kan)?\s+(?:tulisan|teks|text|kata|tombol|menu|label)|temukan\s+(?:tulisan|teks|tombol|menu|label)|tunjukkan\s+letak|bantuan\s+layar|ocr|(?:buka|lihat|tampilkan)\s+(?:folder\s+)?screenshot|open\s+(?:screenshot|folder))\b");
+            @"\A(?:screenshot|ambil\s+(?:gambar|tangkapan)\s+layar|baca\s+(?:teks|tulisan|isi)\s+(?:di\s+)?(?:layar|jendela)|cari(?:kan)?\s+(?:tulisan|teks|text|kata|tombol|menu|label)|temukan\s+(?:tulisan|teks|tombol|menu|label)|tunjukkan\s+letak|bantuan\s+layar|ocr|(?:buka|lihat|tampilkan)\s+(?:folder\s+(?:hasil\s+)?)?screenshots?|open\s+screenshot)\b");
         if (!screenLike) return null;
         CapriScreenIntent Unsupported() => new("help", "", "");
         if (text.Length > 220 || text.IndexOfAny(new[]{'\r','\n','\t'}) >= 0 ||
@@ -55,7 +55,8 @@ internal static class CapriScreenCommandPolicy
             "open screenshot")
             return new("open", "latest", "");
         if (lower is "buka folder screenshot" or "buka folder screenshots" or
-            "buka folder hasil screenshot" or "lihat folder screenshot" or "open folder")
+            "buka folder hasil screenshot" or "lihat folder screenshot" or "open screenshot folder" ||
+            (slash && lower == "open folder"))
             return new("open", "folder", "");
         if (Compound.IsMatch(c)) return Unsupported();
         if (lower is "" or "help" or "bantuan layar") return Unsupported();

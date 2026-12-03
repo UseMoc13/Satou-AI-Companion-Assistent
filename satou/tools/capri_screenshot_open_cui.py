@@ -53,7 +53,7 @@ def open_screenshot(workspace, scope, launch):
         if latest is None:
             return result("no_screenshot")
         # Recheck immediately before dispatch; do not claim viewer opened.
-        if not ordinary(folder, directory=True) or not eligible(latest, folder):
+        if not ordinary(folder, directory=True) or folder.resolve() != folder or not eligible(latest, folder):
             return result("unavailable")
         launch(str(latest))
         return result("open_requested", file=latest.name)
