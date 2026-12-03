@@ -677,6 +677,7 @@ public sealed partial class AvatarForm : Form
             // Follow the dock while its own grip is being dragged. Waiting
             // for the 180ms physics tick makes the perch visibly slide away.
             chatPanel?.BindDockSnapTarget(dock);
+            if(chatPanel!=null){chatPanel.Move+=(_,_)=>FollowDockSeat();chatPanel.Resize+=(_,_)=>FollowDockSeat();chatPanel.VisibleChanged+=(_,_)=>FollowDockSeat();}
             dock.Move += (_, _) => {FollowDockSeat();chatPanel?.FollowDockAttachment();};
             dock.Resize += (_, _) => {FollowDockSeat();chatPanel?.FollowDockAttachment();};
             dock.VisibleChanged += (_, _) => chatPanel?.FollowDockAttachment();
@@ -2633,6 +2634,7 @@ public sealed partial class AvatarForm : Form
         sceneSeated = false;
         sceneOnTaskbar = false;
         sceneOnDock = false;
+        dockSeatOverlay = null;
         dockSeatLocalX = 0;
         dockSeatPreviousBounds = Rectangle.Empty;
         dockSeatLastMovedAt = -1;
@@ -2714,6 +2716,7 @@ public sealed partial class AvatarForm : Form
         // A new explicit pose replaces any previous physics/dock/icon anchor.
         physicsSeatActive = false;
         sceneOnDock = onDock;
+        dockSeatOverlay = null;
         dockSeatLocalX = 0;
         dockSeatPreviousBounds = Rectangle.Empty;
         dockSeatLastMovedAt = -1;
@@ -3294,6 +3297,7 @@ public sealed partial class AvatarForm : Form
     {
         if (!CapriPhysicsActive || desktopAnimations?.HasClip("perch") != true)
             return false;
+        if(TryOverlaySeatOnRelease(pointer,now))return true;
         var screen = Screen.FromPoint(pointer);
         int centerX = Left + Width / 2;
         int perchHeight = PoseHeight("perch");
@@ -3417,7 +3421,7 @@ public sealed partial class AvatarForm : Form
         int nextFeet = Math.Min(floor, capriGravity.NextFeet(now, feet));
         if (nextFeet <= feet) return;
         var options = new List<(int Y, string Kind, Point At,
-            IntPtr Window, Rectangle Icon)>();
+            IntPtr Window, Rectangle Icon, Form? Overlay)>();
         int perchHeight = PoseHeight("perch");
         if (desktopAnimations?.HasClip("perch") == true)
         {
@@ -3430,14 +3434,20 @@ public sealed partial class AvatarForm : Form
                 edgeMode: behaviorPreferences.CapriPerchWindowEdgeMode,
                 folderOffset: new Point(behaviorPreferences.CapriPerchFolderX,
                     behaviorPreferences.CapriPerchFolderY)))
-                options.Add((top, "window", onWindow, window, Rectangle.Empty));
+                options.Add((top, "window", onWindow, window, Rectangle.Empty,null));
 
             if (dock is { Visible: true, IsDisposed: false } &&
                 CapriLandingGeometry.CrossesTop(dock.Bounds,
                     horizontalBody, feet, nextFeet, contactTolerance) &&
                 CapriLandingGeometry.TrySeat(dock.Bounds, screen.Bounds,
                     Size, perchHeight, centerX, out Point onDock))
-                options.Add((dock.Top, "dock", onDock, IntPtr.Zero, Rectangle.Empty));
+                options.Add((dock.Top, "dock", onDock, IntPtr.Zero, Rectangle.Empty,null));
+
+            foreach(var overlay in DockOverlaySeats())
+                if(overlay.Bounds.IntersectsWith(screen.Bounds)&&
+                    CapriLandingGeometry.CrossesTop(overlay.Bounds,horizontalBody,feet,nextFeet,contactTolerance)&&
+                    CapriLandingGeometry.TrySeat(overlay.Bounds,screen.Bounds,Size,perchHeight,centerX,out Point onOverlay))
+                    options.Add((overlay.Top,"overlay",onOverlay,IntPtr.Zero,Rectangle.Empty,overlay));
 
             // Explorer desktop folders/icons may sit in the upper rows.
             // On a fresh drag release, Capri's *form* bottom can be far
@@ -3457,7 +3467,7 @@ public sealed partial class AvatarForm : Form
             {
                 onIcon.Offset(0, behaviorPreferences.CapriPerchIconY);
                 options.Add((iconBounds.Top, "icon", onIcon,
-                    IntPtr.Zero, iconBounds));
+                    IntPtr.Zero, iconBounds,null));
             }
 
             var work = screen.WorkingArea;
@@ -3468,7 +3478,7 @@ public sealed partial class AvatarForm : Form
                 CompanionWindowSurfaces.TryTaskbar(screen, Size, perchHeight,
                     out Point onTaskbar, Location, offset: PoseOffset("perch", true)))
                 options.Add((work.Bottom, "taskbar", onTaskbar,
-                    IntPtr.Zero, Rectangle.Empty));
+                    IntPtr.Zero, Rectangle.Empty,null));
         }
         if (options.Count > 0)
         {
@@ -3481,15 +3491,16 @@ public sealed partial class AvatarForm : Form
             capriGravity.Land();
             SetScenePose("perch", seated: true, window: selected.Window,
                 target: selected.At, onTaskbar: selected.Kind == "taskbar",
-                onDock: selected.Kind == "dock", physicsLanding:true);
+                onDock: selected.Kind is "dock" or "overlay", physicsLanding:true);
             if (sceneSeated)
             {
-                MarkPhysicsSeat(now);
-                if (sceneOnDock && dock is { Visible: true, IsDisposed: false })
+                if(selected.Overlay is Form overlay)SetOverlaySeat(overlay,now);
+                else MarkPhysicsSeat(now);
+                if (sceneOnDock && DockSeatSupport is { Visible: true, IsDisposed: false } seatSupport)
                 {
                     dockSeatLocalX = CapriDockSeatPolicy.LocalCenterX(
-                        dock.Bounds, Location, Width);
-                    dockSeatPreviousBounds = dock.Bounds;
+                        seatSupport.Bounds, Location, Width);
+                    dockSeatPreviousBounds = seatSupport.Bounds;
                     dockSeatLastMovedAt = -1;
                 }
                 sceneIconBounds = selected.Kind == "icon" ?
@@ -3543,9 +3554,9 @@ public sealed partial class AvatarForm : Form
             return;
         Rectangle monitor;
         int mode;
-        if (sceneOnDock && dock is { Visible: true, IsDisposed: false })
+        if (sceneOnDock && DockSeatSupport is { Visible: true, IsDisposed: false } seatSupport)
         {
-            monitor = Screen.FromRectangle(dock.Bounds).Bounds;
+            monitor = Screen.FromRectangle(seatSupport.Bounds).Bounds;
             mode = behaviorPreferences.CapriPerchDockFacingMode;
         }
         else if (sceneOnTaskbar)
@@ -3564,14 +3575,14 @@ public sealed partial class AvatarForm : Form
     private bool FollowDockSeat()
     {
         if (exclusiveFace || !CapriPhysicsActive || !sceneSeated || !sceneOnDock ||
-            dragging || closing || dock is not { Visible: true, IsDisposed: false })
+            dragging || closing || DockSeatSupport is not { Visible: true, IsDisposed: false } seatSupport)
             return false;
-        Rectangle support = dock.Bounds;
+        Rectangle support = seatSupport.Bounds;
         if (support.Width <= 0 || support.Height <= 0) return false;
         if (CapriSeatStabilityPolicy.WindowGeometryChanged(
                 dockSeatPreviousBounds, support))
             dockSeatLastMovedAt = Environment.TickCount64;
-        var screen = Screen.FromControl(dock);
+        var screen = Screen.FromControl(seatSupport);
         bool valid = CapriDockSeatPolicy.TryFollow(support, screen.Bounds,
             Size, PoseHeight("perch"), dockSeatLocalX, out Point following);
         if (!valid)
@@ -3591,6 +3602,12 @@ public sealed partial class AvatarForm : Form
         nextSurfaceCheck = now + 180;
         // A different app obscuring Capri makes her float in front
         // immediately; no timer, no hiding of the sprite.
+        if(sceneOnDock&&dockSeatOverlay is { } overlay)
+        {
+            if(overlay.IsDisposed||!overlay.Visible){FloatAfterObstruction(now);return;}
+            FollowDockSeat();
+            return;
+        }
         bool desktopCovered = DesktopRestObstructed();
         if (sceneOnDock && CapriDockSeatPolicy.RecentlyMoved(dockSeatLastMovedAt, now))
         {
@@ -3971,7 +3988,12 @@ public sealed partial class AvatarForm : Form
             else if (scenePose == "wake" &&
                      now - scenePoseStartedAt >= 867)
             {
-                if (sceneSeated) SetScenePose("perch", seated: true, window: sceneWindow, onTaskbar: sceneOnTaskbar);
+                if (sceneSeated)
+                {
+                    var overlay=dockSeatOverlay;
+                    SetScenePose("perch", seated: true, window: sceneWindow, onTaskbar: sceneOnTaskbar,onDock:sceneOnDock);
+                    if(overlay is {Visible:true,IsDisposed:false}&&sceneSeated)SetOverlaySeat(overlay,now);
+                }
                 else StopScene();
             }
             else if (scenePose == "glitch" &&
@@ -4211,7 +4233,7 @@ public sealed partial class AvatarForm : Form
         }
         else if (!Visible)
             RecallAvatar();
-        else if (sceneOnDock && sceneSeated)
+        else if (sceneOnDock && sceneSeated && dockSeatOverlay==null)
             // Perched above our own dock is already "home"; clicking its
             // summon button must hide Capri, not recall her repeatedly.
             BeginDockHide(recall: false);
@@ -5159,7 +5181,7 @@ public sealed partial class AvatarForm : Form
                 (CompanionWindowSurfaces.AttachedWindowMinimized(sceneWindow) ||
                  !CompanionWindowSurfaces.AttachedWindowExists(sceneWindow)))
                 return ("moving", "unknown");
-            string surface = sceneOnDock && dock is { Visible: true, IsDisposed: false }
+            string surface = sceneOnDock && DockSeatSupport is { Visible: true, IsDisposed: false }
                 ? "dock" : sceneOnTaskbar ? "taskbar"
                 : sceneWindow != IntPtr.Zero
                     ? windowSeatIsFolder ? "explorer_window" : "window"
@@ -6810,8 +6832,8 @@ public sealed partial class AvatarForm : Form
                 dragSurfaceWindow = sceneWindow;
                 CompanionWindowSurfaces.TryBounds(sceneWindow, out dragSurface);
             }
-            else if (sceneOnDock && dock is { Visible: true, IsDisposed: false })
-                dragSurface = dock.Bounds;
+            else if (sceneOnDock && DockSeatSupport is { Visible: true, IsDisposed: false } seatSupport)
+                dragSurface = seatSupport.Bounds;
             else if (!sceneIconBounds.IsEmpty)
                 dragSurface = sceneIconBounds;
             else if (sceneOnTaskbar)
@@ -6893,6 +6915,7 @@ public sealed partial class AvatarForm : Form
             relativeAnchorWindow = IntPtr.Zero;
             sceneOnTaskbar = false;
             sceneOnDock = false;
+            dockSeatOverlay = null;
             sceneIconBounds = Rectangle.Empty;
             SetRestVisualSuppressed(false, Environment.TickCount64);
             if (CanHoldRest() && (Location != priorLocation || changedDangle ||
@@ -6994,14 +7017,14 @@ public sealed partial class AvatarForm : Form
                 nextWindowCheck = Environment.TickCount64;
             }
             if (dragMoved && !exceeded && sceneSeated && sceneOnDock &&
-                dock is { Visible: true, IsDisposed: false })
+                DockSeatSupport is { Visible: true, IsDisposed: false } seatSupport)
             {
                 // Sliding along the dock changes the seat's local anchor.
                 // Rebase it on mouse-up so the follow timer cannot snap
                 // Capri back to the old horizontal position.
                 dockSeatLocalX = CapriDockSeatPolicy.LocalCenterX(
-                    dock.Bounds, Location, Width);
-                dockSeatPreviousBounds = dock.Bounds;
+                    seatSupport.Bounds, Location, Width);
+                dockSeatPreviousBounds = seatSupport.Bounds;
             }
             if (sceneSeated && (sceneOnDock || sceneOnTaskbar))
                 UpdateScreenSurfaceFacing();
