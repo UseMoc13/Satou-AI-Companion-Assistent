@@ -17,7 +17,7 @@ _KEY = re.compile(r"^[A-Za-z0-9_.:+-]{16,512}$")
 
 
 def refresh_groq_owner_settings(settings, assistant, *, root: Path = ROOT):
-    """Reload only 2 trusted keys from a bounded .env, never echo their value.
+    """Reload only three trusted cloud settings from a bounded .env; never echo values.
 
     For synthetic fixtures (not a real Settings instance), retain the supplied
     state without consulting the owner's real .env.
