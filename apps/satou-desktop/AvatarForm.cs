@@ -2714,13 +2714,20 @@ public sealed partial class AvatarForm : Form
             Opacity = 1;
         }
         // A new explicit pose replaces any previous physics/dock/icon anchor.
-        physicsSeatActive = false;
-        sceneOnDock = onDock;
-        dockSeatOverlay = null;
-        dockSeatLocalX = 0;
-        dockSeatPreviousBounds = Rectangle.Empty;
-        dockSeatLastMovedAt = -1;
-        sceneIconBounds = Rectangle.Empty;
+        // A seated emote without a new destination stays on the same UI surface.
+        bool keepOverlaySeat=sceneSeated&&dockSeatOverlay is {Visible:true,IsDisposed:false}&&
+            !target.HasValue&&window==IntPtr.Zero&&!onTaskbar&&
+            pose is ("sleep" or "wake" or "dance" or "glitch");
+        if(!keepOverlaySeat)
+        {
+            physicsSeatActive = false;
+            sceneOnDock = onDock;
+            dockSeatOverlay = null;
+            dockSeatLocalX = 0;
+            dockSeatPreviousBounds = Rectangle.Empty;
+            dockSeatLastMovedAt = -1;
+            sceneIconBounds = Rectangle.Empty;
+        }
         if (pose != "idle" && CapriPhysicsActive) capriGravity.Land();
         sceneSeated = seated || (sceneSeated &&
             (pose is "sleep" or "wake" or "dance" or "glitch"));
@@ -3280,6 +3287,9 @@ public sealed partial class AvatarForm : Form
 
     private bool CurrentSeatObstructed()
     {
+        if(dockSeatOverlay is {Visible:true,IsDisposed:false,IsHandleCreated:true} overlay)
+            return CapriLandingGeometry.MeaningfullyCovered(PhysicsBodyLocal,
+                CompanionWindowSurfaces.RestOcclusionRects(overlay.Handle,Bounds));
         if (sceneWindow == IntPtr.Zero) return DesktopRestObstructed();
         return CapriLandingGeometry.MeaningfullyCovered(PhysicsBodyLocal,
             CompanionWindowSurfaces.RestOcclusionRects(sceneWindow, Bounds));
@@ -3605,10 +3615,8 @@ public sealed partial class AvatarForm : Form
         if(sceneOnDock&&dockSeatOverlay is { } overlay)
         {
             if(overlay.IsDisposed||!overlay.Visible){FloatAfterObstruction(now);return;}
-            FollowDockSeat();
-            return;
         }
-        bool desktopCovered = DesktopRestObstructed();
+        bool desktopCovered = dockSeatOverlay!=null?CurrentSeatObstructed():DesktopRestObstructed();
         if (sceneOnDock && CapriDockSeatPolicy.RecentlyMoved(dockSeatLastMovedAt, now))
         {
             // Activating/dragging our own dock must not dislodge a stable
