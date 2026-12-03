@@ -98,6 +98,14 @@ def public_chat_persona(character_id: str, *, latest_text: str = "",
         previous_assistant=previous_assistant,
     )
     result = base + (" " + hint if hint else "")
+    # Preserve the fixed identity/tone/critical policy. A verbose social
+    # cue plus its anti-repetition suffix can overflow before pacing runs.
+    if len(result) > 550:
+        hint = public_turn_hint(
+            latest_text, character_id=character_id,
+            previous_assistant=previous_assistant, compact=True,
+        )
+        result = base + (" " + hint if hint else "")
     if character_id == "capri":
         from satou.core.capri_conversation_pacing_h39ne1f4 import (
             public_conversation_hint, conversation_mode,

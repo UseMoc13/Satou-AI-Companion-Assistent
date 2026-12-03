@@ -129,6 +129,22 @@ _PUBLIC_HINTS = {
 }
 
 
+# Fixed public alternatives used only when the full cue exceeds the persona
+# budget. Keep the specific intent, not a truncated sentence.
+_COMPACT_PUBLIC_HINTS = {
+    "greeting": "Balas sapaan santai 1 kalimat khas karakter, tanpa basa-basi.",
+    "wrong_greeting": "Koreksi lembut nama karakter dan sapa balik.",
+    "boredom": (
+        "Temani dengan obrolan mini konkret, bukan menu topik atau "
+        "tanya balik. Jawab santai 1-2 kalimat."
+    ),
+    "shared_news": "Tanggapi pencapaian atau kelegaan singkat, bukan wawancara.",
+    "presence_check": "Sedang merespons di chat; jangan karang aktivitas.",
+    "idle_chat": "Balas santai dan singkat, tanpa menu atau tanya rutin.",
+    "opinion": "Tinjau alasan; kritik spesifik bila lemah, setujui bila masuk akal.",
+}
+
+
 def local_character_identity_reply(text: str, *, character_id: str) -> str | None:
     """Only correct a short, exact wrong-character greeting locally.
 
@@ -146,16 +162,22 @@ def local_character_identity_reply(text: str, *, character_id: str) -> str | Non
 
 
 def public_turn_hint(text: str, *, character_id: str,
-                     previous_assistant: str = "") -> str:
+                     previous_assistant: str = "",
+                     compact: bool = False) -> str:
     """Only pre-authored public instructions, never quotes from user input."""
     kind = social_turn_type(text, character_id=character_id)
-    hint = _PUBLIC_HINTS.get(kind, "")
+    hints = _COMPACT_PUBLIC_HINTS if compact else _PUBLIC_HINTS
+    hint = hints.get(kind, "")
     if (kind in {"greeting", "boredom", "shared_news", "idle_chat"}
             and type(previous_assistant) is str
             and 0 < len(previous_assistant) <= 550
             and (previous_assistant.count("?") >= 1
                  or _REPEATED_PROMPT.search(previous_assistant))):
-        hint += " Balasan sebelumnya sudah bertanya; sekarang tanggapi tanpa pertanyaan."
+        hint += (
+            " Balasan sebelumnya sudah bertanya; jangan bertanya lagi."
+            if compact else
+            " Balasan sebelumnya sudah bertanya; sekarang tanggapi tanpa pertanyaan."
+        )
     return hint
 
 

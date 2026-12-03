@@ -91,6 +91,61 @@ class PersonaABTests(unittest.TestCase):
             self.assertEqual(a, old)
             self.assertIn("sebelumnya sudah bertanya", a)
 
+    def test_prompt_budget_preserves_policy_across_social_contexts(self):
+        from satou.core.dialogue_tone_h39ne1c import TONES, public_tone_policy
+        scenarios = (
+            ("Halo", ""), ("Halo Satou", ""), ("Halo Capri", ""),
+            ("Aku sedang bosan, temani aku ngobrol sebentar.", ""),
+            ("Tugas kuliah sudah selesai", ""), ("Lagi santai", ""),
+            ("Kamu lagi apa?", ""), ("Menurutku ide itu bagus", ""),
+            ("evaluasi dulu", ""), ("sedang duduk di dock", ""),
+            ("Ada saran?", "Aku bosan"), ("Aku sedang sedih", ""),
+            ("Hore, akhirnya berhasil!", ""), ("Apa itu Python?", ""),
+        )
+        for character in ("satou", "capri"):
+            for tone in TONES:
+                for variant in VARIANTS:
+                    for phrase, previous_user in scenarios:
+                        for previous in ("", "Apa kabar?"):
+                            with self.subTest(
+                                character=character, tone=tone,
+                                variant=variant, phrase=phrase, previous=previous,
+                            ):
+                                prompt = persona_for(
+                                    variant, character, latest_text=phrase,
+                                    previous_user=previous_user,
+                                    previous_assistant=previous,
+                                    dialogue_tone=tone,
+                                )
+                                self.assertTrue(0 < len(prompt) <= 550)
+                                self.assertIn(character.capitalize(), prompt)
+                                self.assertIn(public_tone_policy(tone), prompt)
+                                if (variant == CURRENT and previous and phrase in (
+                                    "Halo",
+                                    "Aku sedang bosan, temani aku ngobrol sebentar.",
+                                    "Tugas kuliah sudah selesai", "Lagi santai",
+                                )):
+                                    self.assertIn("sebelumnya sudah bertanya", prompt)
+
+    def test_current_compact_hint_only_on_overflow(self):
+        from satou.core.social_turn_policy_h39 import public_turn_hint
+        phrase = "Aku sedang bosan, temani aku ngobrol sebentar."
+        previous = "Apa kabar?"
+        for character in ("satou", "capri"):
+            with self.subTest(character=character):
+                kwargs = dict(character_id=character, previous_assistant=previous)
+                full = public_turn_hint(phrase, **kwargs)
+                compact = public_turn_hint(phrase, compact=True, **kwargs)
+                prompt = persona_for(
+                    CURRENT, character, latest_text=phrase,
+                    previous_assistant=previous,
+                )
+                self.assertIn(full if character == "satou" else compact, prompt)
+                self.assertIn("sebelumnya sudah bertanya", prompt)
+                self.assertNotIn(phrase, prompt)
+                self.assertNotIn(previous, prompt)
+                self.assertLessEqual(len(prompt), 550)
+
     def test_b_and_c_are_distinct_public_character_first_prompts(self):
         for character in ("satou", "capri"):
             for variant in (CHARACTER_FIRST, CONTEXT_AWARE):
