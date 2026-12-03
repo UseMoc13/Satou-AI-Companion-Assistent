@@ -9,6 +9,7 @@ public sealed partial class AvatarForm
 {
     private CapriDockModuleForm? dockTools;
     private CapriMusicPanel? dockMusic;
+    private string? dockToolsTheme;
     private void StartDockModules()
     {
         dockMusic=new CapriMusicPanel(()=>dock,()=>dockPrefs,CanShowDockModules);
@@ -27,7 +28,8 @@ public sealed partial class AvatarForm
         if(!CanShowDockModules())dockTools?.Hide();
         if(dockTools is {Visible:true}&&dock!=null)
         {
-            dockTools.ApplyPalette(DockVisualStyle.ForTheme(dockPrefs.Theme));
+            if(dockToolsTheme!=dockPrefs.Theme)
+            {dockTools.ApplyPalette(DockVisualStyle.ForTheme(dockPrefs.Theme));dockToolsTheme=dockPrefs.Theme;}
             dockTools.PlaceAbove(dock,new Size(324,164));
         }
         dockMusic?.Tick(dockTools?.Visible==true);
@@ -40,7 +42,13 @@ public sealed partial class AvatarForm
     private void OnDockModuleAction(string action)
     {
         if(closing||characterName!="Capri"||pendingCharacterSwitch!=null)return;
-        if(action=="mic"){ToggleCapriMicrophone();return;}
+        if(action=="mic")
+        {
+            var context=AieLocalContext();
+            if(settingsPanel?.Visible==true||context.GestureActive||context.DesktopTaskActive||
+                CompanionWindowSurfaces.ForegroundIsFullscreen())return;
+            ToggleCapriMicrophone();return;
+        }
         if(!CanShowDockModules())return;
         switch(action)
         {
@@ -79,7 +87,7 @@ public sealed partial class AvatarForm
             dockTools=panel;
         }
         dockMusic?.HideTemporarily();
-        dockTools.ApplyPalette(DockVisualStyle.ForTheme(dockPrefs.Theme));
+        dockTools.ApplyPalette(DockVisualStyle.ForTheme(dockPrefs.Theme));dockToolsTheme=dockPrefs.Theme;
         if(dockTools.PlaceAbove(dock,new Size(324,164)))
         {dockTools.Show(dock);dockTools.Activate();}
     }

@@ -2065,6 +2065,30 @@ try
     }
     Verify(allRegionsSafe, "all layout controls remain inside dock and small-screen working area");
     Verify(controlsNeverOverlap, "no overlap across orientation, compact, collapsed, scale and DPI");
+    bool modularSafe=true;
+    foreach(var orientation2 in new[]{"horizontal","vertical"})
+    foreach(var compact2 in new[]{false,true})
+    foreach(var collapsed2 in new[]{false,true})
+    foreach(var dpi2 in new[]{96,144,192})
+    {
+        var g=DockLayout.Calculate(compactPref with{Orientation=orientation2,Compact=compact2,Collapsed=collapsed2,ScalePercent=180},dpi2,new Size(960,720),true);
+        var rect=new Rectangle(Point.Empty,g.Size);
+        var items=g.VisibleControls().ToArray();
+        if(!items.All(rect.Contains)||items.Where((r,i)=>items.Skip(i+1).Any(r.IntersectsWith)).Any()||
+            collapsed2!=g.Chat.IsEmpty||collapsed2!=g.Mic.IsEmpty||collapsed2!=g.Tools.IsEmpty||collapsed2!=g.Music.IsEmpty)
+            modularSafe=false;
+    }
+    Verify(modularSafe,"modular controls remain bounded, non-overlapping and collapse correctly");
+    var anchor=new Rectangle(1200,980,450,56);
+    var workArea=new Rectangle(0,0,1920,1040);
+    var above=CapriDockPanelPlacement.Above(anchor,new Size(450,132),workArea);
+    Verify(above.Bottom==anchor.Top-6&&workArea.Contains(above),"music panel anchors above without changing dock");
+    Verify(CapriDockPanelPlacement.Above(new Rectangle(0,10,450,56),new Size(450,132),workArea).IsEmpty,
+        "music panel avoids overflow near top edge");
+    var negativeWork=new Rectangle(-1280,0,1280,720);
+    var negativeAnchor=new Rectangle(-180,650,160,52);
+    Verify(negativeWork.Contains(CapriDockPanelPlacement.Above(negativeAnchor,new Size(450,132),negativeWork)),
+        "upper panel clamps to negative-coordinate monitor");
     var extreme = DockLayout.Calculate(compactPref with { Orientation = "vertical",ScalePercent=180 },
         192,new Size(480,320));
     Verify(extreme.Size.Height <= 296 && extreme.Size.Width <= 456,

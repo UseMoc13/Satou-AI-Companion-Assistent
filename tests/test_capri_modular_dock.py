@@ -9,7 +9,7 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn("Scale(chat),Scale(mic),Scale(tools),Scale(music)",s)
         self.assertEqual(s.count("if(modular){chat=Next"),2)
     def test_music_above_not_resize(self):
-        s=read("CapriDockModules.cs")
+        s=read("CapriDockPanelPlacement.cs")
         self.assertIn("dock.Top-wanted.Height-6",s)
         self.assertIn("dock.Top-work.Top<wanted.Height+6",s)
         self.assertNotIn("dock.Bounds=",s)

@@ -29,7 +29,7 @@ internal sealed class CapriMusicPanel:IDisposable
     private Session? selected;
     private string source="";
     private string suppressed="";
-    private bool expanded,disposed,busy,commandBusy,toolsOpen;
+    private bool expanded,manualOpen,disposed,busy,commandBusy,toolsOpen;
     private long nextPoll;
     private string? lastTheme;
 
@@ -68,13 +68,13 @@ internal sealed class CapriMusicPanel:IDisposable
         return p.MusicEnabled&&(k=="Spotify"?p.MusicSpotify:k=="Browser media"&&p.MusicBrowser);
     }
     private static string Clean(string? text)=>new string((text??"").Where(c=>!char.IsControl(c)).Take(110).ToArray()).Trim();
-    private void Collapse(){expanded=false;suppressed=source;panel.Hide();}
+    private void Collapse(){expanded=manualOpen=false;suppressed=source;panel.Hide();}
     internal void HideTemporarily()=>panel.Hide();
     internal void Toggle()
     {
         if(disposed||!preferences().MusicEnabled)return;
-        if(expanded){Collapse();return;}
-        expanded=true;suppressed="";
+        if(expanded&&panel.Visible){Collapse();return;}
+        expanded=manualOpen=true;suppressed="";
         nextPoll=0;Tick(false);
     }
     internal void Tick(bool toolsVisible)
@@ -84,9 +84,12 @@ internal sealed class CapriMusicPanel:IDisposable
         var p=preferences();
         if(!p.Modular||!p.MusicEnabled)
         {
-            expanded=false;source=suppressed="";selected=null;manager=null;panel.Hide();return;
+            expanded=manualOpen=false;source=suppressed="";selected=null;manager=null;panel.Hide();detail.Text="";progress.Text="";return;
         }
         if(!allowed()||toolsOpen){panel.Hide();return;}
+        if(!p.MusicShowTitle)detail.Text="Media lokal";
+        if(selected!=null&&!Permits(selected.SourceAppUserModelId,p))
+        {selected=null;panel.Hide();}
         if(expanded&&panel.Visible)Position(p);
         if(busy||commandBusy||Environment.TickCount64<nextPoll)return;
         nextPoll=Environment.TickCount64+1500;
@@ -119,7 +122,7 @@ internal sealed class CapriMusicPanel:IDisposable
             if(chosen==null)
             {
                 selected=null;
-                if(source.Length>0){expanded=false;source=suppressed="";panel.Hide();return;}
+                if(source.Length>0){expanded=manualOpen=false;source=suppressed="";panel.Hide();return;}
                 if(expanded)
                 {title.Text="MUSIC";detail.Text="Tidak ada sesi media yang didukung.";progress.Text="";previous.Enabled=play.Enabled=next.Enabled=false;ShowPanel(p);}
                 else panel.Hide();
@@ -133,7 +136,8 @@ internal sealed class CapriMusicPanel:IDisposable
                 source=id;suppressed="";
                 if(playing&&p.MusicAutoExpand)expanded=true;
             }
-            if(!playing&&p.MusicCollapsePaused){panel.Hide();selected=chosen;return;}
+            if(playing)manualOpen=false;
+            if(!playing&&p.MusicCollapsePaused&&!manualOpen){panel.Hide();selected=chosen;return;}
             if(playing&&p.MusicAutoExpand&&suppressed!=source)expanded=true;
             selected=chosen;
             if(!expanded){panel.Hide();return;}
@@ -158,9 +162,13 @@ internal sealed class CapriMusicPanel:IDisposable
                 ?$"{pos:mm\\:ss} / {total:mm\\:ss}":"";
             play.Text=playing?"Ⅱ":"▶";
             var controls=info.Controls;
-            previous.Enabled=controls.IsPreviousEnabled;
-            next.Enabled=controls.IsNextEnabled;
-            play.Enabled=controls.IsPlayPauseToggleEnabled;
+            // GSMTC can report multiple sessions with the same app identity.
+            // Never silently route a command to a different tab/session.
+            bool unique=sessions.Count(s=>s.SourceAppUserModelId==id)==1;
+            previous.Enabled=unique&&controls.IsPreviousEnabled;
+            next.Enabled=unique&&controls.IsNextEnabled;
+            play.Enabled=unique&&controls.IsPlayPauseToggleEnabled;
+            if(!unique)progress.Text="Beberapa sesi dari app yang sama · kontrol dinonaktifkan.";
             ShowPanel(preferences());
         }
         catch(Exception)
@@ -182,8 +190,10 @@ internal sealed class CapriMusicPanel:IDisposable
         commandBusy=true;
         try
         {
-            var active=manager?.GetSessions().FirstOrDefault(s=>s.SourceAppUserModelId==session.SourceAppUserModelId);
-            if(active==null||!allowed()||!Permits(active.SourceAppUserModelId,preferences()))return;
+            var matches=manager?.GetSessions().Where(s=>s.SourceAppUserModelId==session.SourceAppUserModelId).ToList();
+            if(matches?.Count!=1||!allowed()||!Permits(session.SourceAppUserModelId,preferences()))return;
+            // Keep the exact object displayed, never substitute another session.
+            var active=session;
             var controls=active.GetPlaybackInfo().Controls;
             bool ok=action switch
             {

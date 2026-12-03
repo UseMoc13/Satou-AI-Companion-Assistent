@@ -68,6 +68,7 @@
     <Compile Include="../satou-desktop/DockSpawn.cs" Link="DockSpawn.cs" />
     <Compile Include="../satou-desktop/DockNameText.cs" Link="DockNameText.cs" />
     <Compile Include="../satou-desktop/DockLayout.cs" Link="DockLayout.cs" />
+    <Compile Include="../satou-desktop/CapriDockPanelPlacement.cs" Link="CapriDockPanelPlacement.cs" />
     <Compile Include="../satou-desktop/DockVisualStyle.cs" Link="DockVisualStyle.cs" />
     <Compile Include="../satou-desktop/GestureStatusPolicy.cs" Link="GestureStatusPolicy.cs" />
     <Compile Include="../satou-desktop/GestureStatusStreamMonitor.cs" Link="GestureStatusStreamMonitor.cs" />
