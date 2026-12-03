@@ -1,5 +1,6 @@
 """Single entry point; tools only execute on explicit slash commands."""
 import argparse
+import os
 import sqlite3
 from time import monotonic
 from satou.core.assistant import Assistant
@@ -1235,6 +1236,8 @@ def main():
                 visual_options["capri_agent_desktop_tools_enabled"] = (
                     getattr(s, "capri_agent_desktop_tools_enabled", False) is True)
                 feed = VisualVoiceFeed.launch(**visual_options)
+                if feed is None and os.getenv("SATOU_CAPRI_WINDOWED_LAUNCH") == "1":
+                    raise SystemExit(1)
                 engine = VoiceEngine(ai, phase_listener=feed.publish if feed else None,
                                      visual_feed=feed)
                 if feed is not None:
