@@ -37,7 +37,7 @@ internal sealed class CapriSfxPlayer:IDisposable
         // Arrival may replace only its own short departure cue, never a
         // preview, other effect or speech. Fast teleport may shorten vanish.
         if(Active&&preview&&activeEvent=="preview")Stop();
-        if(Active&&!preview&&id is ("teleport-appear" or "mode-appear" or "possession-appear") &&
+        if(Active&&!preview&&id is ("avatar-appear" or "teleport-appear" or "mode-appear" or "possession-appear") &&
             activeEvent==id.Replace("-appear","-vanish",StringComparison.Ordinal))Stop();
         if(Active)return "BUSY";
         string cue=e.Sound;

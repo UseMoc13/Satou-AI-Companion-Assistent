@@ -49,3 +49,13 @@ class SfxConfigTests(unittest.TestCase):
         self.assertIn('if(Active&&preview&&activeEvent=="preview")Stop();',player)
         self.assertIn('until=Environment.TickCount64+',player)
         self.assertIn('if(Active)return "BUSY";',player)
+
+    def test_dock_recall_uses_existing_transform_events(self):
+        avatar=(ROOT/"apps/satou-desktop/AvatarForm.cs").read_text(encoding="utf-8")
+        self.assertEqual(avatar.count('PlayCapriSfx("avatar-appear")'),2)
+        self.assertEqual(avatar.count('PlayCapriSfx("avatar-vanish")'),3)
+        self.assertIn('if(stage is DockTransitSequence.Stage.RecallIn or DockTransitSequence.Stage.SummonIn)',avatar)
+        self.assertIn('finally { sfxPreparingDockLanding=false; }',avatar)
+        self.assertIn('if(!sfxPreparingDockLanding && priorPose!=pose',avatar)
+        player=(ROOT/"apps/satou-desktop/CapriSfxPlayer.cs").read_text(encoding="utf-8")
+        self.assertIn('id is ("avatar-appear" or "teleport-appear"',player)

@@ -1842,6 +1842,7 @@ public sealed partial class AvatarForm : Form
             dock == null)
         {
             Opacity = 1.0;
+            PlayCapriSfx("avatar-appear");
             UpdateAnimationCadence();
             Invalidate();
             return;
@@ -1913,6 +1914,10 @@ public sealed partial class AvatarForm : Form
         return true;
     }
 
+    // The dock recall prepares its destination while invisible. Its
+    // entrance owns the audible arrival; do not consume that slot with a
+    // seat blip before the avatar has actually materialized.
+    private bool sfxPreparingDockLanding;
     private void RecallAvatar()
     {
         if(exclusiveFace) StopLiveFace("recall");
@@ -1925,7 +1930,10 @@ public sealed partial class AvatarForm : Form
         PrepareSummonVisual();
         Location = HomeLocation();
         if (!Visible) Show();
-        bool chosenLanding = PlaceRecallLanding();
+        bool chosenLanding;
+        sfxPreparingDockLanding=true;
+        try { chosenLanding = PlaceRecallLanding(); }
+        finally { sfxPreparingDockLanding=false; }
         Opacity = 0.0;
         BeginDockEntrance(wasVisible ? "recall" : "summon");
         if (CapriPhysicsActive && !chosenLanding)
@@ -1960,7 +1968,7 @@ public sealed partial class AvatarForm : Form
     {
         if (closing) return;
         if(exclusiveFace)
-        { StopLiveFace("dock-hide"); Hide(); StopScene(false); RefreshDock(); return; }
+        { PlayCapriSfx("avatar-vanish"); StopLiveFace("dock-hide"); Hide(); StopScene(false); RefreshDock(); return; }
         // Preserve perch artwork until the dock exit completes.
         CancelDockHide();
         if (!Visible)
@@ -2696,7 +2704,7 @@ public sealed partial class AvatarForm : Form
                 window != IntPtr.Zero ? behaviorPreferences.CapriPerchWindowEdgeMode : 0,
                 behaviorPreferences.CapriPerchFacingMode, lastFacingDirection);
         scenePose = pose;
-        if(priorPose!=pose && sceneSeated && pose is ("perch" or "laydown"))
+        if(!sfxPreparingDockLanding && priorPose!=pose && sceneSeated && pose is ("perch" or "laydown"))
             PlayCapriSfx(pose=="perch"?"sit":"lay");
         nextRestBlinkAt = long.MaxValue;
         restBlinkStartedAt = -1;
@@ -4192,7 +4200,7 @@ public sealed partial class AvatarForm : Form
 
     private void BeginDockHide(bool recall = false)
     {
-        if(exclusiveFace) { StopLiveFace("dock-hide"); Hide(); StopScene(false); RefreshDock(); return; }
+        if(exclusiveFace) { PlayCapriSfx("avatar-vanish"); StopLiveFace("dock-hide"); Hide(); StopScene(false); RefreshDock(); return; }
         // Capture native surface departure BEFORE StopScene clears the pose.
         // This also handles recall from a window or taskbar seat.
         string leavingPose = sceneSeated && scenePose is ("perch" or "laydown")
@@ -4204,6 +4212,7 @@ public sealed partial class AvatarForm : Form
         if (!sceneSeated) StopScene();
         StopWalk();
         if (!Visible || transit.Active || closing) return;
+        PlayCapriSfx("avatar-vanish");
         var action = recall ? "recall" : "hide";
         var style = DockTransitPolicy.Style(behaviorPreferences, packId, action);
         bool enabled = style != "off" && motionMode != "static" &&
@@ -4308,7 +4317,11 @@ public sealed partial class AvatarForm : Form
             }
         }
         else
+        {
             Opacity = 1.0;
+            if(stage is DockTransitSequence.Stage.RecallIn or DockTransitSequence.Stage.SummonIn)
+                PlayCapriSfx("avatar-appear");
+        }
         RefreshDock();
         UpdateAnimationCadence();
         Invalidate();
