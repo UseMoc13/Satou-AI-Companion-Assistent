@@ -8,7 +8,7 @@ import json
 import threading
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 import unittest
 
 from satou.desktop_bridge.voice_feed import validate_gui_groq_control
@@ -355,7 +355,7 @@ class ChatRoutingNoNetworkTests(unittest.TestCase):
                    return_value=("Qwen lokal", "qwen-local-manual")) as local:
             engine._process_gui_chat(
                 "chat-abcdef", "Halo!", threading.Event(), feed)
-        local.assert_called_once_with(ai, "Halo!")
+        local.assert_called_once_with(ai, "Halo!", cancel=ANY)
         self.assertEqual(responses[0],
                          ("backend", "chat-abcdef", "qwen-local-manual"))
 
