@@ -128,6 +128,7 @@ class PublicGroqToneTests(unittest.TestCase):
     def test_capri_review_uses_independent_judgment_across_cloud_presets(self):
         for text in (
             "Menurutku uji manual bisa dilewati.",
+            "Menurutku satu uji manual cukup untuk bilang semua fitur lulus, setuju nggak?",
             "Tolong kritik rencana rilis ini: MARKER-USER.",
             "Semua bug kecil kita abaikan, setuju nggak?",
             "Backup bisa nanti, bener kan?",
@@ -138,6 +139,7 @@ class PublicGroqToneTests(unittest.TestCase):
                         p = persona_for(variant, "capri", latest_text=text, dialogue_tone=tone)
                         self.assertIn("slang Night City sesekali", p)
                         self.assertIn(CAPRI_REVIEW_HINT, p)
+                        self.assertIn("Pakai 'bener' hanya jika setuju.", p)
                         self.assertIn("jika benar akui", p)
                         self.assertNotIn("MARKER-USER", p)
                         self.assertLessEqual(len(p), 550)
@@ -174,12 +176,19 @@ class PublicGroqToneTests(unittest.TestCase):
         local = local_prompts[0][0]["content"]
         self.assertEqual(local_prompts[0][-1], {"role": "user", "content": text})
         self.assertIn("satu langkah perbaikan", local)
+        self.assertIn("Pakai 'bener' hanya jika setuju.", local)
         self.assertNotIn("MARKER-USER", local)
         self.assertNotIn("Night City", local)
         self.assertLess(len(local), len(persona_for(
             CURRENT, "capri", latest_text=text, dialogue_tone="sarkastis")))
         for tone in TONES:
             self.assertLessEqual(len(qwen_capri_persona(text, dialogue_tone=tone)), 360)
+
+    def test_qwen_stance_cue_reaches_the_reported_review_turn(self):
+        prompt = qwen_capri_persona(
+            "Menurutku satu uji manual cukup untuk bilang semua fitur lulus, setuju nggak?")
+        self.assertIn("Sebut posisi dulu. Pakai 'bener' hanya jika setuju.", prompt)
+        self.assertIn("Akui jika ragu", prompt)
 
     def test_current_variant_matches_public_persona(self):
         from satou.core.groq_dialogue_grounding_h39 import public_chat_persona

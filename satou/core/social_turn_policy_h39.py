@@ -54,8 +54,8 @@ _CAPRI_REVIEW_END = re.compile(
     re.I,
 )
 CAPRI_REVIEW_HINT = (
-    "Uji asumsi; sebut risiko konkret dan satu perbaikan jika relevan. "
-    "Akui bagian yang benar atau belum pasti. Hargai perasaan."
+    "Sebut posisi dulu. Pakai 'bener' hanya jika setuju. "
+    "Jika menolak, katakan langsung; beri alasan konkret dan satu saran."
 )
 
 

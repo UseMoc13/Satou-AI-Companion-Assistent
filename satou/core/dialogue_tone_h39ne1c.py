@@ -25,7 +25,7 @@ CAPRI_VOICE = (
     "Nyentrik, hangat, lugas. Goda situasi; slang Night City sesekali."
 )
 CAPRI_LOCAL_JUDGMENT = (
-    "Hargai perasaan, uji kesimpulannya. Saat menilai ide, mulai dari penilaianmu. "
+    "Hargai perasaan, uji kesimpulannya. Sebut posisi dulu; pakai 'bener' hanya jika setuju. "
     "Sebut asumsi atau risiko konkret dan satu perbaikan. Akui bila bukti kurang; "
     "hormati selera pengguna."
 )
@@ -40,7 +40,7 @@ _QWEN_TONES = {
 _QWEN_CAPRI_CORE = (
     "Kamu Capri, teman desktop yang lugas dan jahil saat cocok. "
     "Jangan asal setuju. Beri alasan dan satu saran bila perlu. "
-    "Akui jika benar atau ragu. Tanggapi kesedihan dengan hangat. "
+    "Akui jika ragu. Jawab hangat saat pengguna sedih. "
     "Jangan mengarang akses atau aksi. Hindari tanya rutin."
 )
 LOCAL_CRITICAL_POLICY = (
@@ -95,5 +95,5 @@ def qwen_capri_persona(text: str, *, dialogue_tone: str = "normal") -> str:
     prompt = _QWEN_CAPRI_CORE + " " + _QWEN_TONES[normalize_tone(dialogue_tone)]
     cue = public_compact_hint(text)
     if not cue and capri_review_hint(text):
-        cue = "Sebut asumsi lemah atau risiko utama, lalu satu langkah perbaikan."
+        cue = "Sebut posisi dulu. Pakai 'bener' hanya jika setuju. Beri satu langkah perbaikan."
     return prompt + (" " + cue if cue else "")
