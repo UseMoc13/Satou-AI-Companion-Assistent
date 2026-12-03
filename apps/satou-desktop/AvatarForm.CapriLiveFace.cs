@@ -42,6 +42,30 @@ public sealed partial class AvatarForm
     private CapriMood possessionDelayMood=CapriMood.Calm,possessionChoiceMood=CapriMood.Calm;
     private CapriMood CurrentAmbientMood => CapriPossessionPolicy.AmbientMood(
         moodEngine.AmbientInfluence && MoodSessionActive && pendingCharacterSwitch==null,moodEngine.Dominant);
+    private bool aceWindowReactions=true;
+    private Rectangle aceReactionBounds;
+    private bool aceReactionFocused;
+    private string aceReactionPending="";
+    private long aceReactionChangedAt=-1,aceReactionNext=-1;
+    private void ResetAceWindowReaction()
+    {aceReactionBounds=Rectangle.Empty;aceReactionFocused=false;aceReactionPending="";aceReactionChangedAt=-1;aceReactionNext=-1;}
+    private int TickAceWindowReaction(long now,bool allowed)
+    {
+        if(!aceWindowReactions || !aceEnabled || !MoodSessionActive || !allowed ||
+            AceBusy() || aceWindowOperation.HasValue || acePossessionPending.HasValue || acePossessionAttaching.HasValue ||
+            aceSpeechAction!=null || aceVoicePending.HasValue || aceLocalFeedback.HasValue)
+        {aceReactionBounds=Rectangle.Empty;aceReactionPending="";aceReactionChangedAt=-1;return 0;}
+        bool focused=CompanionWindowSurfaces.ForegroundHandle()==possessionTarget;
+        string change=CapriAcePossessionPolicy.WindowReaction(aceReactionBounds,possessionBorderWindow,aceReactionFocused,focused);
+        aceReactionBounds=possessionBorderWindow;aceReactionFocused=focused;
+        if(change.Length!=0){aceReactionPending=change;aceReactionChangedAt=now;return 0;}
+        if(aceReactionPending.Length==0 || possessionAmbientKind!=0 ||
+            !CapriAcePossessionPolicy.ReactionReady(now,aceReactionChangedAt,aceReactionNext))return 0;
+        int kind=CapriAcePossessionPolicy.ReactionKind(aceReactionPending,modeOptions.MultiEye,modeOptions.Peek,modeOptions.BorderGlitch);
+        aceReactionPending="";aceReactionChangedAt=-1;
+        if(kind!=0){aceReactionNext=now+CapriAcePossessionPolicy.ReactionCooldownMs;Program.LogDesktopLifecycle("ace-living-window-reaction-"+kind);}
+        return kind;
+    }
     private Rectangle possessionBorderWindow;
     private Rectangle[]? possessionBorderEdges;
     private readonly System.Collections.Generic.Dictionary<Rectangle,CapriPossessionBorderOverlay> possessionBorderSurfaces=new();
@@ -109,6 +133,7 @@ public sealed partial class AvatarForm
             voicePhase=="idle",liveFace!=null && CapriPossessionPolicy.FullyExposed(liveFace.Size,possessionFragments),motionMode=="static");
         var tuning=modeOptions.EffectiveBorder;
         int next=possessionAmbientKind;
+        int reaction=TickAceWindowReaction(now,allowed);
         int count=CapriPossessionPolicy.AmbientCount(modeOptions.MultiEye,modeOptions.Peek,modeOptions.BorderGlitch);
         if(!allowed || count==0)
         { next=0; possessionAmbientNext=possessionAmbientUntil=-1; }
@@ -116,7 +141,14 @@ public sealed partial class AvatarForm
         { next=0; possessionAmbientNext=-1; }
         else if(next==0)
         {
-            if(possessionAmbientNext<0)
+            if(reaction!=0)
+            {
+                next=reaction;possessionAmbientNext=-1;
+                possessionAmbientUntil=now+CapriPossessionPolicy.AmbientDuration(next,tuning);
+                possessionLastAmbientChoice=next;
+                if(possessedAmbientChoices<int.MaxValue)possessedAmbientChoices++;
+            }
+            else if(possessionAmbientNext<0)
             {
                 possessionDelayMood=CurrentAmbientMood;
                 int span=(tuning.MaxSeconds-tuning.MinSeconds)*1000+1;
@@ -249,6 +281,7 @@ public sealed partial class AvatarForm
 
     private void ResetPossession(bool preserveTravel=false)
     {
+        ResetAceWindowReaction();
         possessionTarget=IntPtr.Zero;
         possessionPid=possessionThread=0;
         possessionSelectAt=-1;
@@ -418,6 +451,28 @@ public sealed partial class AvatarForm
             CompanionWindowSurfaces.ForegroundHandle()==candidate);
         CloseLiveSubtitle();
         Program.LogDesktopLifecycle("aie-possession-attach");
+    }
+
+    private void AttachTransferredPossession(CapriAceWindow target,Rectangle destination,Rectangle original,
+        Rectangle source,bool route,long now)
+    {
+        // Transfer has a dedicated reveal path: do not try to render the
+        // new target's face at an old, potentially covered source anchor.
+        liveFace!.Hide();
+        liveFace.Location=destination.Location;liveFace.TopMost=true;
+        possessionOriginalBounds=original;possessionLastAnchor=destination;
+        possessionTarget=target.Handle;possessionPid=target.Pid;possessionThread=target.Thread;
+        possessionFallback=false;possessionEntering=false;possessionNotice="";
+        StartPossessionEffect(now,false);
+        if(route)
+        {
+            BeginPossessionTravel(source,destination,true,true,true);
+            possessionRecoveryTravel=possessionTravel!=null;
+        }
+        // If source/route is hidden or unsafe, reveal at destination only.
+        // The existing clipping and guard still apply on every frame.
+        possessionRedraw=true;
+        Program.LogDesktopLifecycle(possessionRecoveryTravel?"ace-transfer-teleport-route":"ace-transfer-destination-reveal");
     }
 
     private bool TickPossession(long now)

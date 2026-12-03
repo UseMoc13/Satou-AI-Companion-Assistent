@@ -9,6 +9,24 @@ internal readonly record struct CapriAceWindow(IntPtr Handle,uint Pid,uint Threa
 internal static class CapriAcePossessionPolicy
 {
     internal const int ListLifetimeMs=60000, SelectionTimeoutMs=20000, MaxCandidates=64;
+    internal const int ReactionSettleMs=450, ReactionCooldownMs=5000, FollowDwellMs=8000, FollowCooldownMs=60000;
+    internal static bool TransferRoute(bool visible,bool sourceExposed,bool destinationExposed,bool safe,Rectangle from,Rectangle to)=>
+        visible && sourceExposed && destinationExposed && safe && from.Width>0 && from.Height>0 &&
+        to.Width>0 && to.Height>0 && CapriPossessionPolicy.Center(from)!=CapriPossessionPolicy.Center(to);
+    internal static string WindowReaction(Rectangle prior,Rectangle current,bool wasFocused,bool focused)
+    {
+        if(prior.IsEmpty || current.IsEmpty)return "";
+        if(prior.Size!=current.Size)return "resize";
+        if(prior.Location!=current.Location)return "move";
+        return !wasFocused && focused?"focus":"";
+    }
+    internal static int ReactionKind(string change,bool multi,bool peek,bool border)=>
+        change is "move" or "resize"?border?3:peek?2:multi?1:0:
+        change=="focus"?peek?2:multi?1:border?3:0:0;
+    internal static bool ReactionReady(long now,long changedAt,long nextAllowed)=>
+        changedAt>=0 && now>=changedAt && now-changedAt>=ReactionSettleMs && now>=nextAllowed;
+    internal static bool FollowReady(bool enabled,bool safe,bool sameCandidate,long now,long since,long nextAllowed)=>
+        enabled && safe && sameCandidate && since>=0 && now>=since && now-since>=FollowDwellMs && now>=nextAllowed;
     internal static string Normalize(string name)
     {
         string value=name.Trim().ToLowerInvariant();

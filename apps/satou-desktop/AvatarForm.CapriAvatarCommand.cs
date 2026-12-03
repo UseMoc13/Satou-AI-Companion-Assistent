@@ -234,6 +234,7 @@ public sealed partial class AvatarForm
             bool sent=SpeakAceAction(feedback.Cue);
             return "Teks: "+feedback.Text+"\r\nAudio: "+(sent?"permintaan playback dikirim":"belum tersedia")+". Tidak ada aksi.";
         }
+        if(command.StartsWith("ace-living-",StringComparison.Ordinal))return AceLivingSettings(command);
         if(command=="ace-window-enable")return AceWindowPermission(true);
         if(command=="ace-window-disable")return AceWindowPermission(false);
         if(command=="ace-enable")

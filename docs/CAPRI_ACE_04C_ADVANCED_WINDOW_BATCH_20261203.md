@@ -6,3 +6,5 @@ Baseline ee6547dc: owner 2845 managed / 54 ACE Python / 7 CIAE audio, build/star
 - 23 new managed checks target 2868; four ACE Python tests target 58, CIAE audio 7 unchanged, ACE bank 63. New focus cue mirrored text/audio. Build/native verification not run here.
 - QA single monitor: possess unsaved-free Notepad; status, focus, each layout, undo after verified layout, manual move then undo rejection, expiry, permission off, mode change, voice F9/F8, speech-first regression. Windows can deny focus or application can constrain sizes. Use existing observation status. No cross-monitor retest required now.
 - Next consolidated Living Possession batch (reactions, mischief and opt-in autonomy); then visual and multi-window; then finalization. Do not imply deferred hardware/manual tests passed.
+
+Owner retest 266ff44a: 2868/2868 managed, 58/58 ACE Python, 7/7 CIAE audio, build/startup PASS, M01–M06 PASS. Owner notes missing/insufficient teleport on possessed-to-possessed transfer. Advanced batch accepted with transfer FX improvement assigned to Living Possession. Physical cross-monitor QA still pending.

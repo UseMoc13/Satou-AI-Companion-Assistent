@@ -9,6 +9,62 @@ public sealed partial class AvatarForm
     private long aceWindowListAt=-1,acePossessionDeadline=-1;
     private CapriAceWindow? acePossessionPending,acePossessionAttaching;
     private CapriAceWindow? aceTransferSource,acePreviousWindow;
+    // Explicit session opt-in, never persisted or enabled by model output.
+    private bool aceAutoFollow;
+    private CapriAceWindow? aceFollowCandidate;
+    private long aceFollowSince=-1,aceFollowNext=-1,aceFollowPoll=-1;
+    private bool aceFollowOwned;
+    private void ResetAceFollowCandidate(){aceFollowCandidate=null;aceFollowSince=-1;}
+    private string AceLivingSettings(string command)
+    {
+        if(command=="ace-living-status")return $"Reaksi: {(aceWindowReactions?"ON":"OFF")} · Ikuti foreground: {(aceAutoFollow?"ON":"OFF")} (sesi)\r\n"+acePossessionStatus;
+        if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return "CAPRI_INACTIVE";
+        if(command=="ace-living-reactions-on")aceWindowReactions=true;
+        else if(command=="ace-living-reactions-off"){aceWindowReactions=false;ResetAceWindowReaction();}
+        else if(command=="ace-living-follow-on")
+        {
+            if(!aceEnabled)return "Avatar Control belum aktif.";
+            aceAutoFollow=true;ResetAceFollowCandidate();aceFollowNext=Environment.TickCount64;
+        }
+        else if(command=="ace-living-follow-off")
+        {
+            aceAutoFollow=false;ResetAceFollowCandidate();
+            if(aceFollowOwned && acePossessionPending.HasValue)CancelAcePossession("AUTO_DISABLED");
+            else if(aceFollowOwned && acePossessionAttaching.HasValue)AbortAcePossession("AUTO_DISABLED");
+        }
+        else return "INVALID";
+        return AceLivingSettings("ace-living-status");
+    }
+    private void TickAceAutoFollow(long now)
+    {
+        if(!aceAutoFollow)return;
+        if(now<aceFollowPoll)return;
+        aceFollowPoll=now+250;
+        bool safe=aceEnabled && MoodSessionActive && !closing && pendingCharacterSwitch==null &&
+            AceMode()==CapriAvatarCommandMode.Possessed && !AceBusy() && CanShowLiveFace() &&
+            aceSpeechAction==null && !aceVoicePending.HasValue && !aceLocalFeedback.HasValue &&
+            !aceWindowOperation.HasValue && !aceChoiceOpen && aceBodyPlan==null &&
+            settingsPanel is not {Visible:true} && chatPanel is not {Visible:true} &&
+            capriComposer is not {Visible:true} && capriAnswerBox is not {Visible:true} &&
+            motionMode!="static" && now>=acePriorityUntil;
+        if(!safe || now<aceFollowNext || !CurrentAceWindow(out var source))
+        {ResetAceFollowCandidate();return;}
+        var hwnd=CompanionWindowSurfaces.ForegroundHandle();
+        if(hwnd==source.Handle || !CompanionWindowSurfaces.TryAceWindow(hwnd,out var candidate) ||
+            !PossessionBounds(candidate.Bounds,out var destination) ||
+            CompanionWindowSurfaces.RestOcclusionRects(hwnd,destination).Length!=0)
+        {ResetAceFollowCandidate();return;}
+        if(aceFollowCandidate is not { } previous || !CapriAcePossessionPolicy.Same(previous,candidate) ||
+            previous.Bounds!=candidate.Bounds)
+        {aceFollowCandidate=candidate;aceFollowSince=now;return;}
+        if(!CapriAcePossessionPolicy.FollowReady(aceAutoFollow,safe,true,now,aceFollowSince,aceFollowNext))return;
+        ResetAceFollowCandidate();aceFollowNext=now+CapriAcePossessionPolicy.FollowCooldownMs;
+        ClearAceFace("AUTO_POSSESSION");mischief.Cancel(now,"ace-auto-follow");StopMischiefCue();
+        aceFollowOwned=true;aceTransferSource=source;acePossessionPending=candidate;
+        acePossessionDeadline=now+CapriAcePossessionPolicy.SelectionTimeoutMs;acePriorityUntil=acePossessionDeadline;
+        acePossessionStatus="AUTO_TRANSFER_PENDING · "+candidate.App;
+        Program.LogDesktopLifecycle("ace-living-auto-transfer-pending");
+    }
     private string acePossessionStatus="IDLE";
     private bool aceChoiceOpen;
     private string? acePossessionReceipt;
@@ -50,8 +106,12 @@ public sealed partial class AvatarForm
             acePossessionStatus="CANCELLED · "+reason;
         if(acePossessionPending.HasValue || acePossessionAttaching.HasValue) acePriorityUntil=-1;
         acePossessionPending=acePossessionAttaching=aceTransferSource=null;acePossessionDeadline=-1;
-        if(reason is "SESSION_INACTIVE" or "SESSION_CHANGED" or "SURFACE_STOP" or "CONTROL_OFF")
-            acePreviousWindow=null;
+        aceFollowOwned=false;ResetAceFollowCandidate();
+        if(reason is "SESSION_INACTIVE" or "SESSION_CHANGED" or "SURFACE_STOP" or "CONTROL_OFF" or "USER_STOP")
+        {
+            aceAutoFollow=false;
+            if(reason!="USER_STOP")acePreviousWindow=null;
+        }
         if(owned && acePossessionReceipt!=null && !closing && MoodSessionActive)
         {
             string detail=reason=="USER_STOP"?"Pemilihan jendela dibatalkan.":reason is "TARGET_LOST" or "TARGET_CHANGED"?"Target berubah; pemilihan dibatalkan.":"Aku belum bisa menyelesaikan possession tadi, jadi aku hentikan permintaannya.";
@@ -164,8 +224,9 @@ public sealed partial class AvatarForm
     }
     private void TickAcePossession()
     {
-        if(!acePossessionPending.HasValue && !acePossessionAttaching.HasValue)return;
         long now=Environment.TickCount64;
+        if(!acePossessionPending.HasValue && !acePossessionAttaching.HasValue)
+        {TickAceAutoFollow(now);return;}
         if(!aceEnabled || !MoodSessionActive || closing || pendingCharacterSwitch!=null || now>=acePossessionDeadline)
         {AbortAcePossession("SESSION_OR_TIMEOUT");return;}
         if(acePossessionAttaching is { } attached)
@@ -179,9 +240,16 @@ public sealed partial class AvatarForm
                 aceTransferSource=null;
                 acePossessionStatus=(transferred?"TRANSFERRED":"ATTACHED")+" · "+attached.App;aceLastResult=acePossessionStatus;
                 acePossessionAttaching=null;acePossessionDeadline=-1;acePriorityUntil=now+1000;
+                bool automatic=aceFollowOwned;aceFollowOwned=false;
+                if(automatic)
+                {
+                    aceFollowNext=now+CapriAcePossessionPolicy.FollowCooldownMs;
+                    Program.LogDesktopLifecycle("ace-living-auto-transfer-complete");
+                }
                 bool hadReceipt=acePossessionReceipt!=null;
                 string detail=(transferred?"Target perpindahan: ":"Target possession: ")+attached.App+".";
-                CompleteAcePossessionReceipt(hadReceipt?AceResultFeedback("attached",detail):detail);
+                if(automatic){acePossessionReceipt=null;ShowSurfaceHint("Capri mengikuti jendela "+attached.App+".");}
+                else CompleteAcePossessionReceipt(hadReceipt?AceResultFeedback("attached",detail):detail);
             }
             return;
         }
@@ -191,6 +259,10 @@ public sealed partial class AvatarForm
             CompanionWindowSurfaces.ForegroundIsFullscreen())
         {CancelAcePossession("ACTIVITY_CHANGED");return;}
         var target=acePossessionPending!.Value;
+        if(aceFollowOwned && (!aceAutoFollow || CompanionWindowSurfaces.ForegroundHandle()!=target.Handle ||
+            settingsPanel is {Visible:true} || chatPanel is {Visible:true} || capriComposer is {Visible:true} ||
+            capriAnswerBox is {Visible:true}))
+        {CancelAcePossession("AUTO_CONTEXT_CHANGED");return;}
         if(!CompanionWindowSurfaces.TryAceWindow(target.Handle,out var current) || !CapriAcePossessionPolicy.Same(target,current))
         {CancelAcePossession("TARGET_CHANGED");return;}
         if(!modeBodyCleared || now-modeStartedAt<modeOptions.TotalMs)return;
@@ -219,9 +291,16 @@ public sealed partial class AvatarForm
             // Keep the original standalone anchor across every transfer.
             // No foreground activation, move/resize or window mutation.
             var original=possessionOriginalBounds;
+            var sourceAnchor=possessionLastAnchor;
+            bool visible=liveFace.Visible && liveFace.Bounds==sourceAnchor;
+            bool sourceExposed=sourceAnchor.Width>0 && sourceAnchor.Height>0 &&
+                CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,sourceAnchor).Length==0 &&
+                !PossessionTravelUiCovers().Any(r=>r.IntersectsWith(sourceAnchor));
+            bool destinationExposed=!PossessionTravelUiCovers().Any(r=>r.IntersectsWith(destination));
+            bool route=CapriAcePossessionPolicy.TransferRoute(visible,sourceExposed,destinationExposed,
+                !CompanionWindowSurfaces.ForegroundIsFullscreen(),sourceAnchor,destination);
             ResetPossession();
-            AttachPossession(current.Handle,current.Pid,current.Thread,destination,now);
-            possessionOriginalBounds=original;
+            AttachTransferredPossession(current,destination,original,sourceAnchor,route,now);
         }
         else AttachPossession(current.Handle,current.Pid,current.Thread,destination,now);
     }

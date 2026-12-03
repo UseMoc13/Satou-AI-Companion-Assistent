@@ -89,6 +89,18 @@ internal sealed partial class SettingsForm
             Status();
         }));
         panel.Controls.Add(monitorResult);
+        panel.Controls.Add(TextLine("LIVING POSSESSION · REACTION & FOLLOW",38,true));
+        panel.Controls.Add(TextLine("Transfer menggunakan teleport jika sumber dan tujuan aman, atau reveal di tujuan. Reaksi move/resize/focus memakai efek Multi Eye, Peek dan Border Glitch yang sudah diaktifkan. Ikuti foreground bersifat opt-in sesi, setelah 8 detik target stabil, cooldown 60 detik; tidak membuka atau mengontrol aplikasi.",158));
+        var livingResult=TextLine("Baca status Living Possession.",110);
+        void Living(string cmd="ace-living-status")
+        {livingResult.Text=aieProbeCommand?.Invoke(cmd) ?? "UNAVAILABLE";}
+        panel.Controls.Add(MakeButton("ON · reaksi jendela",(_,_)=>Living("ace-living-reactions-on")));
+        panel.Controls.Add(MakeButton("OFF · reaksi jendela",(_,_)=>Living("ace-living-reactions-off")));
+        panel.Controls.Add(MakeButton("ON · ikuti foreground selama sesi ini",(_,_)=>Living("ace-living-follow-on")));
+        panel.Controls.Add(MakeButton("OFF · hentikan ikuti foreground",(_,_)=>Living("ace-living-follow-off")));
+        panel.Controls.Add(MakeButton("Baca status Living Possession",(_,_)=>Living()));
+        panel.Controls.Add(livingResult);
+        Living();
         panel.Controls.Add(TextLine("POSSESSED · TARGET SELECTION",38,true));
         panel.Controls.Add(TextLine("Chat: tolong masuk ke aplikasi Firefox; Capri, jadi possessed; balas angka saat daftar ditawarkan. Voice: pilih nomor dua setelah review F8. Status teknis tetap di Settings.",105));
         var targetInput=new TextBox {Text="firefox",Width=240,MaxLength=48};
