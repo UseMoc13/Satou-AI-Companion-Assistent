@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using System.Text.Json;
 namespace Satou.Desktop;
@@ -16,12 +17,45 @@ internal sealed partial class SettingsForm
             Font=new System.Drawing.Font("Consolas",10)};
         DarkNative(editor);
         var status=TextLine("Klik Muat untuk membuka katalog.",100);
+        var search=new TextBox{Width=360,BackColor=Surface,ForeColor=Foreground,PlaceholderText="Cari ID atau kalimat..."};
+        var cueChoice=new ComboBox{Width=360,DropDownStyle=ComboBoxStyle.DropDownList};
+        var phraseEdit=new TextBox{Width=360,Multiline=true,Height=80,MaxLength=160,BackColor=Surface,ForeColor=Foreground};
+        DarkNative(search);DarkNative(cueChoice);DarkNative(phraseEdit);
         string? loadedFile=null;
+        bool loadedOk=false;
+        void RefreshChoices()
+        {
+            try
+            {
+                var rows=CapriDialogueBank.Parse(editor.Text);
+                string query=search.Text.Trim();
+                string previous=cueChoice.SelectedItem?.ToString()??"";
+                cueChoice.Items.Clear();
+                foreach(var pair in rows)
+                    if(query.Length==0 || pair.Key.Contains(query,StringComparison.OrdinalIgnoreCase) ||
+                        pair.Value.Contains(query,StringComparison.OrdinalIgnoreCase))
+                        cueChoice.Items.Add(pair.Key);
+                if(cueChoice.Items.Count>0)
+                    cueChoice.SelectedIndex=Math.Max(0,cueChoice.Items.IndexOf(previous));
+                else phraseEdit.Clear();
+            }
+            catch(Exception e) when(e is FormatException or JsonException or InvalidOperationException)
+            {status.Text="JSON draft belum valid. Perbaiki sebelum memilih ucapan.";}
+        }
+        search.TextChanged+=(_,_)=>RefreshChoices();
+        cueChoice.SelectedIndexChanged+=(_,_)=>{
+            try
+            {
+                if(cueChoice.SelectedItem is string id &&
+                    CapriDialogueBank.Parse(editor.Text).TryGetValue(id,out var value))phraseEdit.Text=value;
+            }
+            catch(Exception e) when(e is FormatException or JsonException or InvalidOperationException){}
+        };
         bool FileUnchanged(string root)
         {
             string path=CapriDialogueBank.UserPath(root);
-            return CapriHeadPatPreferences.SafePath(path) &&
-                (File.Exists(path)?File.ReadAllText(path):null)==loadedFile;
+            return loadedOk && CapriHeadPatPreferences.SafePath(path) &&
+                (File.Exists(path)?CapriDialogueBank.ReadRaw(path):null)==loadedFile;
         }
         void Reload()
         {
@@ -30,16 +64,37 @@ internal sealed partial class SettingsForm
                 if(projectRoot==null)throw new IOException("Project tidak tersedia.");
                 var merged=CapriDialogueBank.Merged(projectRoot,out bool invalid);
                 string path=CapriDialogueBank.UserPath(projectRoot);
-                loadedFile=CapriHeadPatPreferences.SafePath(path)&&File.Exists(path)&&new FileInfo(path).Length<=CapriDialogueBank.MaxBytes
-                    ?File.ReadAllText(path):null;
+                loadedOk=false;
+                if(!CapriHeadPatPreferences.SafePath(path))throw new IOException("Path tidak aman.");
+                loadedFile=File.Exists(path)?CapriDialogueBank.ReadRaw(path):null;
+                loadedOk=true;
                 editor.Text=CapriDialogueBank.Serialize(merged);
+                RefreshChoices();
                 status.Text=invalid?"File override tidak valid; default aktif. Perbaiki file eksternal atau simpan ulang secara sadar."
                     :$"{merged.Count} ucapan · UTF-8 JSON · perubahan dibaca pada pemakaian berikutnya.";
             }
             catch(Exception e) when(e is IOException or UnauthorizedAccessException or FormatException or JsonException or InvalidOperationException or ArgumentException)
-            {status.Text="Katalog tidak tersedia / tidak valid.";}
+            {loadedOk=false;status.Text="Katalog tidak tersedia / tidak valid." ;}
         }
         panel.Controls.Add(MakeButton("MUAT / RELOAD KATALOG",(_,_)=>Reload()));
+        panel.Controls.Add(SettingRow("Cari ucapan","Cari kategori, ID, atau teks.",search,84));
+        panel.Controls.Add(SettingRow("Pilih ucapan","ID tetap; bukan perintah yang dapat dijalankan.",cueChoice,84));
+        panel.Controls.Add(SettingRow("Edit kalimat","8–160 karakter; satu baris ucapan.",phraseEdit,120));
+        panel.Controls.Add(MakeButton("TERAPKAN KALIMAT KE DRAFT JSON",(_,_)=>{
+            try
+            {
+                if(cueChoice.SelectedItem is not string id || !CapriDialogueBank.ValidText(phraseEdit.Text))
+                {status.Text="Pilih ID dan masukkan kalimat valid.";return;}
+                var rows=CapriDialogueBank.Parse(editor.Text);
+                if(!rows.ContainsKey(id)){status.Text="ID tidak ada di draft. Reload.";return;}
+                rows[id]=phraseEdit.Text;editor.Text=CapriDialogueBank.Serialize(rows);
+                status.Text="Draft diperbarui. Klik Simpan untuk menerapkan.";
+            }
+            catch(Exception e) when(e is FormatException or JsonException or InvalidOperationException)
+            {status.Text="JSON draft belum valid.";}
+        }));
+        panel.Controls.Add(MakeButton("REFRESH PILIHAN DARI DRAFT JSON",(_,_)=>RefreshChoices()));
+        panel.Controls.Add(TextLine("BULK EDIT · JSON",35,true));
         panel.Controls.Add(editor);
         panel.Controls.Add(MakeButton("SIMPAN PERUBAHAN UCAPAN",(_,_)=>{
             try
@@ -59,13 +114,10 @@ internal sealed partial class SettingsForm
                 string path=CapriDialogueBank.UserPath(projectRoot);
                 if(!CapriHeadPatPreferences.SafePath(path))throw new IOException("Path tidak aman.");
                 if(!File.Exists(path))
-                {
-                    // Materialize a full editable copy, preserving every ID.
-                    var baseline=CapriDialogueBank.Read(CapriDialogueBank.DefaultPath(projectRoot));
-                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                    using var stream=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None);
-                    stream.Write(System.Text.Encoding.UTF8.GetBytes(CapriDialogueBank.Serialize(baseline)));
-                }
+                    CapriDialogueBank.Save(projectRoot,CapriDialogueBank.Serialize(
+                        CapriDialogueBank.Read(CapriDialogueBank.DefaultPath(projectRoot))));
+                // Preserve externally edited files exactly. Reload then Save
+                // in Settings expands any intentionally partial file.
                 var psi=new ProcessStartInfo("notepad.exe"){UseShellExecute=false};
                 psi.ArgumentList.Add(path);Process.Start(psi);
                 status.Text="File dibuka untuk edit. Simpan di Notepad; reload untuk memperbarui editor Settings.";
@@ -74,7 +126,7 @@ internal sealed partial class SettingsForm
             {status.Text="File tidak dapat dibuka.";}
         }));
         panel.Controls.Add(MakeButton("MUAT DEFAULT KE EDITOR (belum disimpan)",(_,_)=>{
-            try{if(projectRoot!=null)editor.Text=CapriDialogueBank.Serialize(CapriDialogueBank.Read(CapriDialogueBank.DefaultPath(projectRoot)));}
+            try{if(projectRoot!=null){editor.Text=CapriDialogueBank.Serialize(CapriDialogueBank.Read(CapriDialogueBank.DefaultPath(projectRoot)));RefreshChoices();}}
             catch(Exception){status.Text="Default tidak tersedia.";}
         }));
         panel.Controls.Add(status);Reload();return page;

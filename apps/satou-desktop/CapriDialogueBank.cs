@@ -40,7 +40,7 @@ internal static class CapriDialogueBank
         }
         return result;
     }
-    internal static Dictionary<string,string> Read(string path)
+    internal static string ReadRaw(string path)
     {
         if(!CapriHeadPatPreferences.SafePath(path))throw new IOException("Path tidak aman.");
         using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
@@ -49,8 +49,11 @@ internal static class CapriDialogueBank
         char[] buffer=new char[MaxBytes+1];
         int count=reader.ReadBlock(buffer,0,buffer.Length);
         if(count>MaxBytes)throw new FormatException("File terlalu besar.");
-        return Parse(new string(buffer,0,count));
+        string raw=new string(buffer,0,count);
+        if(Encoding.UTF8.GetByteCount(raw)>MaxBytes)throw new FormatException("File terlalu besar.");
+        return raw;
     }
+    internal static Dictionary<string,string> Read(string path)=>Parse(ReadRaw(path));
     internal static Dictionary<string,string> Merged(string root,out bool invalid)
     {
         var baseline=Read(DefaultPath(root));
@@ -90,9 +93,10 @@ internal static class CapriDialogueBank
         if(values.Keys.Any(k=>!baseline.ContainsKey(k)))throw new FormatException("ID tidak dikenal.");
         string path=UserPath(root);
         if(!CapriHeadPatPreferences.SafePath(path))throw new IOException("Path tidak aman.");
-        // Only store deviations, so future defaults can be added or updated.
-        var changes=values.Where(p=>p.Value!=baseline[p.Key]).ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal);
-        string content=Serialize(changes);
+        // Keep a complete owner-editable file for bulk personality changes.
+        // Newly introduced IDs still fall back to the shipped catalogue.
+        foreach(var pair in values)baseline[pair.Key]=pair.Value;
+        string content=Serialize(baseline);
         string folder=Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(folder);
         string temp=Path.Combine(folder,".dialogue-"+Guid.NewGuid().ToString("N")+".tmp");

@@ -76,3 +76,8 @@ class DialogueTests(unittest.TestCase):
                     '{"version":true,"phrases":{}}','{'):
             self.file.write_text(raw,encoding="utf-8")
             self.assertEqual(ace.phrase_for("living-start-a"),ace.PHRASES["living-start-a"])
+
+    def test_bmp_and_printable_validation(self):
+        self.assertTrue(bank.valid_text("Kalimat baru yang valid."))
+        self.assertFalse(bank.valid_text("Kalimat dengan emoji 😀."))
+        self.assertFalse(bank.valid_text("Kalimat\nbaris baru."))

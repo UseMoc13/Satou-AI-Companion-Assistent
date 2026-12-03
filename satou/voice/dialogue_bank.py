@@ -19,7 +19,7 @@ def _unique(pairs):
 
 def valid_text(value):
     return (type(value) is str and 8 <= len(value) <= 160
-            and value == value.strip() and all(c.isprintable() for c in value))
+            and value == value.strip() and all(c.isprintable() and ord(c) <= 0xffff for c in value))
 
 
 def read(path):

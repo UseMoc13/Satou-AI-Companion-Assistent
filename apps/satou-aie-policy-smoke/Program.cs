@@ -2716,3 +2716,26 @@ Check(CapriLivingSchedule.StartupCue(-1,0)=="living-start-a" &&
       CapriLivingSchedule.StartupCue(24,0)=="living-start-a","Living invalid hour fallback");
 Check(CapriLivingSchedule.StartupCue(7,1)=="living-start-b","Living neutral variant");
 Console.WriteLine($"Living lifecycle greeting policy: {passed}/{passed} PASS");
+
+// Voice Dialogue Bank: same schema, fixed IDs, external reload and complete file.
+var dialogueRoot=Path.Combine(Path.GetTempPath(),"capri-dialogue-test-"+Guid.NewGuid().ToString("N"));
+try{
+    Directory.CreateDirectory(Path.Combine(dialogueRoot,"config"));
+    var dialogueDefaults=new System.Collections.Generic.Dictionary<string,string>{
+        ["ace.living-start-a"]=CapriAceActionVoicePolicy.DefaultPhrase("living-start-a"),
+        ["ace.living-start-b"]=CapriAceActionVoicePolicy.DefaultPhrase("living-start-b")};
+    File.WriteAllText(CapriDialogueBank.DefaultPath(dialogueRoot),CapriDialogueBank.Serialize(dialogueDefaults));
+    CapriDialogueBank.Root=dialogueRoot;
+    Check(CapriAceActionVoicePolicy.Phrase("living-start-a")==dialogueDefaults["ace.living-start-a"],"Dialogue defaults");
+    CapriDialogueBank.Save(dialogueRoot,"{\"version\":1,\"phrases\":{\"ace.living-start-a\":\"Halo, aku siap menemani! \"}}".Replace("! ","!"));
+    Check(CapriDialogueBank.Read(CapriDialogueBank.UserPath(dialogueRoot)).Count==2,"Dialogue full file");
+    Check(CapriAceActionVoicePolicy.Phrase("living-start-a")=="Halo, aku siap menemani!" &&
+        CapriAceActionVoicePolicy.Phrase("living-start-b")==dialogueDefaults["ace.living-start-b"],"Dialogue edited only");
+    File.WriteAllText(CapriDialogueBank.UserPath(dialogueRoot),"{\"version\":1,\"phrases\":{\"ace.living-start-a\":\"Selamat datang kembali!\"}}");
+    Check(CapriAceActionVoicePolicy.Phrase("living-start-a")=="Selamat datang kembali!","Dialogue live reload");
+    File.WriteAllText(CapriDialogueBank.UserPath(dialogueRoot),"{\"version\":1,\"phrases\":{\"unknown\":\"Invalid cue text.\"}}");
+    Check(CapriAceActionVoicePolicy.Phrase("living-start-a")==dialogueDefaults["ace.living-start-a"],"Dialogue unknown ID fallback");
+    Check(!CapriDialogueBank.ValidText("bad") && !CapriDialogueBank.ValidText("Invalid\nline") &&
+        CapriDialogueBank.ValidText("Kalimat baru yang valid."),"Dialogue validation");
+}finally{CapriDialogueBank.Root=null;if(Directory.Exists(dialogueRoot))Directory.Delete(dialogueRoot,true);}
+Console.WriteLine($"Voice Dialogue Bank policy: {passed}/{passed} PASS");
