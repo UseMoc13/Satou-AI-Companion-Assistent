@@ -29,7 +29,8 @@ class GroqDesktopPresentationContracts(unittest.TestCase):
     def test_real_yes_no_warning_is_separate_from_button_press(self):
         self.assertIn('MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning,', self.avatar)
         self.assertIn('MessageBoxDefaultButton.Button3', self.avatar)
-        self.assertIn('Jangan ketik rahasia atau data sensitif.', self.avatar)
+        self.assertIn('Jangan ketik atau ucapkan rahasia atau data sensitif.', self.avatar)
+        self.assertIn('SATOU_CAPRI_GROQ_VOICE_TRANSCRIPT_ENABLED',self.avatar)
         self.assertIn('confirmed = action == "on"', self.avatar)
         self.assertIn('pendingGroqRequestId = ident;', self.avatar)
 
