@@ -3920,24 +3920,26 @@ internal sealed partial class SettingsForm : Form
             box.CheckedChanged += (_, _) => change(box.Checked);
             panel.Controls.Add(SettingRow(label, detail, box, 78));
         }
-        Toggle("Modular Dock Capri","Chat, Recall, Tools, Settings dan Collapse. Klik nama untuk input ringkas. Music di atas Dock.",getDock().Modular,
+        Toggle("Dock modular Capri",
+            "Klik nama Capri untuk ganti mode. Di mode Chatbox, kedua klik buka/tutup. Klik kanan membuka dengan awalan Capri.",
+            getDock().Modular,
             v=>setDock(getDock() with {Modular=v}));
-        Toggle("Music Panel","Media lokal Windows; panel muncul di atas Dock. Tidak membaca tab atau mengirim judul ke model.",getDock().MusicEnabled,
+        Toggle("Panel musik","Media lokal Windows; panel muncul di atas Dock. Tidak membaca tab atau mengirim judul ke model.",getDock().MusicEnabled,
             v=>setDock(getDock() with {MusicEnabled=v}));
-        Toggle("Music Auto-Expand","Buka sekali saat sumber media mulai bermain; collapse manual tidak mengganggu playback.",getDock().MusicAutoExpand,
-            v=>setDock(getDock() with {MusicAutoExpand=v}));
-        Toggle("Detect Spotify","Baca sesi media Spotify yang dilaporkan Windows.",getDock().MusicSpotify,
+        Toggle("Buka panel saat musik mulai", "Panel terbuka saat sumber mulai memutar. Menciutkan panel tidak menjeda musik.",
+            getDock().MusicAutoExpand, v=>setDock(getDock() with {MusicAutoExpand=v}));
+        Toggle("Ciutkan panel saat musik dijeda", "Panel bisa dibuka kembali dengan tombol musik.",
+            getDock().MusicCollapsePaused, v=>setDock(getDock() with {MusicCollapsePaused=v}));
+        Toggle("Deteksi Spotify","Baca sesi media Spotify yang dilaporkan Windows.",getDock().MusicSpotify,
             v=>setDock(getDock() with {MusicSpotify=v}));
-        Toggle("Detect Browser Media","YouTube dan media browser lain bila dipublikasikan ke Windows.",getDock().MusicBrowser,
+        Toggle("Deteksi media browser","YouTube dan media browser lain bila dipublikasikan ke Windows.",getDock().MusicBrowser,
             v=>setDock(getDock() with {MusicBrowser=v}));
-        Toggle("Detect Other Media","Baca sesi media aplikasi lain yang dipublikasikan ke Windows; tanpa membaca browser atau merekam audio.",getDock().MusicOther,
+        Toggle("Deteksi media aplikasi lain","Baca sesi media aplikasi lain yang dipublikasikan ke Windows; tanpa membaca browser atau merekam audio.",getDock().MusicOther,
             v=>setDock(getDock() with {MusicOther=v}));
         Toggle("Capri menikmati musik","Perch music atau floating sway saat media terdeteksi bermain; aktivitas lain tetap prioritas.",getDock().MusicAvatarEnjoyment,
             v=>setDock(getDock() with {MusicAvatarEnjoyment=v}));
         Toggle("Efek not musik Capri","Empat gambar lokal muncul di sekitar kepala; tanpa audio tambahan.",getDock().MusicAvatarNotes,
             v=>setDock(getDock() with {MusicAvatarNotes=v}));
-        Toggle("Auto-collapse saat pause","Saat media dijeda, tutup panel sampai resume atau klik Music.",getDock().MusicCollapsePaused,
-            v=>setDock(getDock() with {MusicCollapsePaused=v}));
         Toggle("Tampilkan judul / artis","Metadata media lokal saja; OFF menyembunyikan judul dan artis.",getDock().MusicShowTitle,
             v=>setDock(getDock() with {MusicShowTitle=v}));
         Toggle("Nama model", "Tampilkan nama karakter aktif di dock.", getDock().ShowName,
