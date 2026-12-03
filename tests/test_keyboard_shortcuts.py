@@ -119,3 +119,43 @@ class KeyboardShortcutTests(unittest.TestCase):
         self.assertIn("Satou.KeyboardCapture.v1",dialog)
         self.assertIn("Satou.KeyboardCapture.v1",policy)
         self.assertIn("capturing=capturing",engine)
+
+    def test_numpad_chords_and_distinct_main_digits(self):
+        from satou.voice.keyboard_shortcuts import NUMPAD,virtual_key
+        from types import SimpleNamespace
+        for name,vk in NUMPAD.items():
+            with self.subTest(name=name):
+                self.assertEqual(parse_chord(name),(0,vk))
+                self.assertEqual(parse_chord("Ctrl+"+name),(2,vk))
+                self.assertEqual(virtual_key(SimpleNamespace(vk=vk,char="1")),vk)
+        self.assertEqual(parse_chord("Ctrl+1"),(2,0x31))
+        self.assertEqual(parse_chord("Ctrl+Num1"),(2,0x61))
+        self.assertEqual(virtual_key(SimpleNamespace(vk=0x31,char="1")),0x31)
+        for name in ("NumLock","NumEnter","Num10","Num01","NumSeparator","PrintScreen"):
+            with self.subTest(name=name),self.assertRaises(ValueError):parse_chord(name)
+
+    def test_numpad_runtime_capture_and_conflicts(self):
+        s=VoiceShortcuts(dict(DEFAULTS,mic="Num1",confirm="Ctrl+NumAdd"))
+        self.assertIsNone(s.press(0x31))
+        self.assertIsNone(s.press(0x61,capturing=True))
+        self.assertIsNone(s.press(0x61))
+        s.release(0x61)
+        self.assertEqual(s.press(0x61),"f9")
+        s.release(0x61)
+        self.assertIsNone(s.press(0x23)) # NumLock OFF End is not Num1.
+        s.press(0xA2)
+        self.assertEqual(s.press(0x6B),"f8")
+        with self.assertRaises(ValueError):
+            validate(dict(DEFAULTS,mic="Ctrl+Num2",chat="Ctrl+Num2"))
+        validate(dict(DEFAULTS,mic="Ctrl+Num2",chat="Ctrl+2"))
+
+    def test_native_numpad_capture_contract(self):
+        base=ROOT/"apps/satou-desktop"
+        cs=(base/"KeyboardShortcuts.cs").read_text(encoding="utf-8-sig")
+        dialog=(base/"KeyboardCaptureDialog.cs").read_text(encoding="utf-8-sig")
+        self.assertIn('vk>=0x60&&vk<=0x69?"Num"+(vk-0x60)',cs)
+        self.assertIn('key=(uint)(0x60+k[3]-',cs)
+        for name in ("NumMultiply","NumAdd","NumSubtract","NumDecimal","NumDivide"):
+            self.assertIn(name,cs)
+        self.assertIn("key==Keys.NumLock",dialog)
+        self.assertIn("NumLock ON?",dialog)
