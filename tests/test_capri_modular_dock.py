@@ -104,7 +104,7 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn("return SubmitCapriQuick(text,true);",read("AvatarForm.CapriDockModules.cs"))
         self.assertIn("chatPanel.TrySubmitDockQuick(message)",read("AvatarForm.cs"))
         g=read("DockLayout.cs")
-        self.assertIn("if(inline)editor=Next(360);",g)
+        self.assertIn("editor=Rectangle.FromLTRB(name.Left,name.Top,menu.Right,menu.Bottom);",g)
         self.assertIn("Scale(editor)",g)
 
     def test_inline_layout_stays_during_normal_reply(self):
@@ -120,8 +120,8 @@ class ModularDockTests(unittest.TestCase):
         s=read("CompanionDock.cs")
         g=read("DockLayout.cs")
         self.assertNotIn("dockSend",s)
-        self.assertIn("bool showName = !inline && !collapsed",g)
-        self.assertIn("int h = inline ? 44 : 38",g)
+        self.assertIn("name=chat=summon=tools=menu=Rectangle.Empty;",g)
+        self.assertIn("int h = 38, x = margin;",g)
         self.assertIn("11.5f*geometry.FontScale",s)
         self.assertIn("r.Width,h",s)
         self.assertIn("collapse.SetCancelMode(!geometry.Input.IsEmpty)",s)
@@ -150,3 +150,28 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn('input.Text.Trim().Equals("capri,",StringComparison.OrdinalIgnoreCase)',plain)
         self.assertNotIn("TrySubmit",plain)
         self.assertNotIn("SendCurrent",plain)
+
+    def test_inline_switch_preserves_native_shell(self):
+        s=read("CompanionDock.cs")
+        g=read("DockLayout.cs")
+        self.assertIn("editor=Rectangle.FromLTRB(name.Left,name.Top,menu.Right,menu.Bottom);",g)
+        self.assertNotIn("inline ? 44",g)
+        self.assertIn("if(Size!=geometry.Size)Size=geometry.Size;",s)
+        self.assertIn("shellRegionSize!=ClientSize",s)
+        self.assertIn("if(Location!=clamped)Location=clamped;",s)
+        self.assertIn("LayoutDock(Location,false);Activate();",s)
+        self.assertIn('inputOpen=false;dockInput.Text="";\n        LayoutDock(Location,false);',s)
+
+    def test_tools_popup_owns_surface_without_avatar_z_order_fight(self):
+        a=read("AvatarForm.cs")
+        m=read("AvatarForm.CapriDockModules.cs")
+        repair=a.split("private void EnsureTopmost(bool force = false)",1)[1].split("private static void ReassertCapriOverlay",1)[0]
+        self.assertLess(repair.index("if(DockToolsOwnsSurface)return;"),repair.index("SetWindowPos(Handle"))
+        self.assertIn("!exclusiveFace && !DockToolsOwnsSurface && CapriUiOverlayPolicy.CanShowPassiveAnswer",a)
+        self.assertIn("!exclusiveFace && !DockToolsOwnsSurface && CapriUiOverlayPolicy.CanKeepQuickInput",a)
+        self.assertIn('bool eligible = packId == "capri-desktop" && Visible && !DockToolsOwnsSurface',a)
+        self.assertIn("private bool DockToolsOwnsSurface => openingDockTools ||",m)
+        self.assertIn("finally{openingDockTools=false;}",m)
+        self.assertIn("panel.VisibleChanged+=",m)
+        self.assertIn("if(!closing&&!IsDisposed&&!DockToolsOwnsSurface)",m)
+        self.assertIn("EnsureTopmost(force:true);",m)
