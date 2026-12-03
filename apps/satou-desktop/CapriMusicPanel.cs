@@ -24,8 +24,10 @@ internal sealed class CapriMusicPanel:IDisposable
     private const long SessionGraceMs=4500;
     private void ReleasePanelCapture()
     {
-        if(title.Capture)title.Capture=false;
+        // Cancel capture before releasing HWND mouse capture: the change
+        // event must not accidentally snap an interrupted drag.
         draggingPanel=false;movedPanel=false;
+        if(title.Capture)title.Capture=false;
     }
     private readonly Func<Form?> chatTarget;
     private Form? attachmentParent;
@@ -279,6 +281,7 @@ internal sealed class CapriMusicPanel:IDisposable
         var p=preferences();
         if(!p.Modular||!p.MusicEnabled)
         {
+            missingSessionSince=-1;
             expanded=manualOpen=manualHidden=lastPlaying=false;source=suppressed=pinnedSource="";sourceIds=Array.Empty<string>();manager=null;ClearMedia("");panel.Hide();mini.Hide();return;
         }
         if(captureActive()){ReleasePanelCapture();return;}
@@ -287,7 +290,10 @@ internal sealed class CapriMusicPanel:IDisposable
         if(selected!=null&&!Permits(selected.SourceAppUserModelId,p))
         {selected=null;panel.Hide();}
         if(expanded&&panel.Visible)Position(p);
-        if(mini.Visible)ShowMini(p);
+        // Restore an already-open player immediately after a temporary
+        // activity suspension, without waiting for a metadata round trip.
+        if(expanded&&!manualHidden&&!panel.Visible&&(selected!=null||manualOpen))ShowPanel(p);
+        if(mini.Visible&&missingSessionSince<0)ShowMini(p);
         if(busy||commandBusy||Environment.TickCount64<nextPoll)return;
         nextPoll=Environment.TickCount64+1500;
         _=PollAsync();
@@ -448,10 +454,13 @@ internal sealed class CapriMusicPanel:IDisposable
         {
             if(!disposed){
                 manager=null;sourceIds=Array.Empty<string>();sources.Enabled=false;
+                if(captureActive())return;
                 ReportDiagnostic($"Windows media API gagal (0x{ex.HResult:X8}) · coba refresh");
+                if(missingSessionSince<0)missingSessionSince=Environment.TickCount64;
                 ClearMedia("Media belum tersedia");
-                if(!captureActive()&&expanded&&!manualHidden&&allowed()&&!toolsOpen)ShowPanel(preferences());
-                nextPoll=Environment.TickCount64+5000;
+                if(expanded&&!manualHidden&&allowed()&&!toolsOpen)ShowPanel(preferences());
+                if(mini.Visible&&Environment.TickCount64-missingSessionSince>=SessionGraceMs)mini.Hide();
+                nextPoll=Environment.TickCount64+1500;
             }
         }
         finally{busy=false;}
