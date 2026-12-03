@@ -74,8 +74,14 @@ class ModularDockTests(unittest.TestCase):
         s=read("CompanionDock.cs")
         self.assertIn('chatButton.Click+=(_,_)=>moduleAction?.Invoke("capri-chat")',s)
         self.assertIn('if(e.Button==MouseButtons.Right)moduleAction?.Invoke("chat")',s)
-        self.assertIn('moduleAction?.Invoke("name-chat-mode")',s)
-        self.assertIn('moduleAction?.Invoke("name-chat-input")',s)
+        self.assertIn("SetInlineChatMode(!InlineChatMode);",s)
+        toggle=s.split("name.MouseClick+=",1)[1].split("dockInput.KeyDown+=",1)[0]
+        self.assertNotIn("moduleAction",toggle)
+        self.assertNotIn("OpenDockInput",toggle)
+        self.assertNotIn("CloseDockInput",toggle)
+        mode=s.split("internal void SetInlineChatMode",1)[1].split("private void UpdateChatHints",1)[0]
+        self.assertNotIn("OpenDockInput",mode)
+        self.assertNotIn("CloseDockInput",mode)
         self.assertIn("name.SetChatMode(InlineChatMode)",s)
         self.assertIn("palette.RailPrimary",s)
         self.assertNotIn("name.Visible=false",s)
@@ -84,7 +90,8 @@ class ModularDockTests(unittest.TestCase):
         m=read("AvatarForm.CapriDockModules.cs")
         self.assertIn('if(dock.InlineChatMode)ShowDockInput(action=="capri-chat")',m)
         self.assertIn("else OnDesktopShortcut(action)",m)
-        self.assertIn("dock.SetInlineChatMode(false)",m)
+        self.assertNotIn('case "name-chat-',m)
+        self.assertIn("if (!Modular && e.Button == MouseButtons.Right) chat();",s)
     def test_dock_input_only_retains_history_without_passive_preview(self):
         c=read("ChatPanel.cs")
         self.assertIn("turn.SuppressPassivePreview",c)
@@ -94,7 +101,7 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn("return SubmitCapriQuick(text,true);",read("AvatarForm.CapriDockModules.cs"))
         self.assertIn("chatPanel.TrySubmitDockQuick(message)",read("AvatarForm.cs"))
         g=read("DockLayout.cs")
-        self.assertIn("if(inline)editor=Next(260);",g)
+        self.assertIn("if(inline)editor=Next(360);",g)
         self.assertIn("Scale(editor)",g)
 
     def test_inline_layout_stays_during_normal_reply(self):
@@ -104,4 +111,21 @@ class ModularDockTests(unittest.TestCase):
         m=read("AvatarForm.CapriDockModules.cs")
         self.assertIn("CanUseDockModules(true)",m)
         self.assertIn("dock?.SetDockInputAvailable(available",m)
-        self.assertIn('if(action=="name-chat-input"&&dock.DockInputOpen)',m)
+        self.assertIn("dock.OpenDockInput(addressed);",m)
+
+    def test_minimal_editor_cancel_and_no_hover_tooltips(self):
+        s=read("CompanionDock.cs")
+        g=read("DockLayout.cs")
+        self.assertNotIn("dockSend",s)
+        self.assertIn("bool showName = !inline && !collapsed",g)
+        self.assertIn("int h = inline ? 44 : 38",g)
+        self.assertIn("11.5f*geometry.FontScale",s)
+        self.assertIn("r.Width,h",s)
+        self.assertIn("collapse.SetCancelMode(!geometry.Input.IsEmpty)",s)
+        self.assertIn("if(inputOpen)CloseDockInput();else ChangeCollapsed();",s)
+        self.assertIn("if(inputOpen)CloseDockInput();else ChangeCompact();",s)
+        self.assertIn("if(cancelMode)",s)
+        self.assertIn("ToolTip tips = new() { Active = false }",s)
+        self.assertIn("Keys.Enter",s)
+        self.assertIn("Keys.Escape",s)
+        self.assertIn("inputDraft=clear?",s)
