@@ -56,3 +56,16 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn("CapriDockToolTile",read("AvatarForm.CapriDockModules.cs"))
     def test_low_opacity(self):
         self.assertIn("OpacityPercent is >= 5 and <= 100",read("DockPreferences.cs"))
+
+    def test_cloud_route_result_guards_stale_settings_controls(self):
+        s=read("SettingsForm.cs")
+        body=s.split("internal void ApplyCloudRouteResult(bool active, string reason)",1)[1].split("// H36-C6D:",1)[0]
+        self.assertIn("if (IsDisposed || Disposing ||",body)
+        self.assertIn("cloudRouteStatus is not { IsDisposed: false, Disposing: false } status",body)
+        self.assertIn('reason is ("enabled" or "disabled" or "already_off")',body)
+        self.assertIn("cloudRoutePicker is { IsDisposed: false, Disposing: false } picker",body)
+        self.assertIn("if (index < picker.Items.Count)",body)
+        self.assertLess(body.index("if (index < picker.Items.Count)"),body.index("picker.SelectedIndex = index"))
+        self.assertNotIn("cloudRoutePicker.SelectedIndex =",body)
+        avatar=read("AvatarForm.cs").split('if (packetType == "groq.control.result")',1)[1].split('if (packetType == "chat.backend")',1)[0]
+        self.assertLess(avatar.index("groqModeActive = active;"),avatar.index("settingsPanel?.ApplyCloudRouteResult(active, reason);"))
