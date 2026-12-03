@@ -163,7 +163,7 @@ def physical_state():
 
 
 class Adapter:
-    def __init__(self, binary, root, authorize, runner):
+    def __init__(self, binary, root, authorize, runner, *, on_window_visible=None, observe_authorize=None):
         self.binary = binary
         self.root = Path(root)
         # Windows upstream protects newly created private directories, but
@@ -173,6 +173,8 @@ class Adapter:
         self.state_root = self.root / "agent-state"
         self.authorize = authorize
         self.runner = runner
+        self.on_window_visible=on_window_visible
+        self.observe_authorize=observe_authorize
         self.protocol = None
         self.last_command = "none"
         self.last_target = None
@@ -510,7 +512,11 @@ def dispatch(adapter, intent, workspace, *, locate=shutil.which):
         receipt = None
         error = None
         try:
-            receipt = _obj(adapter.call("launch",binary,"--timeout","8000",timeout=12))
+            from satou.tools.ciae_launch_sfx_observer import observe_launch
+            with observe_launch(app,authorize=lambda:adapter.authorize() and
+                    callable(getattr(adapter,"observe_authorize",None)) and adapter.observe_authorize(),
+                    on_visible=getattr(adapter,"on_window_visible",None)):
+                receipt = _obj(adapter.call("launch",binary,"--timeout","8000",timeout=12))
         except Failure as exc:
             if exc.reason == "cancelled":
                 raise
@@ -871,7 +877,7 @@ def validate_intent(intent):
     return op in {"find","get","click","check","uncheck","expand","collapse","scroll_to","double_click","triple_click","right_click","hover","focus_element"} and len(args) == 2 and _text(args[1],250)
 
 
-def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subprocess.run, platform=sys.platform, browser_receipt=None):
+def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subprocess.run, platform=sys.platform, browser_receipt=None, on_window_visible=None, observe_authorize=None):
     if not validate_intent(intent):
         return failure("invalid_request")
     if platform != "win32":
@@ -908,7 +914,9 @@ def execute(intent, workspace, authorize, *, locate=shutil.which, runner=subproc
     try:
         def run():
             with tempfile.TemporaryDirectory(prefix="capri-suite-") as tmp:
-                adapter = Adapter(binary,tmp,authorize,runner)
+                adapter = Adapter(binary,tmp,authorize,runner,
+                    **({"on_window_visible":on_window_visible,"observe_authorize":observe_authorize}
+                       if intent.tool_id=="agent_desktop_launch" and callable(on_window_visible) else {}))
                 if intent.tool_id == "agent_desktop_sequence":
                     messages = []
                     for index,step in enumerate(intent.args,1):

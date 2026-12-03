@@ -189,7 +189,7 @@ def safe_result(tool_id: str, data: dict) -> dict | None:
     return dict(data)
 
 
-def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None, adaptive=False, contextual=False, planned=False, progress=None) -> dict:
+def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: False, intent=None, adaptive=False, contextual=False, planned=False, progress=None, on_window_visible=None) -> dict:
     from satou.tools.ciae_working_context import context_enabled
     from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED_LAUNCH_TOOL, TASK_PLAN_TOOL
     if type(planned) is not bool or (planned and (tool_id!=REGISTERED_LAUNCH_TOOL or
@@ -263,6 +263,9 @@ def execute(settings, tool_id: str, *, root: Path = ROOT, cancelled=lambda: Fals
                     if receipt is not None:
                         return execute_suite(intent,settings.workspace,browser_authorize,browser_receipt=receipt)
                     return {"ok":False,"reason":"unsupported_target","message":"Identitas browser berubah atau tidak unik. Setujui ulang browser di PC Control; belum ada navigasi."}
+        if tool_id=="agent_desktop_launch" and callable(on_window_visible):
+            return execute_suite(intent,settings.workspace,authorize,on_window_visible=on_window_visible,
+                observe_authorize=lambda:authorize() and group_granted(settings,"discovery",root=root))
         return execute_suite(intent, settings.workspace, authorize)
     registry = registry_for(settings, tool_id, root=root)
     if registry is None or cancelled() or not granted(settings, tool_id, root=root):

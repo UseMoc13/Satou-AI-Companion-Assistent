@@ -110,10 +110,14 @@ def respond(engine, recognized, cancel, *, confirmed, feed, progress=None):
             kwargs["contextual"]=True
         if tool=="agent_desktop_task_plan" and callable(progress):
             kwargs["progress"]=progress
-        from satou.voice.capri_sfx import task_cue, task_result_cues
+        from satou.voice.capri_sfx import task_cue, task_result_cues, LaunchAppearanceCue
         task_cue(engine,settings,"task-prepare",cancel,lambda:not revoked())
+        appearance=None
+        if tool=="agent_desktop_launch":
+            appearance=LaunchAppearanceCue(engine,settings,cancel,lambda:not revoked())
+            kwargs["on_window_visible"]=appearance
         data = execute(settings,tool,cancelled=revoked,intent=item,**kwargs)
-        task_result_cues(engine,settings,tool,data,cancel,lambda:not revoked())
+        task_result_cues(engine,settings,tool,data,cancel,lambda:not revoked(),appearance=appearance)
         if revoked():
             return None
         message = natural_result(tool,data,intent=item)

@@ -152,7 +152,7 @@ def task_cue(engine,settings,event,cancel,permitted=lambda:True):
     if revoked() or (worker is not None and worker.is_alive()): return False
     return play_effect(settings,event,revoked)
 
-def task_result_cues(engine,settings,tool,data,cancel,permitted=lambda:True):
+def task_result_cues(engine,settings,tool,data,cancel,permitted=lambda:True,*,appearance=None):
     """Bolt is a verified result cue, not a dispatch or artificial timer.
 
     Mutating operations require the existing verified receipt. Explicitly
@@ -174,9 +174,21 @@ def task_result_cues(engine,settings,tool,data,cancel,permitted=lambda:True):
                  (group in {"discovery","observe","capture"} and checked.get("ok") is True and reason=="ok"))
         if not (verified or read_ok):
             return
-        task_cue(engine,settings,"task-execute",cancel,permitted)
+        if appearance is None or not appearance.played:
+            task_cue(engine,settings,"task-execute",cancel,permitted)
         if verified:
             task_cue(engine,settings,"task-complete",cancel,permitted)
     except Exception:
         # Diagnostics/audio must not change the executor's outcome.
         return
+
+class LaunchAppearanceCue:
+    """One observed window cue per launch; fallback remains verified result."""
+    def __init__(self,engine,settings,cancel,permitted):
+        self.engine,self.settings,self.cancel,self.permitted=engine,settings,cancel,permitted
+        self.played=False
+    def __call__(self):
+        if not self.played:
+            self.played=task_cue(self.engine,self.settings,"task-execute",self.cancel,self.permitted)
+            if self.played:
+                print("[CAPRI-SFX] source=window-visible; final receipt pending")

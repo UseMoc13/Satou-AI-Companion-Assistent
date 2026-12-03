@@ -24,7 +24,14 @@ def window_exists(path):
     bounded pass (inaccessible processes may be skipped). None means unsupported
     or an aborted observation. No HWND/PID/path leaves this helper.
     """
-    if sys.platform!="win32" or type(path) is not str or not ntpath.isabs(path):
+    if type(path) is not str or not ntpath.isabs(path):
+        return None
+    target=ntpath.normcase(ntpath.normpath(path))
+    return _window_matches(lambda image:ntpath.normcase(ntpath.normpath(image))==target)
+
+
+def _window_matches(matches):
+    if sys.platform!="win32":
         return None
     import ctypes as c
     from ctypes import wintypes as w
@@ -44,7 +51,6 @@ def window_exists(path):
         kernel.QueryFullProcessImageNameW.restype=w.BOOL
         kernel.CloseHandle.argtypes=[w.HANDLE]
         kernel.CloseHandle.restype=w.BOOL
-        target=ntpath.normcase(ntpath.normpath(path))
         found=False
         count=0
         cache={}
@@ -71,7 +77,7 @@ def window_exists(path):
                             size=w.DWORD(len(buf))
                             queried=kernel.QueryFullProcessImageNameW(handle,0,buf,c.byref(size))
 
-                            cache[pid.value]=bool(queried and ntpath.normcase(ntpath.normpath(buf.value))==target)
+                            cache[pid.value]=bool(queried and matches(buf.value))
                         finally:
                             kernel.CloseHandle(handle)
                 if cache[pid.value]:
@@ -114,3 +120,36 @@ def wait_for_window(path,*,authorize,observe=window_exists,clock=time.monotonic,
             break
         sleep(min(POLL_SECONDS,remaining))
     return False
+
+# The built-in launch surface is a fixed allowlist, not a model path.
+# Include classic Windows and known Microsoft Store package image locations.
+def builtin_image_matches(app,image,*,windows,program_files):
+    import re
+    entries={
+        "notepad":("notepad.exe","microsoft.windowsnotepad"),
+        "calculator":("calculatorapp.exe","microsoft.windowscalculator"),
+        "paint":("mspaint.exe","microsoft.paint"),
+        "file explorer":("explorer.exe",""),
+    }
+    if app not in entries or type(image) is not str or not ntpath.isabs(image):
+        return False
+    exe,pkg=entries[app]
+    image=ntpath.normcase(ntpath.normpath(image))
+    win=ntpath.normcase(ntpath.normpath(windows))
+    if ntpath.isabs(win) and image in {ntpath.join(win,exe),ntpath.join(win,"system32",exe),ntpath.join(win,"syswow64",exe)}:
+        return True
+    pf=ntpath.normcase(ntpath.normpath(program_files))
+    if not pkg or not ntpath.isabs(pf):
+        return False
+    prefix=ntpath.join(pf,"windowsapps")+"\\"
+    if not image.startswith(prefix):
+        return False
+    parts=image[len(prefix):].split("\\")
+    return (2<=len(parts)<=4 and parts[-1]==exe and
+            re.fullmatch(re.escape(pkg)+r"_[0-9.]+_(?:x64|x86|arm64|neutral)_[a-z0-9.-]*_8wekyb3d8bbwe",parts[0]) is not None)
+
+
+def builtin_window_exists(app):
+    import os
+    return _window_matches(lambda image:builtin_image_matches(app,image,
+        windows=os.environ.get("SystemRoot",""),program_files=os.environ.get("ProgramW6432",os.environ.get("ProgramFiles",""))))

@@ -345,12 +345,16 @@ def _worker(engine, ident, tool, cancel, feed, settings, intent=None, adaptive=F
                     if message and not cancel.is_set() and engine._cancel is cancel and engine.settings is settings and _available(engine,feed,idle=False):
                         progress(feed,ident,message)
                 kwargs["progress"]=update
-            from satou.voice.capri_sfx import task_cue, task_result_cues
+            from satou.voice.capri_sfx import task_cue, task_result_cues, LaunchAppearanceCue
             def still_owned():
                 return (_available(engine,feed,idle=False) and granted(settings,tool))
             task_cue(engine,settings,"task-prepare",cancel,still_owned)
+            appearance=None
+            if tool=="agent_desktop_launch":
+                appearance=LaunchAppearanceCue(engine,settings,cancel,still_owned)
+                kwargs["on_window_visible"]=appearance
             data = execute(settings, tool, cancelled=cancel.is_set, intent=intent, **kwargs)
-            task_result_cues(engine,settings,tool,data,cancel,still_owned)
+            task_result_cues(engine,settings,tool,data,cancel,still_owned,appearance=appearance)
     except (ValueError, TypeError, PermissionError, RuntimeError, OSError):
         pass
     finally:

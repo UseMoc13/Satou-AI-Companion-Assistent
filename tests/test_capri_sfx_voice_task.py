@@ -105,3 +105,38 @@ class VoiceTaskSfxTests(unittest.TestCase):
             sfx.task_result_cues(engine,self.settings,"system_status",
                                  {"os":"Windows","release":"11","architecture":"AMD64","python":"3.12.4"},self.cancel)
             self.assertEqual([a.args[1] for a in play.call_args_list],["task-execute"])
+
+    def test_visible_window_cue_not_repeated_on_final_receipt(self):
+        engine=SimpleNamespace(_cancel=self.cancel,settings=self.settings,_confirmation_worker=None)
+        with patch.object(sfx,"play_effect",return_value=True) as play:
+            appearance=sfx.LaunchAppearanceCue(engine,self.settings,self.cancel,lambda:True)
+            appearance()
+            appearance()
+            sfx.task_result_cues(engine,self.settings,"agent_desktop_launch",
+                {"ok":True,"reason":"verified","message":"opened"},self.cancel,appearance=appearance)
+            self.assertEqual([a.args[1] for a in play.call_args_list],["task-execute","task-complete"])
+    def test_builtin_observation_allowlist(self):
+        from satou.tools.ciae_window_observation import builtin_image_matches
+        def match(path):
+            return builtin_image_matches("notepad",path,windows=r"C:\Windows",program_files=r"C:\Program Files")
+        self.assertTrue(match(r"C:\Windows\System32\notepad.exe"))
+        self.assertTrue(match(r"C:\Program Files\WindowsApps\Microsoft.WindowsNotepad_11.1.2.0_x64__8wekyb3d8bbwe\Notepad\Notepad.exe"))
+        self.assertFalse(match(r"C:\Users\Public\notepad.exe"))
+        self.assertFalse(match(r"C:\Program Files\WindowsApps\Other_11.1.2.0_x64__8wekyb3d8bbwe\Notepad.exe"))
+    def test_early_observer_during_blocking_launch(self):
+        from satou.tools.ciae_launch_sfx_observer import observe_launch
+        seen=threading.Event()
+        count=[0]
+        def probe(app):
+            count[0]+=1
+            return count[0]>1
+        with observe_launch("notepad",authorize=lambda:True,on_visible=seen.set,probe=probe):
+            self.assertTrue(seen.wait(1))
+        self.assertEqual(count[0],2)
+    def test_observer_skips_existing_and_denied(self):
+        from satou.tools.ciae_launch_sfx_observer import observe_launch
+        for allowed,baseline in ((True,True),(False,False),(True,None)):
+            seen=threading.Event()
+            with observe_launch("notepad",authorize=lambda:allowed,on_visible=seen.set,probe=lambda app:baseline):
+                pass
+            self.assertFalse(seen.is_set())

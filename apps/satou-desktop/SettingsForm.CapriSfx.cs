@@ -66,7 +66,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(master);
         panel.Controls.Add(SettingRow("Master volume (%)","Volume efektif = master × event.",volume,82));
         panel.Controls.Add(group);panel.Controls.Add(groupOn);panel.Controls.Add(ev);panel.Controls.Add(eventOn);
-        panel.Controls.Add(TextLine("Task: task-prepare (Hack) sebelum tugas; task-execute (Bolt) setelah hasil terverifikasi atau pembacaan berhasil. Tidak ada Bolt pada pengiriman belum terverifikasi, gagal atau batal. Jeda mengikuti waktu eksekusi nyata, bukan timer.",100));
+        panel.Controls.Add(TextLine("Task: Hack sebelum tugas; Bolt saat jendela aplikasi bawaan terdeteksi (izin Discovery aktif), atau setelah hasil terverifikasi. Deteksi awal bukan status akhir tugas. Tanpa deteksi awal, hasil gagal/batal/unverified tidak memicu Bolt.",100));
         panel.Controls.Add(sound);
         panel.Controls.Add(SettingRow("Event volume (%)","Floating Face dapat dibuat senyap.",gain,82));
         panel.Controls.Add(SettingRow("Cooldown (ms)","250–30000 ms per event; satu SFX sekaligus.",cooldown,82));
