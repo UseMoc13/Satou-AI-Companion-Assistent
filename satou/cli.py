@@ -1276,6 +1276,9 @@ def main():
                     )
                     # A trusted local GUI button queues the SAME F9 state
                     # machine on VoiceEngine's single owning thread.
+                    feed.bind_capri_exit_callback(
+                        lambda: engine.events.put(("gui_capri_exit", feed))
+                    )
                     feed.bind_voice_control_callback(
                         lambda ident, action: engine.events.put(
                             ("gui_voice_control", (ident, action, feed))
