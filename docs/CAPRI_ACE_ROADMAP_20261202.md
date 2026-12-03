@@ -105,3 +105,6 @@ Owner retest bb9b0d22: 2745 managed/45 Python PASS, M01–M06 PASS. Add persiste
 
 ## ACE-04C1.3A.1 — Speech Before Action candidate
 Owner retest 8c2aaff1: 2764 managed/45 Python PASS, M01–M06 PASS with dance interruption note. Preselect finite acknowledgement before local animation/body sequence; silent branch immediate, voiced branch waits for correlated playback completion and idle, then rechecks context and executes once. No second voice acknowledgment on success. Cancel on failed/rejected/cancelled playback, timeout, new turn, mode/permission/session change, stop or unsafe context. Existing verified window/possession result path unchanged. 12 managed checks target 2776, Python 45 unchanged; runtime IPC and Windows QA pending.
+
+## ACE-04C1.3B — Unified result feedback candidate
+Owner accepted speech-first 2776/45 and 6/6 manual PASS. Possession and window result helpers select existing finite cue as first chat sentence, target and choice details remain local text. CIAE typed/confirmed-voice executed results use shared display/speech pair; sensitive data remains chat-only, speech summary prepended. Existing permissions, action ordering, cache vocabulary and CIAE speech settings unchanged. 9 managed checks target 2785; 5 new ACE Python tests target 50. Broader CIAE regression and Windows native QA pending. Next contextual action response.

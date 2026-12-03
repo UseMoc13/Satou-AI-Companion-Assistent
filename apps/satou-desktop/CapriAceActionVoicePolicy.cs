@@ -62,6 +62,16 @@ internal static class CapriAceActionVoicePolicy
         _=>""
     };
     internal readonly record struct Feedback(string Text,string Cue);
+    // The audible sentence is always the first line. Local details can be
+    // longer or target-specific, and never enter the finite audio bank.
+    internal static Feedback Result(string cue,string detail)
+    {
+        string phrase=Phrase(cue);
+        if(phrase.Length==0)return new Feedback(detail,"");
+        if(string.IsNullOrWhiteSpace(detail) || detail==phrase)return new Feedback(phrase,cue);
+        if(detail.StartsWith(phrase+"\r\n",StringComparison.Ordinal))return new Feedback(detail,cue);
+        return new Feedback(phrase+"\r\n\r\n"+detail,cue);
+    }
     internal static bool SpeechFirst(string action)=>CapriBodySequencePolicy.TryWire(action,out _) ||
         CapriAceFacePolicy.TryId(action,out _) ||
         (CapriAvatarCommandPolicy.TryId(action,out _) && action is not ("help" or "status" or "stop" or "possess"));
@@ -161,17 +171,17 @@ internal static class CapriAceActionVoicePolicy
     }
     internal static string Possession(string status)
     {
-        if(status.StartsWith("ATTACHED",StringComparison.Ordinal))return "attached";
+        if(status.StartsWith("ATTACHED",StringComparison.Ordinal) || status.StartsWith("TRANSFERRED",StringComparison.Ordinal))return "attached";
         if(status.StartsWith("ALREADY",StringComparison.Ordinal))return "already-attached";
         if(status is "AMBIGUOUS" or "TARGET_LIST" or "ENUMERATION_INCOMPLETE_CHOICE")return "choose";
         if(status is "NOT_FOUND" or "ENUMERATION_INCOMPLETE")return "missing";
-        if(status.Contains("CONTROL_OFF"))return "permission";
+        if(status.Contains("CONTROL_OFF"))return "avatar-control-off";
         if(status.Contains("TARGET_CHANGED") || status.Contains("TARGET_LOST"))return "changed";
         if(status.Contains("lepaskan possession"))return "transfer-blocked";
         if(status.Contains("kedaluwarsa"))return "choose";
         if(status.StartsWith("CANCELLED",StringComparison.Ordinal))return "cancelled";
         if(status.StartsWith("BLOCKED",StringComparison.Ordinal))return "busy";
-        if(status.StartsWith("NOT_STARTED",StringComparison.Ordinal))return "unverified";
+        if(status.StartsWith("NOT_STARTED",StringComparison.Ordinal) || status.StartsWith("INVALID",StringComparison.Ordinal))return "unverified";
         return "";
     }
 }

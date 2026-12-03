@@ -378,12 +378,20 @@ def spoken_result(tool, message, *, ok=True, reason=None):
     return message
 
 
-def _start_result_audio(engine, ident, tool, message, cancel, feed, settings, *, ok=True, reason=None):
+def result_feedback(tool, message, *, ok=True, reason=None):
+    """Single display/speech pair. Sensitive details stay in local chat."""
+    spoken = spoken_result(tool, message, ok=ok, reason=reason)
+    if not spoken or spoken == message:
+        return message, spoken
+    return spoken + "\n\n" + message, spoken
+
+
+def _start_result_audio(engine, ident, tool, spoken, cancel, feed, settings, *, ok=True, reason=None):
     from satou.voice.capri_chat_speech_h39ne1f6 import plan_capri_chat_speech
     speak = getattr(engine, "_speak_gui_answer", None)
     if not callable(speak) or cancel.is_set() or engine._cancel is not cancel:
         return
-    spoken, _ = plan_capri_chat_speech(settings, spoken_result(tool, message, ok=ok, reason=reason))
+    spoken, _ = plan_capri_chat_speech(settings, spoken)
     if not spoken:
         return
     # Owner has already accepted and published the result. Use a new
@@ -449,17 +457,19 @@ def finish(engine, payload):
     except (ValueError, TypeError, AttributeError, OSError, sqlite3.Error):
         _reply(feed, ident, "Pemeriksaan lokal belum berhasil.", error=True)
         return
+    display, spoken = result_feedback(tool, message, ok=data.get("ok", data.get("ready", True)),
+                                      reason=data.get("reason"))
     if tool in SUITE_SPECS:
         from satou.tools.ciae_working_context import remember
         remember(engine,suite_intent,data)
         from satou.voice.ciae_task_status import remember as remember_task
         remember_task(engine,tool,data,intent=suite_intent)
-        _reply(feed, ident, message, error=not data["ok"])
+        _reply(feed, ident, display, error=not data["ok"])
         print("[H36-SUITE] local tool result=" + tool + "; reason=" + data["reason"])
     else:
-        _reply(feed, ident, message)
+        _reply(feed, ident, display)
         print("[H36-C7B] local tool result=" + tool)
-    _start_result_audio(engine, ident, tool, message, cancel, feed, settings,
+    _start_result_audio(engine, ident, tool, spoken, cancel, feed, settings,
                         ok=data.get("ok", data.get("ready", True)), reason=data.get("reason"))
 
 

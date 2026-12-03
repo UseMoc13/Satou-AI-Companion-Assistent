@@ -14,6 +14,12 @@ public sealed partial class AvatarForm
     private string? acePossessionReceipt;
     private int acePossessionReplyVariant;
     private bool AceConversation(string source)=>source is "chat" or "voice";
+    private string AceResultFeedback(string cue,string detail)
+    {
+        var feedback=CapriAceActionVoicePolicy.Result(cue,detail);
+        SpeakAceAction(feedback.Cue);
+        return feedback.Text;
+    }
     private string FormatAceWindows(CapriAceWindow[] list)=>string.Join("\r\n",list.Select((w,i)=>$"{i+1}. {w.App} · {w.Bounds.Width}×{w.Bounds.Height} · ({w.Bounds.X},{w.Bounds.Y})"));
     private void CompleteAcePossessionReceipt(string result)
     {
@@ -26,9 +32,12 @@ public sealed partial class AvatarForm
         aceWindowList=CompanionWindowSurfaces.AceWindows(out bool complete);
         aceWindowListAt=Environment.TickCount64;
         aceChoiceOpen=AceConversation(source) && aceWindowList.Length>0;
-        if(AceConversation(source))SpeakAceAction(aceWindowList.Length==0?(complete?"missing":"unverified"):"choose");
-        if(aceWindowList.Length==0)return complete?"Aku tidak menemukan jendela yang bisa kurasuki.":"Pencarian jendela belum lengkap. Coba lagi atau pilih foreground.";
-        if(AceConversation(source))return "Ini jendela yang bisa kupilih"+(complete?".": " (daftar belum lengkap).")+"\r\n"+FormatAceWindows(aceWindowList)+"\r\nPilih nomornya saja, ya. Daftar berlaku 60 detik.";
+        if(aceWindowList.Length==0)
+        {
+            string detail=complete?"Aku tidak menemukan jendela yang bisa kurasuki.":"Pencarian jendela belum lengkap. Coba lagi atau pilih foreground.";
+            return AceConversation(source)?AceResultFeedback(complete?"missing":"unverified",detail):detail;
+        }
+        if(AceConversation(source))return AceResultFeedback("choose","Ini jendela yang bisa kupilih"+(complete?".": " (daftar belum lengkap).")+"\r\n"+FormatAceWindows(aceWindowList)+"\r\nPilih nomornya saja, ya. Daftar berlaku 60 detik.");
         return (complete?"TARGET LIST":"TARGET LIST · terbatas")+" (60 detik)\r\n"+
             string.Join("\r\n",aceWindowList.Select((w,i)=>$"{i+1}. {w.App} · {w.Bounds.Width}×{w.Bounds.Height} · ({w.Bounds.X},{w.Bounds.Y})"))+
             "\r\nPilih: Capri, rasuki nomor 1.";
@@ -45,8 +54,11 @@ public sealed partial class AvatarForm
             acePreviousWindow=null;
         if(owned && acePossessionReceipt!=null && !closing && MoodSessionActive)
         {
-            CompleteAcePossessionReceipt(reason=="USER_STOP"?"Oke, kubatalkan pemilihan jendelanya.":reason is "TARGET_LOST" or "TARGET_CHANGED"?"Jendela target sudah berubah atau hilang. Aku batalkan dulu.":"Aku belum bisa menyelesaikan possession tadi, jadi aku hentikan permintaannya.");
-            if(reason is not ("SESSION_CHANGED" or "SESSION_INACTIVE" or "SURFACE_STOP"))SpeakAceAction(reason=="USER_STOP"?"cancelled":reason is "TARGET_LOST" or "TARGET_CHANGED"?"changed":"unverified");
+            string detail=reason=="USER_STOP"?"Pemilihan jendela dibatalkan.":reason is "TARGET_LOST" or "TARGET_CHANGED"?"Target berubah; pemilihan dibatalkan.":"Aku belum bisa menyelesaikan possession tadi, jadi aku hentikan permintaannya.";
+            string cue=reason=="USER_STOP"?"cancelled":reason is "TARGET_LOST" or "TARGET_CHANGED"?"changed":"unverified";
+            if(reason is not ("SESSION_CHANGED" or "SESSION_INACTIVE" or "SURFACE_STOP"))
+                detail=AceResultFeedback(cue,detail);
+            CompleteAcePossessionReceipt(detail);
         }
         else acePossessionReceipt=null;
     }
@@ -62,7 +74,7 @@ public sealed partial class AvatarForm
     }
     private string ExecuteAcePossession(string wire,string source)
     {
-        string Finish(string result){aceLastResult=wire+" · "+source+" · "+result;if(AceConversation(source))SpeakAceAction(CapriAceActionVoicePolicy.Possession(result));return AceConversation(source)?CapriAceNaturalPolicy.Reply(result,wire):result;}
+        string Finish(string result){aceLastResult=wire+" · "+source+" · "+result;return AceConversation(source)?AceResultFeedback(CapriAceActionVoicePolicy.Possession(result),CapriAceNaturalPolicy.Reply(result,wire)):result;}
         if(!CapriAcePossessionPolicy.TryWire(wire))return Finish("INVALID");
         if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return Finish("BLOCKED · CAPRI_INACTIVE");
         if(!aceEnabled)return Finish("BLOCKED · CONTROL_OFF");
@@ -70,7 +82,8 @@ public sealed partial class AvatarForm
         if(wire=="possess-active")
         {
             string result=ExecuteAvatarCommand("possess",source);
-            return AceConversation(source)?CapriAceNaturalPolicy.Reply(result,"possess-active"):result;
+            if(!AceConversation(source))return result;
+            return AceResultFeedback(result.StartsWith("PENDING",StringComparison.Ordinal)?"foreground":CapriAceActionVoicePolicy.Possession(result),CapriAceNaturalPolicy.Reply(result,"possess-active"));
         }
         if(acePossessionPending.HasValue || acePossessionAttaching.HasValue)return Finish("BLOCKED · SELECTION_ACTIVE");
         var mode=AceMode();
@@ -88,7 +101,7 @@ public sealed partial class AvatarForm
         if(wire=="possess-previous")
         {
             if(!transfer || !acePreviousWindow.HasValue)
-            {if(AceConversation(source))SpeakAceAction("missing");return "Belum ada jendela sebelumnya yang bisa kutuju.";}
+            {return AceConversation(source)?AceResultFeedback("unverified","Belum ada jendela sebelumnya yang bisa kutuju."):"Belum ada jendela sebelumnya yang bisa kutuju.";}
             candidate=acePreviousWindow.Value;
         }
         else if(wire.StartsWith("possess-index:",StringComparison.Ordinal))
@@ -113,22 +126,26 @@ public sealed partial class AvatarForm
                 if(matches.Length==0)
                 {
                     aceLastResult=complete?"NOT_FOUND":"ENUMERATION_INCOMPLETE";
-                    if(AceConversation(source))SpeakAceAction(complete?"missing":"unverified");
-                    return complete?"Aku belum menemukan jendela "+wire[12..]+". Buka aplikasinya dulu, ya.":"Pencarianku belum lengkap dan belum menemukan target itu. Coba lagi atau pilih jendela secara manual.";
+                    string detail=complete?"Aku belum menemukan jendela "+wire[12..]+". Buka aplikasinya dulu, ya.":"Pencarianku belum lengkap dan belum menemukan target itu. Coba lagi atau pilih jendela secara manual.";
+                    return AceConversation(source)?AceResultFeedback(complete?"missing":"unverified",detail):detail;
                 }
                 aceLastResult=complete?"AMBIGUOUS":"ENUMERATION_INCOMPLETE";
-                if(AceConversation(source))SpeakAceAction("choose");
                 string intro=matches.Length==1?"Aku menemukan satu jendela "+wire[12..]+", tapi pencarian belum lengkap. Pastikan ini targetnya.":
                     "Ada "+matches.Length+" jendela "+wire[12..]+". Yang mana yang ingin kurasuki?";
                 if(!complete && matches.Length>1)intro+=" Daftar ini belum lengkap.";
-                return intro+"\r\n"+FormatAceWindows(aceWindowList)+"\r\nBalas nomornya saja (berlaku 60 detik).";
+                string detailList=intro+"\r\n"+FormatAceWindows(aceWindowList)+"\r\nBalas nomornya saja (berlaku 60 detik).";
+                return AceConversation(source)?AceResultFeedback("choose",detailList):detailList;
             }
             candidate=list[matches[0]];
         }
         if(!CompanionWindowSurfaces.TryAceWindow(candidate.Handle,out var current) || !CapriAcePossessionPolicy.Same(candidate,current))
             return Finish("BLOCKED · TARGET_CHANGED");
         if(from.HasValue && CapriAcePossessionPolicy.Same(from.Value,current))
-        {Finish("ALREADY · "+current.App);return "Aku sudah berada di "+current.App+".";}
+        {
+            aceLastResult=wire+" · "+source+" · ALREADY · "+current.App;
+            string detail="Target: "+current.App+".";
+            return AceConversation(source)?AceResultFeedback("already-attached",detail):"ALREADY · "+current.App;
+        }
         ClearAceFace("POSSESSION_SELECTION");mischief.Cancel(Environment.TickCount64,"ace-possession");StopMischiefCue();
         if(mode==CapriAvatarCommandMode.Body)
         {
@@ -163,8 +180,8 @@ public sealed partial class AvatarForm
                 acePossessionStatus=(transferred?"TRANSFERRED":"ATTACHED")+" · "+attached.App;aceLastResult=acePossessionStatus;
                 acePossessionAttaching=null;acePossessionDeadline=-1;acePriorityUntil=now+1000;
                 bool hadReceipt=acePossessionReceipt!=null;
-                CompleteAcePossessionReceipt((transferred?"Aku sudah pindah ke ":"Aku sudah berada di ")+attached.App+".");
-                if(hadReceipt)SpeakAceAction("attached");
+                string detail=(transferred?"Target perpindahan: ":"Target possession: ")+attached.App+".";
+                CompleteAcePossessionReceipt(hadReceipt?AceResultFeedback("attached",detail):detail);
             }
             return;
         }

@@ -2420,3 +2420,15 @@ Check(!CapriAceActionVoicePolicy.CanStartAfterSpeech(aceSpeechFixture,aceSpeechF
 Check(!CapriAceActionVoicePolicy.CanStartAfterSpeech(aceSpeechFixture,aceSpeechFixture,"completed",true,true,200,200),"ACE04C1.3A.1 timeout");
 Check(new[]{"cancelled","failed","rejected",""}.All(s=>!CapriAceActionVoicePolicy.CanStartAfterSpeech(aceSpeechFixture,aceSpeechFixture,s,true,true,100,200)),"ACE04C1.3A.1 failure cannot start");
 Console.WriteLine($"ACE-04C1.3A.1 speech before action policy: {passed}/{passed} PASS");
+
+var aceResultPair=CapriAceActionVoicePolicy.Result("attached","Target: notepad.");
+Check(aceResultPair.Text.StartsWith(CapriAceActionVoicePolicy.Phrase(aceResultPair.Cue)+"\r\n\r\n"),"ACE04C1.3B matching first sentence");
+Check(aceResultPair.Text.Contains("notepad") && aceResultPair.Cue=="attached","ACE04C1.3B local target detail");
+Check(CapriAceActionVoicePolicy.Result("maximize",CapriAceActionVoicePolicy.Phrase("maximize")).Text==CapriAceActionVoicePolicy.Phrase("maximize"),"ACE04C1.3B no duplicate");
+Check(CapriAceActionVoicePolicy.Result("","pending").Text=="pending","ACE04C1.3B pending unchanged");
+Check(CapriAceActionVoicePolicy.Result("unknown","detail").Cue=="","ACE04C1.3B unknown cue rejected");
+Check(CapriAceActionVoicePolicy.Result("choose","1. notepad").Text.Contains("1. notepad"),"ACE04C1.3B choice detail");
+Check(CapriAceActionVoicePolicy.Possession("TRANSFERRED · firefox")=="attached","ACE04C1.3B transfer result");
+Check(CapriAceActionVoicePolicy.Possession("BLOCKED · CONTROL_OFF")=="avatar-control-off","ACE04C1.3B permission scope");
+Check(CapriAceActionVoicePolicy.Result("unverified","Detail").Text.StartsWith("Aku belum bisa memastikan"),"ACE04C1.3B unverified honest");
+Console.WriteLine($"ACE-04C1.3B result feedback parity policy: {passed}/{passed} PASS");

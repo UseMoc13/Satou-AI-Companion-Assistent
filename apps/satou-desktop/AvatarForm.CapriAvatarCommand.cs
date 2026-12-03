@@ -144,14 +144,14 @@ public sealed partial class AvatarForm
         aceLocalFeedback=null; // do not speak a stale acknowledgement after a new owner turn
         string choiceText=CapriAceNaturalPolicy.Addressed(text)?text.Trim()[6..].Trim():text;
         if(aceChoiceOpen && (choiceText.Trim().ToLowerInvariant().TrimEnd('.','!') is "batal" or "batalkan" or "cancel"))
-        {aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;SpeakAceAction("cancelled");return "Oke, pemilihan jendelanya kubatalkan.";}
+        {aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;return AceResultFeedback("cancelled","Pemilihan jendela dibatalkan.");}
         if(aceChoiceOpen && CapriAceNaturalPolicy.TryChoice(choiceText,out int number))
         {
             if(!aceEnabled || !MoodSessionActive){aceChoiceOpen=false;return "Pemilihan jendela sudah dibatalkan.";}
             if(!CapriAcePossessionPolicy.ListFresh(Environment.TickCount64,aceWindowListAt))
-            {aceChoiceOpen=false;SpeakAceAction("choose");return "Daftar jendelanya sudah kedaluwarsa. Minta daftar baru, ya.";}
+            {aceChoiceOpen=false;return AceResultFeedback("unverified","Daftar jendelanya sudah kedaluwarsa. Minta daftar baru, ya.");}
             if(number<1 || number>aceWindowList.Length)
-                {SpeakAceAction("choose");return "Pilih nomor 1 sampai "+aceWindowList.Length+" dari daftar tadi, ya.";}
+                {return AceResultFeedback("choose","Pilih nomor 1 sampai "+aceWindowList.Length+" dari daftar tadi, ya.");}
             return ExecuteAcePossession("possess-index:"+number,"chat");
         }
         // A new topic dismisses the contextual prompt; bare numbers outside
@@ -177,7 +177,7 @@ public sealed partial class AvatarForm
             CapriAceWindowControlPolicy.TryParse(text,out var typoWire) &&
             CapriAceWindowControlPolicy.TryWire(typoWire,out _,out var typoApp) && typoApp=="notepad" &&
             System.Text.RegularExpressions.Regex.IsMatch(text,@"\b(notpad|noteped)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase))
-        {SpeakAceAction("no-target");return "Maksudmu Notepad? Aku belum merasukinya. Tampilkan jendelanya dulu, atau gunakan nama Notepad untuk perintah kontrol PC biasa.";}
+        {return AceResultFeedback("no-target","Maksudmu Notepad? Tampilkan jendelanya dulu, atau gunakan nama Notepad untuk perintah kontrol PC biasa.");}
         string natural=CapriAceNaturalPolicy.Normalize(text);
         string? Parse(string input)
         {
@@ -355,7 +355,7 @@ public sealed partial class AvatarForm
             result="Jendela yang kurasuki sudah berubah atau belum tersedia. Ucapkan perintahnya lagi setelah target siap.";
         else if(!CapriAcePossessionPolicy.TryWire(p.Action) && !CapriAceWindowControlPolicy.TryWire(p.Action,out _,out _))
             result=BeginAceLocalAction(p.Action,"voice");
-        else result=CapriAceNaturalPolicy.Reply(ExecuteAvatarCommand(p.Action,"voice"),p.Action);
+        else result=ExecuteAvatarCommand(p.Action,"voice");
         chatPanel?.ShowLocalAvatarVoiceResult("/avatar "+p.Action,result);
         ShowSurfaceHint(result);
     }

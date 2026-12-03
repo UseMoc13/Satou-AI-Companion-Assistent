@@ -43,7 +43,7 @@ public sealed partial class AvatarForm
     private string ExecuteAceWindow(string wire,string source)
     {
         if(!CapriAceWindowControlPolicy.TryWire(wire,out string action,out string app))return "Perintah jendela itu belum kukenal.";
-        string Finish(string status,string reply){aceWindowStatus=status;aceLastResult=wire+" · "+source+" · "+status;if(AceConversation(source))SpeakAceAction(CapriAceActionVoicePolicy.Window(status,action));return reply;}
+        string Finish(string status,string reply){aceWindowStatus=status;aceLastResult=wire+" · "+source+" · "+status;return AceConversation(source)?AceResultFeedback(CapriAceActionVoicePolicy.Window(status,action),reply):reply;}
         if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return Finish("BLOCKED · CAPRI_INACTIVE","Capri belum siap.");
         if(AceMode()!=CapriAvatarCommandMode.Possessed)return Finish("BLOCKED · NO_POSSESSION","Aku belum merasuki jendela. Pilih target possession dulu, ya.");
         if(!CurrentAceWindow(out var target))return Finish("BLOCKED · TARGET_CHANGED","Jendela yang kurasuki sudah berubah atau hilang.");
@@ -120,9 +120,8 @@ public sealed partial class AvatarForm
         if(op.Receipt!=null)
         {
             string cue=CapriAceActionVoicePolicy.Window(aceWindowStatus,op.Action);
-            if(success && CapriAceActionVoicePolicy.Valid(cue))reply=CapriAceActionVoicePolicy.Phrase(cue);
+            reply=AceResultFeedback(cue,success?"Target: "+op.Target.App+".":reply);
             chatPanel?.CompleteLocalAvatarPossession(op.Receipt,reply);
-            SpeakAceAction(cue);
         }
         ShowSurfaceHint(reply);
     }
