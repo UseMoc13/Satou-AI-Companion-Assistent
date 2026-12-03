@@ -305,14 +305,20 @@ class ChatRoutingNoNetworkTests(unittest.TestCase):
                 responses.append(("backend", request_id, backend))
         ai = SimpleNamespace(
             settings=settings,
-            reply_stream=lambda _text, *, cancel: iter(["lokal"]),
+            reply_stream=lambda _text, *, cancel, voice_concise=False: iter(["lokal"]),
         )
         engine = VoiceEngine.__new__(VoiceEngine)
         engine.settings = settings
         engine.assistant = ai
         engine.events = queue.Queue()
         engine._await_confirmation_audio_idle = lambda: False
-        return engine, ai, ChatFeed(), responses
+        # Synthetic owner feed; disable web lookup explicitly. __new__
+        # bypasses the real constructor, so initialize its required fields.
+        settings.assistant_enabled = False
+        settings.web_search_mode = "off"
+        feed = ChatFeed()
+        engine._visual_feed = feed
+        return engine, ai, feed, responses
 
     def test_completed_chat_clears_cloud_marker(self):
         engine, ai, feed, responses = self.worker()
@@ -382,7 +388,8 @@ class DesktopWiringSourceTests(unittest.TestCase):
         self.assertIn('if (getattr(self.settings, "character_id", "") == "capri"', src)
         self.assertIn('and (session.active or session.local_only))', src)
         self.assertIn('process_local_only_turn(self.assistant, text, cancel=cancel)', src)
-        self.assertIn('self.assistant.reply_stream(text, cancel=cancel)', src)
+        self.assertIn('chunks = self.assistant.reply_stream(', src)
+        self.assertIn('text, cancel=cancel,', src)
         self.assertIn('managed_mic_route(self.assistant, self.settings, managed=True)', src)
         self.assertIn('tools and research stay local', src.lower())
         self.assertIn('process_typed_turn(self.assistant, transcript, cancel=cancel)',src)
