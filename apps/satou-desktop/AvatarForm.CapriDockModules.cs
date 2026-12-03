@@ -41,7 +41,13 @@ public sealed partial class AvatarForm
         if(body==Bounds||body.IsEmpty)
             body=new Rectangle(Left+Width/3,Top+Math.Max(0,Height-avatarHeight-7),Width/3,avatarHeight);
         body.Offset(-Left,-Top);
-        musicNotes.Draw(g,body,ClientSize,Math.Max(0,now-musicEnjoymentStarted));
+        try{musicNotes.Draw(g,body,ClientSize,Math.Max(0,now-musicEnjoymentStarted));}
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or
+            OutOfMemoryException or System.Runtime.InteropServices.ExternalException)
+        {
+            // Optional art may fail independently; body and voice remain live.
+            musicNotes.Dispose();musicNotes=null;
+        }
     }
     private string? dockToolsTheme;
     private bool openingDockTools;
