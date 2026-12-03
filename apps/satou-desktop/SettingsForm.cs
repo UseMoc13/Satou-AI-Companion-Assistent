@@ -3932,6 +3932,10 @@ internal sealed partial class SettingsForm : Form
             v=>setDock(getDock() with {MusicBrowser=v}));
         Toggle("Detect Other Media","Baca sesi media aplikasi lain yang dipublikasikan ke Windows; tanpa membaca browser atau merekam audio.",getDock().MusicOther,
             v=>setDock(getDock() with {MusicOther=v}));
+        Toggle("Capri menikmati musik","Perch music atau floating sway saat media terdeteksi bermain; aktivitas lain tetap prioritas.",getDock().MusicAvatarEnjoyment,
+            v=>setDock(getDock() with {MusicAvatarEnjoyment=v}));
+        Toggle("Efek not musik Capri","Empat gambar lokal muncul di sekitar kepala; tanpa audio tambahan.",getDock().MusicAvatarNotes,
+            v=>setDock(getDock() with {MusicAvatarNotes=v}));
         Toggle("Auto-collapse saat pause","Saat media dijeda, tutup panel sampai resume atau klik Music.",getDock().MusicCollapsePaused,
             v=>setDock(getDock() with {MusicCollapsePaused=v}));
         Toggle("Tampilkan judul / artis","Metadata media lokal saja; OFF menyembunyikan judul dan artis.",getDock().MusicShowTitle,
