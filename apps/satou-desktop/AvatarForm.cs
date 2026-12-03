@@ -3137,7 +3137,7 @@ public sealed partial class AvatarForm : Form
     // path. No app focus/keyboard/tool/voice actions are ever dispatched.
     private bool CanStartAmbient()
     {
-        return MischiefOwners()==0 && !AcePriority(Environment.TickCount64) && companionEnabled &&
+        return musicEnjoymentMode.Length==0 && MischiefOwners()==0 && !AcePriority(Environment.TickCount64) && companionEnabled &&
             behaviorPreferences.SceneRandomEvents &&
             packId == "capri-desktop" && desktopAnimations != null &&
             Visible && !closing && voicePhase == "idle" &&
@@ -3151,7 +3151,7 @@ public sealed partial class AvatarForm : Form
     // A perched/lying Capri can hop to another valid surface on the next
     // ambient tick without unlocking manual walking or unrelated emotes.
     private bool CanStartAmbientTeleport() =>
-        MischiefOwners()==0 && !AcePriority(Environment.TickCount64) && companionEnabled && behaviorPreferences.SceneRandomEvents &&
+        musicEnjoymentMode.Length==0 && MischiefOwners()==0 && !AcePriority(Environment.TickCount64) && companionEnabled && behaviorPreferences.SceneRandomEvents &&
         packId == "capri-desktop" && desktopAnimations != null &&
         Visible && !closing && voicePhase == "idle" &&
         !walk.Active && !dragging && motionMode != "static" &&
@@ -5412,6 +5412,9 @@ public sealed partial class AvatarForm : Form
         spriteAssets = loaded;
         capriVisualAssets = core;
         desktopAnimations = desktop;
+        musicNotes?.Dispose();
+        musicNotes=packId=="capri-desktop"&&desktop!=null?new CapriMusicNotes(root):null;
+        musicEnjoymentMode="";
         spriteStatus = report;
         introStartedAt = reactionStartedAt = -1;
         desktopAnimationEpoch = Environment.TickCount64;
@@ -5613,6 +5616,10 @@ public sealed partial class AvatarForm : Form
         {
             fps = Math.Max(fps, 30);
             cadencePhase = "speaking";
+        }
+        if(musicEnjoymentMode.Length>0)
+        {
+            fps=Math.Max(fps,30);cadencePhase="speaking";
         }
         int interval = AnimationPolicy.Interval(motionMode, cadencePhase, fps,
             Visible && WindowState != FormWindowState.Minimized && !closing);
@@ -7103,6 +7110,8 @@ public sealed partial class AvatarForm : Form
         var width = 180f * size;
         var left = (Width - width) / 2f;
         var top = Height - avatarHeight - 7f;
+        string musicMode=musicEnjoymentMode.Length>0?CurrentMusicEnjoyment():"";
+        long musicAge=Math.Max(0,now-musicEnjoymentStarted);
         GraphicsState? idleSwayPaint = null;
         // Voice phases (recording / processing / speaking) only select
         // lips and expression artwork. They must NOT freeze floating idle
@@ -7115,8 +7124,9 @@ public sealed partial class AvatarForm : Form
                 sceneTeleportStartedAt >= 0, motionMode == "static"))
         {
             idleSwayPaint = g.Save();
-            g.TranslateTransform(CapriGravityMotion.SwayX(now),
-                CapriGravityMotion.BobY(now, capriGravity.Hovering(now)));
+            var musicAccent=musicMode=="float"?CapriMusicEnjoymentPolicy.FloatAccent(musicAge,avatarHeight):PointF.Empty;
+            g.TranslateTransform(CapriGravityMotion.SwayX(now)+musicAccent.X,
+                CapriGravityMotion.BobY(now, capriGravity.Hovering(now))+musicAccent.Y);
         }
         GraphicsState? headPatPaint = null;
         GraphicsState? playfulPaint = null;
@@ -7419,7 +7429,7 @@ public sealed partial class AvatarForm : Form
                         "dangle" => "dangle",
                         "perch" => voicePhase == "speaking" &&
                             desktopAnimations.HasClip("perch_talk")
-                            ? "perch_talk" : "perch",
+                            ? "perch_talk" : musicMode=="perch" ? "perch_music" : "perch",
                         "laydown" => voicePhase == "speaking" &&
                             desktopAnimations.HasClip("laydown_talk")
                             ? "laydown_talk" : "laydown",
@@ -7448,7 +7458,8 @@ public sealed partial class AvatarForm : Form
                             (restOcclusionPaused ? restSuppressedAt : now) - scenePoseStartedAt);
                         // Left-facing perch sprites are not truly left in
                         // the original asset; mirror the image in GDI.
-                        if (scenePose == "perch" && voicePhase == "idle" &&
+                        if(musicMode=="perch"&&poseClip=="perch_music")poseAge=musicAge;
+                        if (scenePose == "perch" && voicePhase == "idle" && musicMode!="perch" &&
                             restBlinkStartedAt >= 0 && microGlitchStartedAt < 0)
                         {
                             string blinking = CapriPerchFacingPolicy.BlinkAsset(
@@ -7667,6 +7678,7 @@ public sealed partial class AvatarForm : Form
             g.Restore(saved);
         }
         }
+        if(painted&&musicMode.Length>0)DrawMusicNotes(g,now,musicMode);
         if (headPatPaint != null) g.Restore(headPatPaint);
         if (playfulPaint != null) g.Restore(playfulPaint);
         if (idleSwayPaint != null) g.Restore(idleSwayPaint);
