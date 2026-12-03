@@ -12,9 +12,16 @@ namespace Satou.Desktop;
 // over other processes, arbitrary handles, or executable paths.
 internal readonly record struct CapriAceMonitor(string Device,Rectangle Bounds,Rectangle Work,bool Primary);
 
+internal readonly record struct CapriAceUndo(CapriAceWindow Target,Rectangle Before,Rectangle After,CapriAceMonitor Monitor,long Expires);
+
 internal static class CapriAceWindowControlPolicy
 {
-    internal const int TimeoutMs=8000, MaxMonitors=16;
+    internal const int TimeoutMs=8000, MaxMonitors=16, UndoLifetimeMs=120000;
+    internal static bool CanUndo(CapriAceUndo undo,CapriAceWindow current,Rectangle actual,CapriAceMonitor monitor,long now)=>
+        now<undo.Expires && CapriAcePossessionPolicy.Same(undo.Target,current) && actual==undo.After &&
+        undo.Monitor==monitor && undo.Before.Width>0 && undo.Before.Height>0 && monitor.Work.Contains(undo.Before);
+    internal static bool IsLayout(string action)=>action is "layout-fit" or "layout-top-left" or "layout-top-right" or "layout-bottom-left" or "layout-bottom-right";
+    internal static bool IsScopedAdvanced(string action)=>action is "focus" or "window-status" or "undo-geometry" || IsLayout(action);
     internal static bool IsMonitorMove(string action)=>action=="monitor-primary" ||
         (action.StartsWith("monitor-",StringComparison.Ordinal) &&
         int.TryParse(action.AsSpan(8),NumberStyles.None,CultureInfo.InvariantCulture,out int n) &&
@@ -63,8 +70,8 @@ internal static class CapriAceWindowControlPolicy
         if(string.IsNullOrEmpty(wire)||wire.Length>80||!wire.StartsWith("window:",StringComparison.Ordinal))return false;
         var parts=wire.Split(':');
         if(parts.Length!=3 || (parts[1] is not ("maximize" or "minimize" or "restore" or "close" or "monitor-list") &&
-            !IsGeometry(parts[1]) && !IsMonitorMove(parts[1])))return false;
-        if((parts[1]=="monitor-list" || IsMonitorMove(parts[1])) && parts[2]!="current")return false;
+            !IsGeometry(parts[1]) && !IsMonitorMove(parts[1]) && !IsScopedAdvanced(parts[1])))return false;
+        if((parts[1]=="monitor-list" || IsMonitorMove(parts[1]) || IsScopedAdvanced(parts[1])) && parts[2]!="current")return false;
         if(parts[2]!="current" && (parts[2].Length==0 || App(parts[2])!=parts[2]))return false;
         action=parts[1];app=parts[2];return true;
     }
@@ -91,8 +98,21 @@ internal static class CapriAceWindowControlPolicy
             wire="window:monitor-"+(monitor.Groups[1].Value=="utama"?"primary":monitor.Groups[1].Value)+":current";
             return TryWire(wire,out _,out _);
         }
+        string advanced=value switch
+        {
+            "fokuskan jendela" or "fokuskan jendela yang kamu rasuki" or "aktifkan jendela yang kamu rasuki"=>"focus",
+            "status jendela possession" or "cek status jendela yang kamu rasuki"=>"window-status",
+            "undo layout jendela" or "batalkan perubahan layout terakhir" or "kembalikan layout sebelumnya"=>"undo-geometry",
+            _=>""
+        };
+        if(advanced.Length>0){wire="window:"+advanced+":current";return true;}
         string geometry=value switch
         {
+            "penuhi area kerja monitor" or "layout penuh"=>"layout-fit",
+            "layout kiri atas" or "snap kiri atas"=>"layout-top-left",
+            "layout kanan atas" or "snap kanan atas"=>"layout-top-right",
+            "layout kiri bawah" or "snap kiri bawah"=>"layout-bottom-left",
+            "layout kanan bawah" or "snap kanan bawah"=>"layout-bottom-right",
             "geser jendela ke kiri" or "geser ke kiri" => "move-left",
             "geser jendela ke kanan" or "geser ke kanan" => "move-right",
             "geser jendela ke atas" or "geser ke atas" => "move-up",
@@ -129,7 +149,7 @@ internal static class CapriAceWindowControlPolicy
         if(app.Length==0)return false;
         wire="window:"+action+":"+app;return TryWire(wire,out _,out _);
     }
-    internal static bool IsGeometry(string action)=>action is "move-left" or "move-right" or "move-up" or "move-down" or "snap-left" or "snap-right" or "center" || TrySize(action,out _,out _);
+    internal static bool IsGeometry(string action)=>action is "move-left" or "move-right" or "move-up" or "move-down" or "snap-left" or "snap-right" or "center" || IsLayout(action) || TrySize(action,out _,out _);
     private static bool TrySize(string action,out int width,out int height)
     {
         width=height=0;
@@ -152,6 +172,11 @@ internal static class CapriAceWindowControlPolicy
             case "snap-left": w=work.Width/2;h=work.Height;x=work.Left;y=work.Top;break;
             case "snap-right": w=work.Width-work.Width/2;h=work.Height;x=work.Left+work.Width/2;y=work.Top;break;
             case "center": x=work.Left+(work.Width-w)/2;y=work.Top+(work.Height-h)/2;break;
+            case "layout-fit": x=work.Left;y=work.Top;w=work.Width;h=work.Height;break;
+            case "layout-top-left": x=work.Left;y=work.Top;w=work.Width/2;h=work.Height/2;break;
+            case "layout-top-right": x=work.Left+work.Width/2;y=work.Top;w=work.Width-work.Width/2;h=work.Height/2;break;
+            case "layout-bottom-left": x=work.Left;y=work.Top+work.Height/2;w=work.Width/2;h=work.Height-work.Height/2;break;
+            case "layout-bottom-right": x=work.Left+work.Width/2;y=work.Top+work.Height/2;w=work.Width-work.Width/2;h=work.Height-work.Height/2;break;
             default: if(!TrySize(action,out w,out h))return false;break;
         }
         if(w<320 || h<240 || w>work.Width || h>work.Height)return false;

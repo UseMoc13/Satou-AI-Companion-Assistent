@@ -474,6 +474,18 @@ _GEOMETRY = {
     "snap kiri": "snap-left", "snap jendela ke kiri": "snap-left",
     "snap kanan": "snap-right", "snap jendela ke kanan": "snap-right",
     "tengahkan jendela": "center", "pusatkan jendela": "center",
+    "penuhi area kerja monitor": "layout-fit", "layout penuh": "layout-fit",
+    "layout kiri atas": "layout-top-left", "snap kiri atas": "layout-top-left",
+    "layout kanan atas": "layout-top-right", "snap kanan atas": "layout-top-right",
+    "layout kiri bawah": "layout-bottom-left", "snap kiri bawah": "layout-bottom-left",
+    "layout kanan bawah": "layout-bottom-right", "snap kanan bawah": "layout-bottom-right",
+}
+_ADVANCED_WINDOW = {
+    "fokuskan jendela": "focus", "fokuskan jendela yang kamu rasuki": "focus",
+    "aktifkan jendela yang kamu rasuki": "focus",
+    "status jendela possession": "window-status", "cek status jendela yang kamu rasuki": "window-status",
+    "undo layout jendela": "undo-geometry", "batalkan perubahan layout terakhir": "undo-geometry",
+    "kembalikan layout sebelumnya": "undo-geometry",
 }
 
 
@@ -494,7 +506,11 @@ def valid_window_action(wire: str) -> bool:
     parts = wire.split(":")
     if len(parts) != 3 or parts[0] != "window":
         return False
-    if parts[1] == "monitor-list" or valid_monitor_move(parts[1]):
+    if (parts[1] == "monitor-list" or valid_monitor_move(parts[1]) or
+            parts[1] in _ADVANCED_WINDOW.values() or parts[1].startswith("layout-")):
+        if not (parts[1] == "monitor-list" or valid_monitor_move(parts[1]) or
+                parts[1] in _ADVANCED_WINDOW.values() or parts[1] in _GEOMETRY.values()):
+            return False
         return parts[2] == "current"
     return ((parts[1] in ("maximize", "minimize", "restore", "close") or valid_geometry(parts[1])) and
             (parts[2] == "current" or bool(parts[2]) and window_app(parts[2]) == parts[2]))
@@ -530,6 +546,8 @@ def recognize_window_action(text: str, *, explicit_voice: bool = False) -> str |
     if monitor:
         wire = "window:monitor-" + ("primary" if monitor[1] == "utama" else monitor[1]) + ":current"
         return wire if valid_window_action(wire) else None
+    if value in _ADVANCED_WINDOW:
+        return "window:" + _ADVANCED_WINDOW[value] + ":current"
     geometry = _GEOMETRY.get(value)
     if not geometry:
         size = re.fullmatch(r"(?:ubah ukuran jendela|resize jendela) (?:jadi |ke )?([0-9]{3,4}) *x *([0-9]{3,4})", value)

@@ -2222,7 +2222,7 @@ finally {if(System.IO.Directory.Exists(ace04a2Root))System.IO.Directory.Delete(a
 Console.WriteLine($"ACE-04A2 contextual possessed window control policy: {passed}/{passed} PASS");
 
 
-Check(CapriAceActionVoicePolicy.Cues.Length==62,"ACE04A3 finite bank");
+Check(CapriAceActionVoicePolicy.Cues.Length==63,"ACE04A3 finite bank");
 Check(!CapriAceActionVoicePolicy.Valid("arbitrary text"),"ACE04A3 reject arbitrary speech");
 Check(CapriAceActionVoicePolicy.Window("PENDING · maximize","maximize")=="","ACE04A3 no pending success audio");
 Check(CapriAceActionVoicePolicy.Window("VERIFIED · maximize","maximize")=="maximize","ACE04A3 verified maximize");
@@ -2510,3 +2510,34 @@ Check(CapriAceActionVoicePolicy.Window("VERIFIED · monitor-2","monitor-2")=="ge
 Check(CapriAceActionVoicePolicy.Window("MONITOR_LIST","monitor-list")=="avatar-info","ACE04C2A list cue");
 Check(CapriCommandSuggestionPolicy.Search("Capri pindahkan jendela ke monitor").Any(x=>x.Id=="Capri pindahkan jendela ke monitor utama"),"ACE04C2A discovery");
 Console.WriteLine($"ACE-04C2A bounded multi-monitor window policy: {passed}/{passed} PASS");
+
+var aceAdvWork=new System.Drawing.Rectangle(-1280,0,1281,985);
+var aceAdvRaw=new System.Drawing.Rectangle(-1100,120,800,600);
+Check(CapriAceWindowControlPolicy.TryParse("Capri fokuskan jendela",out var aceAdvWire) && aceAdvWire=="window:focus:current","ACE04C advanced focus");
+Check(CapriAceWindowControlPolicy.TryParse("Capri, status jendela possession",out aceAdvWire) && aceAdvWire=="window:window-status:current","ACE04C advanced status");
+Check(CapriAceWindowControlPolicy.TryParse("Capri, undo layout jendela",out aceAdvWire) && aceAdvWire=="window:undo-geometry:current","ACE04C advanced undo");
+Check(CapriAceWindowControlPolicy.TryParse("Capri, snap kanan bawah",out aceAdvWire) && aceAdvWire=="window:layout-bottom-right:current","ACE04C advanced layout alias");
+Check(new[]{"focus","window-status","undo-geometry","layout-fit","layout-top-left"}.All(x=>!CapriAceWindowControlPolicy.TryWire("window:"+x+":notepad",out _,out _)),"ACE04C advanced current only");
+Check(!CapriAceWindowControlPolicy.TryParse("Capri, fokuskan jendela?",out _) && !CapriAceWindowControlPolicy.TryParse("Capri, jangan fokuskan jendela",out _),"ACE04C advanced not questions/negation");
+Check(!CapriAceWindowControlPolicy.TryWire("window:layout-random:current",out _,out _),"ACE04C advanced finite");
+Check(CapriAceWindowControlPolicy.TryGeometry("layout-fit",aceAdvRaw,aceAdvWork,out var aceAdvPlan) && aceAdvPlan==aceAdvWork,"ACE04C advanced fit");
+Check(CapriAceWindowControlPolicy.TryGeometry("layout-top-left",aceAdvRaw,aceAdvWork,out aceAdvPlan) && aceAdvPlan==new System.Drawing.Rectangle(-1280,0,640,492),"ACE04C advanced top-left");
+Check(CapriAceWindowControlPolicy.TryGeometry("layout-top-right",aceAdvRaw,aceAdvWork,out aceAdvPlan) && aceAdvPlan==new System.Drawing.Rectangle(-640,0,641,492),"ACE04C advanced top-right odd size");
+Check(CapriAceWindowControlPolicy.TryGeometry("layout-bottom-left",aceAdvRaw,aceAdvWork,out aceAdvPlan) && aceAdvPlan==new System.Drawing.Rectangle(-1280,492,640,493),"ACE04C advanced bottom-left");
+Check(CapriAceWindowControlPolicy.TryGeometry("layout-bottom-right",aceAdvRaw,aceAdvWork,out aceAdvPlan) && aceAdvPlan==new System.Drawing.Rectangle(-640,492,641,493),"ACE04C advanced bottom-right");
+Check(!CapriAceWindowControlPolicy.TryGeometry("layout-top-left",aceAdvRaw,new System.Drawing.Rectangle(0,0,600,400),out _),"ACE04C advanced small work area");
+var aceAdvMonitor=new CapriAceMonitor("fixture",new System.Drawing.Rectangle(-1280,0,1281,1024),aceAdvWork,true);
+var aceAdvTarget=new CapriAceWindow(new IntPtr(100),200,300,"notepad",aceAdvRaw);
+var aceAdvAfter=new System.Drawing.Rectangle(-1280,0,640,492);
+var aceAdvUndo=new CapriAceUndo(aceAdvTarget,aceAdvRaw,aceAdvAfter,aceAdvMonitor,1000);
+Check(CapriAceWindowControlPolicy.CanUndo(aceAdvUndo,aceAdvTarget,aceAdvAfter,aceAdvMonitor,999),"ACE04C advanced verified undo");
+Check(!CapriAceWindowControlPolicy.CanUndo(aceAdvUndo,aceAdvTarget,aceAdvAfter,aceAdvMonitor,1000),"ACE04C advanced expiry");
+Check(!CapriAceWindowControlPolicy.CanUndo(aceAdvUndo,aceAdvTarget with {Pid=201},aceAdvAfter,aceAdvMonitor,999),"ACE04C advanced identity");
+Check(!CapriAceWindowControlPolicy.CanUndo(aceAdvUndo,aceAdvTarget,new System.Drawing.Rectangle(-1279,0,640,492),aceAdvMonitor,999),"ACE04C advanced manual movement");
+Check(!CapriAceWindowControlPolicy.CanUndo(aceAdvUndo,aceAdvTarget,aceAdvAfter,aceAdvMonitor with {Device="other"},999),"ACE04C advanced monitor change");
+Check(!CapriAceWindowControlPolicy.CanUndo(aceAdvUndo with {Before=new System.Drawing.Rectangle(100,100,800,600)},aceAdvTarget,aceAdvAfter,aceAdvMonitor,999),"ACE04C advanced unsafe original");
+Check(CapriAceActionVoicePolicy.Window("VERIFIED","focus")=="window-focus" && CapriAceActionVoicePolicy.Window("NOT_VERIFIED","focus")=="unverified","ACE04C advanced focus verified only");
+Check(CapriAceActionVoicePolicy.Window("VERIFIED","undo-geometry")=="geometry" && CapriAceActionVoicePolicy.Window("WINDOW_STATUS","window-status")=="avatar-info","ACE04C advanced feedback");
+Check(CapriCommandSuggestionPolicy.Search("Capri fokuskan").Any(x=>x.Id=="Capri fokuskan jendela"),"ACE04C advanced discovery");
+Check(CapriCommandSuggestionPolicy.Search("Capri, undo layout").Any(x=>x.Id=="Capri, undo layout jendela"),"ACE04C advanced undo discovery");
+Console.WriteLine($"ACE-04C advanced focus, layout and undo policy: {passed}/{passed} PASS");

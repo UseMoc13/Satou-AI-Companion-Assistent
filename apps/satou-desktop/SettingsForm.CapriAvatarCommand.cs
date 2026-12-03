@@ -61,6 +61,16 @@ internal sealed partial class SettingsForm
         foreach(string op in new[]{"maximize","minimize","restore","close","move-left","move-right","move-up","move-down","snap-left","snap-right","center","resize-800x600","resize-1024x768"})
             panel.Controls.Add(MakeButton("Jalankan · "+op,(_,_)=>{windowResult.Text=aieProbeCommand?.Invoke("ace-preview:window:"+op+":current") ?? "UNAVAILABLE";Status();}));
         panel.Controls.Add(windowResult);
+        panel.Controls.Add(TextLine("POSSESSED · ADVANCED LAYOUT & FOCUS",38,true));
+        panel.Controls.Add(TextLine("Fokus hanya dengan permintaan eksplisit. Layout bekerja pada jendela normal tanpa mengambil fokus; undo satu perubahan posisi/ukuran terverifikasi pada monitor yang sama, berlaku 120 detik dan tidak menimpa perubahan manual.",125));
+        var advancedResult=TextLine("Baca status atau pilih layout.",180);
+        foreach(var op in new[]{("Baca status jendela","window-status"),("Fokuskan jendela","focus"),("Penuhi area kerja","layout-fit"),
+            ("Kiri atas","layout-top-left"),("Kanan atas","layout-top-right"),("Kiri bawah","layout-bottom-left"),("Kanan bawah","layout-bottom-right"),("Undo layout terakhir","undo-geometry")})
+            panel.Controls.Add(MakeButton(op.Item1,(_,_)=>{
+                advancedResult.Text=aieProbeCommand?.Invoke("ace-preview:window:"+op.Item2+":current") ?? "UNAVAILABLE";
+                Status();
+            }));
+        panel.Controls.Add(advancedResult);
         panel.Controls.Add(TextLine("POSSESSED · MULTI-MONITOR",38,true));
         panel.Controls.Add(TextLine("Rasuki jendela normal dan aktifkan izin Window Control untuk memindahkannya. Baca daftar Capri terlebih dahulu; nomor berlaku 60 detik. Monitor utama bisa dipilih langsung. Ukuran dipertahankan, tanpa aktivasi fokus. Jika tidak muat, aksi ditolak.",140));
         var monitorResult=TextLine("Rasuki jendela, lalu baca daftar monitor.",230);

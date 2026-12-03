@@ -4,7 +4,7 @@ namespace Satou.Desktop;
 
 internal static class CapriAceActionVoicePolicy
 {
-    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","avatar-stop","avatar-dance-a","avatar-dance-b","avatar-hop-a","avatar-hop-b","avatar-face-a","avatar-face-b","avatar-motion-a","avatar-motion-b","avatar-body-a","avatar-body-b","avatar-floating-a","avatar-floating-b","avatar-sequence-a","avatar-sequence-b","avatar-mode-already","avatar-control-off","avatar-mode-blocked","avatar-locked","avatar-failed","avatar-release-a","avatar-release-b","avatar-reset","avatar-busy","avatar-dance-c","avatar-hop-c","avatar-face-c","avatar-motion-c","avatar-dance-cheerful","avatar-hop-cheerful","avatar-face-cheerful","avatar-motion-cheerful","avatar-dance-focused","avatar-hop-focused","avatar-face-focused","avatar-motion-focused","avatar-dance-sleepy","avatar-hop-sleepy","avatar-face-sleepy","avatar-motion-sleepy"};
+    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","avatar-stop","avatar-dance-a","avatar-dance-b","avatar-hop-a","avatar-hop-b","avatar-face-a","avatar-face-b","avatar-motion-a","avatar-motion-b","avatar-body-a","avatar-body-b","avatar-floating-a","avatar-floating-b","avatar-sequence-a","avatar-sequence-b","avatar-mode-already","avatar-control-off","avatar-mode-blocked","avatar-locked","avatar-failed","avatar-release-a","avatar-release-b","avatar-reset","avatar-busy","avatar-dance-c","avatar-hop-c","avatar-face-c","avatar-motion-c","avatar-dance-cheerful","avatar-hop-cheerful","avatar-face-cheerful","avatar-motion-cheerful","avatar-dance-focused","avatar-hop-focused","avatar-face-focused","avatar-motion-focused","avatar-dance-sleepy","avatar-hop-sleepy","avatar-face-sleepy","avatar-motion-sleepy","window-focus"};
     internal static bool Valid(string cue)=>Array.IndexOf(Cues,cue)>=0;
     // Finite text/voice pairs, mirrored exactly by the Python bank.
     internal static string Phrase(string cue)=>cue switch
@@ -71,6 +71,7 @@ internal static class CapriAceActionVoicePolicy
        "avatar-hop-sleepy"=>"Hmm, aku coba lompat, ya.",
        "avatar-face-sleepy"=>"Hmm, lihat ekspresiku, ya.",
        "avatar-motion-sleepy"=>"Oke, aku coba bergerak sebentar.",
+        "window-focus"=>"Sudah, jendelanya sekarang aktif.",
         _=>""
     };
     internal readonly record struct Feedback(string Text,string Cue);
@@ -179,9 +180,10 @@ internal static class CapriAceActionVoicePolicy
     internal static string Window(string status,string action)
     {
         if(status.StartsWith("PENDING",StringComparison.Ordinal))return "";
-        if(status=="MONITOR_LIST" && action=="monitor-list")return "avatar-info";
-        if(status.StartsWith("VERIFIED",StringComparison.Ordinal))return action is "maximize" or "minimize" or "restore" or "close"?action:
-            (CapriAceWindowControlPolicy.IsGeometry(action)||CapriAceWindowControlPolicy.IsMonitorMove(action))?"geometry":"unverified";
+        if(status=="MONITOR_LIST" && action=="monitor-list" || status=="WINDOW_STATUS" && action=="window-status")return "avatar-info";
+        if(status.StartsWith("VERIFIED",StringComparison.Ordinal))return action=="focus"?"window-focus":
+            action is "maximize" or "minimize" or "restore" or "close"?action:
+            (CapriAceWindowControlPolicy.IsGeometry(action)||CapriAceWindowControlPolicy.IsMonitorMove(action)||action=="undo-geometry")?"geometry":"unverified";
         if(status.StartsWith("ALREADY",StringComparison.Ordinal))return "already";
         if(status.Contains("NO_POSSESSION"))return "no-target";
         if(status.Contains("TARGET_MISMATCH"))return "mismatch";

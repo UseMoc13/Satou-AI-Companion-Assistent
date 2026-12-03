@@ -11,7 +11,7 @@ class ActionVoiceTests(unittest.TestCase):
                 "request_id": "acevoice-" + "a"*32, "payload": {"cue": cue}}
 
     def test_all_cues(self):
-        self.assertEqual(len(PHRASES), 62)
+        self.assertEqual(len(PHRASES), 63)
         for cue in PHRASES:
             self.assertEqual(validate_packet(json.dumps(self.packet(cue))),
                              ("acevoice-"+"a"*32, cue))

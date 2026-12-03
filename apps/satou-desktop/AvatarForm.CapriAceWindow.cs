@@ -18,6 +18,13 @@ public sealed partial class AvatarForm
         }),512);
     }
     private (CapriAceWindow Target,string Action,long Deadline,string? Receipt,Rectangle? ExpectedBounds,CapriAceMonitor[]? MonitorLayout,string? DestinationDevice,string? MonitorLabel)? aceWindowOperation;
+    private CapriAceUndo? aceUndo,aceUndoCandidate;
+    private void ClearAceUndo(){aceUndo=null;aceUndoCandidate=null;}
+    private static CapriAceMonitor AceMonitorFor(CapriAceWindow target)
+    {
+        var screen=Screen.FromHandle(target.Handle);
+        return new CapriAceMonitor(screen.DeviceName,screen.Bounds,screen.WorkingArea,screen.Primary);
+    }
     private CapriAceMonitor[] aceMonitorList=Array.Empty<CapriAceMonitor>();
     private long aceMonitorListAt=-1;
     private void ClearAceMonitorList()
@@ -54,6 +61,17 @@ public sealed partial class AvatarForm
         if(!CurrentAceWindow(out var target))return Finish("BLOCKED · TARGET_CHANGED","Jendela yang kurasuki sudah berubah atau hilang.");
         if(!CapriAceWindowControlPolicy.Matches(app,target.App))
             return Finish("BLOCKED · TARGET_MISMATCH","Aku sedang merasuki "+target.App+", bukan "+app+". Aku tidak akan mengubah jendela lain.");
+        if(action=="window-status")
+        {
+            if(!aceEnabled)return Finish("BLOCKED · CONTROL_OFF","Avatar Control belum aktif.");
+            string state=CompanionWindowSurfaces.AceWindowState(target);
+            string geometry=CompanionWindowSurfaces.TryAceGeometry(target,out var bounds)?
+                $"\r\nPosisi: {bounds.X}, {bounds.Y}\r\nUkuran: {bounds.Width} × {bounds.Height}":"";
+            string undo=aceUndo is { } saved && CapriAceWindowControlPolicy.CanUndo(saved,target,bounds,AceMonitorFor(target),Environment.TickCount64)
+                ?"tersedia":"tidak tersedia";
+            return Finish("WINDOW_STATUS","Target: "+target.App+"\r\nStatus: "+state+
+                "\r\nFokus: "+(CompanionWindowSurfaces.AceWindowFocused(target)?"aktif":"tidak aktif")+geometry+"\r\nUndo layout: "+undo);
+        }
         if(action=="monitor-list")
         {
             if(!aceEnabled)return Finish("BLOCKED · CONTROL_OFF","Avatar Control belum aktif.");
@@ -73,6 +91,8 @@ public sealed partial class AvatarForm
         if(!aceEnabled || !aceWindowControlEnabled)return Finish("BLOCKED · CONTROL_OFF","Aku tahu jendela yang kamu maksud, tetapi izin Possessed Window Control belum aktif. Aktifkan di Settings > Avatar Control.");
         if(aceWindowOperation.HasValue || !AceWindowGuard())return Finish("BLOCKED · BUSY","Aku masih sibuk atau sedang berpindah. Coba lagi setelah selesai.");
         string initial=CompanionWindowSurfaces.AceWindowState(target);
+        if(action=="focus" && CompanionWindowSurfaces.AceWindowFocused(target))
+            return Finish("ALREADY · focus","Jendela "+target.App+" sudah aktif.");
         if(CapriAceWindowControlPolicy.Satisfied(action,initial))
             return Finish("ALREADY · "+initial,"Jendela "+target.App+" sudah dalam keadaan yang kamu minta.");
         if(initial is not ("normal" or "maximized"))return Finish("BLOCKED · TARGET_CHANGED","Jendelanya tidak lagi tersedia.");
@@ -81,7 +101,20 @@ public sealed partial class AvatarForm
         CapriAceMonitor destinationMonitor=default;
         Rectangle originalBounds=Rectangle.Empty;
         string sourceDeviceName="",monitorLabel="";
-        if(CapriAceWindowControlPolicy.IsMonitorMove(action))
+        CapriAceMonitor? localMonitor=null;
+        CapriAceUndo? newUndo=null;
+        if(action=="undo-geometry")
+        {
+            if(initial!="normal" || aceUndo is not { } saved ||
+                !CompanionWindowSurfaces.TryAceGeometry(target,out originalBounds) ||
+                !CapriAceWindowControlPolicy.CanUndo(saved,target,originalBounds,AceMonitorFor(target),Environment.TickCount64))
+            {
+                ClearAceUndo();
+                return Finish("BLOCKED · UNDO_UNAVAILABLE","Tidak ada layout terakhir yang aman dikembalikan. Target, ukuran, monitor atau waktu undo mungkin berubah.");
+            }
+            expectedBounds=saved.Before;localMonitor=saved.Monitor;
+        }
+        else if(CapriAceWindowControlPolicy.IsMonitorMove(action))
         {
             if(initial!="normal")return Finish("BLOCKED · NORMAL_REQUIRED","Kembalikan ukuran jendela ke normal dulu, ya.");
             var layout=CompanionWindowSurfaces.AceMonitors();
@@ -112,7 +145,9 @@ public sealed partial class AvatarForm
                 return Finish("BLOCKED · GEOMETRY_UNAVAILABLE","Ukuran atau posisi itu tidak muat di area kerja monitor.");
             if(CapriAceWindowControlPolicy.GeometryMatches(raw,planned))
                 return Finish("ALREADY · geometry","Jendelanya sudah pada posisi atau ukuran itu.");
-            expectedBounds=planned;
+            expectedBounds=planned;originalBounds=raw;localMonitor=AceMonitorFor(target);
+            if(localMonitor.Value.Work.Contains(raw))
+                newUndo=new CapriAceUndo(target,raw,planned,localMonitor.Value,0);
         }
         if(action=="close")
         {
@@ -125,12 +160,17 @@ public sealed partial class AvatarForm
         // Re-check after modal confirmation, never replace target with foreground.
         if(!AceWindowGuard() || !CurrentAceWindow(out var current) || !CapriAcePossessionPolicy.Same(target,current))
             return Finish("BLOCKED · TARGET_CHANGED","Targetnya berubah sebelum aksi dijalankan. Aku batalkan.");
-        if(!(monitorLayout!=null && expectedBounds.HasValue
+        if(action!="focus")ClearAceUndo();
+        if(!(action=="focus"?CompanionWindowSurfaces.RequestAceFocus(target):
+                monitorLayout!=null && expectedBounds.HasValue
                 ? CompanionWindowSurfaces.RequestAceMonitorMove(target,originalBounds,expectedBounds.Value,sourceDeviceName,destinationMonitor,monitorLayout)
-                : expectedBounds.HasValue ? CompanionWindowSurfaces.RequestAceGeometry(target,expectedBounds.Value) :
+                : localMonitor.HasValue && expectedBounds.HasValue
+                ? CompanionWindowSurfaces.RequestAceLayout(target,originalBounds,expectedBounds.Value,localMonitor.Value):
                 CompanionWindowSurfaces.RequestAceWindowAction(target,action)))
             return Finish("NOT_STARTED","Windows belum menerima permintaanku untuk "+target.App+".");
-        string verb=action switch {"maximize"=>"memperbesar","minimize"=>"meminimalkan","restore"=>"mengembalikan ukuran","close"=>"menutup",_=>"mengatur posisi atau ukuran"};
+        aceUndoCandidate=newUndo;
+        string verb=action switch {"maximize"=>"memperbesar","minimize"=>"meminimalkan","restore"=>"mengembalikan ukuran","close"=>"menutup",
+            "focus"=>"memfokuskan","undo-geometry"=>"mengembalikan layout",_=>"mengatur posisi atau ukuran"};
         string receipt=monitorLayout!=null?"Aku coba pindahkan jendela "+target.App+" ke "+monitorLabel+".":
             (aceWindowReplyVariant++%2==0?"Oke, aku coba ":"Baik, aku akan ")+verb+" jendela "+target.App+".";
         aceWindowOperation=(target,action,Environment.TickCount64+CapriAceWindowControlPolicy.TimeoutMs,AceConversation(source)?receipt:null,
@@ -140,6 +180,7 @@ public sealed partial class AvatarForm
     }
     private void CancelAceWindowObservation(string reason)
     {
+        ClearAceUndo();
         if(!aceWindowOperation.HasValue)return;
         var op=aceWindowOperation.Value;aceWindowOperation=null;
         aceWindowStatus="OBSERVATION_CANCELLED · "+reason;
@@ -148,6 +189,12 @@ public sealed partial class AvatarForm
     }
     private void TickAceWindow()
     {
+        if(aceUndo is { } saved && (Environment.TickCount64>=saved.Expires ||
+            !aceEnabled || !aceWindowControlEnabled || !MoodSessionActive || closing ||
+            pendingCharacterSwitch!=null || AceMode()!=CapriAvatarCommandMode.Possessed ||
+            possessionTarget!=saved.Target.Handle || possessionPid!=saved.Target.Pid ||
+            possessionThread!=saved.Target.Thread || acePossessionPending.HasValue || acePossessionAttaching.HasValue))
+            aceUndo=null;
         if(!aceWindowOperation.HasValue)return;
         if(!aceEnabled || !aceWindowControlEnabled || !MoodSessionActive || closing || pendingCharacterSwitch!=null)
         {CancelAceWindowObservation("SESSION_OR_PERMISSION");return;}
@@ -155,13 +202,21 @@ public sealed partial class AvatarForm
         if(op.MonitorLayout!=null && !CapriAceWindowControlPolicy.SameMonitorLayout(op.MonitorLayout,CompanionWindowSurfaces.AceMonitors()))
         {ClearAceMonitorList();CancelAceWindowObservation("MONITOR_LAYOUT_CHANGED");return;}
         string observed=CompanionWindowSurfaces.AceWindowState(op.Target);
-        bool success=op.ExpectedBounds.HasValue
+        bool success=op.Action=="focus"?CompanionWindowSurfaces.AceWindowFocused(op.Target):
+            op.ExpectedBounds.HasValue
             ? observed=="normal" && CompanionWindowSurfaces.TryAceGeometry(op.Target,out var actual) &&
                 CapriAceWindowControlPolicy.GeometryMatches(actual,op.ExpectedBounds.Value) &&
                 (op.DestinationDevice==null || Screen.FromHandle(op.Target.Handle).DeviceName==op.DestinationDevice)
             : CapriAceWindowControlPolicy.Satisfied(op.Action,observed);
         if(!success && observed!="changed" && observed!="closed" && Environment.TickCount64<op.Deadline)return;
         aceWindowOperation=null;
+        var candidate=aceUndoCandidate;aceUndoCandidate=null;
+        if(success && candidate is { } undo && CurrentAceWindow(out var stillCurrent) &&
+            CapriAcePossessionPolicy.Same(undo.Target,stillCurrent) &&
+            CompanionWindowSurfaces.TryAceGeometry(stillCurrent,out var finalBounds) &&
+            CapriAceWindowControlPolicy.GeometryMatches(finalBounds,undo.After) &&
+            AceMonitorFor(stillCurrent)==undo.Monitor)
+            aceUndo=undo with {After=finalBounds,Expires=Environment.TickCount64+CapriAceWindowControlPolicy.UndoLifetimeMs};
         aceWindowStatus=(success?"VERIFIED":"NOT_VERIFIED")+" · "+op.Action+" · "+observed;
         aceLastResult=aceWindowStatus;
         string reply=success?op.Action switch
@@ -170,12 +225,15 @@ public sealed partial class AvatarForm
             "minimize"=>"Sudah, jendela "+op.Target.App+" diminimalkan.",
             "restore"=>"Sudah, ukuran jendela "+op.Target.App+" kembali normal.",
             "close"=>"Jendela "+op.Target.App+" sudah tertutup.",
+            "focus"=>"Jendela "+op.Target.App+" sudah aktif.",
+            "undo-geometry"=>"Layout sebelumnya sudah dikembalikan.",
             _=>op.MonitorLabel!=null?"Sudah, jendela "+op.Target.App+" berada di "+op.MonitorLabel+".":"Sudah, posisi atau ukuran jendela "+op.Target.App+" sesuai permintaan."
         }:op.Action=="close"?"Jendelanya belum terverifikasi tertutup. Jika ada dialog penyimpanan, selesaikan sendiri, ya.":"Aku belum bisa memastikan perubahan jendela "+op.Target.App+".";
         if(op.Receipt!=null)
         {
             string cue=CapriAceActionVoicePolicy.Window(aceWindowStatus,op.Action);
-            reply=AceResultFeedback(cue,success?"Target: "+op.Target.App+(op.MonitorLabel!=null?" · "+op.MonitorLabel:"")+".":reply);
+            reply=AceResultFeedback(cue,success?"Target: "+op.Target.App+(op.MonitorLabel!=null?" · "+op.MonitorLabel:"")+
+                (op.Action=="undo-geometry"?" · layout sebelumnya dipulihkan":candidate.HasValue && aceUndo.HasValue?" · undo tersedia 120 detik":"")+".":reply);
             chatPanel?.CompleteLocalAvatarPossession(op.Receipt,reply);
         }
         ShowSurfaceHint(reply);

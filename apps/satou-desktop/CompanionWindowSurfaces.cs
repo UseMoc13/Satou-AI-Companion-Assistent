@@ -280,6 +280,28 @@ internal static class CompanionWindowSurfaces
         return SetWindowPos(expected.Handle,IntPtr.Zero,destination.X,destination.Y,0,0,0x4015);
     }
 
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
+    internal static bool AceWindowFocused(CapriAceWindow expected)=>
+        AceWindowState(expected) is "normal" or "maximized" && ForegroundHandle()==expected.Handle;
+    internal static bool RequestAceFocus(CapriAceWindow expected)
+    {
+        if(!TryAceWindow(expected.Handle,out var current) || !CapriAcePossessionPolicy.Same(expected,current) ||
+            AceWindowState(expected) is not ("normal" or "maximized") ||
+            !IsWindowEnabled(expected.Handle) || IsHungAppWindow(expected.Handle))return false;
+        // Respect Windows foreground restrictions; no AttachThreadInput,
+        // synthetic keystrokes, forced topmost, or retry.
+        return SetForegroundWindow(expected.Handle);
+    }
+    internal static bool RequestAceLayout(CapriAceWindow expected,Rectangle original,Rectangle destination,CapriAceMonitor monitor)
+    {
+        var screen=Screen.FromHandle(expected.Handle);
+        var currentMonitor=new CapriAceMonitor(screen.DeviceName,screen.Bounds,screen.WorkingArea,screen.Primary);
+        if(currentMonitor!=monitor || !monitor.Work.Contains(destination) ||
+            !TryAceGeometry(expected,out var raw) || raw!=original)return false;
+        return RequestAceGeometry(expected,destination);
+    }
     internal static bool RequestAceWindowAction(CapriAceWindow expected,string action)
     {
         if(!TryAceWindow(expected.Handle,out var current) || !CapriAcePossessionPolicy.Same(expected,current))return false;

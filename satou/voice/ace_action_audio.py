@@ -68,6 +68,7 @@ PHRASES = {
     "avatar-hop-sleepy": "Hmm, aku coba lompat, ya.",
     "avatar-face-sleepy": "Hmm, lihat ekspresiku, ya.",
     "avatar-motion-sleepy": "Oke, aku coba bergerak sebentar.",
+    "window-focus": "Sudah, jendelanya sekarang aktif.",
 }
 _ID = re.compile(r"acevoice-[a-f0-9]{32}")
 
