@@ -96,3 +96,12 @@ class ModularDockTests(unittest.TestCase):
         g=read("DockLayout.cs")
         self.assertIn("if(inline)editor=Next(260);",g)
         self.assertIn("Scale(editor)",g)
+
+    def test_inline_layout_stays_during_normal_reply(self):
+        s=read("CompanionDock.cs")
+        self.assertIn('if(submitDockInput(text)){dockInput.Clear();inputDraft="";}',s)
+        self.assertIn("if(!inputOpen||!dockInput.Enabled||submitDockInput==null)return;",s)
+        m=read("AvatarForm.CapriDockModules.cs")
+        self.assertIn("CanUseDockModules(true)",m)
+        self.assertIn("dock?.SetDockInputAvailable(available",m)
+        self.assertIn('if(action=="name-chat-input"&&dock.DockInputOpen)',m)
