@@ -26,3 +26,12 @@ class SfxConfigTests(unittest.TestCase):
             self.assertNotIn("CancelLivingVoice(",s)
             self.assertNotIn("WriteGuiPacket(",s)
         self.assertIn("capriSfx.Tick", (ROOT/"apps/satou-desktop/AvatarForm.CapriSfx.cs").read_text())
+
+    def test_teleport_hooks_and_diagnostics(self):
+        avatar=(ROOT/"apps/satou-desktop/AvatarForm.cs").read_text(encoding="utf-8")
+        self.assertEqual(avatar.count('PlayCapriSfx("teleport-vanish")'),1)
+        self.assertEqual(avatar.count('PlayCapriSfx("teleport-appear")'),1)
+        self.assertIn('CancelSceneTeleport();\n                PlayCapriSfx("teleport-appear");',avatar)
+        player=(ROOT/"apps/satou-desktop/CapriSfxPlayer.cs").read_text(encoding="utf-8")
+        for code in ("MASTER_OFF","CATEGORY_OFF","EVENT_OFF","MISSING_WAV","COOLDOWN"):
+            self.assertIn(code,player)

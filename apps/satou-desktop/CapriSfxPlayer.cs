@@ -11,14 +11,14 @@ internal sealed class CapriSfxPlayer:IDisposable
     private MemoryStream? buffer;
     private long until=-1;
     private readonly Dictionary<string,long> last=new();
-    private string previous="";
+    private string previous="",activeEvent="";
     private readonly Random rng=new();
     internal bool Active=>player!=null;
     internal string Status{get;private set;}="Idle";
     internal void Stop()
     {
         try{player?.Stop();}catch(Exception){}
-        player?.Dispose();buffer?.Dispose();player=null;buffer=null;until=-1;
+        player?.Dispose();buffer?.Dispose();player=null;buffer=null;until=-1;activeEvent="";
     }
     internal void Tick(long now,bool blocked)
     {
@@ -28,11 +28,16 @@ internal sealed class CapriSfxPlayer:IDisposable
     {
         if(!CapriSfxPreferences.Catalog.ContainsKey(id))return "INVALID";
         var e=p.Events[id];
-        if(!preview&&!p.Allows(id))return "OFF";
+        if(!preview&&!p.Enabled)return "MASTER_OFF";
+        if(!preview&&!p.Groups[CapriSfxPreferences.Catalog[id]])return "CATEGORY_OFF";
+        if(!preview&&!e.Enabled)return "EVENT_OFF";
         if(p.Volume==0||e.Volume==0||e.Sound=="none")return "SILENT";
         Tick(now,false);
-        if(Active)return "BUSY";
         if(!preview&&last.TryGetValue(id,out var at)&&now-at<e.Cooldown)return "COOLDOWN";
+        // Arrival may replace only its own short departure cue, never a
+        // preview, other effect or speech. Fast teleport may shorten vanish.
+        if(Active&&!preview&&id=="teleport-appear"&&activeEvent=="teleport-vanish")Stop();
+        if(Active)return "BUSY";
         string cue=e.Sound;
         if(cue=="random-blip")
         {
@@ -42,6 +47,7 @@ internal sealed class CapriSfxPlayer:IDisposable
         {
             string path=CapriSfxPreferences.AssetPath(root,cue);
             if(!CapriHeadPatPreferences.SafePath(path))return "UNSAFE";
+            if(!File.Exists(path))return "MISSING_WAV · "+cue;
             using var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
             if(f.Length is <46 or >441044)return "INVALID WAV";
             using var r=new BinaryReader(f);
@@ -64,6 +70,7 @@ internal sealed class CapriSfxPlayer:IDisposable
             player.Load();player.Play();
             until=now+(long)Math.Ceiling(count/88.2)+100;
             if(!preview)last[id]=now;
+            activeEvent=preview?"preview":id;
             previous=cue;return Status="Requested · "+cue;
         }
         catch(Exception){Stop();return Status="Unavailable · import WAV / audio device";}

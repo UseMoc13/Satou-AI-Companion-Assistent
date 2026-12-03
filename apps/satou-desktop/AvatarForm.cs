@@ -3073,7 +3073,11 @@ public sealed partial class AvatarForm : Form
                 }
             }
         }
-        if (sceneTeleportStartedAt >= 0) UpdateAnimationCadence();
+        if (sceneTeleportStartedAt >= 0)
+        {
+            PlayCapriSfx("teleport-vanish");
+            UpdateAnimationCadence();
+        }
     }
 
     // Only Capri's explicitly enabled random visual events can use this
@@ -3813,6 +3817,7 @@ public sealed partial class AvatarForm : Form
                         Math.Clamp(Top, work.Top, Math.Max(work.Top, work.Bottom - Height)));
                 }
                 CancelSceneTeleport();
+                PlayCapriSfx("teleport-appear");
                 if (floatAfter && CapriPhysicsActive)
                 {
                     capriGravity.LockFloating();

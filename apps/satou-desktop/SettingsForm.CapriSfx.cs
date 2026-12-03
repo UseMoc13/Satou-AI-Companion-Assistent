@@ -9,7 +9,7 @@ internal sealed partial class SettingsForm
     {
         var page=NewPage("Sound Effects");var panel=Stack(page);
         panel.Controls.Add(TextLine("CAPRI // SOUND EFFECTS",38,true));
-        panel.Controls.Add(TextLine("Master OFF secara default. Floating Face, Mischief dan Interaction juga OFF. Semua event bisa diatur; kandidat awal hanya memutar ekspresi wajah eksplisit dan preview. Event lain menunggu integrasi.",110));
+        panel.Controls.Add(TextLine("Master OFF secara default. Floating Face, Mischief dan Interaction juga OFF. Semua event bisa diatur. Preview, ekspresi wajah eksplisit tertentu dan teleport Body sudah terhubung; event lain menunggu integrasi.",110));
         var master=new CheckBox{Text="Enable SFX",AutoSize=true,ForeColor=Foreground,BackColor=Surface};
         NumericUpDown Number(int min,int max,int initial)
         {
@@ -80,6 +80,7 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(MakeButton("PREVIEW EVENT TERSIMPAN",(_,_)=>{
             status.Text=ev.SelectedItem is string id?aieProbeCommand?.Invoke("sfx-preview:"+id)??"UNAVAILABLE":"INVALID";
         }));
+        panel.Controls.Add(MakeButton("BACA STATUS SFX",(_,_)=>status.Text=aieProbeCommand?.Invoke("sfx-status")??"UNAVAILABLE"));
         panel.Controls.Add(MakeButton("STOP SFX",(_,_)=>status.Text=aieProbeCommand?.Invoke("sfx-stop")??"UNAVAILABLE"));
         panel.Controls.Add(MakeButton("RELOAD FILE",(_,_)=>Reload()));
         panel.Controls.Add(MakeButton("DEFAULT DRAFT",(_,_)=>Reload(true)));
