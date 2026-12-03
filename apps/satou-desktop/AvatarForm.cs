@@ -4457,14 +4457,20 @@ public sealed partial class AvatarForm : Form
 
     private void StartCapriGestureFromPalette()
     {
+        string outcome = RequestCapriGestureStart();
+        if (!closing) ShowSurfaceHint(outcome);
+    }
+
+    // The local owner-chat path and the palette share the same explicit
+    // Start consent, saved mapping, camera/input lock and optional Mic grant.
+    private string RequestCapriGestureStart()
+    {
         if (closing || packId != "capri-desktop" ||
             characterName != "Capri" ||
             chatPanel is not { IsDisposed: false, Visible: true })
-            return;
-        if (gestureProcess.IsRunning) {
-            ShowSurfaceHint("Gesture sudah aktif. Gunakan F12 atau STOP untuk mengakhiri sesi.");
-            return;
-        }
+            return "Gesture hanya tersedia saat chat Capri aktif.";
+        if (gestureProcess.IsRunning)
+            return "Sesi gesture sedang berjalan atau memulai. Gunakan F12 atau STOP untuk mengakhiri sesi.";
         // Chat uses SAVED preferences only; unsaved Settings editors
         // cannot silently affect an independently consented session.
         string? root = FindProjectRoot();
@@ -4476,7 +4482,7 @@ public sealed partial class AvatarForm : Form
                 closing || packId != "capri-desktop"
                     ? "Gesture hanya tersedia saat Capri aktif."
                     : StartGestureWithMicConsent(root, prefs, consent));
-        if (!closing) ShowSurfaceHint(outcome);
+        return outcome;
     }
 
     private void OpenPcControlFromChat()

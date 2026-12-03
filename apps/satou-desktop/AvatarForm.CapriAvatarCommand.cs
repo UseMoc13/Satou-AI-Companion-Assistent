@@ -153,6 +153,23 @@ public sealed partial class AvatarForm
         ClearAceVisual();
         CancelAceSpeechAction("perintah baru");
         aceLocalFeedback=null; // do not speak a stale acknowledgement after a new owner turn
+        // CUI: exact owner-typed addressed gesture commands stay local.
+        // Never expose camera start/stop authority to model/tool output.
+        string? gesture = CapriCapabilityIntentPolicy.GestureAction(text);
+        if (gesture != null)
+        {
+            aceChoiceOpen=false;
+            if (closing || packId != "capri-desktop" || characterName != "Capri" ||
+                chatPanel is not { IsDisposed: false, Visible: true })
+                return "Gesture hanya tersedia saat chat Capri aktif.";
+            return gesture switch
+            {
+                "start" => RequestCapriGestureStart(),
+                "stop" => gestureProcess.Stop(),
+                "status" => gestureProcess.Status,
+                _ => null
+            };
+        }
         string choiceText=CapriAceNaturalPolicy.Addressed(text)?text.Trim()[6..].Trim():text;
         if(aceChoiceOpen && (choiceText.Trim().ToLowerInvariant().TrimEnd('.','!') is "batal" or "batalkan" or "cancel"))
         {aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;return AceResultFeedback("cancelled","Pemilihan jendela dibatalkan.");}
