@@ -101,8 +101,11 @@ class VoiceEngine:
             stream_active=lambda: bool(self._stream is not None and
                                        getattr(self._stream, "active", False)),
             start_recording=self._start_recording,
-            stop_recording=lambda discard: self._stop_recording(discard=discard),
+            stop_recording=self._stop_gesture_recording,
         )
+        from satou.voice.gesture_dictation_owner_cui import DictationOwner
+        from satou.control.gesture_dictation_windows_cui import focused_edit_target, submit_literal
+        self._gesture_dictation = DictationOwner(self, probe=focused_edit_target, insert=submit_literal)
         self._mic_silence_policy = None
         self._model = None
         self._cancel = threading.Event()
@@ -232,6 +235,27 @@ class VoiceEngine:
         )
         self._worker.start()
         print("[Satou] Memproses suara... (ESC untuk membatalkan respons)")
+
+    def _stop_gesture_recording(self, discard):
+        owner = getattr(self, "_gesture_dictation", None)
+        if owner is not None and owner.token is not None:
+            owner.stop_recording(discard)
+        else:
+            self._stop_recording(discard=discard)
+
+    def _transcribe_dictation_local(self, audio: bytes) -> str:
+        # No new model download, conversation correction, memory or TTS.
+        if self._model is None:
+            from faster_whisper import WhisperModel
+            self._model = WhisperModel(
+                self.settings.stt_model, device=self.settings.stt_device,
+                compute_type=self.settings.stt_compute, local_files_only=True)
+        text = self._transcribe(audio)
+        score = self._last_stt_score
+        if (self._last_stt_language_uncertain or
+                (score is not None and score < getattr(self.settings, "stt_min_logprob", -1.2))):
+            return ""
+        return text
 
     def _transcribe(self, audio: bytes) -> str:
         from faster_whisper import WhisperModel
@@ -2948,6 +2972,22 @@ class VoiceEngine:
         self._worker.start()
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        dictation = getattr(self, "_gesture_dictation", None)
+        if action == "gesture_dictation_complete":
+            if dictation is not None:
+                dictation.complete(payload)
+            return True
+        if dictation is not None and (dictation.token is not None or dictation.job is not None):
+            if action in ("esc", "f9", "f12", "max_recording", "mic_silence_timeout"):
+                dictation.cancel()
+                return True
+            if action in ("quit", "character_switch", "gui_gesture_disconnect",
+                          "gui_chat", "gui_voice_control", "gui_tool_prepare", "workspace_change"):
+                dictation.cancel()
+            if action in ("f7", "f8"):
+                return True  # never submit dictation to the conversation pipeline
+        if action == "f12":
+            return True
         if action == "gui_ace_action_voice":
             self._start_ace_action_voice(payload)
             return True
@@ -3187,6 +3227,8 @@ class VoiceEngine:
                     self._visual_feed is not None):
                 active = self._managed_gesture_session.session_id
                 if active is not None:
+                    if dictation is not None:
+                        dictation.revoke(active)
                     if self._gesture_mic_adapter.cancel_owned(
                             session_id=active):
                         self._visual("publish_gesture_mic_state", "cancelled")
@@ -3195,6 +3237,8 @@ class VoiceEngine:
                     self._managed_gesture_session.session_id = None
                     self._managed_gesture_session.mic_allowed = False
                     self._managed_gesture_session.hold_pose = ""
+                    self._managed_gesture_session.dictation_pose = ""
+                    self._managed_gesture_session.dictation_review = False
                     self._gesture_mic_adapter.disable()
                     self._gesture_mic_started_ms = None
             return True
@@ -3216,12 +3260,17 @@ class VoiceEngine:
                         self._pc_session.revoke()
                         self._revoke_pc_action()
                         self._gesture_mic_seen_signals.clear()
-                        if (event.mic_allowed and self._voice_ready and
+                        if (event.dictation_pose and dictation is not None and self._voice_ready and
+                                getattr(self.settings, "character_id", "") == "capri"):
+                            dictation.enable(event.session_id, review=event.dictation_review)
+                        if ((event.mic_allowed or event.dictation_pose) and self._voice_ready and
                                 getattr(self.settings, "character_id", "") == "capri"):
                             # Independent camera and mic opt-ins were both
                             # explicitly granted in the local Capri GUI.
                             self._gesture_mic_adapter.enable(True, True)
                     elif status == "exit":
+                        if dictation is not None:
+                            dictation.revoke(event.session_id)
                         if self._gesture_mic_adapter.cancel_owned(
                                 session_id=event.session_id):
                             self._visual("publish_gesture_mic_state", "cancelled")
@@ -3239,7 +3288,10 @@ class VoiceEngine:
             signal = payload[0]
             managed = self._managed_gesture_session
             if (not isinstance(signal, ManagedGestureMicSignal) or
-                    not managed.mic_allowed or managed.session_id is None or
+                    managed.session_id is None or
+                    (signal.purpose == "assistant" and not managed.mic_allowed) or
+                    (signal.purpose == "dictation" and not managed.dictation_pose) or
+                    signal.purpose not in ("assistant", "dictation") or
                     signal.session_id != managed.session_id or
                     not self._voice_ready or
                     getattr(self.settings, "character_id", "") != "capri" or
@@ -3249,6 +3301,19 @@ class VoiceEngine:
             self._gesture_mic_seen_signals.add(signal.request_id)
             now_ms = int(time.monotonic() * 1000)
             adapter = self._gesture_mic_adapter
+            if signal.purpose == "dictation":
+                if dictation is None or dictation.session != signal.session_id:
+                    return True
+                if signal.action == "hold":
+                    dictation.begin(signal)
+                elif signal.action == "release":
+                    dictation.release(signal)
+                elif signal.action == "cancel":
+                    dictation.cancel()
+                return True
+            # Neither purpose can release or cancel the other's recorder.
+            if dictation is not None and (dictation.token is not None or dictation.job is not None):
+                return True
             if signal.action == "hold":
                 if (self._terminal_editing or
                         self._pending_transcript is not None or
@@ -4014,6 +4079,8 @@ class VoiceEngine:
                 return "f7"
             if key == keyboard.Key.esc:
                 return "esc"
+            if key == keyboard.Key.f12:
+                return "f12"
             return None
 
         def on_press(key):
@@ -4043,6 +4110,7 @@ class VoiceEngine:
             self._voice_ready = True
             self._visual("publish_voice_ready")
             while True:
+                self._gesture_dictation.tick()
                 reaction_cancel = getattr(self, "_headpat_voice_cancel", None)
                 if reaction_cancel is not None and not reaction_cancel.is_set():
                     from satou.voice.aie_headpat_audio import mode_allows, read_mode
@@ -4087,6 +4155,7 @@ class VoiceEngine:
                 print("\n[Satou] Startup dibatalkan. Menutup voice mode...")
         finally:
             self._voice_ready = False
+            self._gesture_dictation.cancel()
             self._revoke_pc_action()
             owned_at_shutdown = self._cancel_gesture_owned()
             self._cancel.set()

@@ -20,6 +20,8 @@ class ManagedGestureLifecycle:
     request_id: str
     mic_allowed: bool = False
     hold_pose: str = ""
+    dictation_pose: str = ""
+    dictation_review: bool = False
 
 
 @dataclass(frozen=True)
@@ -27,10 +29,16 @@ class ManagedGestureMicSignal:
     action: str
     session_id: str
     request_id: str
+    purpose: str = "assistant"
 
 
 _HOLD_POSES = frozenset(
     {"pinky_only", "ring_only", "middle_only", "thumb_only"})
+
+
+# Initial dual-purpose wire uses the proven exact single-finger subset.
+# Future pose expansion needs Python/C# parity and physical acceptance.
+_DICTATION_POSES = _HOLD_POSES
 
 
 def _unique(pairs):
@@ -53,7 +61,7 @@ def validate_managed_gesture_lifecycle(line):
         return None
     if (type(obj) is not dict or
             set(obj) != {"version", "type", "request_id", "payload"} or
-            type(obj["version"]) is not int or obj["version"] != 1 or
+            type(obj["version"]) is not int or obj["version"] not in (1, 2) or
             obj["type"] != "gesture.session" or
             type(obj["request_id"]) is not str or
             _REQUEST.fullmatch(obj["request_id"]) is None):
@@ -61,9 +69,11 @@ def validate_managed_gesture_lifecycle(line):
     payload = obj["payload"]
     if (type(payload) is not dict or
             set(payload) not in (
-                {"action", "session_id", "character"},
-                {"action", "session_id", "character",
-                 "mic_allowed", "hold_pose"}) or
+                ({"action", "session_id", "character"},
+                 {"action", "session_id", "character", "mic_allowed", "hold_pose"})
+                if obj["version"] == 1 else
+                ({"action", "session_id", "character", "mic_allowed", "hold_pose",
+                  "dictation_pose", "dictation_review"},)) or
             payload["character"] != "capri" or
             type(payload["action"]) is not str or
             payload["action"] not in ("start", "exit") or
@@ -77,9 +87,16 @@ def validate_managed_gesture_lifecycle(line):
                           pose not in _HOLD_POSES)) or
             (not allowed and pose != "")):
         return None
+    dictation = payload.get("dictation_pose", "")
+    review = payload.get("dictation_review", False)
+    if (type(dictation) is not str or type(review) is not bool or
+            (dictation and (dictation not in _DICTATION_POSES or
+                            dictation == pose or payload["action"] != "start")) or
+            (review and not dictation)):
+        return None
     return ManagedGestureLifecycle(
         payload["action"], payload["session_id"], obj["request_id"],
-        allowed, pose)
+        allowed, pose, dictation, review)
 
 
 def validate_managed_gesture_mic_signal(line):
@@ -94,22 +111,27 @@ def validate_managed_gesture_mic_signal(line):
         return None
     if (type(obj) is not dict or
             set(obj) != {"version", "type", "request_id", "payload"} or
-            type(obj["version"]) is not int or obj["version"] != 1 or
+            type(obj["version"]) is not int or obj["version"] not in (1, 2) or
             obj["type"] != "gesture.mic.signal" or
             type(obj["request_id"]) is not str or
             _REQUEST.fullmatch(obj["request_id"]) is None):
         return None
     data = obj["payload"]
     if (type(data) is not dict or
-            set(data) != {"action", "session_id", "character"} or
+            set(data) != ({"action", "session_id", "character"}
+                          if obj["version"] == 1 else
+                          {"action", "session_id", "character", "purpose"}) or
             data["character"] != "capri" or
             type(data["action"]) is not str or
             data["action"] not in ("hold", "release", "cancel") or
             type(data["session_id"]) is not str or
             _SESSION.fullmatch(data["session_id"]) is None):
         return None
+    purpose = data.get("purpose", "assistant")
+    if type(purpose) is not str or purpose not in ("assistant", "dictation"):
+        return None
     return ManagedGestureMicSignal(
-        data["action"], data["session_id"], obj["request_id"])
+        data["action"], data["session_id"], obj["request_id"], purpose)
 
 
 class ManagedGestureSessionGuard:
@@ -119,6 +141,8 @@ class ManagedGestureSessionGuard:
         self.session_id = None
         self.mic_allowed = False
         self.hold_pose = ""
+        self.dictation_pose = ""
+        self.dictation_review = False
         self._used = set()
 
     def handle(self, event):
@@ -137,11 +161,15 @@ class ManagedGestureSessionGuard:
             self.session_id = event.session_id
             self.mic_allowed = event.mic_allowed
             self.hold_pose = event.hold_pose
+            self.dictation_pose = event.dictation_pose
+            self.dictation_review = event.dictation_review
             return "start"
         if event.action == "exit" and self.session_id == event.session_id:
             self._used.add(event.request_id)
             self.session_id = None
             self.mic_allowed = False
             self.hold_pose = ""
+            self.dictation_pose = ""
+            self.dictation_review = False
             return "exit"
         return None
