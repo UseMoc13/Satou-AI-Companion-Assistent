@@ -77,6 +77,7 @@ public sealed partial class AvatarForm
 
     private string AieProbeCommand(string command)
     {
+        if(command.StartsWith("sfx-",StringComparison.Ordinal)) return SfxCommand(command);
         if(command.StartsWith("living-",StringComparison.Ordinal)) return LivingCommand(command);
         if(command.StartsWith("ace-",StringComparison.Ordinal)) return AceSettingsCommand(command);
         if(command.StartsWith("mood-",StringComparison.Ordinal)) return MoodPreviewCommand(command);

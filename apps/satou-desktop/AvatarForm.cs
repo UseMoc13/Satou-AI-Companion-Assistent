@@ -558,6 +558,7 @@ public sealed partial class AvatarForm : Form
             TickAcePossession();
             TickAceWindow();
             TickLiving(Environment.TickCount64);
+            TickCapriSfx();
             FollowCapriGuidedChoices();
         };
         capriHoverTimer.Start();
@@ -704,6 +705,7 @@ public sealed partial class AvatarForm : Form
         FormClosing += (_, args) => {
             Program.LogDesktopLifecycle("avatar_form_closing_" +
                 args.CloseReason.ToString());
+            capriSfx.Dispose();
             StopLiving("avatar closing");
             aieProbe.SetEnabled(false);
             StopMischiefCue();

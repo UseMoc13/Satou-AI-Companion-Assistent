@@ -627,6 +627,7 @@ internal sealed partial class SettingsForm : Form
             AddPage(BuildCapriInteraction());
             AddPage(BuildCapriMischief());
             AddPage(BuildCapriLiving());
+            AddPage(BuildCapriSfx());
         AddPage(BuildCapriAvatarCommand());
             AddPage(BuildRandomEvents());
         }

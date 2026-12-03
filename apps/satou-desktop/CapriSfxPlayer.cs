@@ -1,0 +1,72 @@
+using System;
+using System.IO;
+using System.Media;
+using System.Collections.Generic;
+namespace Satou.Desktop;
+
+// Separate WinForms process / private PCM stream. Never touch Python mixer or TTS cancel token.
+internal sealed class CapriSfxPlayer:IDisposable
+{
+    private SoundPlayer? player;
+    private MemoryStream? buffer;
+    private long until=-1;
+    private readonly Dictionary<string,long> last=new();
+    private string previous="";
+    private readonly Random rng=new();
+    internal bool Active=>player!=null;
+    internal string Status{get;private set;}="Idle";
+    internal void Stop()
+    {
+        try{player?.Stop();}catch(Exception){}
+        player?.Dispose();buffer?.Dispose();player=null;buffer=null;until=-1;
+    }
+    internal void Tick(long now,bool blocked)
+    {
+        if(Active&&(blocked||now>=until)){Stop();Status=blocked?"Stopped · priority":"Finished (estimated)";}
+    }
+    internal string Play(string root,CapriSfxPreferences p,string id,long now,bool preview=false)
+    {
+        if(!CapriSfxPreferences.Catalog.ContainsKey(id))return "INVALID";
+        var e=p.Events[id];
+        if(!preview&&!p.Allows(id))return "OFF";
+        if(p.Volume==0||e.Volume==0||e.Sound=="none")return "SILENT";
+        Tick(now,false);
+        if(Active)return "BUSY";
+        if(!preview&&last.TryGetValue(id,out var at)&&now-at<e.Cooldown)return "COOLDOWN";
+        string cue=e.Sound;
+        if(cue=="random-blip")
+        {
+            do{cue="capri_blip_"+rng.Next(1,5);}while(cue==previous);
+        }
+        try
+        {
+            string path=CapriSfxPreferences.AssetPath(root,cue);
+            if(!CapriHeadPatPreferences.SafePath(path))return "UNSAFE";
+            using var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+            if(f.Length is <46 or >441044)return "INVALID WAV";
+            using var r=new BinaryReader(f);
+            // Only canonical 44-byte mono 44.1kHz PCM16 output of the import script.
+            if(r.ReadUInt32()!=0x46464952 || r.ReadUInt32()!=f.Length-8 || r.ReadUInt32()!=0x45564157 ||
+               r.ReadUInt32()!=0x20746d66 || r.ReadUInt32()!=16 || r.ReadUInt16()!=1 || r.ReadUInt16()!=1 ||
+               r.ReadUInt32()!=44100 || r.ReadUInt32()!=88200 || r.ReadUInt16()!=2 || r.ReadUInt16()!=16 ||
+               r.ReadUInt32()!=0x61746164)return "INVALID WAV";
+            uint count=r.ReadUInt32();
+            if(count!=f.Length-44||count%2!=0)return "INVALID WAV";
+            f.Position=0;byte[] raw=r.ReadBytes((int)f.Length);
+            double gain=p.Volume*e.Volume/10000.0;
+            for(int i=44;i<raw.Length;i+=2)
+            {
+                short sample=unchecked((short)(raw[i]|raw[i+1]<<8));
+                short scaled=(short)Math.Round(sample*gain);
+                raw[i]=(byte)scaled;raw[i+1]=(byte)(scaled>>8);
+            }
+            buffer=new MemoryStream(raw,false);player=new SoundPlayer(buffer);
+            player.Load();player.Play();
+            until=now+(long)Math.Ceiling(count/88.2)+100;
+            if(!preview)last[id]=now;
+            previous=cue;return Status="Requested · "+cue;
+        }
+        catch(Exception){Stop();return Status="Unavailable · import WAV / audio device";}
+    }
+    public void Dispose()=>Stop();
+}

@@ -56,6 +56,7 @@ public sealed partial class AvatarForm
         aceFaceEye=pair.Eye;aceFaceMouth=pair.Mouth;aceFaceStart=Environment.TickCount64;
         aceFaceDirty=true;aceFacePresented=false;acePriorityUntil=aceFaceStart+cmd.Duration+250;
         aceLastResult=cmd.Id+" · "+source+" · STARTED";
+        if(source!="living" && cmd.Id!="face-blink")PlayCapriSfx(cmd.Id);
         return aceLastResult;
     }
 }
