@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace Satou.Desktop;
@@ -7,6 +8,29 @@ namespace Satou.Desktop;
 internal sealed class CapriDockModuleForm:Form
 {
     private readonly bool passive;
+    private bool musicChrome;
+    private DockVisualStyle palette=DockVisualStyle.ForTheme("dark");
+    internal void UseMusicChrome()
+    {
+        musicChrome=true;Padding=new Padding(5,7,5,7);
+        SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|
+            ControlStyles.UserPaint|ControlStyles.ResizeRedraw,true);
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if(!musicChrome||Width<18||Height<18)return;
+        var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
+        using var edge=new Pen(palette.Border);
+        using var rail=new Pen(palette.RailPrimary,2);
+        int c=palette.Angular?8:4;
+        g.DrawPolygon(edge,new[]{new Point(c,1),new Point(Width-c-1,1),
+            new Point(Width-2,c),new Point(Width-2,Height-c-1),
+            new Point(Width-c-1,Height-2),new Point(c,Height-2),
+            new Point(1,Height-c-1),new Point(1,c)});
+        g.DrawLine(rail,12,4,Width-13,4);
+        g.DrawLine(rail,12,Height-5,Width-13,Height-5);
+    }
     internal CapriDockModuleForm(bool passive)
     {
         this.passive=passive;
@@ -19,7 +43,8 @@ internal sealed class CapriDockModuleForm:Form
     protected override bool ShowWithoutActivation=>passive;
     internal void ApplyPalette(DockVisualStyle style)
     {
-        BackColor=style.RailPrimary;ForeColor=style.Text;
+        palette=style;
+        BackColor=musicChrome?style.ShellBase:style.RailPrimary;ForeColor=style.Text;
         void Walk(Control parent)
         {
             foreach(Control ctl in parent.Controls)
@@ -30,7 +55,7 @@ internal sealed class CapriDockModuleForm:Form
                 Walk(ctl);
             }
         }
-        Walk(this);
+        Walk(this);Invalidate();
     }
     internal bool PlaceAbove(Form dock,Size wanted)
     {
