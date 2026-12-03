@@ -56,7 +56,7 @@ internal sealed class CompanionDock : Form
         if(!addressed&&dockInput.Text.Trim().Equals("capri,",StringComparison.OrdinalIgnoreCase))
             dockInput.Clear();
         if(addressed&&dockInput.TextLength==0)dockInput.Text="capri, ";
-        LayoutDock(Location,true);Activate();
+        LayoutDock(Location,false);Activate();
         dockInput.SelectionStart=dockInput.TextLength;dockInput.SelectionLength=0;dockInput.Focus();
     }
     internal void CloseDockInput(bool clear=false)
@@ -64,7 +64,7 @@ internal sealed class CompanionDock : Form
         if(!inputOpen){if(clear)inputDraft="";return;}
         inputDraft=clear?"":dockInput.Text;
         inputOpen=false;dockInput.Text="";
-        LayoutDock(Location,true);
+        LayoutDock(Location,false);
     }
     private void SubmitDockDraft()
     {
@@ -91,6 +91,9 @@ internal sealed class CompanionDock : Form
     internal int NamePaintFailures => name.PaintFailures;
     private double fitFactor = 1;
     private DockGeometry? currentLayout;
+    private Size shellRegionSize;
+    private int shellRegionCorner;
+    private bool shellRegionAngular;
     private DockVisualStyle visual = DockVisualStyle.ForTheme("dark");
     private Color phaseColor = Color.FromArgb(135, 144, 160);
     // G10.1: local display only. The microphone/chat signal retains its
@@ -462,8 +465,9 @@ internal sealed class CompanionDock : Form
 
             void Place(Control control, Rectangle bounds)
             {
-                control.Bounds = bounds.IsEmpty ? new Rectangle(-100, -100, 1, 1) : bounds;
-                control.Visible = !bounds.IsEmpty;
+                var target=bounds.IsEmpty ? new Rectangle(-100,-100,1,1) : bounds;
+                if(control.Bounds!=target)control.Bounds=target;
+                if(control.Visible!=!bounds.IsEmpty)control.Visible=!bounds.IsEmpty;
             }
             Place(grip, geometry.Grip);
             Place(signal, geometry.Status);
@@ -481,21 +485,27 @@ internal sealed class CompanionDock : Form
             else Place(dockInput,Rectangle.Empty);
             collapse.SetCancelMode(!geometry.Input.IsEmpty);
             name.Cursor=Modular?Cursors.Hand:(state.LockPosition?Cursors.Default:Cursors.SizeAll);
-            Size = geometry.Size;
-            using (var outline = Outline(ClientRectangle, Px(visual.Angular ? 9 : 6),
-                       visual.Angular))
+            if(Size!=geometry.Size)Size=geometry.Size;
+            int corner=Px(visual.Angular?9:6);
+            // Do not replace the native shell region on a mode-only change.
+            if(Region==null||shellRegionSize!=ClientSize||shellRegionCorner!=corner||
+                shellRegionAngular!=visual.Angular)
             {
-                var oldRegion = Region;
-                Region = new Region(outline);
+                using var outline=Outline(ClientRectangle,corner,visual.Angular);
+                var oldRegion=Region;
+                Region=new Region(outline);
                 oldRegion?.Dispose();
+                shellRegionSize=ClientSize;shellRegionCorner=corner;
+                shellRegionAngular=visual.Angular;
             }
             var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
             var point = proposed ?? new Point(area.Right - Width - Px(16),
                 area.Bottom - Height - Px(12));
             if (preserveFarEdge)
                 point = new Point(previous.Right - Width, previous.Bottom - Height);
-            Location = AvatarPreferences.ClampToScreens(point, Size,
-                Array.ConvertAll(Screen.AllScreens, screen => screen.WorkingArea));
+            var clamped=AvatarPreferences.ClampToScreens(point,Size,
+                Array.ConvertAll(Screen.AllScreens,screen=>screen.WorkingArea));
+            if(Location!=clamped)Location=clamped;
             Invalidate(true);
         }
         finally
@@ -601,9 +611,10 @@ internal sealed class CompanionDock : Form
                 Math.Max(1,Width-2*lip),band);
             for (int i=0;i<4;i++)
                 g.FillRectangle(contact,Px(3),Px(12)+i*Px(8),Px(11),Px(5));
-            if (!layout.Name.IsEmpty)
+            var horizontalPlate=layout.Input.IsEmpty?layout.Name:layout.Input;
+            if (!horizontalPlate.IsEmpty)
             {
-                var plate = layout.Name;
+                var plate = horizontalPlate;
                 int y = plate.Top-Px(4);
                 int x = plate.Left-Px(8);
                 g.DrawLines(trace,new[] {
