@@ -1553,7 +1553,7 @@ class VoiceEngine:
                 answer, backend = (
                     process_typed_turn(self.assistant, text, cancel=cancel)
                     if session.active else
-                    process_local_only_turn(self.assistant, text)
+                    process_local_only_turn(self.assistant, text, cancel=cancel)
                 )
                 if cancel.is_set() or backend == "cancelled":
                     feed.publish_result(request_id, "Balasan dibatalkan.", error=True)

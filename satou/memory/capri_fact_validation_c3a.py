@@ -12,16 +12,17 @@ import re
 
 _UNCERTAIN = re.compile(
     r"(?i)\b(?:mungkin|kayaknya|sepertinya|kurasa|rumornya|"
-    r"katanya|diduga|belum\s+pasti|konon)\b"
+    r"katanya|diduga|belum\s+(?:pasti|yakin)|konon)\b"
 )
 _VOLATILE = re.compile(
     r"(?i)\b(?:cuaca|suhu|temperatur)\s+(?:hari\s+ini|sekarang|besok)\b"
     r"|\b(?:versi|rilis|harga|kurs)\s+(?:[\w.-]+\s+){0,4}"
-    r"(?:terbaru|sekarang|saat\s+ini)\b"
+    r"(?:terbaru|terkini|sekarang|saat\s+ini|hari\s+ini|besok)\b"
 )
 _LIKES = re.compile(
     r"(?i)^(?:(?:aku|saya)\s+)?"
-    r"(?:(tidak|nggak|gak|ga|enggak)\s+)?"
+    r"(?:sudah\s+)?(?:(tidak|nggak|gak|ga|enggak|ngga)\s+)?"
+    r"(?:lagi\s+)?"
     r"suka\s+(.+?)\s*$"
 )
 _SPACE = re.compile(r"\s+")

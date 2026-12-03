@@ -149,6 +149,7 @@ def compose_cloud_messages(variant: str, character_id: str,
                     "Definisi: topik baru ini saja, 1-2 kalimat."
                     if cue.startswith("Definisi:")
                     else "Tetap pada topik jawaban terakhir; jangan mengarang."
+                    if approved else "Rujukan tidak ada: tanya topiknya, jangan menebak."
                 )
                 for fixed in (cue, short):
                     if len(prompt) + 1 + len(fixed) <= 550:

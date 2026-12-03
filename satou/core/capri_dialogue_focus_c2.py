@@ -11,11 +11,12 @@ import re
 _REF = re.compile(
     r"(?i)^(?:(?:coba|tolong|boleh|dong)\s+)?"
     r"(?:jelaskan|terangkan|ceritakan|bahas)\s+(?:lebih\s+)?"
-    r"(?:detail|rinci|lengkap|lanjut)\s*$"
+    r"(?:detail|rinci|lengkap|lanjut|lagi)\s*[?.!]*$"
     r"|^(?:maksudnya|maksud kamu|maksudmu|kenapa|kok bisa|"
     r"contohnya|misalnya|bagaimana caranya|gimana caranya|"
     r"terus|lalu|habis itu|dan setelah itu|"
-    r"kesimpulannya|intinya|ringkasnya|hasilnya|apa hasilnya|jelasin lagi)\s*[?.!]*$"
+    r"kesimpulannya|intinya|ringkasnya|hasilnya|apa hasilnya|jelasin lagi|"
+    r"lanjutkan|lanjut|lanjutkan penjelasannya|beri contoh|kasih contoh)\s*[?.!]*$"
     r"|^(?:(?:coba|tolong)\s+)?(?:jelaskan|terangkan|bahas)\s+"
     r"(?:(?:lebih\s+)?detail\s+)?(?:tentang\s+)?"
     r"(?:yang tadi|hal itu|bagian itu|itu tadi|"
@@ -42,7 +43,8 @@ _DEFINITION_HINT = (
 
 
 def is_ambiguous_followup(text: str) -> bool:
-    if type(text) is not str or not 1 <= len(text) <= 160:
+    if (type(text) is not str or not 1 <= len(text) <= 160
+            or any(ord(c) < 32 for c in text)):
         return False
     return bool(_REF.fullmatch(" ".join(text.strip().split())))
 

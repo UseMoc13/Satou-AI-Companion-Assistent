@@ -43,6 +43,8 @@ class GroqChatState:
     session_epoch: int = 0
     local_only: bool = False
     history: list[dict] = field(default_factory=list)
+    # One complete local-only pair, never passed to cloud composition.
+    local_pair: tuple[str, str] | None = field(default=None, repr=False)
     # SHA-256 of last approved memory context; never retains factual text.
     last_memory_consent_digest: str = ""
     cooldown_until: float = 0.0
@@ -145,6 +147,7 @@ def start(ai) -> str:
         active.active = True
         active.local_only = False
         active.history.clear()
+        active.local_pair = None
         active.last_memory_consent_digest = ""
         active.cooldown_until = 0.0
         active.last_failure = ""
@@ -169,6 +172,7 @@ def stop(ai) -> str:
         current.session_epoch += 1
         current.active = False
         current.history.clear()
+        current.local_pair = None
         current.last_memory_consent_digest = ""
         current.cooldown_until = 0.0
         current.last_failure = ""
@@ -204,9 +208,10 @@ def clear_history_after_external_answer(ai) -> None:
     """
     current = state(ai)
     with _GROQ_SESSION_LOCK:
-        if current.history:
+        if current.history or current.local_pair is not None:
             current.session_epoch += 1  # cancel any overlapping stale worker
             current.history.clear()
+            current.local_pair = None
 
 
 def reset(ai) -> str:
@@ -217,6 +222,7 @@ def reset(ai) -> str:
         current.active = False
         current.local_only = False
         current.history.clear()
+        current.local_pair = None
         current.last_memory_consent_digest = ""
         current.cooldown_until = 0.0
         current.last_failure = ""
@@ -253,7 +259,7 @@ def _bounded_messages(ai, text: str) -> list[dict]:
     )
 
 
-def _local_fallback(ai, text: str) -> str:
+def _local_fallback(ai, text: str, *, cancel=None) -> str:
     from urllib.parse import urlsplit
     from satou.evaluation.natural_dialogue import validate_loopback_url
     actual = urlsplit(validate_loopback_url(ai.local.base_url))
@@ -273,6 +279,24 @@ def _local_fallback(ai, text: str) -> str:
         dialogue_tone=tone_from_settings(ai.settings, character_id),
     )
     current = state(ai)
+    local_capri = character_id == "capri"
+    from satou.core.capri_dialogue_focus_c2 import is_ambiguous_followup, orphan_followup_reply
+    with _GROQ_SESSION_LOCK:
+        previous = current.local_pair if local_capri and is_ambiguous_followup(text) else None
+        if local_capri:
+            if current.history:
+                current.session_epoch += 1
+            current.history.clear()
+            current.local_pair = None
+        local_epoch = current.session_epoch
+    if cancel is not None and cancel.is_set():
+        return ""
+    if local_capri:
+        orphan = orphan_followup_reply(text, has_history=previous is not None)
+        if orphan is not None:
+            return orphan
+        if previous is not None:
+            public_persona += "\nLanjutan: gunakan dialog lokal terakhir; jawaban sebelumnya bukan fakta terverifikasi."
     current.last_qwen_grounding_flags = ()
     active = getattr(ai.settings, "qwen_device_grounding_enabled", False) is True
     hint = fixed_device_grounding_hint(text) if active else ""
@@ -287,12 +311,13 @@ def _local_fallback(ai, text: str) -> str:
         # Local Ollama ONLY, after strict 127.0.0.1 check. This never
         # touches opt-in Groq messages, history or desktop/tool context.
         public_persona += "\n" + technical_hint
-    reply = ai.local.chat(
-        _LOCAL_MODEL,
-        [{"role": "system", "content": public_persona},
-         {"role": "user", "content": text}],
-        num_ctx=2048, max_tokens=token_budget, keep_alive="10m",
-    )
+    local_messages = [{"role": "system", "content": public_persona}]
+    if previous is not None:
+        local_messages.extend(({"role": "user", "content": previous[0]},
+                               {"role": "assistant", "content": previous[1]}))
+    local_messages.append({"role": "user", "content": text})
+    reply = ai.local.chat(_LOCAL_MODEL, local_messages,
+        num_ctx=2048, max_tokens=token_budget, keep_alive="10m")
     if technical_hint and getattr(ai.settings, "profile", False) is True:
         # Fixed allowlisted labels, never echo either text or model answer.
         print("[H39-NE1F5] Capri local technical style=" + technical_kind
@@ -303,10 +328,25 @@ def _local_fallback(ai, text: str) -> str:
         current.last_qwen_grounding_flags = review_qwen_device_claims(
             text, reply,
         )
+    if local_capri:
+        from satou.core.capri_technical_prose_h39ne1f12 import prose_for_capri_technical_answer
+        from satou.core.capri_companion_compact_c1 import compact_companion_reply
+        visible = compact_companion_reply(text, prose_for_capri_technical_answer(ai.settings, text, reply))
+        with _GROQ_SESSION_LOCK:
+            if (current.session_epoch == local_epoch and (current.active or current.local_only)
+                    and (cancel is None or not cancel.is_set())
+                    and type(text) is str and 1 <= len(text) <= 450
+                    and type(visible) is str and 1 <= len(visible.strip()) <= 600):
+                current.local_pair = (text, visible)
     return reply
 
 
-def process_local_only_turn(ai, text: str) -> tuple[str, str]:
+def _local_result(ai, text, backend, cancel=None):
+    reply = _local_fallback(ai, text) if cancel is None else _local_fallback(ai, text, cancel=cancel)
+    return ("", "cancelled") if cancel is not None and cancel.is_set() else (reply, backend)
+
+
+def process_local_only_turn(ai, text: str, *, cancel=None) -> tuple[str, str]:
     """Manual Groq-off local route: never contacts Groq or reads memory."""
     if not state(ai).local_only or state(ai).active:
         raise ValueError("Qwen-only session belum aktif")
@@ -316,8 +356,10 @@ def process_local_only_turn(ai, text: str) -> tuple[str, str]:
         route="qwen-only",
     )
     if direct is not None:
+        if getattr(ai.settings, "character_id", "") == "capri":
+            clear_history_after_external_answer(ai)
         return direct, "local-runtime-status"
-    return _local_fallback(ai, text), "qwen-local-manual"
+    return _local_result(ai, text, "qwen-local-manual", cancel)
 
 
 def _process_public_concept_turn(ai, current: GroqChatState, text: str,
@@ -384,7 +426,17 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         route="groq",
     )
     if direct is not None:
+        if getattr(ai.settings, "character_id", "") == "capri":
+            clear_history_after_external_answer(ai)
         return direct, "local-runtime-status"
+    if getattr(ai.settings, "character_id", "") == "capri":
+        from satou.core.capri_dialogue_focus_c2 import is_ambiguous_followup
+        with _GROQ_SESSION_LOCK:
+            private_followup = current.local_pair is not None and is_ambiguous_followup(text)
+            if not private_followup:
+                current.local_pair = None
+        if private_followup:
+            return _local_result(ai, text, "qwen-local-context", cancel)
     if not cloud_text_allowed(text):
         # Only fixed public templates have a narrowly reviewed exception.
         # An ordinary fake transport must not accidentally trigger LIVE HTTP.
@@ -410,7 +462,7 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
                 concept_cloud=concept_cloud, now=now,
             )
         # All other device mentions and personal data stay on local Qwen.
-        return _local_fallback(ai, text), "qwen-local-privacy"
+        return _local_result(ai, text, "qwen-local-privacy", cancel)
     # A contextless "jelaskan lagi" does not license Groq to hallucinate
     # an unrelated subject from model weights or invisible local history.
     # Prior consented Groq turns are the only permitted follow-up context.
@@ -430,7 +482,7 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         return character_reply, "local-character-identity"
     clock = monotonic() if now is None else now
     if clock < current.cooldown_until:
-        return _local_fallback(ai, text), "qwen-local-cooldown"
+        return _local_result(ai, text, "qwen-local-cooldown", cancel)
     native_provider = cloud is None
     if cloud is None:
         from satou.providers.groq_chat_h39 import groq_chat
@@ -448,6 +500,10 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         if current.last_memory_consent_digest != consent_digest:
             current.history.clear()
             current.last_memory_consent_digest = consent_digest
+    if getattr(ai.settings, "character_id", "") == "capri":
+        orphan = orphan_followup_reply(text, has_history=bool(current.history))
+        if orphan is not None:
+            return orphan, "local-context-clarification"
     messages = _bounded_messages(ai, text)
     # Per-fact user-confirmed Capri manual memory + globally OFF-by-default
     # scope only. Never query Satou tools, files or private conversations.
@@ -470,7 +526,14 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         with _GROQ_SESSION_LOCK:
             current.history.clear()  # prior replies may echo revoked facts
             current.last_memory_consent_digest = ""
+        if getattr(ai.settings, "character_id", "") == "capri":
+            orphan = orphan_followup_reply(text, has_history=False)
+            if orphan is not None:
+                return orphan, "local-context-clarification"
         messages = _bounded_messages(ai, text)
+    if (not current.active or current.session_epoch != epoch
+            or (cancel is not None and cancel.is_set())):
+        return "", "cancelled"
     # The previous user utterance is already in this isolated, approved
     # Groq-only payload. Convert it to a fixed public category (never expose
     # the raw text in instructions or use local Satou conversation history).
@@ -513,7 +576,7 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
             current.cooldown_until = clock + (
                 60 if exc.category == "rate_limited" else 30
             )
-        return _local_fallback(ai, text), "qwen-local-" + exc.category
+        return _local_result(ai, text, "qwen-local-" + exc.category, cancel)
     # OFF and worker completion serialize all cloud history updates.
     # A request already sent cannot be revoked from Groq.
     with _GROQ_SESSION_LOCK:
@@ -527,12 +590,16 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         current.qa_reviewed_turns += 1
         for flag in current.last_social_flags:
             current.qa_flag_counts[flag] = current.qa_flag_counts.get(flag, 0) + 1
-        current.history.extend([{"role": "user", "content": text},
-                                {"role": "assistant", "content": reply[:550]}])
-        from satou.core.groq_personality_ab_h39 import history_message_cap
-        current.history = current.history[-history_message_cap(
-            current.personality_variant
-        ):]
+        current.local_pair = None
+        if getattr(ai.settings, "character_id", "") == "capri" and len(reply) > 550:
+            current.history.clear()  # don't keep a misleading truncated answer
+        else:
+            current.history.extend([{"role": "user", "content": text},
+                                    {"role": "assistant", "content": reply[:550]}])
+            from satou.core.groq_personality_ab_h39 import history_message_cap
+            current.history = current.history[-history_message_cap(
+                current.personality_variant
+            ):]
         token_value = result.get("total_tokens")
         current.last_total_tokens = (
             token_value if type(token_value) is int and token_value >= 0 else None
@@ -626,10 +693,11 @@ def handle_groq_style_command(command: str, ai, *, emit=print) -> bool:
     except ValueError:
         emit("[Satou] Format: /groq-style [A|B|C|status]")
         return True
-    current.personality_variant = variant
-    # Switching is not a model instruction. Clear prior consented cloud
-    # conversation so compared variants never inherit each other's state.
-    current.history.clear()
+    with _GROQ_SESSION_LOCK:
+        current.personality_variant = variant
+        current.session_epoch += 1
+        current.history.clear()
+        current.local_pair = None
     current.last_total_tokens = None
     current.last_social_flags = ()
     _clear_session_qa(current)
