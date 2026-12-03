@@ -6358,6 +6358,8 @@ public sealed partial class AvatarForm : Form
                     string? ident = confirmationId.GetString();
                     string? transcript = transcriptValue.GetString();
                     string? dialogue = dialogueValue.GetString();
+                    bool openEditor = payload.TryGetProperty("open_editor", out var editorFlag) &&
+                        editorFlag.ValueKind == JsonValueKind.True;
                     if (ident == null || ident.Length != 40 ||
                         !ident.StartsWith("confirm-", StringComparison.Ordinal) ||
                         transcript == null || transcript.Length > 500 ||
@@ -6386,6 +6388,7 @@ public sealed partial class AvatarForm : Form
                                     ? capriAnswerBox.Bounds : Rectangle.Empty,
                                 dock is { Visible: true }
                                     ? dock.Bounds : Rectangle.Empty);
+                            if (openEditor) OpenCapriVoiceCorrection(transcript);
                             // The separate review HWND must be above the
                             // dock immediately, not one animation tick later.
                             EnsureTopmost(force: true);
