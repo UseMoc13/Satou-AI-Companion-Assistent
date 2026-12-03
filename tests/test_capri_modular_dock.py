@@ -91,8 +91,14 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn('if(addressed&&dockInput.TextLength==0)dockInput.Text="capri, "',s)
         m=read("AvatarForm.CapriDockModules.cs")
         self.assertIn('if(dock.InlineChatMode)ShowDockInput(action=="capri-chat")',m)
-        self.assertIn("OnDesktopShortcut(action);",m)
-        self.assertIn("chatPanel.ClearUnusedDockAddress();",m)
+        full_chat=m.split('case "capri-chat":',1)[1].split('case "tools":',1)[0]
+        self.assertIn("OpenDockChat();",full_chat)
+        self.assertNotIn("OnDesktopShortcut(action);",full_chat)
+        self.assertLess(full_chat.index("OpenDockChat();"),full_chat.index("if (panel.Visible)"))
+        self.assertIn("panel.TryPrefillCapriAddress();",full_chat)
+        self.assertIn("panel.ClearUnusedDockAddress();",full_chat)
+        avatar=read("AvatarForm.cs").split("private void OpenDockChat()",1)[1].split("private void RefreshDock()",1)[0]
+        self.assertIn("chatPanel.ToggleNear(dock",avatar)
         self.assertNotIn('case "name-chat-',m)
         self.assertIn("if (!Modular && e.Button == MouseButtons.Right) chat();",s)
     def test_dock_input_only_retains_history_without_passive_preview(self):
