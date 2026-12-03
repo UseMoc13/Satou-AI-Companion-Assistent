@@ -4,7 +4,7 @@ namespace Satou.Desktop;
 
 internal static class CapriAceActionVoicePolicy
 {
-    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","avatar-stop","avatar-dance-a","avatar-dance-b","avatar-hop-a","avatar-hop-b","avatar-face-a","avatar-face-b","avatar-motion-a","avatar-motion-b","avatar-body-a","avatar-body-b","avatar-floating-a","avatar-floating-b","avatar-sequence-a","avatar-sequence-b","avatar-mode-already","avatar-control-off","avatar-mode-blocked","avatar-locked","avatar-failed","avatar-release-a","avatar-release-b","avatar-reset","avatar-busy","avatar-dance-c","avatar-hop-c","avatar-face-c","avatar-motion-c"};
+    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","avatar-stop","avatar-dance-a","avatar-dance-b","avatar-hop-a","avatar-hop-b","avatar-face-a","avatar-face-b","avatar-motion-a","avatar-motion-b","avatar-body-a","avatar-body-b","avatar-floating-a","avatar-floating-b","avatar-sequence-a","avatar-sequence-b","avatar-mode-already","avatar-control-off","avatar-mode-blocked","avatar-locked","avatar-failed","avatar-release-a","avatar-release-b","avatar-reset","avatar-busy","avatar-dance-c","avatar-hop-c","avatar-face-c","avatar-motion-c","avatar-dance-cheerful","avatar-hop-cheerful","avatar-face-cheerful","avatar-motion-cheerful","avatar-dance-focused","avatar-hop-focused","avatar-face-focused","avatar-motion-focused","avatar-dance-sleepy","avatar-hop-sleepy","avatar-face-sleepy","avatar-motion-sleepy"};
     internal static bool Valid(string cue)=>Array.IndexOf(Cues,cue)>=0;
     // Finite text/voice pairs, mirrored exactly by the Python bank.
     internal static string Phrase(string cue)=>cue switch
@@ -59,6 +59,18 @@ internal static class CapriAceActionVoicePolicy
         "avatar-hop-c"=>"Oke, aku coba melompat.",
         "avatar-face-c"=>"Aku coba ekspresi itu, ya.",
         "avatar-motion-c"=>"Aku coba lakukan gerakan itu, ya.",
+        "avatar-dance-cheerful"=>"Asyik, waktunya joget!",
+       "avatar-hop-cheerful"=>"Ayo, aku coba lompat!",
+       "avatar-face-cheerful"=>"Hehe, perhatikan wajahku!",
+       "avatar-motion-cheerful"=>"Seru juga! Aku coba gerakannya.",
+       "avatar-dance-focused"=>"Baik, aku mulai menari sebentar.",
+       "avatar-hop-focused"=>"Baik, aku coba melompat.",
+       "avatar-face-focused"=>"Oke, aku coba ekspresi itu.",
+       "avatar-motion-focused"=>"Baik, aku ikuti gerakan yang kamu minta.",
+       "avatar-dance-sleepy"=>"Hmm, aku coba joget sebentar, ya.",
+       "avatar-hop-sleepy"=>"Hmm, aku coba lompat, ya.",
+       "avatar-face-sleepy"=>"Hmm, lihat ekspresiku, ya.",
+       "avatar-motion-sleepy"=>"Oke, aku coba bergerak sebentar.",
         _=>""
     };
     internal readonly record struct Feedback(string Text,string Cue);
@@ -84,6 +96,28 @@ internal static class CapriAceActionVoicePolicy
     internal static bool AudioOutcome(string value)=>value is "completed" or "cancelled" or "failed" or "rejected";
     internal static bool CanStartAfterSpeech(string expectedId,string receivedId,string outcome,bool idle,bool valid,long now,long deadline)=>
         AudioId(expectedId) && expectedId==receivedId && outcome=="completed" && idle && valid && now<deadline;
+    internal static string MoodStyle(CapriMood mood,bool enabled)=>!enabled?"neutral":mood switch
+    {
+        CapriMood.Happy or CapriMood.Playful=>"cheerful",
+        CapriMood.Curious or CapriMood.Focused=>"focused",
+        CapriMood.Sleepy=>"sleepy",
+        _=>"neutral"
+    };
+    private static string ExpressiveGroup(string action)=>action=="dance"?"dance":action=="hop"?"hop":
+        action.StartsWith("face-",StringComparison.Ordinal) && action is not ("face-left" or "face-right")?"face":"motion";
+    internal static Feedback SelectContextual(string status,string action,int variant,string mode,CapriMood mood,bool moodEnabled)
+    {
+        // Preserve all existing silence slots, failures, mode transitions,
+        // sequences and security outcomes. Mood can change wording only.
+        var baseline=SelectLocal(status,action,variant,mode);
+        string style=MoodStyle(mood,moodEnabled);
+        if(style=="neutral" || (variant&int.MaxValue)%3!=0 || Local(status,action)!="action-received" ||
+            action is "body" or "face" or "release" or "sequence" or "face-reset" ||
+            action.StartsWith("plan:",StringComparison.Ordinal))return baseline;
+        string cue="avatar-"+ExpressiveGroup(action)+"-"+style;
+        if(!Valid(cue))return baseline;
+        return new Feedback(Phrase(cue),baseline.Cue.Length==0?"":cue);
+    }
     internal static Feedback SelectLocal(string status,string action,int variant,string mode="natural")
     {
         var selected=SelectNatural(status,action,variant);

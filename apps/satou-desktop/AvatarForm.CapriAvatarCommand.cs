@@ -25,6 +25,12 @@ public sealed partial class AvatarForm
         $"Last: {aceLastResult}";
     private (string Cue,long Expires)? aceLocalFeedback;
     private int aceFeedbackVariant;
+    private (CapriMood Mood,bool Enabled) AceFeedbackContext()
+    {
+        bool enabled=MoodSessionActive && moodEngine.Enabled && pendingCharacterSwitch==null && !closing;
+        if(enabled)moodEngine.Tick(Environment.TickCount64);
+        return (enabled?moodEngine.Dominant:CapriMood.Calm,enabled);
+    }
     private sealed record SpeechAction(string Id,string Action,string Source,string Receipt,CapriAvatarCommandMode Mode,long Deadline,string Outcome="");
     private SpeechAction? aceSpeechAction;
     private void CancelAceSpeechAction(string reason)
@@ -72,11 +78,12 @@ public sealed partial class AvatarForm
         int variant=aceFeedbackVariant++;
         string mode=AceResponseMode();
         string proposed=action.StartsWith("plan:",StringComparison.Ordinal)?"QUEUED · speech-first":"STARTED · speech-first";
-        var feedback=CapriAceActionVoicePolicy.SelectLocal(proposed,action,variant,mode);
+        var context=AceFeedbackContext();
+        var feedback=CapriAceActionVoicePolicy.SelectContextual(proposed,action,variant,mode,context.Mood,context.Enabled);
         if(feedback.Cue.Length==0)
         {
             string actual=RunAceLocalAction(action,source);
-            var result=CapriAceActionVoicePolicy.SelectLocal(actual,action,variant,mode);
+            var result=CapriAceActionVoicePolicy.SelectContextual(actual,action,variant,mode,context.Mood,context.Enabled);
             aceLocalFeedback=result.Cue.Length==0?null:(result.Cue,Environment.TickCount64+125000);
             return result.Text;
         }
@@ -122,7 +129,8 @@ public sealed partial class AvatarForm
     private string AceResponseMode()=>CapriAceResponsePreferences.Load(FindProjectRoot());
     private string AceLocalFeedback(string result,string action)
     {
-        var feedback=CapriAceActionVoicePolicy.SelectLocal(result,action,aceFeedbackVariant++,AceResponseMode());
+        var context=AceFeedbackContext();
+        var feedback=CapriAceActionVoicePolicy.SelectContextual(result,action,aceFeedbackVariant++,AceResponseMode(),context.Mood,context.Enabled);
         aceLocalFeedback=feedback.Cue.Length==0?null:(feedback.Cue,Environment.TickCount64+125000);
         return feedback.Text;
     }
@@ -194,6 +202,12 @@ public sealed partial class AvatarForm
     {
         if(command=="ace-status") return AceStatus();
         if(command=="ace-response-status")return AceResponseMode();
+        if(command=="ace-response-context")
+        {
+            var context=AceFeedbackContext();
+            return context.Enabled?"Mood: "+context.Mood+" · Gaya: "+CapriAceActionVoicePolicy.MoodStyle(context.Mood,true):
+                "Mood OFF · Gaya netral";
+        }
         if(command.StartsWith("ace-response-mode:",StringComparison.Ordinal))
         {
             string mode=command["ace-response-mode:".Length..];
@@ -209,8 +223,9 @@ public sealed partial class AvatarForm
         {
             if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return "CAPRI_INACTIVE";
             string mode=AceResponseMode();
+            var context=AceFeedbackContext();
             var feedback=command.EndsWith(":expression",StringComparison.Ordinal)
-                ?CapriAceActionVoicePolicy.SelectLocal("STARTED · preview","dance",aceResponsePreviewVariant++,mode)
+                ?CapriAceActionVoicePolicy.SelectContextual("STARTED · preview","dance",aceResponsePreviewVariant++,mode,context.Mood,context.Enabled)
                 :CapriAceActionVoicePolicy.SelectLocal("BLOCKED · CONTROL_OFF","dance",0,mode);
             if(feedback.Cue.Length==0)return "Teks: "+feedback.Text+"\r\nAudio: diam (sesuai mode). Tidak ada aksi.";
             if(AceBusy() || aceSpeechAction!=null || aceLocalFeedback.HasValue || aceVoicePending.HasValue || aceBodyPlan!=null ||

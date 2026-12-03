@@ -45,8 +45,14 @@ internal sealed partial class SettingsForm
             responseResult.Text=aieProbeCommand?.Invoke("ace-response-preview:result") ?? "UNAVAILABLE";
         }));
         panel.Controls.Add(responseResult);
-        page.VisibleChanged+=(_,_)=>{if(page.Visible)ReadResponseMode();};
-        ReadResponseMode();
+        panel.Controls.Add(TextLine("CONTEXTUAL ACTION RESPONSE",38,true));
+        panel.Controls.Add(TextLine("Jika Mood Engine aktif, sebagian respons ekspresif mengikuti mood sesi: Happy/Playful lebih ceria, Curious/Focused lebih terarah, Sleepy lebih santai. Calm/OFF memakai respons lama. Frekuensi suara, izin dan hasil aksi tidak berubah. Gunakan preview ekspresif di atas untuk mendengar variasi.",140));
+        var contextResult=TextLine("Membaca mood respons...",65);
+        void ReadContext()=>contextResult.Text=aieProbeCommand?.Invoke("ace-response-context") ?? "UNAVAILABLE";
+        panel.Controls.Add(MakeButton("Baca mood & gaya respons",(_,_)=>ReadContext()));
+        panel.Controls.Add(contextResult);
+        page.VisibleChanged+=(_,_)=>{if(page.Visible){ReadResponseMode();ReadContext();}});
+        ReadResponseMode();ReadContext();
         panel.Controls.Add(TextLine("POSSESSED · WINDOW CONTROL",38,true));
         panel.Controls.Add(TextLine("Izin terpisah untuk memperbesar, minimize, restore dan tutup jendela yang sedang dirasuki. Default OFF; pengaturan tersimpan. Tutup memerlukan konfirmasi, tidak force kill.",125));
         panel.Controls.Add(MakeButton("ON · izinkan kontrol jendela Possessed",(_,_)=>Status("ace-window-enable")));

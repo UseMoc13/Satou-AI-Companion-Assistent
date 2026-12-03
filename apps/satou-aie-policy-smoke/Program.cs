@@ -2222,7 +2222,7 @@ finally {if(System.IO.Directory.Exists(ace04a2Root))System.IO.Directory.Delete(a
 Console.WriteLine($"ACE-04A2 contextual possessed window control policy: {passed}/{passed} PASS");
 
 
-Check(CapriAceActionVoicePolicy.Cues.Length==50,"ACE04A3 finite bank");
+Check(CapriAceActionVoicePolicy.Cues.Length==62,"ACE04A3 finite bank");
 Check(!CapriAceActionVoicePolicy.Valid("arbitrary text"),"ACE04A3 reject arbitrary speech");
 Check(CapriAceActionVoicePolicy.Window("PENDING · maximize","maximize")=="","ACE04A3 no pending success audio");
 Check(CapriAceActionVoicePolicy.Window("VERIFIED · maximize","maximize")=="maximize","ACE04A3 verified maximize");
@@ -2453,3 +2453,32 @@ Check(CapriCommandSuggestionPolicy.PreviewSuffix("CAPRI, JO","Capri, joget")=="g
 Check(CapriCommandSuggestionPolicy.PreviewSuffix("Capri, menarilah","Capri, joget")=="" && CapriCommandSuggestionPolicy.PreviewSuffix("Capri, joget","Capri, joget")=="","ACE04C1.3B.1 no replacement or exact ghost");
 Check(CapriCommandSuggestionPolicy.PreviewSuffix("halo","Capri, joget")=="" && CapriCommandSuggestionPolicy.PreviewSuffix("Capri, jangan","Capri, jangan joget")=="","ACE04C1.3B.1 no ordinary or negative ghost");
 Console.WriteLine($"ACE-04C1.3B.1 canonical discovery and inline preview policy: {passed}/{passed} PASS");
+
+var aceCommaFree=CapriCommandSuggestionPolicy.Search("Capri jo");
+Check(aceCommaFree.Any(x=>x.Id=="Capri joget"),"ACE04C1.3C no comma suggestion");
+Check(CapriCommandSuggestionPolicy.Search("capri menarilah").Any(x=>x.Id=="capri joget"),"ACE04C1.3C no comma alias");
+Check(CapriCommandSuggestionPolicy.Search("Capri,jo").Any(x=>x.Id=="Capri,joget"),"ACE04C1.3C comma no space");
+Check(CapriCommandSuggestionPolicy.PreviewSuffix("Capri jo","Capri joget")=="get","ACE04C1.3C no comma ghost");
+Check(CapriCommandSuggestionPolicy.Search("Capri masuk ke not",null,new[]{"notepad"}).First().Id=="Capri masuk ke notepad","ACE04C1.3C no comma possession");
+var aceCommaRow=aceCommaFree.First(x=>x.Id=="Capri joget");
+Check(CapriCommandSuggestionPolicy.TrySelectDraft("Capri jo",aceCommaRow,out var aceCommaDraft) && aceCommaDraft=="Capri joget","ACE04C1.3C no comma selection");
+Check(CapriCommandSuggestionPolicy.Search("Capricorn jo").Count==0,"ACE04C1.3C exact address");
+Check(CapriCommandSuggestionPolicy.Search("Capri buka portal",ace042bRegistered).Any(x=>x.Id=="Capri buka portal kampus"),"ACE04C1.3C registered no comma");
+Check(CapriAceActionVoicePolicy.MoodStyle(CapriMood.Playful,true)=="cheerful" && CapriAceActionVoicePolicy.MoodStyle(CapriMood.Happy,true)=="cheerful","ACE04C1.3C cheerful");
+Check(CapriAceActionVoicePolicy.MoodStyle(CapriMood.Focused,true)=="focused" && CapriAceActionVoicePolicy.MoodStyle(CapriMood.Curious,true)=="focused","ACE04C1.3C focused");
+Check(CapriAceActionVoicePolicy.MoodStyle(CapriMood.Sleepy,true)=="sleepy" && CapriAceActionVoicePolicy.MoodStyle(CapriMood.Calm,true)=="neutral","ACE04C1.3C sleepy neutral");
+Check(CapriAceActionVoicePolicy.MoodStyle(CapriMood.Playful,false)=="neutral","ACE04C1.3C disabled");
+var aceMoodDance=CapriAceActionVoicePolicy.SelectContextual("STARTED","dance",0,"always",CapriMood.Playful,true);
+Check(aceMoodDance.Cue=="avatar-dance-cheerful" && aceMoodDance.Text==CapriAceActionVoicePolicy.Phrase(aceMoodDance.Cue),"ACE04C1.3C shared cheerful pair");
+Check(CapriAceActionVoicePolicy.SelectContextual("STARTED","hop",0,"always",CapriMood.Sleepy,true).Cue=="avatar-hop-sleepy","ACE04C1.3C action specific");
+Check(CapriAceActionVoicePolicy.SelectContextual("STARTED","face-smile",0,"always",CapriMood.Focused,true).Cue=="avatar-face-focused","ACE04C1.3C face context");
+Check(CapriAceActionVoicePolicy.SelectContextual("STARTED","dance",0,"always",CapriMood.Playful,false)==CapriAceActionVoicePolicy.SelectLocal("STARTED","dance",0,"always"),"ACE04C1.3C off legacy");
+Check(CapriAceActionVoicePolicy.SelectContextual("STARTED","dance",1,"always",CapriMood.Playful,true)==CapriAceActionVoicePolicy.SelectLocal("STARTED","dance",1,"always"),"ACE04C1.3C alternate legacy");
+Check(CapriAceActionVoicePolicy.SelectContextual("STARTED","dance",2,"natural",CapriMood.Playful,true).Cue=="","ACE04C1.3C natural silence");
+Check(new[]{"silent","minimal"}.All(m=>CapriAceActionVoicePolicy.SelectContextual("STARTED","dance",0,m,CapriMood.Happy,true).Cue==""),"ACE04C1.3C explicit silence");
+Check(CapriAceActionVoicePolicy.SelectContextual("BLOCKED · CONTROL_OFF","dance",0,"always",CapriMood.Playful,true).Cue=="avatar-control-off","ACE04C1.3C permission unchanged");
+Check(CapriAceActionVoicePolicy.SelectContextual("NOT_STARTED","dance",0,"always",CapriMood.Happy,true).Cue=="avatar-failed","ACE04C1.3C failure unchanged");
+Check(CapriAceActionVoicePolicy.SelectContextual("QUEUED","plan:dance,5",0,"always",CapriMood.Playful,true).Cue=="avatar-sequence-a","ACE04C1.3C sequence unchanged");
+Check(CapriAceActionVoicePolicy.SelectContextual("STARTED","body",0,"always",CapriMood.Playful,true).Cue=="avatar-body-a","ACE04C1.3C transition unchanged");
+Check(!CapriAceActionVoicePolicy.AllowsCue("minimal","avatar-dance-cheerful") && CapriAceActionVoicePolicy.AllowsCue("always","avatar-dance-cheerful"),"ACE04C1.3C dispatch guard");
+Console.WriteLine($"ACE-04C1.3C flexible address and contextual feedback policy: {passed}/{passed} PASS");

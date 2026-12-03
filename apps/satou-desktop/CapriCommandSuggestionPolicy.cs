@@ -130,6 +130,17 @@ internal static class CapriCommandSuggestionPolicy
     }
     private static readonly string[] TargetPrefixes={"masuk ke aplikasi","masuk ke jendela","masuk ke window","rasuki aplikasi","rasuki jendela","rasuki window","pindah ke aplikasi","pindah ke jendela","transfer ke","masuk ke","rasuki","pindah ke"};
     private static string TargetPrefix(string term)=>TargetPrefixes.FirstOrDefault(p=>term==p || term.StartsWith(p+" ",StringComparison.Ordinal))??"";
+    // Preserve the owner's address delimiter in the draft. Canonical
+    // grouping/routing still uses one semantic command, not two aliases.
+    internal static CapriSlashCatalog.Entry AddressStyle(string? text,CapriSlashCatalog.Entry row)
+    {
+        if(!TryQuery(text,out _) || !row.Id.StartsWith("Capri, ",StringComparison.Ordinal))return row;
+        string value=text!.TrimStart();
+        if(value.Length<=5)return row;
+        string prefix=value[..5]+(value[5]==','?(value.Length>6 && value[6]!=' '?",":", "):" ");
+        string draft=prefix+row.Id[7..];
+        return row with {Id=draft,Label=draft};
+    }
     internal static bool WantsPossessionTargets(string? text)=>TryQuery(text,out var term) && TargetPrefix(term).Length>0;
     internal static IReadOnlyList<CapriSlashCatalog.Entry> PossessionTargets(string? text,IEnumerable<string>? openApps)
     {
@@ -145,7 +156,7 @@ internal static class CapriCommandSuggestionPolicy
                 string draft="Capri, "+prefix+" "+n;
                 return new CapriSlashCatalog.Entry(draft,draft,"Possession · Jendela terbuka","command");
             }).Where(row=>CapriAcePossessionPolicy.TryParse(CapriAceNaturalPolicy.Normalize(row.Id),out var wire) &&
-                wire.StartsWith("possess-app:",StringComparison.Ordinal)).ToArray();
+                wire.StartsWith("possess-app:",StringComparison.Ordinal)).Select(row=>AddressStyle(text,row)).ToArray();
     }
     internal static string PreviewSuffix(string? text,string? suggestion)
     {
@@ -218,6 +229,6 @@ internal static class CapriCommandSuggestionPolicy
             .Concat(ordered.Where(x=>!x.Description.StartsWith("Terdaftar · ",StringComparison.Ordinal)).Take(80))
             .OrderBy(x=>x.Id.Equals("Capri, "+term,StringComparison.OrdinalIgnoreCase)?0:
                 x.Id.StartsWith("Capri, "+term,StringComparison.OrdinalIgnoreCase)?1:2);
-        return targets.Concat(retained).DistinctBy(x=>x.Id,StringComparer.OrdinalIgnoreCase).ToArray();
+        return targets.Concat(retained.Select(row=>AddressStyle(text,row))).DistinctBy(x=>x.Id,StringComparer.OrdinalIgnoreCase).ToArray();
     }
 }

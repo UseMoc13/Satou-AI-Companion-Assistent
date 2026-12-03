@@ -56,6 +56,18 @@ PHRASES = {
     "avatar-hop-c": "Oke, aku coba melompat.",
     "avatar-face-c": "Aku coba ekspresi itu, ya.",
     "avatar-motion-c": "Aku coba lakukan gerakan itu, ya.",
+    "avatar-dance-cheerful": "Asyik, waktunya joget!",
+    "avatar-hop-cheerful": "Ayo, aku coba lompat!",
+    "avatar-face-cheerful": "Hehe, perhatikan wajahku!",
+    "avatar-motion-cheerful": "Seru juga! Aku coba gerakannya.",
+    "avatar-dance-focused": "Baik, aku mulai menari sebentar.",
+    "avatar-hop-focused": "Baik, aku coba melompat.",
+    "avatar-face-focused": "Oke, aku coba ekspresi itu.",
+    "avatar-motion-focused": "Baik, aku ikuti gerakan yang kamu minta.",
+    "avatar-dance-sleepy": "Hmm, aku coba joget sebentar, ya.",
+    "avatar-hop-sleepy": "Hmm, aku coba lompat, ya.",
+    "avatar-face-sleepy": "Hmm, lihat ekspresiku, ya.",
+    "avatar-motion-sleepy": "Oke, aku coba bergerak sebentar.",
 }
 _ID = re.compile(r"acevoice-[a-f0-9]{32}")
 
