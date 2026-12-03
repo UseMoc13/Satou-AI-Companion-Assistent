@@ -26,6 +26,7 @@
     <Compile Include="../satou-desktop/CapriAceNaturalPolicy.cs" Link="CapriAceNaturalPolicy.cs" />
     <Compile Include="../satou-desktop/CapriAceWindowControlPolicy.cs" Link="CapriAceWindowControlPolicy.cs" />
     <Compile Include="../satou-desktop/CapriAceActionVoicePolicy.cs" Link="CapriAceActionVoicePolicy.cs" />
+    <Compile Include="../satou-desktop/CapriDialogueBank.cs" Link="CapriDialogueBank.cs" />
     <Compile Include="../satou-desktop/CapriLivingSchedule.cs" Link="CapriLivingSchedule.cs" />
     <Compile Include="../satou-desktop/CapriSlashCatalog.cs" Link="CapriSlashCatalog.cs" />
     <Compile Include="../satou-desktop/CapriCommandSuggestionPolicy.cs" Link="CapriCommandSuggestionPolicy.cs" />

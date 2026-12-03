@@ -83,7 +83,11 @@ def review_message(character: str, reason: str, transcript: str, sequence: int) 
             ("Aku kurang yakin menangkap ucapanmu. Ini benar?",
              "Sepertinya aku salah dengar. Mau koreksi atau coba lagi?")
         )
-    return options[sequence % len(options)]
+    selected = options[sequence % len(options)]
+    if character == "capri":
+        from satou.voice.dialogue_bank import original_phrase
+        return original_phrase("review", selected)
+    return selected
 
 
 def review_display_text(message: str, transcript: str) -> str:

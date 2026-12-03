@@ -527,13 +527,15 @@ internal sealed partial class SettingsForm : Form
         const string acePage="Avatar Control";
         const string livingPage="Living Companion";
         const string bankPage="Audio Bank";
-        string RegistryKey(string name)=>name == bankPage ? "Voice" : name is mischiefPage or acePage or livingPage ? "Avatar Interaction" : name;
+        const string dialoguePage="Voice Dialogue Bank";
+        string RegistryKey(string name)=>name is bankPage or dialoguePage ? "Voice" : name is mischiefPage or acePage or livingPage ? "Avatar Interaction" : name;
         string PageLabel(string name)=>name switch
         {
             mischiefPage=>"Mischief / Random",
             acePage=>"Avatar Control",
             livingPage=>"Living Companion",
             bankPage=>"Audio Bank",
+            dialoguePage=>"Voice Dialogue Bank",
             _=>SettingsPageRegistry.Label(name)
         };
         void SelectPage(int index)
@@ -651,6 +653,7 @@ internal sealed partial class SettingsForm : Form
             }));
         if (requestStudio != null) AddPage(BuildVoiceStudio());
         if (theme.IsCapri && requestStudio != null) AddPage(BuildAudioBank());
+        if (theme.IsCapri) AddPage(BuildCapriDialogueBank());
         AddPage(BuildFields("Voice",
             "Speech & TTS",
             "Pengaturan STT dan TTS lokal. F7/F8/F9 tetap berlaku.",

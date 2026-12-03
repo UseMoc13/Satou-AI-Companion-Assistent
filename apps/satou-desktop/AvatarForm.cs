@@ -518,6 +518,7 @@ public sealed partial class AvatarForm : Form
         }
         else
             Text = CapriPreviewIdentityPolicy.PreviewWindowTitle(packId);
+        CapriDialogueBank.Root=root;
         aceEnabled=CapriAvatarControlPreferences.Load(root);
         aceWindowControlEnabled=CapriAceWindowControlPolicy.Load(root);
         ApplyAceVisualPreferences(CapriAceVisualPreferences.Load(root));

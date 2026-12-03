@@ -71,10 +71,12 @@ def resolve(invitation, text, now):
         return None
     norm = " ".join(text.casefold().strip(" .,!?:").replace(",", " ").split())
     if norm in DECLINE:
-        return "Oke, aku temani dengan tenang dulu. Panggil aku kalau mau ngobrol."
+        from satou.voice.dialogue_bank import phrase
+        return phrase("living.reply.decline", "Oke, aku temani dengan tenang dulu. Panggil aku kalau mau ngobrol.")
     if norm in ACCEPT:
         index = sum(ord(c) for c in invitation.ident[-8:]) % len(TOPICS)
-        return TOPICS[index]
+        from satou.voice.dialogue_bank import phrase
+        return phrase("living.reply.topic-" + str(index+1), TOPICS[index])
     return None
 
 

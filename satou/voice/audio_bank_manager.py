@@ -61,18 +61,22 @@ def locate(entry, root=None):
 
 
 def current_entries(settings, root=None):
-    from satou.voice.ace_action_audio import PHRASES, cache_path
-    from satou.voice.ciae_action_audio import action_cache_path
+    from satou.voice.ace_action_audio import PHRASES, cache_path, phrase_for as ace_phrase
+    from satou.voice.ciae_action_audio import action_cache_path, phrase_for as ciae_phrase
+    from satou.voice.dialogue_bank import snapshot
+    bank = snapshot()
     from satou.tools.ciae_action_feedback import ACTION_TOOLS, CACHEABLE
     result = {}
     folders = roots(root)
-    for cue, phrase in PHRASES.items():
-        p = cache_path(cue, settings, root=folders["ace"])
+    for cue in PHRASES:
+        phrase = ace_phrase(cue, bank=bank)
+        p = cache_path(cue, settings, root=folders["ace"], spoken=phrase)
         if p is not None:
             result["ace:" + p.stem] = (cue, phrase)
     tool = sorted(ACTION_TOOLS)[0]
-    for phrase in sorted(CACHEABLE):
-        p = action_cache_path(tool, phrase, settings, root=folders["ciae"])
+    for original in sorted(CACHEABLE):
+        phrase = ciae_phrase(original, bank=bank)
+        p = action_cache_path(tool, original, settings, root=folders["ciae"], spoken=phrase)
         if p is not None:
             result["ciae:" + p.stem] = ("action", phrase)
     return result

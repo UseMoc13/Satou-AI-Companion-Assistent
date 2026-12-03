@@ -390,6 +390,8 @@ public sealed partial class AvatarForm
         string[] lines = kind == "warning"
             ? new[] { "Hei! Pelan-pelan, dong.", "Sudah hampir cukup.", "Hah, belum bosan juga?" }
             : new[] { "Tidak, nanti lagi!", "Sudah cukup!", "Hei, berhenti dulu!", "Aku istirahat dulu." };
+        for(int i=0;i<lines.Length;i++)
+            lines[i]=CapriDialogueBank.Phrase("headpat."+kind+"-"+i,lines[i]);
         int index = sceneRandom.Next(lines.Length);
         if (kind == lastPatKind && index == lastPatLine) index = (index + 1) % lines.Length;
         lastPatLine = index;

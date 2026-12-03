@@ -94,7 +94,12 @@ def reaction_settings(cue, settings):
     from satou.voice.runtime_style import voice_settings
     return voice_settings(settings, None, **overrides)
 
-def cache_path(cue, settings, *, root=None):
+def phrase_for(cue, *, bank=None):
+    from satou.voice.dialogue_bank import phrase
+    return phrase("headpat." + cue, PHRASES[cue], bank=bank)
+
+
+def cache_path(cue, settings, *, root=None, spoken=None):
     if type(cue) is not str or cue not in PHRASES:
         return None
     from satou.voice.confirmation_cache import cache_path_for
@@ -112,12 +117,14 @@ def cache_path(cue, settings, *, root=None):
     except ValueError:
         return None
     key_settings = voice_settings(effective, None, supertonic_steps=actual_steps)
-    return cache_path_for(PHRASES[cue], key_settings, preset_for(effective, "supertonic"), root=Path(root))
+    return cache_path_for(phrase_for(cue) if spoken is None else spoken,
+                          key_settings, preset_for(effective, "supertonic"), root=Path(root))
 
 def speak_reaction(cue, settings, cancel, on_speaking=None):
     if cancel.is_set() or not mode_allows(read_mode(), cue):
         return False
-    path = cache_path(cue, settings)
+    spoken = phrase_for(cue)
+    path = cache_path(cue, settings, spoken=spoken)
     if path is None:
         return False
     from satou.voice.audio_cache_store import valid_wav
@@ -127,7 +134,7 @@ def speak_reaction(cue, settings, cancel, on_speaking=None):
         return False
     import time
     started = time.monotonic()
-    speak(PHRASES[cue], reaction_settings(cue, settings), cancel, on_speaking=on_speaking, cache_path=path)
+    speak(spoken, reaction_settings(cue, settings), cancel, on_speaking=on_speaking, cache_path=path)
     duration = "unknown"
     tail = "unknown"
     if valid_wav(path):

@@ -3065,8 +3065,9 @@ class VoiceEngine:
                 publish = getattr(self._visual_feed, "publish_headpat_voice_state", None)
                 if callable(publish):
                     publish(self._headpat_voice_id, "speaking")
-                from satou.voice.aie_headpat_audio import PHRASES
-                self._visual("publish_face_caption", PHRASES.get(getattr(self, "_headpat_voice_cue", ""), ""))
+                from satou.voice.aie_headpat_audio import PHRASES, phrase_for
+                cue = getattr(self, "_headpat_voice_cue", "")
+                self._visual("publish_face_caption", phrase_for(cue) if cue in PHRASES else "")
                 self.phase = VoicePhase.SPEAKING
             return True
         if action == "headpat_voice_done":

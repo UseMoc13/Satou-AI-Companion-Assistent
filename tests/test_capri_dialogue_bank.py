@@ -1,0 +1,78 @@
+"""Offline dialogue catalog coverage and selective audio cache invalidation."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from threading import Event
+from satou.voice import dialogue_bank as bank
+from satou.voice import ace_action_audio as ace, aie_headpat_audio as headpat
+from satou.tools.ciae_action_feedback import CACHEABLE, ACTION_TOOLS
+from satou.voice import ciae_action_audio as ciae
+from satou.voice.confirmation_style import review_message
+from satou.core.personality_profiles import DEFAULTS
+
+ROOT=Path(__file__).resolve().parents[1]
+
+class DialogueTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name)
+        (self.root/"config").mkdir()
+        (self.root/"config"/"capri-dialogue.defaults.json").write_bytes((ROOT/"config"/"capri-dialogue.defaults.json").read_bytes())
+        self.file=self.root/"workspace"/"avatar"/"capri-dialogue.json"
+        self.file.parent.mkdir(parents=True)
+        self.settings=SimpleNamespace(character_id="capri",tts_backend="supertonic",supertonic_steps=7)
+        self.patch=patch("satou.voice.dialogue_bank.root_path",return_value=self.root)
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+        self.addCleanup(bank.defaults.cache_clear)
+
+    def write(self, values):
+        self.file.write_text(json.dumps({"version":1,"phrases":values}),encoding="utf-8")
+
+    def test_coverage(self):
+        base,_=bank.snapshot()
+        self.assertEqual({k[4:]:v for k,v in base.items() if k.startswith("ace.")},ace.PHRASES)
+        self.assertEqual({k[8:]:v for k,v in base.items() if k.startswith("headpat.")},headpat.PHRASES)
+        self.assertEqual({v for k,v in base.items() if k.startswith("ciae.")},CACHEABLE)
+        self.assertEqual(sum(k.startswith("review.") for k in base),41)
+        self.assertEqual(sum(k.startswith("living.reply.") for k in base),4)
+
+    def test_change_only_related_cache_and_use_new_text(self):
+        old=ace.cache_path("living-start-a",self.settings,root=self.root)
+        other=ace.cache_path("living-start-b",self.settings,root=self.root)
+        self.write({"ace.living-start-a":"Halo, aku sudah siap bermain!"})
+        new=ace.cache_path("living-start-a",self.settings,root=self.root)
+        self.assertNotEqual(old,new)
+        self.assertEqual(other,ace.cache_path("living-start-b",self.settings,root=self.root))
+        with patch("satou.voice.tts.speak") as speak, patch("satou.voice.ace_action_audio.cache_path", wraps=ace.cache_path) as key:
+            ace.speak_action_feedback("living-start-a",self.settings,Event())
+            self.assertEqual(speak.call_args.args[0],"Halo, aku sudah siap bermain!")
+            self.assertEqual(key.call_args.kwargs["spoken"],speak.call_args.args[0])
+        self.write({})
+        self.assertEqual(old,ace.cache_path("living-start-a",self.settings,root=self.root))
+
+    def test_other_banks(self):
+        base,_=bank.snapshot()
+        key=next(k for k in base if k.startswith("ciae."))
+        original=base[key];tool=sorted(ACTION_TOOLS)[0]
+        old=ciae.action_cache_path(tool,original,self.settings,root=self.root)
+        pat=headpat.cache_path("warning-0",self.settings,root=self.root)
+        self.write({key:"Perintah tadi telah kukirim.", "headpat.warning-0":"Hei, pelan sedikit, ya.",
+                    "review.empty.playful.1":"Aku belum mendengar suara apa pun."})
+        self.assertNotEqual(old,ciae.action_cache_path(tool,original,self.settings,root=self.root))
+        self.assertNotEqual(pat,headpat.cache_path("warning-0",self.settings,root=self.root))
+        with patch("satou.voice.confirmation_style.load_personality",return_value=DEFAULTS["capri"]):
+            self.assertEqual(review_message("capri","empty","",0),"Aku belum mendengar suara apa pun.")
+
+    def test_malformed_unknown_duplicate_fall_back(self):
+        for raw in ('{"version":1,"phrases":{"unknown":"Valid words here."}}',
+                    '{"version":1,"phrases":{"ace.living-start-a":"Valid words here.","ace.living-start-a":"Duplicate words here."}}',
+                    '{"version":1,"phrases":{"ace.living-start-a":"bad"}}',
+                    '{"version":1,"phrases":{"ace.living-start-a":"newline\\ninvalid"}}',
+                    '{"version":true,"phrases":{}}','{'):
+            self.file.write_text(raw,encoding="utf-8")
+            self.assertEqual(ace.phrase_for("living-start-a"),ace.PHRASES["living-start-a"])

@@ -116,7 +116,12 @@ def validate_packet(line):
     return (data["request_id"], cue) if type(cue) is str and cue in PHRASES else None
 
 
-def cache_path(cue, settings, *, root=None):
+def phrase_for(cue, *, bank=None):
+    from satou.voice.dialogue_bank import phrase
+    return phrase("ace." + cue, PHRASES[cue], bank=bank)
+
+
+def cache_path(cue, settings, *, root=None, spoken=None):
     if type(cue) is not str or cue not in PHRASES:
         return None
     from satou.voice.confirmation_cache import cache_path_for
@@ -130,7 +135,8 @@ def cache_path(cue, settings, *, root=None):
     except ValueError:
         return None
     key_settings = voice_settings(settings, None, supertonic_steps=steps)
-    return cache_path_for(PHRASES[cue], key_settings, preset_for(settings, "supertonic"), root=Path(root))
+    return cache_path_for(phrase_for(cue) if spoken is None else spoken,
+                          key_settings, preset_for(settings, "supertonic"), root=Path(root))
 
 
 def speak_action_feedback(cue, settings, cancel, on_speaking=None):
@@ -139,13 +145,14 @@ def speak_action_feedback(cue, settings, cancel, on_speaking=None):
     from satou.voice.audio_cache_store import valid_wav
     from satou.voice.tts import speak
     import time
-    path = cache_path(cue, settings)
+    spoken = phrase_for(cue)
+    path = cache_path(cue, settings, spoken=spoken)
     started = time.perf_counter()
     print("[ACE-AUDIO] cache=" + ("HIT" if path is not None and valid_wav(path) else "MISS") + " cue=" + cue)
     def ready():
         print(f"[ACE-AUDIO] first_playback_ms={(time.perf_counter()-started)*1000:.0f}")
         if on_speaking is not None:
             on_speaking()
-    speak(PHRASES[cue], settings, cancel, on_speaking=ready, cache_path=path)
+    speak(spoken, settings, cancel, on_speaking=ready, cache_path=path)
     print("[ACE-AUDIO] done cue=" + cue + " cancelled=" + str(cancel.is_set()))
     return not cancel.is_set()

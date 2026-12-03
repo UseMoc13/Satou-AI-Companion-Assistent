@@ -18,7 +18,10 @@ try {
         'test_h39c3c_readonly_memory_audit.py',
         'test_capri_avatar_command_ace*.py',
         'test_ciae_action_audio.py',
-        'test_capri_living_conversation.py'
+        'test_capri_living_conversation.py',
+        'test_capri_dialogue_bank.py',
+        'test_aie_headpat_audio.py',
+        'test_s15_c6_12_confirmation_audio_cache.py'
     )
     foreach ($pattern in $patterns) {
         Write-Host "[Companion QA] $pattern"
