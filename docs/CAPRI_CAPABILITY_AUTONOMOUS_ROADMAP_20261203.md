@@ -226,3 +226,11 @@ Log owner mengonfirmasi timer Whisper melepas model dan worker Supertonic keluar
 ### Startup Windows untuk Capri
 
 Settings > Runtime menampilkan opsi Jalankan Capri saat masuk Windows. Centang untuk mendaftarkan Capri.exe yang sudah dibangun dari checkout ini ke startup akun Windows saat ini. Hapus centang untuk menghapus entri Capri. Tidak perlu restart Capri untuk menyimpan perubahan. Windows dapat menunda atau mematikan aplikasi startup melalui pengaturan sistem. Build WinForms terisolasi berhasil. Verifikasi login Windows, jalur launcher, dan penghapusan entri pada akun owner masih perlu dilakukan.
+
+### Dialog keluar Night City dan pindah disk
+
+Settings, menu avatar, dan Alt+F4 pada avatar Capri menggunakan dialog konfirmasi Night City. Batal menjadi fokus awal. Enter pada fokus awal, Esc, dan tombol X membatalkan. Keluar mengirim permintaan penghentian melalui jalur sesi yang sudah ada. Penutupan oleh runtime tetap langsung.
+
+Salin folder proyek secara utuh setelah Capri ditutup, termasuk `.git`, `.env`, `config`, `data`, `models`, dan `workspace` jika tersedia. Python virtual environment yang ikut tersalin dapat merujuk lokasi lama. Buat ulang environment yang digunakan di lokasi baru, periksa path absolut di pengaturan, dan jalankan `Build-CapriExe.ps1` dari folder baru. Launcher mencari root relatif terhadap lokasinya. Perbarui shortcut dan daftarkan ulang opsi Startup Windows di Settings > Runtime jika digunakan. Uji peluncuran dan data lokal dari folder baru sebelum menghapus salinan lama.
+
+Build Windows desktop dan launcher lulus, dengan peringatan audit NuGet karena jaringan dan CS0649 yang sudah ada. Desktop smoke lulus 1.080 pemeriksaan, uji bridge keluar lulus 11 tes, dan smoke modal WinForms lulus untuk Batal, Enter pada fokus awal, Esc, tutup dialog, dan Keluar. Verifikasi visual saat Capri berjalan dan penghentian sesi suara asli menunggu uji manual.

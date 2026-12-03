@@ -190,6 +190,7 @@ public sealed partial class AvatarForm : Form
     private long phaseStartedAt = Environment.TickCount64;
     private long sequence;
     private bool closing;
+    private bool capriExitPromptOpen;
     private ChatPanel? chatPanel;
     private CapriHoverBar? capriHoverBar;
     private CapriQuickComposer? capriComposer;
@@ -2145,24 +2146,48 @@ public sealed partial class AvatarForm : Form
         }
     }
 
-    private void RequestCapriExit()
+    protected override void WndProc(ref Message message)
     {
-        if (closing || IsDisposed || characterName != "Capri") return;
-        IWin32Window owner = settingsPanel is { Visible: true, IsDisposed: false }
-            ? settingsPanel : this;
-        if (MessageBox.Show(owner, "Keluar dari Capri dan hentikan sesi suara yang aktif?",
-                "Keluar dari Capri", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
-                MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-            return;
-
-        if (managedPack != null && !WriteGuiPacket(
-                """{"version":1,"type":"capri.exit"}""", 64))
+        const int systemCommand = 0x0112;
+        const long closeCommand = 0xF060;
+        if (message.Msg == systemCommand &&
+            (message.WParam.ToInt64() & 0xFFF0) == closeCommand &&
+            Visible && !closing && characterName == "Capri")
         {
-            MessageBox.Show(owner, "Sesi suara tidak dapat dihubungi. Gunakan Ctrl+C di terminal Capri.",
-                "Capri belum ditutup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            BeginInvoke((Action)RequestCapriExit);
             return;
         }
-        Close();
+        base.WndProc(ref message);
+    }
+
+    private void RequestCapriExit()
+    {
+        if (closing || IsDisposed || capriExitPromptOpen || characterName != "Capri") return;
+
+        IWin32Window owner = settingsPanel is { Visible: true, IsDisposed: false }
+            ? settingsPanel : Visible || dock is not { Visible: true, IsDisposed: false }
+                ? this : dock;
+        capriExitPromptOpen = true;
+        try
+        {
+            using var dialog = new CapriExitDialog();
+            if (dialog.ShowDialog(owner) != DialogResult.OK ||
+                closing || IsDisposed || characterName != "Capri")
+                return;
+
+            if (managedPack != null && !WriteGuiPacket(
+                    """{"version":1,"type":"capri.exit"}""", 64))
+            {
+                MessageBox.Show(owner, "Sesi suara tidak dapat dihubungi. Gunakan Ctrl+C di terminal Capri.",
+                    "Capri belum ditutup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            Close();
+        }
+        finally
+        {
+            capriExitPromptOpen = false;
+        }
     }
 
     private List<AvatarCategoryItem> BuildRadialCategoryItems(AvatarRadialCategory category)
