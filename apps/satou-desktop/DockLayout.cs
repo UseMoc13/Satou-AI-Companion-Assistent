@@ -30,7 +30,7 @@ internal static class DockLayout
         bool collapsed = pref.Collapsed;
         bool inline = modular && input && !vertical && !collapsed;
         // Horizontal modular docks keep the nameplate available as the mode switch.
-        bool showName = !collapsed && ((!compact && pref.ShowName) || (modular && !vertical));
+        bool showName = !inline && !collapsed && ((!compact && pref.ShowName) || (modular && !vertical));
         bool showStatus = !collapsed && pref.ShowStatus;
         bool chip = pref.Theme is "capricorn" or "cyberchip";
         int margin = chip ? 13 : 8;
@@ -42,7 +42,7 @@ internal static class DockLayout
 
         if (!vertical)
         {
-            int h = 38, x = margin;
+            int h = inline ? 44 : 38, x = margin;
             Rectangle Next(int width)
             {
                 var rect = new Rectangle(x, margin, width, h);
@@ -54,7 +54,7 @@ internal static class DockLayout
             {
                 if (showStatus) led = Next(15);
                 if (showName) name = Next(modular&&compact?76:122);
-                if(inline)editor=Next(260);
+                if(inline)editor=Next(360);
                 else
                 {
                     if(modular)chat=Next(38);
