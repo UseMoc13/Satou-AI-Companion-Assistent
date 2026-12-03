@@ -998,7 +998,7 @@ public sealed partial class AvatarForm : Form
         {
             capriComposer = new CapriQuickComposer(
                 SubmitCapriQuick, OpenCapriSlash, dockPrefs.Theme,
-                chatPanel.Preferences.ComposerHideSeconds);
+                chatPanel.Preferences.ComposerHideSeconds,FindProjectRoot());
             capriComposer.RestoreDraft(capriComposerDraft);
             capriComposerDraft = null;
         }
@@ -1408,7 +1408,7 @@ public sealed partial class AvatarForm : Form
         {
             capriComposer = new CapriQuickComposer(
                 SubmitCapriQuick, OpenCapriSlash, dockPrefs.Theme,
-                chatPanel.Preferences.ComposerHideSeconds);
+                chatPanel.Preferences.ComposerHideSeconds,FindProjectRoot());
             capriComposer.RestoreDraft(capriComposerDraft);
             capriComposerDraft = null;
         }

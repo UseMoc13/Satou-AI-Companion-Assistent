@@ -39,13 +39,13 @@ internal static class CapriCommandSuggestionPolicy
     }
     private static readonly (string Label,string[] Phrases)[] Extra={
         ("Body · Menari",new[]{"joget","menarilah","pose dance"}),
-        ("Body · Lompat",new[]{"loncat","melompat","lompat tiga kali"}),
-        ("Body · Mode",new[]{"ubah ke mode body","jadi avatar penuh"}),
-        ("Face · Mode",new[]{"ubah ke mode face","jadi wajah saja"}),
-        ("Face · Senyum",new[]{"tersenyum","buat wajah senang"}),
-        ("Possession · Notepad",new[]{"rasuki notepad","masuk ke notepad","pindah ke notepad"}),
-        ("Possession · Firefox",new[]{"rasuki firefox","masuk ke firefox","pindah ke firefox"}),
-        ("Possession · Pilih target",new[]{"daftar jendela","jadi possessed","rasuki nomor 1"}),
+        ("Body · Lompat",new[]{"lompat","loncat","melompat"}),
+        ("Body · Sequence",new[]{"lompat tiga kali"}),
+        ("Avatar · Body",new[]{"jadi body","ubah ke mode body","jadi avatar penuh"}),
+        ("Avatar · Floating Face",new[]{"jadi face","ubah ke mode face","jadi wajah saja"}),
+        ("Face · Senyum",new[]{"senyum","tersenyum","buat wajah senang"}),
+        ("Possession · Pilih target",new[]{"daftar jendela","jadi possessed"}),
+        ("Possession · Pilih nomor",new[]{"rasuki nomor 1"}),
         ("Possession · Kembali",new[]{"kembali ke jendela sebelumnya","pindah ke jendela sebelumnya"}),
         ("Window · Maximize",new[]{"perbesar","maksimalkan","perbesar jendela"}),
         ("Window · Minimize",new[]{"kecilkan","minimalkan","kecilkan jendela"}),
@@ -57,24 +57,34 @@ internal static class CapriCommandSuggestionPolicy
         ("Window · Snap left",new[]{"snap kiri","snap jendela ke kiri"}),
         ("Window · Snap right",new[]{"snap kanan","snap jendela ke kanan"}),
         ("Window · Center",new[]{"tengahkan jendela","pusatkan jendela"}),
-        ("Window · Resize",new[]{"ubah ukuran jendela jadi 800x600","resize jendela 1024x768"}),
+        ("Window · Resize",new[]{"ubah ukuran jendela jadi 800x600","resize jendela 800x600"}),
+        ("Window · Resize",new[]{"ubah ukuran jendela jadi 1024x768","resize jendela 1024x768"}),
         ("Window · Close (konfirmasi)",new[]{"tutup jendela","tutup"}),
         ("PC Control · Notepad",new[]{"buka notepad"}),
         ("PC Control · Kalkulator",new[]{"buka kalkulator"}),
-        ("PC Control · Browser",new[]{"buka firefox","buka youtube di firefox"}),
-        ("PC Control · Status",new[]{"cek status komputerku","cek status agent desktop"}),
-        ("PC Control · Inventory",new[]{"aplikasi apa saja yang terbuka","daftar jendela terbuka","cek jendela aktif","hitung aplikasi dan jendela"}),
-        ("PC Control · UI",new[]{"lihat UI notepad","baca isi notepad","hitung elemen UI notepad"}),
-        ("PC Control · Monitor",new[]{"daftar monitor"}),
-        ("PC Control · Clipboard",new[]{"baca clipboard","kosongkan clipboard"}),
+        ("PC Control · Browser",new[]{"buka firefox"}),
+        ("PC Control · Browser",new[]{"buka youtube di firefox"}),
+        ("PC Control · Status",new[]{"cek status komputerku"}),
+        ("PC Control · Status",new[]{"cek status agent desktop"}),
+        ("PC Control · Inventory",new[]{"aplikasi apa saja yang terbuka","aplikasi apa saja yang sedang terbuka?"}),
+        ("PC Control · Inventory",new[]{"daftar jendela terbuka"}),
+        ("PC Control · Inventory",new[]{"cek jendela aktif","jendela apa yang aktif?"}),
+        ("PC Control · Inventory",new[]{"hitung aplikasi dan jendela"}),
+        ("PC Control · UI",new[]{"lihat UI notepad","lihat surface Notepad"}),
+        ("PC Control · UI",new[]{"baca isi notepad"}),
+        ("PC Control · UI",new[]{"hitung elemen UI notepad"}),
+        ("PC Control · Monitor",new[]{"daftar monitor","berapa monitor yang terdeteksi?"}),
+        ("PC Control · Clipboard",new[]{"baca clipboard"}),
+        ("PC Control · Clipboard",new[]{"kosongkan clipboard"}),
         ("PC Control · Pengaturan",new[]{"buka pengaturan PC Control"}),
-        ("PC Control · Discovery",new[]{"tampilkan daftar jendela","aplikasi apa saja yang sedang terbuka?","jendela apa yang aktif?"}),
-        ("PC Control · Display",new[]{"berapa monitor yang terdeteksi?"}),
-        ("PC Control · UI",new[]{"lihat surface Notepad","cari elemen \"Save\" di Notepad","baca elemen \"Text Editor\" di Notepad"}),
+        ("PC Control · UI",new[]{"cari elemen \"Save\" di Notepad"}),
+        ("PC Control · UI",new[]{"baca elemen \"Text Editor\" di Notepad"}),
         ("PC Control · Keyboard",new[]{"tekan ctrl+f di Notepad"}),
         ("PC Control · Kalkulator",new[]{"klik tombol \"One\" di kalkulator"}),
-        ("PC Control · Browser",new[]{"buka YouTube di browser","buka Google di browser"}),
-        ("PC Control · Versi",new[]{"cek versi Agent Desktop","cek izin sistem Agent Desktop"}),
+        ("PC Control · Browser",new[]{"buka YouTube di browser"}),
+        ("PC Control · Browser",new[]{"buka Google di browser"}),
+        ("PC Control · Versi",new[]{"cek versi Agent Desktop"}),
+        ("PC Control · Versi",new[]{"cek izin sistem Agent Desktop"}),
         ("PC Control · Sequence",new[]{"buka kalkulator lalu tunggu 2 detik lalu lihat UI kalkulator"})
     };
     internal static bool TryQuery(string? text,out string term)
@@ -85,7 +95,7 @@ internal static class CapriCommandSuggestionPolicy
         if(value.Trim()=="capri")return true;
         if(!value.StartsWith("capri,",StringComparison.Ordinal)&&!value.StartsWith("capri ",StringComparison.Ordinal))return false;
         term=value[6..].Trim();
-        if(term.Contains('?') || term.StartsWith("jangan ",StringComparison.Ordinal) || term.StartsWith("tidak ",StringComparison.Ordinal))return false;
+        if(term.Contains('?') || term is "jangan" or "tidak" || term.StartsWith("jangan ",StringComparison.Ordinal) || term.StartsWith("tidak ",StringComparison.Ordinal))return false;
         return true;
     }
     // Prefer below the input, then above; never move the owning chat.
@@ -104,72 +114,110 @@ internal static class CapriCommandSuggestionPolicy
         return work.Contains(result)?result:Rectangle.Empty;
     }
 
+    private sealed record Group(string Label,string Canonical,HashSet<string> Keywords);
+    private static string SemanticKey(string phrase)
+    {
+        string raw="Capri, "+phrase;
+        foreach(string value in new[]{raw,CapriAceNaturalPolicy.Normalize(raw)})
+        {
+            if(CapriAceWindowControlPolicy.TryParse(value,out var window))return "ace:"+window;
+            if(CapriAcePossessionPolicy.TryParse(value,out var possess))return "ace:"+possess;
+            if(CapriAceFacePolicy.TryParse(value,out var face))return "ace:"+face.Id;
+            if(CapriBodySequencePolicy.TryParse(value,out var steps))return "ace:"+CapriBodySequencePolicy.Wire(steps);
+            if(CapriAvatarCommandPolicy.TryParse(value,out var body,out _))return "ace:"+body.Id;
+        }
+        return "text:"+phrase.ToLowerInvariant();
+    }
+    private static readonly string[] TargetPrefixes={"masuk ke aplikasi","masuk ke jendela","masuk ke window","rasuki aplikasi","rasuki jendela","rasuki window","pindah ke aplikasi","pindah ke jendela","transfer ke","masuk ke","rasuki","pindah ke"};
+    private static string TargetPrefix(string term)=>TargetPrefixes.FirstOrDefault(p=>term==p || term.StartsWith(p+" ",StringComparison.Ordinal))??"";
+    internal static bool WantsPossessionTargets(string? text)=>TryQuery(text,out var term) && TargetPrefix(term).Length>0;
+    internal static IReadOnlyList<CapriSlashCatalog.Entry> PossessionTargets(string? text,IEnumerable<string>? openApps)
+    {
+        if(!TryQuery(text,out var term) || openApps==null)return Array.Empty<CapriSlashCatalog.Entry>();
+        string prefix=TargetPrefix(term);
+        if(prefix.Length==0)return Array.Empty<CapriSlashCatalog.Entry>();
+        string partial=term[prefix.Length..].Trim();
+        var names=openApps.Take(CapriAcePossessionPolicy.MaxCandidates+1).ToArray();
+        if(names.Length>CapriAcePossessionPolicy.MaxCandidates)return Array.Empty<CapriSlashCatalog.Entry>();
+        return names.Where(n=>!string.IsNullOrEmpty(n) && CapriAcePossessionPolicy.Normalize(n)==n)
+            .Distinct(StringComparer.Ordinal).Where(n=>n.StartsWith(partial,StringComparison.OrdinalIgnoreCase))
+            .OrderBy(n=>n,StringComparer.Ordinal).Select(n=>{
+                string draft="Capri, "+prefix+" "+n;
+                return new CapriSlashCatalog.Entry(draft,draft,"Possession · Jendela terbuka","command");
+            }).Where(row=>CapriAcePossessionPolicy.TryParse(CapriAceNaturalPolicy.Normalize(row.Id),out var wire) &&
+                wire.StartsWith("possess-app:",StringComparison.Ordinal)).ToArray();
+    }
+    internal static string PreviewSuffix(string? text,string? suggestion)
+    {
+        if(!TryQuery(text,out _) || string.IsNullOrEmpty(text) || string.IsNullOrEmpty(suggestion) ||
+            suggestion.Length<=text.Length || !suggestion.StartsWith(text,StringComparison.OrdinalIgnoreCase))return "";
+        return suggestion[text.Length..];
+    }
     internal static bool TrySelectDraft(string? current,CapriSlashCatalog.Entry? entry,out string draft,
-        IEnumerable<RegisteredShortcut>? registered=null)
+        IEnumerable<RegisteredShortcut>? registered=null,IEnumerable<string>? openApps=null)
     {
         draft="";
-        if(entry==null || entry.Kind!="command" || !Search(current,registered).Contains(entry))return false;
+        if(entry==null || entry.Kind!="command" || !Search(current,registered,openApps).Contains(entry))return false;
         draft=entry.Id;
         return true;
     }
-
-    internal static IReadOnlyList<CapriSlashCatalog.Entry> Search(string? text,IEnumerable<RegisteredShortcut>? registered=null)
+    internal static IReadOnlyList<CapriSlashCatalog.Entry> Search(string? text,IEnumerable<RegisteredShortcut>? registered=null,
+        IEnumerable<string>? openApps=null)
     {
         if(!TryQuery(text,out string term))return Array.Empty<CapriSlashCatalog.Entry>();
-        var dynamicGroups=RegisteredGroups(registered);
-        var groups=Extra.Concat(CapriAvatarCommandPolicy.Catalog.Select(x=>("Avatar · "+x.Label,x.Aliases)))
-            .Concat(CapriAceFacePolicy.Catalog.Select(x=>("Face · "+x.Label,x.Aliases)))
-            .Concat(CapriAceNaturalPolicy.DiscoveryAliases.GroupBy(x=>x.Value,StringComparer.Ordinal)
-                .Select(g=>("Alias · "+g.Key,g.Select(x=>x.Key).Prepend(g.Key).Distinct().ToArray())));
-        // Empty prefix is a browsable catalog, one canonical draft per group.
-        // After typing, show matching alternatives, not eight near-duplicates.
-        if(term.Length==0)
+        var groups=new Dictionary<string,Group>(StringComparer.Ordinal);
+        void Add(string label,string[] phrases)
         {
-            var featured=new[]{
-                new CapriSlashCatalog.Entry("Capri, jadi body","Capri, jadi body","Avatar · Body","command"),
-                new CapriSlashCatalog.Entry("Capri, jadi face","Capri, jadi face","Avatar · Floating Face","command"),
-                new CapriSlashCatalog.Entry("Capri, daftar jendela","Capri, daftar jendela","Possession · Pilih target","command"),
-                new CapriSlashCatalog.Entry("Capri, geser jendela ke kiri","Capri, geser jendela ke kiri","Window · Move","command"),
-                new CapriSlashCatalog.Entry("Capri, buka notepad","Capri, buka notepad","PC Control · Contoh (izin terpisah)","command"),
-                new CapriSlashCatalog.Entry("Capri, joget","Capri, joget","Body · Menari","command"),
-                new CapriSlashCatalog.Entry("Capri, senyum","Capri, senyum","Face · Ekspresi","command"),
-                new CapriSlashCatalog.Entry("Capri, status avatar","Capri, status avatar","Avatar · Status","command")
-            };
-            var staticRows=featured.Concat(groups.Select(g=>new CapriSlashCatalog.Entry("Capri, "+g.Item2[0],
-                "Capri, "+g.Item2[0],g.Item1,"command"))).DistinctBy(x=>x.Id).Take(80);
-            // Keep the first category samples and include every registered
-            // shortcut without truncating it behind the static 80-row cap.
-            var registeredRows=dynamicGroups.Select(g=>new CapriSlashCatalog.Entry("Capri, "+g.Phrases[0],
-                "Capri, "+g.Phrases[0],g.Label+" (izin & restart mungkin diperlukan)","command"));
-            return staticRows.Take(8).Concat(registeredRows).Concat(staticRows.Skip(8)).DistinctBy(x=>x.Id).ToArray();
+            if(phrases.Length==0)return;
+            string key=SemanticKey(phrases[0]);
+            if(!groups.TryGetValue(key,out var group))
+            {
+                group=new Group(label,phrases[0],new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+                groups.Add(key,group);
+            }
+            foreach(string phrase in phrases)group.Keywords.Add(phrase);
+        }
+        Add("Avatar · Body",new[]{"jadi body"});
+        Add("Avatar · Floating Face",new[]{"jadi face"});
+        Add("Possession · Pilih target",new[]{"daftar jendela"});
+        Add("Window · Move",new[]{"geser jendela ke kiri"});
+        Add("PC Control · Contoh (izin terpisah)",new[]{"buka notepad"});
+        Add("Body · Menari",new[]{"joget"});
+        Add("Face · Ekspresi",new[]{"senyum"});
+        Add("Avatar · Status",new[]{"status avatar"});
+        foreach(var g in RegisteredGroups(registered))Add(g.Label+" (izin & restart mungkin diperlukan)",g.Phrases);
+        foreach(var g in Extra)Add(g.Label,g.Phrases);
+        foreach(var g in CapriAvatarCommandPolicy.Catalog)Add("Avatar · "+g.Label,g.Aliases);
+        foreach(var g in CapriAceFacePolicy.Catalog)Add("Face · "+g.Label,g.Aliases);
+        foreach(var alias in CapriAceNaturalPolicy.DiscoveryAliases)
+        {
+            string key=SemanticKey(alias.Value);
+            if(groups.TryGetValue(key,out var existing))existing.Keywords.Add(alias.Key);
+            else if(key.StartsWith("ace:",StringComparison.Ordinal) && !key.StartsWith("ace:possess-app:",StringComparison.Ordinal))
+                Add("Avatar · "+alias.Value,new[]{alias.Value,alias.Key});
         }
         string[] words=term.Split(' ',StringSplitOptions.RemoveEmptyEntries);
         bool Matches(string phrase)=>words.All(word=>phrase.Contains(word,StringComparison.OrdinalIgnoreCase));
         var rows=new List<(CapriSlashCatalog.Entry Entry,int Rank)>();
-        foreach(var group in groups.Concat(dynamicGroups.Select(g=>(g.Label+" (izin & restart mungkin diperlukan)",g.Phrases))))
+        foreach(var g in groups.Values)
         {
-            int rank=group.Item2.Any(p=>p.StartsWith(term,StringComparison.OrdinalIgnoreCase))?0:
-                group.Item2.Any(Matches)?1:Matches(group.Item1)?2:99;
+            int rank=term.Length==0?0:g.Canonical.Equals(term,StringComparison.OrdinalIgnoreCase)?-2:
+                g.Canonical.StartsWith(term,StringComparison.OrdinalIgnoreCase)?-1:
+                g.Keywords.Any(p=>p.StartsWith(term,StringComparison.OrdinalIgnoreCase))?0:
+                g.Keywords.Any(Matches)?1:Matches(g.Label)?2:99;
             if(rank==99)continue;
-            foreach(string phrase in group.Item2)
-            {
-                string draft="Capri, "+phrase;
-                // Only expose a bounded local list, with same-action alternatives
-                // even when the alternate phrase differs from the search.
-                bool exact=string.Equals(phrase,term,StringComparison.OrdinalIgnoreCase);
-                bool registeredRow=group.Item1.StartsWith("Terdaftar · ",StringComparison.Ordinal);
-                rows.Add((new CapriSlashCatalog.Entry(draft,draft,group.Item1,"command"),
-                    exact?-1:rank*10+(phrase.StartsWith(term,StringComparison.OrdinalIgnoreCase)?0:1)+(registeredRow?0:2)));
-            }
+            string draft="Capri, "+g.Canonical;
+            rows.Add((new CapriSlashCatalog.Entry(draft,draft,g.Label,"command"),rank));
         }
-        var ordered=rows.OrderBy(x=>x.Rank).ThenByDescending(x=>x.Entry.Description.StartsWith("Terdaftar · ",StringComparison.Ordinal))
-            .ThenBy(x=>x.Entry.Id,StringComparer.OrdinalIgnoreCase)
-            .Select(x=>x.Entry).DistinctBy(x=>x.Id);
-        // 128 registrations x 3 phrases, plus at most 80 static results.
-        return ordered.Where(x=>x.Description.StartsWith("Terdaftar · ",StringComparison.Ordinal))
+        var targets=PossessionTargets(text,openApps);
+        var ordered=rows.OrderBy(x=>x.Rank).Select(x=>x.Entry);
+        var retained=term.Length==0?ordered.Take(8)
+            .Concat(ordered.Skip(8).Where(x=>x.Description.StartsWith("Terdaftar · ",StringComparison.Ordinal)))
+            .Concat(ordered.Skip(8).Where(x=>!x.Description.StartsWith("Terdaftar · ",StringComparison.Ordinal)).Take(72)):
+            ordered.Where(x=>x.Description.StartsWith("Terdaftar · ",StringComparison.Ordinal))
             .Concat(ordered.Where(x=>!x.Description.StartsWith("Terdaftar · ",StringComparison.Ordinal)).Take(80))
-            .OrderBy(x=>string.Equals(x.Id,"Capri, "+term,StringComparison.OrdinalIgnoreCase)?0:
-                x.Id.StartsWith("Capri, "+term,StringComparison.OrdinalIgnoreCase)?1:2)
-            .ToArray();
+            .OrderBy(x=>x.Id.Equals("Capri, "+term,StringComparison.OrdinalIgnoreCase)?0:
+                x.Id.StartsWith("Capri, "+term,StringComparison.OrdinalIgnoreCase)?1:2);
+        return targets.Concat(retained).DistinctBy(x=>x.Id,StringComparer.OrdinalIgnoreCase).ToArray();
     }
 }

@@ -2277,7 +2277,7 @@ Console.WriteLine($"ACE-04C1 scoped window geometry policy: {passed}/{passed} PA
 
 Check(CapriCommandSuggestionPolicy.TryQuery("Capri,",out var ace041Query) && ace041Query=="","ACE04C1.1 wake prefix");
 Check(CapriCommandSuggestionPolicy.Search("Capri, geser").Any(x=>x.Id=="Capri, geser jendela ke kiri"),"ACE04C1.1 movement discovery");
-Check(CapriCommandSuggestionPolicy.Search("Capri, joget").Any(x=>x.Id=="Capri, menarilah"),"ACE04C1.1 semantic alternate");
+Check(CapriCommandSuggestionPolicy.Search("Capri, menarilah").Any(x=>x.Id=="Capri, joget"),"ACE04C1.1 semantic alias lookup");
 Check(CapriCommandSuggestionPolicy.Search("Capri, buka").Any(x=>x.Id=="Capri, buka notepad"),"ACE04C1.1 PC draft");
 Check(CapriCommandSuggestionPolicy.Search("geser").Count==0,"ACE04C1.1 no unaddressed discovery");
 Check(CapriCommandSuggestionPolicy.Search("Capri, jangan tutup").Count==0,"ACE04C1.1 negation");
@@ -2360,7 +2360,7 @@ Check(ace042bBrowse.Any(x=>x.Id=="Capri, buka discord" && x.Description.Contains
 Check(ace042bBrowse.Any(x=>x.Id=="Capri, buka portal kampus" && x.Description.Contains("Website")),"ACE04C1.2B registered URL alias");
 Check(ace042bBrowse.Take(8).Any(x=>x.Description.Contains("Possession")),"ACE04C1.2B featured stable");
 var ace042bSearch=CapriCommandSuggestionPolicy.Search("Capri, portal",ace042bRegistered);
-Check(ace042bSearch.Any(x=>x.Id=="Capri, jalankan portal kampus"),"ACE04C1.2B shortcut alias");
+Check(CapriCommandSuggestionPolicy.Search("Capri, jalankan portal kampus",ace042bRegistered).Any(x=>x.Id=="Capri, buka portal kampus"),"ACE04C1.2B shortcut alias lookup");
 var ace042bDraftRow=ace042bSearch.First(x=>x.Id=="Capri, buka portal kampus");
 Check(CapriCommandSuggestionPolicy.TrySelectDraft("Capri, portal",ace042bDraftRow,out var ace042bDraft,ace042bRegistered) && ace042bDraft=="Capri, buka portal kampus","ACE04C1.2B draft only");
 Check(!CapriCommandSuggestionPolicy.TrySelectDraft("Capri, portal",ace042bDraftRow,out _,Array.Empty<CapriCommandSuggestionPolicy.RegisteredShortcut>()),"ACE04C1.2B removed registration");
@@ -2432,3 +2432,24 @@ Check(CapriAceActionVoicePolicy.Possession("TRANSFERRED · firefox")=="attached"
 Check(CapriAceActionVoicePolicy.Possession("BLOCKED · CONTROL_OFF")=="avatar-control-off","ACE04C1.3B permission scope");
 Check(CapriAceActionVoicePolicy.Result("unverified","Detail").Text.StartsWith("Aku belum bisa memastikan"),"ACE04C1.3B unverified honest");
 Console.WriteLine($"ACE-04C1.3B result feedback parity policy: {passed}/{passed} PASS");
+
+var aceAutocomplete=CapriCommandSuggestionPolicy.Search("Capri, joget");
+Check(aceAutocomplete.Count(x=>x.Id=="Capri, joget")==1 && !aceAutocomplete.Any(x=>x.Id is "Capri, menarilah" or "Capri, menari" or "Capri, pose dance"),"ACE04C1.3B.1 one dance");
+Check(CapriCommandSuggestionPolicy.Search("Capri, tersenyumlah").Count(x=>x.Id=="Capri, senyum")==1,"ACE04C1.3B.1 hidden synonym searchable");
+Check(CapriCommandSuggestionPolicy.Search("Capri, clipboard").Any(x=>x.Id=="Capri, kosongkan clipboard") && CapriCommandSuggestionPolicy.Search("Capri, clipboard").Any(x=>x.Id=="Capri, baca clipboard"),"ACE04C1.3B.1 distinct operations");
+Check(CapriCommandSuggestionPolicy.Search("Capri, portal",ace042bRegistered).Count(x=>x.Description.StartsWith("Terdaftar"))==1,"ACE04C1.3B.1 one launch per alias");
+var aceOpenApps=new[]{"notepad","firefox","notepad","system","bad name"};
+var aceTargetRows=CapriCommandSuggestionPolicy.PossessionTargets("Capri, masuk ke",aceOpenApps);
+Check(aceTargetRows.Count==2,"ACE04C1.3B.1 live unique eligible names");
+Check(aceTargetRows.Any(x=>x.Id=="Capri, masuk ke notepad"),"ACE04C1.3B.1 named completion");
+Check(CapriCommandSuggestionPolicy.Search("Capri, masuk ke f",null,aceOpenApps).First().Id=="Capri, masuk ke firefox","ACE04C1.3B.1 partial target");
+Check(CapriCommandSuggestionPolicy.PossessionTargets("Capri, masuk ke",Array.Empty<string>()).Count==0,"ACE04C1.3B.1 no invented app");
+Check(CapriCommandSuggestionPolicy.PossessionTargets("Capri, buka",aceOpenApps).Count==0,"ACE04C1.3B.1 only possession");
+var aceTargetRow=aceTargetRows.First(x=>x.Id=="Capri, masuk ke notepad");
+Check(CapriCommandSuggestionPolicy.TrySelectDraft("Capri, masuk ke",aceTargetRow,out var aceTargetDraft,null,aceOpenApps) && aceTargetDraft==aceTargetRow.Id,"ACE04C1.3B.1 selection");
+Check(!CapriCommandSuggestionPolicy.TrySelectDraft("Capri, masuk ke",aceTargetRow,out _,null,new[]{"firefox"}),"ACE04C1.3B.1 stale target");
+Check(CapriCommandSuggestionPolicy.PreviewSuffix("Capri, masuk ke not","Capri, masuk ke notepad")=="epad","ACE04C1.3B.1 preview suffix");
+Check(CapriCommandSuggestionPolicy.PreviewSuffix("CAPRI, JO","Capri, joget")=="get","ACE04C1.3B.1 case insensitive preview");
+Check(CapriCommandSuggestionPolicy.PreviewSuffix("Capri, menarilah","Capri, joget")=="" && CapriCommandSuggestionPolicy.PreviewSuffix("Capri, joget","Capri, joget")=="","ACE04C1.3B.1 no replacement or exact ghost");
+Check(CapriCommandSuggestionPolicy.PreviewSuffix("halo","Capri, joget")=="" && CapriCommandSuggestionPolicy.PreviewSuffix("Capri, jangan","Capri, jangan joget")=="","ACE04C1.3B.1 no ordinary or negative ghost");
+Console.WriteLine($"ACE-04C1.3B.1 canonical discovery and inline preview policy: {passed}/{passed} PASS");

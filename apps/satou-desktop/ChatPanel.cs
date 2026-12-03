@@ -148,7 +148,7 @@ internal sealed class ChatPanel : Form
     private readonly ToolTip hints = new() { InitialDelay = 350, AutoPopDelay = 4000 };
     private readonly DarkChatText conversation;
     private readonly ChatScrollTrack scrollTrack;
-    private readonly TextBox input;
+    private readonly CapriCommandPreviewTextBox input;
     private readonly Button choiceButton;
     private readonly Button toolButton;
     private readonly TableLayoutPanel toolConfirmation;
@@ -447,6 +447,7 @@ internal sealed class ChatPanel : Form
                 Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         };
+        slashList.SelectedIndexChanged+=(_,_)=>UpdateCommandPreview();
         ((SuggestionListBox)slashList).DraftPressed=entry=>ApplyCommandSuggestion(entry);
         slashList.MouseClick += (_, e) => {
             if(e.Button!=MouseButtons.Left)return;
@@ -473,7 +474,7 @@ internal sealed class ChatPanel : Form
             Cursor = Cursors.IBeam,
         };
         composerPanel = composer;
-        input = new TextBox
+        input = new CapriCommandPreviewTextBox
         {
             Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
             MaxLength = 500, PlaceholderText = $"Tanya {characterName}… (Enter)",
@@ -1598,6 +1599,7 @@ internal sealed class ChatPanel : Form
 
     private void CloseSlashSuggestions()
     {
+        input.SetPreview(null);
         slashRow.Height=0;
         slashList.Visible=false;
         if(suggestionPopup.Visible)suggestionPopup.Hide();
@@ -1623,6 +1625,11 @@ internal sealed class ChatPanel : Form
         if(!suggestionPopup.Visible)suggestionPopup.Show(this);
     }
 
+    private void UpdateCommandPreview()
+    {
+        if(input==null)return;
+        input.SetPreview(slashList.SelectedItem is CapriSlashCatalog.Entry item && item.Kind=="command"?item:null);
+    }
     private void RefreshSlashSuggestions()
     {
         if (!IsCapriPanel || !CanSwitchCharacter || pathTool != null ||
@@ -1635,12 +1642,14 @@ internal sealed class ChatPanel : Form
         if(CapriCommandSuggestionPolicy.TryQuery(input.Text,out _))
         {
             var suggestions=selectedCommandDraft==input.Text?Array.Empty<CapriSlashCatalog.Entry>():
-                CapriCommandSuggestionPolicy.Search(input.Text,SettingsForm.ReadLaunchDiscovery(projectRoot)).ToArray();
+                CapriCommandDiscovery.Search(input.Text,projectRoot).ToArray();
             if(suggestions.Length==0){CloseSlashSuggestions();return;}
             slashList.BeginUpdate();slashList.Items.Clear();
             foreach(var suggestion in suggestions)slashList.Items.Add(suggestion);
             slashList.SelectedIndex=0;slashList.EndUpdate();
             ShowSuggestionPopup();
+            if(suggestionPopup.Visible)UpdateCommandPreview();
+            else input.SetPreview(null);
             return;
         }
         if(!CapriSlashCatalog.TryQuery(input.Text,out _)){CloseSlashSuggestions();return;}
@@ -1673,7 +1682,7 @@ internal sealed class ChatPanel : Form
     {
         if(!Visible || !suggestionPopup.Visible || !CanSwitchCharacter || !IsCapriPanel ||
             capriHistoryView || pathTool!=null || toolPreviewToken!=null || !input.Enabled)return false;
-        if(!CapriCommandSuggestionPolicy.TrySelectDraft(input.Text,suggested,out string draft,SettingsForm.ReadLaunchDiscovery(projectRoot)))
+        if(!CapriCommandDiscovery.TrySelect(input.Text,suggested,projectRoot,out string draft))
         {
             // Registration can change while the popup is open.
             RefreshSlashSuggestions();

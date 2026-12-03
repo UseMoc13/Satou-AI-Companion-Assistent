@@ -9,7 +9,9 @@ namespace Satou.Desktop;
 // tool grants, chat transport or a second chat request ID generator.
 internal sealed class CapriQuickComposer : Form
 {
-    private readonly TextBox editor;
+    private readonly CapriCommandPreviewTextBox editor;
+    private readonly string? projectRoot;
+    private string? acceptedPreview;
     private readonly Button slashButton;
     private readonly ToolTip tips = new();
     private readonly System.Windows.Forms.Timer idle = new() { Interval = 450 };
@@ -22,8 +24,9 @@ internal sealed class CapriQuickComposer : Form
     private int timeoutSeconds;
 
     internal CapriQuickComposer(Func<string, bool> send, Action tools,
-        string theme, int autoHideSeconds)
+        string theme, int autoHideSeconds,string? root=null)
     {
+        projectRoot=root;
         submit = send;
         openSlash = tools;
         timeoutSeconds = autoHideSeconds;
@@ -54,7 +57,7 @@ internal sealed class CapriQuickComposer : Form
 
         // One right-hand action only. Enter sends; Escape closes.
         // The slash button reuses the existing ChatPanel tool palette.
-        editor = new TextBox {
+        editor = new CapriCommandPreviewTextBox {
             Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
             BackColor = colors.NamePlate, ForeColor = colors.Text,
             Font = new Font("Segoe UI", 9f),
@@ -62,7 +65,9 @@ internal sealed class CapriQuickComposer : Form
             PlaceholderText = "Ketik ke Capri...",
             AccessibleName = "Pertanyaan singkat untuk Capri"
         };
-        editor.TextChanged += (_, _) => Touch();
+        editor.TextChanged += (_, _) => {Touch();RefreshPreview();};
+        editor.Enter+=(_,_)=>RefreshPreview();
+        VisibleChanged+=(_,_)=>{if(!Visible)editor.SetPreview(null);else RefreshPreview();};
         editor.KeyDown += (_, e) => {
             Touch();
             if (e.KeyCode == Keys.Escape) {
@@ -114,6 +119,32 @@ internal sealed class CapriQuickComposer : Form
         return b;
     }
 
+    private void RefreshPreview()
+    {
+        if(acceptedPreview!=editor.Text)acceptedPreview=null;
+        if(voiceCorrection!=null || !Visible || acceptedPreview==editor.Text)
+        {editor.SetPreview(null);return;}
+        var rows=CapriCommandDiscovery.Search(editor.Text,projectRoot);
+        editor.SetPreview(System.Linq.Enumerable.FirstOrDefault(rows,row=>
+            CapriCommandSuggestionPolicy.PreviewSuffix(editor.Text,row.Id).Length>0));
+    }
+    protected override bool ProcessCmdKey(ref Message msg,Keys keyData)
+    {
+        if(keyData==Keys.Tab && editor.Focused && voiceCorrection==null &&
+            editor.PreviewEntry is { } entry && editor.HasInlinePreview)
+        {
+            if(CapriCommandDiscovery.TrySelect(editor.Text,entry,projectRoot,out string draft))
+            {
+                acceptedPreview=draft;editor.Text=draft;
+                editor.SelectionStart=editor.TextLength;editor.SelectionLength=0;
+                editor.SetPreview(null);Touch();
+            }
+            else RefreshPreview();
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg,keyData);
+    }
+
     private void Submit()
     {
         string value = editor.Text.Trim();
@@ -141,6 +172,7 @@ internal sealed class CapriQuickComposer : Form
     {
         if (voiceCorrection == null) savedChatDraft = editor.Text;
         voiceCorrection = onSave;
+        editor.SetPreview(null);
         slashButton.Enabled = false;
         editor.Text = transcript.Length > editor.MaxLength
             ? transcript[..editor.MaxLength] : transcript;
@@ -157,6 +189,7 @@ internal sealed class CapriQuickComposer : Form
         editor.Text = savedChatDraft ?? "";
         savedChatDraft = null;
         editor.PlaceholderText = "Ketik ke Capri...";
+        RefreshPreview();
     }
 
     internal void RestoreDraft(string? text)
