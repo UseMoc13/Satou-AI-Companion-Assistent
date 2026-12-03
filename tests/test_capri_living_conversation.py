@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 from satou.voice.capri_living_conversation import (
-    validate_packet, completed_invitation, resolve, consume, cancel_owned,
+    validate_packet, completed_invitation, resolve, consume, cancel_owned, passive_reminder_event,
 )
 
 ID="acevoice-"+"a"*32
@@ -75,3 +75,38 @@ class LivingConversationTests(unittest.TestCase):
         self.assertIs(e._living_invitation,inv)
         cancel_owned(e,ID)
         self.assertIsNone(e._living_invitation)
+
+    def test_passive_reminder_schema_and_feed(self):
+        feed=object()
+        ident="productivity-"+"a"*32
+        for data in ({"action":"notification.poll"}, {"action":"notification.shown","ticket":"b"*32}):
+            self.assertTrue(passive_reminder_event("workspace_change",(ident,data,feed),feed))
+            self.assertFalse(passive_reminder_event("workspace_change",(ident,data,object()),feed))
+        for data in ({"action":"notification.poll","extra":True},
+                     {"action":"notification.shown","ticket":"bad"},
+                     {"action":"confirm","token":"b"*32,"accepted":True}):
+            self.assertFalse(passive_reminder_event("workspace_change",(ident,data,feed),feed))
+        self.assertFalse(passive_reminder_event("workspace_change",("bad",{"action":"notification.poll"},feed),feed))
+
+    def test_owner_loop_passive_reminder_does_not_cancel_living(self):
+        from satou.voice.engine import VoiceEngine
+        feed=object()
+        cancel=threading.Event()
+        delivered=[]
+        inv=completed_invitation(ID,"living-talk-a",False,"completed",10)
+        e=SimpleNamespace(_visual_feed=feed,_cancel=cancel,
+                          _living_voice_owner=(ID,"living-start-a",False,cancel),
+                          _living_invitation=inv,_handle_workspace_change=delivered.append)
+        for data in ({"action":"notification.poll"}, {"action":"notification.shown","ticket":"b"*32}):
+            payload=("productivity-"+"a"*32,data,feed)
+            self.assertTrue(VoiceEngine._handle(e,"workspace_change",payload))
+            self.assertEqual(delivered[-1],payload)
+            self.assertFalse(cancel.is_set())
+            self.assertIs(e._living_invitation,inv)
+        self.assertEqual(len(delivered),2)
+
+    def test_scoped_cancel_still_interrupts(self):
+        cancel=threading.Event()
+        e=SimpleNamespace(_cancel=cancel,_living_voice_owner=(ID,"living-start-a",False,cancel))
+        self.assertTrue(cancel_owned(e,ID,reason="desktop_scoped"))
+        self.assertTrue(cancel.is_set())

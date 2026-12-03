@@ -3009,7 +3009,13 @@ class VoiceEngine:
         self._worker.start()
 
     def _handle(self, action: str, payload: object = None) -> bool:
-        from satou.voice.capri_living_conversation import cancel_owned as cancel_living
+        from satou.voice.capri_living_conversation import (
+            cancel_owned as cancel_living, passive_reminder_event)
+        # Timer polling / delivery receipts are not user interruptions.
+        # Reuse the existing owner handler (including its idle and opt-in checks).
+        if passive_reminder_event(action, payload, getattr(self, "_visual_feed", None)):
+            self._handle_workspace_change(payload)
+            return True
         if action == "gui_living_voice":
             if type(payload) is tuple and len(payload) == 6:
                 ident, command, cue, preview, stamp, feed = payload
@@ -3019,7 +3025,7 @@ class VoiceEngine:
                     if command == "cancel":
                         from satou.voice.ace_action_audio import valid_id
                         if valid_id(ident):
-                            cancel_living(self, ident)
+                            cancel_living(self, ident, reason="desktop_scoped")
                     elif command == "play" and type(preview) is bool and type(cue) is str and cue.startswith("living-"):
                         self._start_ace_action_voice((ident,cue,stamp,feed), living_preview=preview)
             return True
@@ -3030,11 +3036,11 @@ class VoiceEngine:
                       "gui_pc_disconnect","gui_tool_prepare","gui_tool_decision",
                       "gui_planner","gui_groq_control","studio_request",
                       "workspace_change","gui_capri_screen","gui_research"):
-            cancel_living(self)
+            cancel_living(self, reason=action)
         elif action in ("f9","gui_voice_control","gui_chat"):
             current = getattr(self, "_living_voice_owner", None)
             if current is not None:
-                cancel_living(self, current[0])
+                cancel_living(self, current[0], reason=action)
         from satou.voice.capri_screen_owner_cui import handle_screen_event
         if handle_screen_event(self, action, payload):
             return True

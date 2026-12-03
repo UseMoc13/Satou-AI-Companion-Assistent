@@ -98,7 +98,23 @@ def consume(engine, text, now):
     return reply
 
 
-def cancel_owned(engine, ident=None):
+def passive_reminder_event(action, payload, feed):
+    """Only validated, feed-bound notification housekeeping is non-interrupting."""
+    if (action != "workspace_change" or type(payload) is not tuple
+            or len(payload) != 3 or feed is None or payload[2] is not feed):
+        return False
+    ident, data, _ = payload
+    if type(data) is not dict or data.get("action") not in ("notification.poll", "notification.shown"):
+        return False
+    from satou.productivity.workspace import validate_workspace_request
+    try:
+        raw = json.dumps(dict(version=1, type="workspace.change", request_id=ident, payload=data))
+        return validate_workspace_request(raw) == (ident, data)
+    except (TypeError, ValueError, RecursionError):
+        return False
+
+
+def cancel_owned(engine, ident=None, *, reason=None):
     current = getattr(engine, "_living_voice_owner", None)
     invitation = getattr(engine, "_living_invitation", None)
     if invitation is not None and (ident is None or invitation.ident == ident):
@@ -108,5 +124,7 @@ def cancel_owned(engine, ident=None):
     # A stale cancel never touches the next AI/recording worker.
     if current[3] is not engine._cancel:
         return False
+    if not current[3].is_set() and reason is not None:
+        print("[LIVING-AUDIO] cancel origin=" + reason)
     current[3].set()
     return True

@@ -70,23 +70,26 @@ public sealed partial class AvatarForm
         return result;
     }
     private CapriMischiefMode livingMode;
-    private bool LivingPlaybackSafe()
+    private string LivingPlaybackBlock()
     {
         var c=AieLocalContext();
-        return !closing && MoodSessionActive && managedPack=="capri-desktop" &&
-            pendingCharacterSwitch==null && !c.GestureActive && !c.DesktopTaskActive &&
-            !c.Dragging && !c.Falling && !c.Transitioning && !c.FocusMode &&
-            pendingMicRequestId==null && !guiMicCaptureActive && !gestureMicListening &&
-            pendingGroqRequestId==null && pendingPlannerRequestId==null &&
-            pendingStudioRequest==null && cuiScreenId==null &&
-            !headPatPulse.Active && !patEscape && !patVoiceOwned &&
-            chatPanel?.Visible!=true && capriComposer?.Visible!=true &&
-            capriAnswerBox?.Visible!=true && radialMenu?.Visible!=true &&
-            CurrentMischiefMode()==livingMode && livingMode!=CapriMischiefMode.None &&
-            !CompanionWindowSurfaces.ForegroundIsFullscreen() &&
-            (livingPreview?settingsPanel?.Visible==true:
-                settingsPanel?.Visible!=true && MischiefQuietDesktop(CapriLivingSchedule.IdleThresholdMs(
-                    livingLastCue.StartsWith("living-start-",StringComparison.Ordinal),mischief.Tuning.IdleSeconds)));
+        if(closing || !MoodSessionActive || managedPack!="capri-desktop" || pendingCharacterSwitch!=null)
+            return "SESSION";
+        if(c.GestureActive || c.DesktopTaskActive) return "GESTURE_OR_TASK";
+        if(c.Dragging || c.Falling || c.Transitioning || c.FocusMode) return "MOTION_OR_FOCUS";
+        if(pendingMicRequestId!=null || guiMicCaptureActive || gestureMicListening) return "MIC";
+        if(pendingGroqRequestId!=null || pendingPlannerRequestId!=null ||
+            pendingStudioRequest!=null || cuiScreenId!=null) return "CONTROL";
+        if(headPatPulse.Active || patEscape || patVoiceOwned) return "HEADPAT";
+        if(chatPanel?.Visible==true || capriComposer?.Visible==true ||
+            capriAnswerBox?.Visible==true || radialMenu?.Visible==true) return "LOCAL_UI";
+        if(CurrentMischiefMode()!=livingMode || livingMode==CapriMischiefMode.None) return "MODE";
+        if(CompanionWindowSurfaces.ForegroundIsFullscreen()) return "FULLSCREEN";
+        if(livingPreview) return settingsPanel?.Visible==true?"":"PREVIEW_CLOSED";
+        if(settingsPanel?.Visible==true) return "SETTINGS_OPEN";
+        return MischiefQuietDesktop(CapriLivingSchedule.IdleThresholdMs(
+            livingLastCue.StartsWith("living-start-",StringComparison.Ordinal),mischief.Tuning.IdleSeconds))?
+            "":"INPUT_NOT_QUIET";
     }
     private void CancelLivingVoice(string reason)
     {
@@ -173,8 +176,12 @@ public sealed partial class AvatarForm
         if(now<livingNextSample)return;livingNextSample=now+250;
         if(livingVoiceId!=null)
         {
-            if(now>=livingVoiceDeadline || !LivingPlaybackSafe())
-                CancelLivingVoice(now>=livingVoiceDeadline?"timeout":"aktivitas berubah");
+            string playbackBlock=now>=livingVoiceDeadline?"TIMEOUT":LivingPlaybackBlock();
+            if(playbackBlock.Length!=0 && !livingCancelSent)
+            {
+                Program.LogDesktopLifecycle("living_playback_cancel_"+playbackBlock);
+                CancelLivingVoice(playbackBlock);
+            }
             // Hold the reservation until the receipt; no automatic retry.
             if(now>=livingVoiceDeadline+5000)
             {
