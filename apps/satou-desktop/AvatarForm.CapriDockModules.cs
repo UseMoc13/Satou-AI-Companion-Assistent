@@ -50,11 +50,6 @@ public sealed partial class AvatarForm
     {
         if(closing||characterName!="Capri"||pendingCharacterSwitch!=null)return;
         if(dock==null)return;
-        // The user can always exit the selected inline mode without submitting.
-        if(action=="name-chat-mode"&&dock.InlineChatMode)
-        {dock.SetInlineChatMode(false);return;}
-        if(action=="name-chat-input"&&dock.DockInputOpen)
-        {dock.CloseDockInput();return;}
         if(!CanShowDockModules())return;
         switch(action)
         {
@@ -64,22 +59,15 @@ public sealed partial class AvatarForm
                 if(dock.InlineChatMode)ShowDockInput(action=="capri-chat");
                 else OnDesktopShortcut(action);
                 break;
-            case "name-chat-mode":
-            case "name-chat-input":
-                if(dockPrefs.Orientation=="vertical")return;
-                if(chatPanel is not {IsDisposed:false}||!chatPanel.CanSwitchCharacter)return;
-                dock.SetInlineChatMode(true);
-                ShowDockInput(false,action=="name-chat-input");
-                break;
             case "tools":dock.CloseDockInput();ToggleDockTools();break;
         }
     }
-    private void ShowDockInput(bool addressed,bool toggle=false)
+    private void ShowDockInput(bool addressed)
     {
         if(dock==null||chatPanel is not {IsDisposed:false}||!chatPanel.CanSwitchCharacter)return;
         dockTools?.Hide();chatPanel.Hide();capriComposer?.Hide();capriAnswerBox?.Hide();capriHoverBar?.Hide();
         dock.SetDockInputAvailable(true);
-        dock.OpenDockInput(addressed,toggle);
+        dock.OpenDockInput(addressed);
     }
     private bool SubmitDockInline(string text)
     {
