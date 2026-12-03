@@ -1383,7 +1383,9 @@ public sealed partial class AvatarForm : Form
         EnsureTopmost(force: true);
     }
 
-    private bool SubmitCapriQuick(string message)
+    private bool SubmitCapriQuick(string message) => SubmitCapriQuick(message,false);
+
+    private bool SubmitCapriQuick(string message,bool suppressPassivePreview)
     {
         if (chatPanel == null || chatPanel.IsDisposed) return false;
         // Ordinary text keeps the large history window hidden; special
@@ -1393,7 +1395,8 @@ public sealed partial class AvatarForm : Form
             CalendarRequest.FromText(message,
                 DateOnly.FromDateTime(DateTime.Today)) != null)
             chatPanel.ShowChatNear(this, owner: dock);
-        bool accepted = chatPanel.TrySubmitQuick(message);
+        bool accepted = suppressPassivePreview
+            ? chatPanel.TrySubmitDockQuick(message) : chatPanel.TrySubmitQuick(message);
         if (accepted) TriggerVisual("chat.opened");
         return accepted;
     }
