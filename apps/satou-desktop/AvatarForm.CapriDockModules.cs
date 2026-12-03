@@ -15,15 +15,18 @@ public sealed partial class AvatarForm
         dockTools is {Visible:true,IsDisposed:false};
     private void StartDockModules()
     {
-        dockMusic=new CapriMusicPanel(()=>dock,()=>dockPrefs,CanShowDockModules);
+        dockMusic=new CapriMusicPanel(()=>dock,()=>dockPrefs,
+            ()=>CanUseDockModules(true,true),CanShowDockModules,
+            ()=>chatPanel is {Visible:true,IsDisposed:false}?chatPanel.Bounds:Rectangle.Empty,
+            ()=>FollowDockSeat());
         dock?.BindDockInput(SubmitDockInline);
     }
     private bool CanShowDockModules()=>CanUseDockModules(false);
-    private bool CanUseDockModules(bool allowVoiceBusy)
+    private bool CanUseDockModules(bool allowVoiceBusy,bool allowAvatarDrag=false)
     {
         if(closing||characterName!="Capri"||packId!="capri-desktop"||
             dock is not {Visible:true,IsDisposed:false}||!dockPrefs.Modular||dockPrefs.Collapsed||
-            settingsPanel?.Visible==true||pendingCharacterSwitch!=null||dragging)return false;
+            settingsPanel?.Visible==true||pendingCharacterSwitch!=null||(!allowAvatarDrag&&dragging))return false;
         var local=AieLocalContext();
         return (allowVoiceBusy||!local.VoiceBusy)&&!local.GestureActive&&!local.DesktopTaskActive&&
             !CompanionWindowSurfaces.ForegroundIsFullscreen();
@@ -68,7 +71,50 @@ public sealed partial class AvatarForm
                 }
                 break;
             case "tools":dock.CloseDockInput();ToggleDockTools();break;
+            case "music-toggle":dockTools?.Hide();dockMusic?.Toggle();break;
         }
+    }
+    // Only the two explicit local UI surfaces are seat targets, never a
+    // desktop tool dialog, settings window, or arbitrary own-process HWND.
+    private Form? dockSeatOverlay;
+    private Form? DockSeatSupport => dockSeatOverlay ?? dock;
+    private System.Collections.Generic.IEnumerable<Form> DockOverlaySeats()
+    {
+        if(DockToolsOwnsSurface)yield break;
+        if(chatPanel is {Visible:true,IsDisposed:false})yield return chatPanel;
+        if(dockMusic?.VisibleSurface is Form music)yield return music;
+    }
+    private bool TryOverlaySeatOnRelease(Point pointer,long now)
+    {
+        var screen=Screen.FromPoint(pointer);
+        int center=Left+Width/2,feet=Top+Height-7;
+        var body=CapriLandingGeometry.VisibleBody(Bounds,avatarHeight);
+        var candidates=DockOverlaySeats().Where(f=>f.Bounds.IntersectsWith(screen.Bounds))
+            .Select(f=>(Surface:f,Distance:CompanionScenePolicy.DropLedgeDistance(f.Bounds,center,feet,pointer)))
+            .Where(x=>x.Distance!=int.MaxValue&&
+                Math.Min(body.Right,x.Surface.Right)-Math.Max(body.Left,x.Surface.Left)>=8)
+            .OrderBy(x=>x.Distance);
+        foreach(var item in candidates)
+        {
+            if(!CapriLandingGeometry.TrySeat(item.Surface.Bounds,screen.Bounds,Size,
+                PoseHeight("perch"),center,out Point placement))continue;
+            capriGravity.Land();
+            SetScenePose("perch",seated:true,target:placement,onDock:true);
+            if(!sceneSeated||scenePose!="perch")return false;
+            SetOverlaySeat(item.Surface,now);
+            return true;
+        }
+        return false;
+    }
+    private void SetOverlaySeat(Form surface,long now)
+    {
+        dockSeatOverlay=surface;
+        dockSeatLocalX=CapriDockSeatPolicy.LocalCenterX(surface.Bounds,Location,Width);
+        dockSeatPreviousBounds=surface.Bounds;
+        dockSeatLastMovedAt=-1;
+        MarkPhysicsSeat(now);
+        nextSurfaceCheck=now+140;
+        EnsureTopmost(force:true);
     }
     private void ShowDockInput(bool addressed)
     {
