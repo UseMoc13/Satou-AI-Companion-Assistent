@@ -1370,9 +1370,13 @@ class VoiceEngine:
                 else:
                     feed.publish_chat_backend(request_id, "local")
                     feed.publish_result(request_id, living_reply)
-                    if self._await_confirmation_audio_idle() and not cancel.is_set():
-                        self._speak_gui_answer(request_id, living_reply, cancel, feed,
-                                               user_text=text, force_full=True)
+                    try:
+                        if self._await_confirmation_audio_idle() and not cancel.is_set():
+                            self._speak_gui_answer(request_id, living_reply, cancel, feed,
+                                                   user_text=text, force_full=True)
+                    except Exception as exc:
+                        if not cancel.is_set():
+                            self.events.put(("warning", "TTS Living Companion gagal: " + type(exc).__name__))
                 return
             if (getattr(self.settings, "character_id", "") == "capri"
                     and feed is not None and feed is self._visual_feed
