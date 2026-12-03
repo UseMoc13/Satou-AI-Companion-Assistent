@@ -37,6 +37,7 @@ public sealed partial class AvatarForm
         {
             if(chatPanel==null||chatPanel.IsDisposed||!chatPanel.CanSwitchCharacter||
                 (action=="capri-chat"&&characterName!="Capri"))return;
+            dock?.CloseDockInput();
             capriAnswerBox?.Hide();capriComposer?.Hide();capriHoverBar?.Hide();
             chatPanel.ShowChatNear((Form?)dock??this,owner:dock);
             if(action=="capri-chat")chatPanel.TryPrefillCapriAddress();

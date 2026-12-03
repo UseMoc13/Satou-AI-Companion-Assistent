@@ -224,7 +224,7 @@ internal sealed class CompanionDock : Form
             else if(e.KeyCode==Keys.Escape){e.SuppressKeyPress=true;CloseDockInput();}
         };
         dockSend.Click+=(_,_)=>SubmitDockDraft();
-        tips.SetToolTip(chatButton,"Chat · klik kanan: capri, ");
+        tips.SetToolTip(chatButton,"Chat · klik kanan: input Dock + capri, ");
         tips.SetToolTip(toolsButton,"Desktop Tools · buka panel");
         Controls.AddRange(new Control[] { grip, name, signal, menu, summon, collapse,chatButton,toolsButton,dockInput,dockSend });
 

@@ -33,7 +33,7 @@ internal sealed class CapriMusicPanel:IDisposable
     private string suppressed="";
     private bool expanded,manualOpen,disposed,busy,commandBusy,toolsOpen;
     private long nextPoll;
-    private string? lastTheme;
+    private string? lastTheme,miniTheme;
 
     internal CapriMusicPanel(Func<Form?> dock,Func<DockPreferences> preferences,Func<bool> allowed)
     {
@@ -188,7 +188,7 @@ internal sealed class CapriMusicPanel:IDisposable
             dock() is not {IsDisposed:false,Visible:true} owner||
             !Permits(selected.SourceAppUserModelId,p))
         {mini.Hide();return;}
-        mini.ApplyPalette(DockVisualStyle.ForTheme(p.Theme));
+        if(miniTheme!=p.Theme){mini.ApplyPalette(DockVisualStyle.ForTheme(p.Theme));miniTheme=p.Theme;}
         if(mini.PlaceAbove(owner,new Size(118,30))&&!mini.Visible)mini.Show(owner);
     }
     private void ShowPanel(DockPreferences p)

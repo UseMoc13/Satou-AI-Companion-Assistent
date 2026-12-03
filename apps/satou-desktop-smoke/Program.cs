@@ -2079,6 +2079,11 @@ try
             modularSafe=false;
     }
     Verify(modularSafe,"modular controls remain bounded, non-overlapping and collapse correctly");
+    var dockInlinePref=compactPref with {Orientation="horizontal",Compact=false,Collapsed=false,ShowName=true};
+    var dockInlineClosed=DockLayout.Calculate(dockInlinePref,96,new Size(1920,1080),true);
+    var dockInlineOpen=DockLayout.Calculate(dockInlinePref,96,new Size(1920,1080),true,true);
+    Verify(dockInlineOpen.Name.Width>dockInlineClosed.Name.Width&&dockInlineOpen.Mic.IsEmpty&&dockInlineOpen.Music.IsEmpty,
+        "inline editor expands nameplate without adding permanent controls");
     var anchor=new Rectangle(1200,980,450,56);
     var modularMusicWorkArea=new Rectangle(0,0,1920,1040);
     var above=CapriDockPanelPlacement.Above(anchor,new Size(450,132),modularMusicWorkArea);
@@ -4237,10 +4242,12 @@ try
     Verify(DockPreferences.Save(root, dimDock.ToggleDim()) &&
         DockPreferences.Load(root) == dimDock.ToggleDim(),
         "dock dim amount and active state persist independently");
-    Verify(!DockPreferences.Save(root, dimDock with { DimOpacityPercent = 19 }) &&
+    Verify(!DockPreferences.Save(root, dimDock with { DimOpacityPercent = 4 }) &&
         !DockPreferences.Save(root, dimDock with { DimOpacityPercent = 101 }) &&
         DockPreferences.Load(root) == dimDock.ToggleDim(),
-        "dock cannot become effectively invisible or accept invalid dim values");
+        "dock rejects dim opacity below 5 or above 100");
+    Verify((dimDock with { OpacityPercent=5,DimOpacityPercent=5 }).Valid &&
+        !(dimDock with { OpacityPercent=4 }).Valid,"dock accepts 5 percent normal/dim opacity");
     Verify(dimDock.OnlyOpacityDiffers(dimDock.ToggleDim()) &&
         dimDock.OnlyOpacityDiffers(dimDock with { OpacityPercent = 80, DimOpacityPercent = 50 }) &&
         !dimDock.OnlyOpacityDiffers(dimDock with { X = 1, Y = 2 }) &&
