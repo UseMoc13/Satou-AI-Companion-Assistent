@@ -26,6 +26,7 @@ public sealed partial class AvatarForm
         }
         if (cuiScreenId != null || voicePhase != "idle" || gestureProcess.IsRunning || pcControl.HasSession)
             return "Selesaikan aktivitas suara atau STOP Gesture/PC Control terlebih dahulu.";
+        bool opening = intent.Action == "open";
         string scope = intent.Scope switch {
             "window" => "Ambil gambar monitor utama di RAM, lalu gunakan wilayah jendela di bawah kursor yang terlihat. Jendela tertutup/overlay dapat ikut terlihat; preview pencarian lama bisa menampilkan monitor utama.",
             "crop" => "Monitor utama; setelah capture pilih area pada gambar beku.",
@@ -37,7 +38,7 @@ public sealed partial class AvatarForm
             _ => "UIA dan kemungkinan OCR lokal; hasil highlight pada gambar beku, bukan klik."
         };
         string target = intent.Action == "find" ? "\nTeks yang dicari: " + intent.Query : "";
-        if (MessageBox.Show(chatPanel, scope + "\n" + operation + target +
+        if (!opening && MessageBox.Show(chatPanel, scope + "\n" + operation + target +
             "\n\nSetelah Izinkan, ada jeda 3 detik untuk memilih tampilan. " +
             "Sembunyikan informasi pribadi. Tidak dikirim ke AI/cloud. ESC membatalkan.",
             "Capri · Izin layar lokal (sekali)", MessageBoxButtons.YesNo,
@@ -47,8 +48,10 @@ public sealed partial class AvatarForm
             gestureProcess.IsRunning || pcControl.HasSession)
             return "Aktivitas berubah; izin layar dibatalkan.";
         string id = "cuiscreen-" + Guid.NewGuid().ToString("N");
-        string receipt = "Permintaan layar lokal " + id[^8..] +
-            " diterima. Siapkan tampilan selama 3 detik; ESC membatalkan.";
+        string receipt = opening
+            ? "Permintaan membuka hasil screenshot " + id[^8..] + " diterima."
+            : "Permintaan layar lokal " + id[^8..] +
+              " diterima. Siapkan tampilan selama 3 detik; ESC membatalkan.";
         cuiScreenId = id;
         cuiScreenReceipt = receipt;
         cuiScreenExpires = Environment.TickCount64 + 140_000;
@@ -73,6 +76,11 @@ public sealed partial class AvatarForm
         string result = state switch {
             "saved" when Regex.IsMatch(file, @"\Asatou-(?:screen|crop|window)-[a-f0-9]{32}\.png\z")
                 => "Screenshot tersimpan lokal di folder screenshots pada workspace yang dikonfigurasi: " + file,
+            "open_requested" when Regex.IsMatch(file, @"\Asatou-(?:screen|crop|window)-[a-f0-9]{32}\.png\z")
+                => "Aku sudah meminta Windows membuka screenshot terbaru: " + file,
+            "folder_requested" => "Aku sudah meminta Windows membuka folder screenshot.",
+            "no_screenshot" => "Belum ada screenshot tersimpan yang bisa dibuka di workspace ini.",
+            "no_folder" => "Folder screenshot belum tersedia. Ambil screenshot terlebih dahulu.",
             "read" => "OCR selesai. Teks hanya ditampilkan pada jendela lokal sementara.",
             "found" when count >= 1 && count <= 20 && source is ("uia" or "ocr" or "hybrid")
                 => "Ditemukan " + count + " kecocokan (" + source + "). Highlight ditampilkan pada gambar beku, bukan target klik.",
@@ -87,7 +95,7 @@ public sealed partial class AvatarForm
         ShowSurfaceHint(result);
         // Reuse existing finite audio bank; never speak OCR content or file names.
         if (voiceReady && voicePhase == "idle" && !AceBusy())
-            SpeakAceAction(state is ("saved" or "read" or "found") ? "avatar-info" :
+            SpeakAceAction(state is ("saved" or "read" or "found" or "open_requested" or "folder_requested") ? "avatar-info" :
                 state == "cancelled" ? "cancelled" : "unverified");
     }
 }

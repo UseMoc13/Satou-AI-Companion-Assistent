@@ -221,7 +221,8 @@ internal sealed class CapriGestureProcess
             return false;
         }
         if (reservedDictationPose != null && profile.Poses.Any(row =>
-            row.PoseId == reservedDictationPose && row.Enabled && row.ActionId != "none")) {
+            row.PoseId == reservedDictationPose && row.Enabled &&
+                (row.ActionId != "none" || row.MoveCursor))) {
             error = "Pose dikte masih memiliki aksi aktif. Nonaktifkan di Gesture Mapping.";
             return false;
         }

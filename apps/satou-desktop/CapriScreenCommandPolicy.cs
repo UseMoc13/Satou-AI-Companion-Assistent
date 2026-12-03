@@ -11,7 +11,8 @@ internal static class CapriScreenCommandPolicy
     internal const string Help = "Perintah layar lokal: Capri, screenshot layar ini; " +
         "Capri, screenshot area; Capri, screenshot jendela di bawah kursor; " +
         "Capri, baca teks di layar; Capri, cari tulisan Login; " +
-        "Capri, cari tulisan Login di jendela ini. " +
+        "Capri, cari tulisan Login di jendela ini; Capri, buka screenshot terakhir; " +
+        "Capri, buka folder screenshot. " +
         "Atur target selama jeda 3 detik setelah izin. " +
         "Untuk jendela tertentu, arahkan kursor ke jendelanya; tidak membuka atau memfokuskan aplikasi. " +
         "Izin .env: SATOU_SCREEN_CAPTURE_ENABLED, SATOU_SCREEN_OCR_ENABLED, " +
@@ -42,12 +43,21 @@ internal static class CapriScreenCommandPolicy
         string lower = c.ToLowerInvariant();
         bool slash = text.TrimStart().StartsWith("/screen", StringComparison.OrdinalIgnoreCase);
         bool screenLike = slash || Regex.IsMatch(lower,
-            @"\A(?:screenshot|ambil\s+(?:gambar|tangkapan)\s+layar|baca\s+(?:teks|tulisan|isi)\s+(?:di\s+)?(?:layar|jendela)|cari(?:kan)?\s+(?:tulisan|teks|text|kata|tombol|menu|label)|temukan\s+(?:tulisan|teks|tombol|menu|label)|tunjukkan\s+letak|bantuan\s+layar)\b");
+            @"\A(?:screenshot|ambil\s+(?:gambar|tangkapan)\s+layar|baca\s+(?:teks|tulisan|isi)\s+(?:di\s+)?(?:layar|jendela)|cari(?:kan)?\s+(?:tulisan|teks|text|kata|tombol|menu|label)|temukan\s+(?:tulisan|teks|tombol|menu|label)|tunjukkan\s+letak|bantuan\s+layar|ocr|(?:buka|lihat|tampilkan)\s+(?:folder\s+)?screenshot|open\s+(?:screenshot|folder))\b");
         if (!screenLike) return null;
         CapriScreenIntent Unsupported() => new("help", "", "");
         if (text.Length > 220 || text.IndexOfAny(new[]{'\r','\n','\t'}) >= 0 ||
-            original.EndsWith("?", StringComparison.Ordinal) || Compound.IsMatch(c))
+            original.EndsWith("?", StringComparison.Ordinal))
             return Unsupported();
+        // Explicit read-only navigation of existing screenshots; no free paths.
+        if (lower is "buka screenshot" or "buka screenshot terakhir" or "buka screenshot tadi" or
+            "buka screenshot barusan" or "lihat screenshot terakhir" or "tampilkan screenshot terakhir" or
+            "open screenshot")
+            return new("open", "latest", "");
+        if (lower is "buka folder screenshot" or "buka folder screenshots" or
+            "buka folder hasil screenshot" or "lihat folder screenshot" or "open folder")
+            return new("open", "folder", "");
+        if (Compound.IsMatch(c)) return Unsupported();
         if (lower is "" or "help" or "bantuan layar") return Unsupported();
         if (lower is "screenshot" or "screenshot layar ini" or "screenshot layar utama" or
             "ambil gambar layar" or "ambil tangkapan layar")

@@ -55,6 +55,23 @@ Verify(SafeEnvSettings.Defaults["SATOU_SCREEN_CAPTURE_ENABLED"] == "false" &&
        SafeEnvSettings.Defaults["SATOU_WINDOW_INSPECTION_ENABLED"] == "false",
     "CUI screen preferences default off");
 
+Verify(CapriGesturePreferences.DictationPoseChoices.Length == 15 &&
+       CapriGesturePreferences.HoldToTalkPoseChoices.All(p =>
+           CapriGesturePreferences.DictationPoseChoices.Contains(p)),
+    "CUI expanded dictation matches existing catalogue");
+Verify((new CapriGesturePreferences(HoldToTalkEnabled:true, HoldToTalkPose:"shaka") {
+        DictationEnabled=true, DictationPose="ily" }).Valid,
+    "CUI expanded dual pose valid");
+Verify(CapriScreenCommandPolicy.Parse("Capri, buka screenshot terakhir") is { Action:"open", Scope:"latest" } &&
+       CapriScreenCommandPolicy.Parse("Capri, buka folder screenshot") is { Action:"open", Scope:"folder" },
+    "CUI open saved screenshot and folder");
+Verify(CapriScreenCommandPolicy.Parse("Capri, buka screenshot C:/secret.png") is { Action:"help" },
+    "CUI no arbitrary screenshot path");
+Verify(CapriCommandSuggestionPolicy.Search("Capri, start gesture").Any(x=>x.Id=="Capri, aktifkan gesture") &&
+       CapriCommandSuggestionPolicy.Search("Capri, OCR").Any(x=>x.Id=="Capri, baca teks di layar") &&
+       CapriCommandSuggestionPolicy.Search("Capri, buka folder screenshot").Any(x=>x.Id=="Capri, buka folder screenshot"),
+    "CUI local commands discoverable as drafts");
+
 // H39-NE1B2: synthetic-only .env API key save/read/clear checks.
 // Never read the real root .env, log key bytes or contact any provider.
 string keysSandbox = Path.Combine(Path.GetTempPath(),

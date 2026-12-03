@@ -8,7 +8,8 @@ _ID = re.compile(r"cuiscreen-[a-f0-9]{32}")
 _FILE = re.compile(r"satou-(?:screen|crop|window)-[a-f0-9]{32}\.png")
 _RISK = re.compile(r"\b(?:lalu|kemudian|setelah itu|klik|click|hapus|delete|kirim|send|upload|ketik|paste|jalankan|execute|salin|copy|buka)\b", re.I)
 _STATES = frozenset(("saved", "read", "found", "not_found", "disabled",
-                     "busy", "cancelled", "unavailable", "error"))
+                     "busy", "cancelled", "unavailable", "error",
+                     "open_requested", "folder_requested", "no_screenshot", "no_folder"))
 
 
 def valid_id(value):
@@ -35,6 +36,8 @@ class ScreenRequest:
 def valid_fields(action, scope, query):
     if type(action) is not str or type(scope) is not str or type(query) is not str:
         return False
+    if action == "open":
+        return scope in ("latest", "folder") and query == ""
     if action not in ("capture", "read", "find") or scope not in ("screen", "window", "crop"):
         return False
     if scope == "crop" and action != "capture":
@@ -77,7 +80,7 @@ def validate_result(value):
     if (type(state) is not str or state not in _STATES or type(file) is not str
             or type(count) is not int or type(source) is not str):
         return None
-    if state == "saved":
+    if state in ("saved", "open_requested"):
         return value if _FILE.fullmatch(file) and count == 0 and not source else None
     if file:
         return None
@@ -87,6 +90,9 @@ def validate_result(value):
 
 
 def allowed(settings, req):
+    # Opening existing files does not grant capture/OCR permission.
+    if req.action == "open":
+        return req.scope in ("latest", "folder") and req.query == ""
     if getattr(settings, "screen_capture_enabled", False) is not True:
         return False
     if req.action in ("read", "find") and getattr(settings, "screen_ocr_enabled", False) is not True:

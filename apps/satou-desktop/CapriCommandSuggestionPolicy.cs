@@ -219,6 +219,20 @@ internal static class CapriCommandSuggestionPolicy
         Add("Body · Menari",new[]{"joget"});
         Add("Face · Ekspresi",new[]{"senyum"});
         Add("Avatar · Status",new[]{"status avatar"});
+        // Local CUI entries use exactly the same routed phrases as chat.
+        Add("Gesture · Start (izin sesi)",new[]{"aktifkan gesture","start gesture","mulai gesture","mulai hand tracking"});
+        Add("Gesture · Stop",new[]{"matikan gesture","stop gesture","hentikan gesture"});
+        Add("Gesture · Status",new[]{"status gesture","cek status gesture"});
+        Add("Screen Tools · Screenshot",new[]{"screenshot layar ini","screenshot","ambil gambar layar"});
+        Add("Screen Tools · Area",new[]{"screenshot area","crop screenshot"});
+        Add("Screen Tools · Jendela",new[]{"screenshot jendela di bawah kursor","screenshot jendela ini"});
+        Add("Screen Tools · OCR",new[]{"baca teks di layar","ocr","baca tulisan di layar"});
+        Add("Screen Tools · OCR jendela",new[]{"baca teks di jendela ini","baca tulisan di jendela ini"});
+        Add("Screen Tools · Text Finder",new[]{"cari tulisan Login","cari tombol Settings","tunjukkan letak tombol Save"});
+        Add("Screen Tools · Text Finder jendela",new[]{"cari tulisan Login di jendela ini"});
+        Add("Screen Tools · Buka hasil",new[]{"buka screenshot terakhir","buka screenshot tadi","lihat screenshot terakhir"});
+        Add("Screen Tools · Folder",new[]{"buka folder screenshot","buka folder hasil screenshot"});
+        Add("Screen Tools · Panduan",new[]{"bantuan layar"});
         foreach(var g in RegisteredGroups(registered))Add(g.Label+" (izin & restart mungkin diperlukan)",g.Phrases);
         foreach(var g in Extra)Add(g.Label,g.Phrases);
         foreach(var g in CapriAvatarCommandPolicy.Catalog)Add("Avatar · "+g.Label,g.Aliases);

@@ -4,9 +4,22 @@ Pure policy; no camera, OS, IPC, or audio. Caller must freeze mouse actions
 during capture and STT, require neutral rearm and deliver authenticated
 session signals. No new camera registration in this candidate.
 """
-from satou.control.gesture_mic_pose_edges_g233k import HoldToTalkPoseEdges
+from satou.control.gesture_mic_pose_edges_g233k import HoldToTalkPoseEdges, POSES
+from satou.control.gesture_mic_pose_match_g233n import resolve_mic_pose
 
-POSES = frozenset(("pinky_only", "ring_only", "middle_only", "thumb_only"))
+
+def resolve_dual_pose(raw, tuned, reserved):
+    """Prefer exact raw classification, accepting only documented thumb folds.
+    Never borrow a different selected pose from ambiguous tuned geometry.
+    """
+    if type(raw) is not str or type(tuned) is not str:
+        return "neutral_none"
+    if raw == tuned:
+        return raw
+    if raw in reserved and resolve_mic_pose(raw, tuned, raw) == raw:
+        return raw
+    return "neutral_none"
+
 
 
 class DualMicPoseEdges:

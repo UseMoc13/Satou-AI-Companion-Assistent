@@ -17,7 +17,7 @@ MAX_SECONDS = 120
 def run_worker(req, settings, cancel):
     # Intentional, disclosed target-selection interval; ESC can cancel
     # before any screen operation. No repeated or automatic capture.
-    if cancel.wait(3):
+    if cancel.wait(0 if req.action == "open" else 3):
         return result("cancelled")
     mode = getattr(settings, "screen_search_mode", "fallback")
     if mode not in ("fallback", "combined"):

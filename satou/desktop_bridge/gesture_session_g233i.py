@@ -32,11 +32,10 @@ class ManagedGestureMicSignal:
     purpose: str = "assistant"
 
 
-# Preserve legacy assistant-only poses, restrict dual mode to the
-# exact single-finger subset until physical dual-mode acceptance.
+# Both microphone purposes share the existing closed pose catalog.
 from satou.control.gesture_mic_pose_edges_g233k import POSES as _HOLD_POSES
 
-_DICTATION_POSES = frozenset({"pinky_only", "ring_only", "middle_only", "thumb_only"})
+_DICTATION_POSES = _HOLD_POSES
 
 
 def _unique(pairs):

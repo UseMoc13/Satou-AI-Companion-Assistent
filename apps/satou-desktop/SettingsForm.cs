@@ -6022,12 +6022,14 @@ internal sealed partial class SettingsForm : Form
             "Ketika Start Gesture, izin mic diminta lagi secara terpisah.",
             micHoldEnabled, 94));
         var micPoseChoices = CapriGesturePreferences.HoldToTalkPoseChoices;
-        var micPoseSelect = MakeChoice(new[] {
+        var micPoseLabels = new[] {
             "🖐️ Kelingking", "🖐️ Manis", "🖕 Tengah", "👍 Jempol",
             "🤙 Shaka", "☝️ Telunjuk", "✊ Kepalan", "🤏 Jempol + Telunjuk",
             "✌️ Peace", "👌 OK", "🤘 Horns", "🤟 I Love You",
             "👍3 Jempol + Telunjuk + Tengah", "✌️3 Telunjuk + Tengah + Manis"
-        }, Math.Max(0, Array.IndexOf(micPoseChoices, current.HoldToTalkPose)));
+        };
+        var micPoseSelect = MakeChoice(micPoseLabels,
+            Math.Max(0, Array.IndexOf(micPoseChoices, current.HoldToTalkPose)));
         panel.Controls.Add(SettingRow("Pose Hold-to-Talk",
             "Satu-satunya pilihan pose Push-to-Talk; Gesture Mapping " +
             "hanya untuk aksi mouse/scroll. F12 tetap STOP.",
@@ -6044,12 +6046,11 @@ internal sealed partial class SettingsForm : Form
             "Whisper lokal; bukan pesan AI. Tidak menekan Enter otomatis.",
             dictationEnabled, 100));
         var dictationChoices = CapriGesturePreferences.DictationPoseChoices;
-        var dictationPose = MakeChoice(new[] {
-            "Belum dipilih", "Kelingking", "Manis", "Tengah", "Jempol"
-        }, Math.Max(0, Array.IndexOf(dictationChoices, current.DictationPose)));
+        var dictationPose = MakeChoice(new[] { "Belum dipilih" }.Concat(micPoseLabels).ToArray(),
+            Math.Max(0, Array.IndexOf(dictationChoices, current.DictationPose)));
         panel.Controls.Add(SettingRow("Pose dikte",
             "Pilih pose bebas (nonaktifkan aksi pose itu di Gesture Mapping). " +
-            "Pada sesi dual mic, Hold-to-Talk juga harus pose satu jari lain. " +
+            "14 pose seperti Hold-to-Talk. Pilih pose berbeda dari Hold-to-Talk dan rearm. " +
             "F12/ESC membatalkan.", dictationPose, 118));
         var dictationPreview = TextLine("", 60);
         void UpdateDictationPreview()
@@ -6059,7 +6060,7 @@ internal sealed partial class SettingsForm : Form
             dictationPreview.Text = !dictationEnabled.Checked ? "DIKTE OFF" :
                 pose.Length == 0 || (micHoldEnabled.Checked &&
                     (pose == mic || Array.IndexOf(dictationChoices, mic) < 1))
-                    ? "Pilih pose satu jari bebas dan berbeda." :
+                    ? "Pilih pose bebas dan berbeda dari Hold-to-Talk." :
                     "PREVIEW · " + pose + " → Tahan: rekam · Lepas: ketik · Tidak kirim/Enter.";
         }
         dictationEnabled.CheckedChanged += (_, _) => UpdateDictationPreview();

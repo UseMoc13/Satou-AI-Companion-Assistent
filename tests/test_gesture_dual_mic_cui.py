@@ -93,3 +93,24 @@ class DualPurposeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExpandedPoseTests(unittest.TestCase):
+    def test_full_catalog_and_distinct_purposes(self):
+        from satou.control.gesture_mic_pose_edges_g233k import POSES
+        from satou.control.gesture_dual_mic_edges_cui import DualMicPoseEdges
+        self.assertEqual(len(POSES), 14)
+        for pose in POSES:
+            other = "shaka" if pose != "shaka" else "ring_only"
+            m = DualMicPoseEdges(other, pose)
+            m.observe("open_palm", 0)
+            m.observe(pose, 100)
+            self.assertEqual(m.observe(pose, 400), ("dictation", "hold"))
+
+    def test_raw_pose_priority_and_ambiguity(self):
+        from satou.control.gesture_dual_mic_edges_cui import resolve_dual_pose
+        self.assertEqual(resolve_dual_pose("shaka", "pinky_only", {"shaka", "pinky_only"}), "shaka")
+        self.assertEqual(resolve_dual_pose("ily", "horns", {"ily", "horns"}), "ily")
+        self.assertEqual(resolve_dual_pose("peace", "fist", {"peace", "fist"}), "neutral_none")
+        self.assertEqual(resolve_dual_pose("ok", "ok", {"ok", "fist"}), "ok")
+        self.assertEqual(resolve_dual_pose("shaka", "pinky_only", {"pinky_only"}), "neutral_none")

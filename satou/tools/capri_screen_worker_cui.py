@@ -7,6 +7,7 @@ from __future__ import annotations
 from io import BytesIO
 from pathlib import Path
 import json
+import os
 import subprocess
 import sys
 import uuid
@@ -120,6 +121,9 @@ def execute(action, scope, query, workspace, mode):
         return result("error")
     if not safe_desktop():
         return result("unavailable")
+    if action == "open":
+        from satou.tools.capri_screenshot_open_cui import open_screenshot
+        return open_screenshot(workspace, scope, os.startfile)
     if action == "capture":
         if scope == "screen":
             from satou.tools.screen_capture import capture_primary_screen

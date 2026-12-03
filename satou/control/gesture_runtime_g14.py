@@ -646,13 +646,11 @@ def run_g14(*, control, lease, approved: bool = False,
                                             hand, raw_pattern):
                                         exact_mic_pose = "shaka"
                             if dual_mic is not None:
-                                # Exact single-finger raw evidence; ambiguous
-                                # classifications cannot trigger another mic.
-                                exact_mic_pose = (raw_mic_pose if
-                                    hand is not None and raw_mic_pose in dual_mic.reserved and
-                                    resolve_mic_pose(raw_mic_pose, tuned_mic_pose, raw_mic_pose) == raw_mic_pose
-                                    else tuned_mic_pose if tuned_mic_pose == raw_mic_pose
-                                    else "neutral_none")
+                                # Same full closed pose catalogue, with strict
+                                # raw evidence and only known thumb-fold matches.
+                                from satou.control.gesture_dual_mic_edges_cui import resolve_dual_pose
+                                exact_mic_pose = resolve_dual_pose(
+                                    raw_mic_pose, tuned_mic_pose, dual_mic.reserved)
                             # Fullscreen apps can legitimately warp the OS
                             # cursor on foreground takeover. Never treat an
                             # invalid native reading as permission to rebase.

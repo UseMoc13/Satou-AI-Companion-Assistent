@@ -63,11 +63,68 @@ class ScreenContractTests(TestCase):
                              result("cancelled"))
             spawn.assert_not_called()
 
-    def test_legacy_shaka_and_dual_subset(self):
+    def test_legacy_shaka_and_dual_expansion(self):
         p = dict(action="start", session_id="a"*32, character="capri",
                  mic_allowed=True, hold_pose="shaka")
         obj = dict(version=1, type="gesture.session", request_id="gmic-"+"b"*32, payload=p)
         self.assertIsNotNone(validate_managed_gesture_lifecycle(json.dumps(obj)))
         obj["version"] = 2
         p.update(dictation_pose="ring_only", dictation_review=False)
+        self.assertIsNotNone(validate_managed_gesture_lifecycle(json.dumps(obj)))
+        p["dictation_pose"] = "shaka"
         self.assertIsNone(validate_managed_gesture_lifecycle(json.dumps(obj)))
+
+    def test_open_existing_only(self):
+        for scope in ("latest", "folder"):
+            req = validate_request(request(action="open", scope=scope, query=""))
+            self.assertIsNotNone(req)
+            self.assertTrue(allowed(SimpleNamespace(screen_capture_enabled=False), req))
+        self.assertIsNone(validate_request(request(action="open", scope="latest", query="../secret.png")))
+        self.assertIsNone(validate_request(request(action="open", scope="screen", query="")))
+        self.assertIsNone(validate_result(result("open_requested", file="../secret.png")))
+        self.assertIsNotNone(validate_result(result("folder_requested")))
+
+
+"""Synthetic saved screenshot navigation, no native shell or screen."""
+import os
+import tempfile
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import Mock
+from satou.tools.capri_screenshot_open_cui import open_screenshot, PNG
+from satou.desktop_bridge.capri_screen_cui import result
+
+class ScreenshotOpenTests(TestCase):
+    def test_missing_folder_is_not_created(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            launch = Mock()
+            self.assertEqual(open_screenshot(tmp, "folder", launch), result("no_folder"))
+            self.assertFalse((Path(tmp)/"screenshots").exists())
+            launch.assert_not_called()
+
+    def test_latest_and_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)/"screenshots"
+            folder.mkdir()
+            a = folder/("satou-screen-"+"a"*32+".png")
+            b = folder/("satou-crop-"+"b"*32+".png")
+            a.write_bytes(PNG+b"synthetic")
+            b.write_bytes(PNG+b"synthetic")
+            os.utime(a, (100,100))
+            os.utime(b, (200,200))
+            (folder/"other.png").write_bytes(PNG+b"ignored")
+            (folder/("satou-window-"+"c"*32+".png")).write_bytes(b"not png")
+            launch = Mock()
+            self.assertEqual(open_screenshot(tmp,"latest",launch),result("open_requested",file=b.name))
+            launch.assert_called_once_with(str(b.resolve()))
+            launch.reset_mock()
+            self.assertEqual(open_screenshot(tmp,"folder",launch),result("folder_requested"))
+            launch.assert_called_once_with(str(folder.resolve()))
+
+    def test_invalid_scope_and_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp)/"screenshots").mkdir()
+            launch=Mock()
+            self.assertEqual(open_screenshot(tmp,"latest",launch),result("no_screenshot"))
+            self.assertEqual(open_screenshot(tmp,"../other",launch),result("error"))
+            launch.assert_not_called()

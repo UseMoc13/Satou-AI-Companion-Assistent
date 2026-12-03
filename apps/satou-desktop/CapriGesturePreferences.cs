@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace Satou.Desktop;
@@ -35,15 +36,17 @@ internal sealed record CapriGesturePreferences(
     // CUI: saving preferences grants no live session.
     public bool DictationEnabled { get; init; } = false;
     public string DictationPose { get; init; } = "";
-    internal static readonly string[] DictationPoseChoices = {
-        "", "pinky_only", "ring_only", "middle_only", "thumb_only"
-    };
+    // Property getter avoids static initialization ordering and keeps both
+    // selectors on the same established 14-pose catalogue.
+    internal static string[] DictationPoseChoices =>
+        new[] { "" }.Concat(HoldToTalkPoseChoices).ToArray();
     internal bool DictationValid =>
         DictationPose != null && Array.IndexOf(DictationPoseChoices, DictationPose) >= 0 &&
         (!DictationEnabled || (DictationPose.Length > 0 &&
             DictationPose != NeutralRearmPose &&
             (!HoldToTalkEnabled || (HoldToTalkPose != DictationPose &&
-                Array.IndexOf(DictationPoseChoices, HoldToTalkPose) > 0))));
+                HoldToTalkPose != NeutralRearmPose &&
+                Array.IndexOf(HoldToTalkPoseChoices, HoldToTalkPose) >= 0))));
     public string PreviewMode { get; init; } = "shown"; // shown/hidden/off
     public string PreviewSize { get; init; } = "medium";
     public string PreviewPosition { get; init; } = "top_right";
