@@ -389,7 +389,7 @@ public sealed partial class AvatarForm
             var original=detached?aceBulkRun!.OriginalAnchor:possessionOriginalBounds;
             var sourceAnchor=detached?aceBulkRun!.DetachedAnchor:possessionLastAnchor;
             bool visible=liveFace.Visible && liveFace.Bounds==sourceAnchor;
-            bool sourceExposed=sourceAnchor.Width>0 && sourceAnchor.Height>0 &&
+            bool sourceExposed=!detached && sourceAnchor.Width>0 && sourceAnchor.Height>0 &&
                 CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,sourceAnchor).Length==0 &&
                 !PossessionTravelUiCovers().Any(r=>r.IntersectsWith(sourceAnchor));
             bool destinationExposed=!PossessionTravelUiCovers().Any(r=>r.IntersectsWith(destination));
