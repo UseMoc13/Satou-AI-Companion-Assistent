@@ -1060,6 +1060,8 @@ public sealed partial class AvatarForm : Form
     private void FollowCapriAnswerBubble()
     {
         if (capriAnswerBox is not { Visible: true }) return;
+        if (!capriReviewBubbleActive && patHintUntil>Environment.TickCount64)
+        {capriAnswerBox.Hide();return;}
         if (!capriReviewBubbleActive && !CanShowPassiveCapriAnswer())
         {
             capriAnswerBox.Hide();
@@ -1365,6 +1367,8 @@ public sealed partial class AvatarForm : Form
         capriLastAnswer = answer;
         capriLastAnswerFinal = final;
         capriLastAnswerError = error;
+        // A passive chat update may not steal a live Head Pat warning/cooldown.
+        if(patHintUntil>Environment.TickCount64){capriAnswerBox?.Hide();return;}
         // Do not animate hidden/suppressed overlays during a modal or full Chat.
         if (firstFinal && Visible && CanShowPassiveCapriAnswer())
             TriggerVisual(error ? "chat.reply.error" : "chat.reply.final");
@@ -7050,8 +7054,11 @@ public sealed partial class AvatarForm : Form
                 Environment.TickCount64, dragMoved) &&
                 CapriHeadPatPolicy.WithinTapSlop(mouseStart, PointToScreen(e.Location)) &&
                 headPatTolerance.Blocked(Environment.TickCount64, headPatToleranceSettings);
+            bool cooldownTap=clicked && patHintUntil>Environment.TickCount64 &&
+                CapriHeadPatPolicy.ShortPress(patOwnPressAt,Environment.TickCount64,dragMoved) &&
+                CapriHeadPatPolicy.WithinTapSlop(mouseStart,PointToScreen(e.Location));
             patEscapePressAt = patOwnPressAt = -1;
-            bool deferHeadPat = clicked && scenePose != "sleep" && (headPatPressAt >= 0 || escapeTap);
+            bool deferHeadPat = clicked && scenePose != "sleep" && (headPatPressAt >= 0 || escapeTap || cooldownTap);
             bool exceeded = dragging && dragMoved && dragDangle;
             CancelHoldRest();
             if(dragging && dragMoved)PlayCapriSfx("drop");
@@ -7095,7 +7102,7 @@ public sealed partial class AvatarForm : Form
                 Capture = false;
                 TryPatEscape(repeat: true);
             }
-            else if (deferHeadPat && !FinishHeadPatPress(PointToScreen(e.Location), Environment.TickCount64))
+            else if (deferHeadPat && !cooldownTap && !FinishHeadPatPress(PointToScreen(e.Location), Environment.TickCount64))
                 TriggerVisual("avatar.clicked");
             headPatPressAt = -1;
             dragWasFloating = dragWasFalling = false;
