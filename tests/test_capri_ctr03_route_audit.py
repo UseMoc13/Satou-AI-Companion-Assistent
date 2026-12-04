@@ -42,7 +42,7 @@ class CapriCtr03RouteAuditTests(unittest.TestCase):
 
     def test_typed_tool_router_does_not_consume_voice_origin_ids(self):
         routing = read("satou/voice/capri_local_tool_routing_h36c7b.py")
-        self.assertIn('ident.startswith(("chat-ws-","chat-voice-"))', routing)
+        self.assertRegex(routing, r'ident\.startswith\(\(\s*"chat-ws-",\s*"chat-voice-"\s*\)\)')
         self.assertIn('feed.publish_chat_backend(ident, "local")', routing)
         self.assertIn("runtime_with_context(settings,text,context)", routing)
 
