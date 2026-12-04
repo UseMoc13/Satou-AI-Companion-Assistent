@@ -36,3 +36,8 @@ Manual:
 - M05 Head Pat reach warning/reject; repeat left click during cooldown; no old chat bubble replacing notice, drag and normal chat still work. Check audio cancellation and repeat escape.
 - M06 Global search "mode eksekusi", "teleport", "supertonic", "opacity", "keybind", "gesture", "head pat"; result opens correct page/scroll, no setting changes. Clear search restores sidebar; check narrow window and reopening Settings.
 - M07 Regression of individual window control, Body/Face/Possessed transitions, chat/dock, tool permissions, music, gesture and screen tools. No full tool inventory acceptance claimed.
+
+
+## Owner acceptance / refinement — 2026-12-04
+
+34da8cc2 accepted by owner: Python 69/69, dialogue 6/6, AIE/ACE 3099/3099, desktop smoke 1088/1088, Windows build PASS (existing CS0649 warning), bulk-complete audio completed. Checkpoint `checkpoint/capri-ctr02-3099-owner-pass-20261204`. Owner requested no intermediate Face return, final Face rather than Body, plus active-window exclusion. See [CTR-02E](CAPRI_CTR_02E_CONTINUOUS_POSSESSION_20261204.md) for superseding Sequential behavior and QA.
