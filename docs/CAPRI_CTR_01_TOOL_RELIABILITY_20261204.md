@@ -38,3 +38,7 @@ Manual (use expendable Notepad/Calculator and saved test files first):
 - M05: Chat, dock autocomplete/guide and F8-reviewed mic route equivalent commands; natural chat and negated/question text never trigger mutation. Stop/permission revocation and changed target do not issue remaining operations.
 - M06: Enter Notepad possession, request "Capri, jadi body"; observe exit travel and return to Body with teleport enabled. Repeat from chat and reviewed voice, partially covered/minimized target, disabled effect and stop; inspect cleanup of border/subtitle/face and no stuck transition.
 - M07: Existing individual window control, body/face commands, gesture, OCR, PC tools, dock/music and Groq/Qwen regression. Full tool catalog acceptance remains CTR-02.
+
+## Owner acceptance — 2026-12-04
+
+At 460be21e: Python 64/64, AIE/ACE 3095/3095, desktop smoke 1088/1088, Windows build succeeded (first retry warnings MSB3026 from running host; second clean build), M01–M07 PASS. Accepted direct mass control and teleport. Owner follow-up: missing task-result audio, sequential possession mode and persistent settings, Head Pat cooldown bubble priority, global Settings search. Continue CTR-02 on same feature branch. Full inventory audit remains pending.
