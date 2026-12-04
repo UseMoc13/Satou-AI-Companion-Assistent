@@ -4723,7 +4723,6 @@ public sealed partial class AvatarForm : Form
                 managedPack == null ? null : RequestPersonality,
                 managedPack == null ? null : RequestMemory,
                 managedPack == null ? null : RequestLibrary,
-                managedPack == null ? null : RequestFacts,
                 managedPack == null ? null : RequestSuggestions,
                 managedPack == null ? null : RequestPerception,
                 () => gesturePreferences,
@@ -5219,8 +5218,6 @@ public sealed partial class AvatarForm : Form
     private string? RequestCapriMemory(Dictionary<string, object> payload) =>
         managedPack == "capri-desktop" && characterName == "Capri"
             ? RequestProfile("caprimem", payload) : null;
-
-    private string? RequestFacts(Dictionary<string, object> payload) => RequestProfile("facts", payload);
 
     private string? RequestSuggestions(Dictionary<string, object> payload) => RequestProfile("suggestions", payload);
     private string? RequestPerception(Dictionary<string, object> payload) => RequestProfile("perception", payload);
@@ -5996,7 +5993,7 @@ public sealed partial class AvatarForm : Form
                         }));
                     continue;
                 }
-                if (packetType is "studio.result" or "persona.result" or "memory.result" or "library.result" or "correction.result" or "caprimem.result" or "facts.result" or "suggestions.result" or "perception.result")
+                if (packetType is "studio.result" or "persona.result" or "memory.result" or "library.result" or "correction.result" or "caprimem.result" or "suggestions.result" or "perception.result")
                 {
                     if (!root.TryGetProperty("request_id", out var studioId) ||
                         studioId.ValueKind != JsonValueKind.String) continue;
@@ -6008,8 +6005,7 @@ public sealed partial class AvatarForm : Form
                             pendingStudioRequest = null;
                             if (packetType == "caprimem.result")
                                 pendingCapriMemoryAt = -1;
-                            if (packetType == "facts.result") settingsPanel?.ApplyFactsResult(ident, result);
-                            else if (packetType == "library.result") settingsPanel?.ApplyLibraryResult(ident, result);
+                            if (packetType == "library.result") settingsPanel?.ApplyLibraryResult(ident, result);
                             else if (packetType == "correction.result") settingsPanel?.ApplyCorrectionResult(ident, result);
                             else if (packetType == "caprimem.result") settingsPanel?.ApplyCapriMemoryResult(ident, result);
                             else if (packetType == "suggestions.result") settingsPanel?.ApplySuggestionsResult(ident, result);
