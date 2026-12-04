@@ -50,6 +50,10 @@ Verify(!(new CapriGesturePreferences(HoldToTalkEnabled:true, HoldToTalkPose:"rin
 Verify((new CapriGesturePreferences(HoldToTalkEnabled:true, HoldToTalkPose:"pinky_only") {
         DictationEnabled=true, DictationPose="ring_only" }).Valid,
     "CUI distinct single finger mic poses");
+Verify(SafeEnvSettings.Defaults["SATOU_CAPRI_PROVIDER_PREFERENCE"] == "groq" &&
+       SafeEnvSettings.Defaults["SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"] == "false" &&
+       SafeEnvSettings.Defaults["SATOU_GROQ_CHAT_ENABLED"] == "false",
+       "Groq is offered by default without an implicit cloud grant");
 Verify(SafeEnvSettings.Defaults["SATOU_SCREEN_CAPTURE_ENABLED"] == "false" &&
        SafeEnvSettings.Defaults["SATOU_SCREEN_OCR_ENABLED"] == "false" &&
        SafeEnvSettings.Defaults["SATOU_WINDOW_INSPECTION_ENABLED"] == "false",

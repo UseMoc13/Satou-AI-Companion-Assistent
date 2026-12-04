@@ -144,7 +144,7 @@ public sealed partial class AvatarForm : Form
     private string? pendingGroqAction;
     private bool groqModeActive;
     private bool rememberGroqOnCurrentApply;
-    private bool rememberedGroqResumeAttempted;
+    private bool groqStartupChecked;
     private long pendingGroqRequestedAt;
     private string? pendingMicRequestId;
     private long pendingMicRequestedAt;
@@ -899,7 +899,7 @@ public sealed partial class AvatarForm : Form
 
     private bool RequestGroqToggle(string action)
     {
-        // Only the managed Settings AI Models Apply button invokes this.
+        // Managed Settings and the initial startup prompt share this consent dialog.
         // Typed slash text, model output and tool commands never call it.
         if (managedPack != "capri-desktop" || characterName != "Capri" ||
             closing || pendingCharacterSwitch != null ||
@@ -957,6 +957,11 @@ public sealed partial class AvatarForm : Form
             ShowSurfaceHint("Gagal menyimpan mode ke .env lokal.");
             return false;
         }
+        return SendGroqControl(action);
+    }
+
+    private bool SendGroqControl(string action)
+    {
         string ident = "groq-" + Guid.NewGuid().ToString("N");
         string packet = JsonSerializer.Serialize(new {
             version = 1, type = "groq.control", request_id = ident,
@@ -976,30 +981,26 @@ public sealed partial class AvatarForm : Form
         return true;
     }
 
-    private void TryResumeRememberedGroq()
+    private void TryStartPreferredGroq()
     {
-        // Explicit opt-in was granted in the earlier trusted YES=remember
-        // dialog; merely selecting the Groq dropdown grants nothing.
-        if (rememberedGroqResumeAttempted || !voiceReady ||
+        if (groqStartupChecked || !voiceReady || !companionEnabled ||
             managedPack != "capri-desktop" || characterName != "Capri" ||
-            closing || pendingGroqRequestId != null) return;
-        rememberedGroqResumeAttempted = true;
-        var saved = SafeEnvSettings.Read(FindProjectRoot());
-        if (saved.GetValueOrDefault("SATOU_CAPRI_GROQ_REMEMBERED_CONSENT") != "true" ||
-            saved.GetValueOrDefault("SATOU_CAPRI_PROVIDER_PREFERENCE") != "groq" ||
-            saved.GetValueOrDefault("SATOU_GROQ_CHAT_ENABLED") != "true" ||
-            !ApiKeyEnvStore.ReadConfigured(FindProjectRoot())
-                .GetValueOrDefault("GROQ_API_KEY")) return;
-        string ident = "groq-" + Guid.NewGuid().ToString("N");
-        string packet = JsonSerializer.Serialize(new {
-            version = 1, type = "groq.control", request_id = ident,
-            payload = new { action = "on", character = "capri", confirmed = true }
-        });
-        pendingGroqRequestId = ident;
-        pendingGroqAction = "on";
-        pendingGroqRequestedAt = Environment.TickCount64;
-        if (!WriteGuiPacket(packet, 512))
-            ShowSurfaceHint("Izin Groq tersimpan, tetapi backend belum siap. Chat tetap terkunci.");
+            closing || pendingCharacterSwitch != null || pendingGroqRequestId != null) return;
+        groqStartupChecked = true;
+        string? root = FindProjectRoot();
+        var saved = SafeEnvSettings.Read(root);
+        if (saved.GetValueOrDefault("SATOU_CAPRI_PROVIDER_PREFERENCE") != "groq" ||
+            !ApiKeyEnvStore.ReadConfigured(root).GetValueOrDefault("GROQ_API_KEY")) return;
+
+        // The default chooses which route to offer. Only an existing grant
+        // or an affirmative response in the consent dialog can activate it.
+        if (saved.GetValueOrDefault("SATOU_CAPRI_GROQ_REMEMBERED_CONSENT") == "true" &&
+            saved.GetValueOrDefault("SATOU_GROQ_CHAT_ENABLED") == "true")
+        {
+            SendGroqControl("on");
+            return;
+        }
+        RequestGroqToggle("on");
     }
 
     private bool SendCapriVoiceConfirmation(string action, string text)
@@ -6439,8 +6440,8 @@ public sealed partial class AvatarForm : Form
                     if (!closing && !IsDisposed && IsHandleCreated)
                         BeginInvoke((Action)(() => {
                             voiceReady = true;
-                            LivingVoiceReady();
-                            TryResumeRememberedGroq();
+                            TryStartPreferredGroq();
+                            if (!closing && !IsDisposed) LivingVoiceReady();
                         }));
                     continue;
                 }

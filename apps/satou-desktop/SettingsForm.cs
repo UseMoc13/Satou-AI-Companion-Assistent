@@ -4828,17 +4828,17 @@ internal sealed partial class SettingsForm : Form
             "Audio, STT/TTS, Gesture, tools dan layar tetap lokal. Izin lama: tekan Terapkan lagi untuk Mic.", 98));
 
         var providerSettings = SafeEnvSettings.Read(projectRoot);
-        var preferredRoute = providerSettings.GetValueOrDefault("SATOU_CAPRI_PROVIDER_PREFERENCE", "local");
+        var preferredRoute = providerSettings.GetValueOrDefault("SATOU_CAPRI_PROVIDER_PREFERENCE", "groq");
         cloudRoutePicker = MakeChoice(new[] {
             "Local · Qwen (Ollama)", "Cloud · Groq (opt-in)"
         }, readCloudActive?.Invoke() == true ? 1 :
             (preferredRoute == "groq" ? 1 : 0));
         panel.Controls.Add(SettingRow("Model Chat Capri",
-            "Pilihan terakhir diingat setelah restart, tetapi Groq tetap tidak aktif sampai kamu tekan Terapkan dan setujui peringatannya.",
+            "Groq dipilih secara bawaan. Pilihan Local yang disimpan dihormati saat startup.",
             cloudRoutePicker, 95));
         cloudRouteStatus = TextLine("Mode aktif: " +
             (readCloudActive?.Invoke() == true ? DescribeGroqRoute() :
-                "LOCAL bawaan (tekan Terapkan untuk Qwen)"),
+                "LOCAL (Groq belum aktif)"),
             42, true);
         cloudRouteStatus.ForeColor = Accent;
         panel.Controls.Add(cloudRouteStatus);
@@ -4854,10 +4854,9 @@ internal sealed partial class SettingsForm : Form
         applyRoute.Enabled = requestCloudRoute != null;
         panel.Controls.Add(applyRoute);
         panel.Controls.Add(TextLine(
-            "Preferensi model dan izin INGAT terpisah. Saat restart, " +
-            "Groq otomatis aktif hanya setelah kamu memilih YES=Ingat pada popup. " +
-            "Tanpa itu, Groq tetap OFF sampai konfirmasi baru di Settings. " +
-            "Tombol switch tidak lagi ada di Chat.", 80));
+            "Jika Groq dipilih, key tersedia dan izin belum diingat, Capri meminta izin saat startup. " +
+            "Pilih YES (Ingat) agar Groq aktif otomatis pada sesi berikutnya. " +
+            "Pilih Local dan Terapkan jika ingin memakai Qwen sebagai jalur utama.", 88));
 
         panel.Controls.Add(TextLine("API KEYS // TERSENSOR", 38, true));
         panel.Controls.Add(TextLine(

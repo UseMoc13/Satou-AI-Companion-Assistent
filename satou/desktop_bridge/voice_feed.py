@@ -1214,11 +1214,10 @@ class VisualVoiceFeed:
 
     def publish_chat_backend(self, request_id: str, backend: str) -> None:
         """Fixed display-only label, not user/model-generated metadata."""
-        # A cached Guided replay/clarification is an owner-local operation,
-        # not a new Qwen/Groq inference. Do not mislabel it as Qwen fallback.
-        label = ("local" if backend in ("local-guided","local-capri-memory") else
-                 "groq" if backend == "groq" else "qwen"
-                 if backend.startswith(("qwen-", "local-")) else "local")
+        # Fixed avatar dialogue, recall, and guided replay are all local
+        # results. Only an actual Qwen route gets the Qwen indicator.
+        label = ("groq" if backend == "groq" else "qwen"
+                 if backend.startswith("qwen-") else "local")
         if (type(request_id) is not str or _REQUEST_ID.fullmatch(request_id) is None
                 or self._closed or self._process.poll() is not None):
             return

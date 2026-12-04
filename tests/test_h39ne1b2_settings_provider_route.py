@@ -193,7 +193,7 @@ class ProviderSettingsSourceContracts(unittest.TestCase):
     def test_cloud_provider_not_automatically_selected_from_env(self):
         self.assertIn('readCloudActive?.Invoke() == true ? 1 :', self.settings)
         self.assertIn('preferredRoute == "groq" ? 1 : 0', self.settings)
-        self.assertIn('Tanpa itu, Groq tetap OFF sampai konfirmasi baru', self.settings)
+        self.assertIn('izin belum diingat, Capri meminta izin saat startup', self.settings)
         self.assertIn("Groq bisa langsung diterapkan lewat pilihan model", self.settings)
         self.assertIn("Simpan API Keys", self.settings)
 

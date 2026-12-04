@@ -21,7 +21,8 @@ class StartupProviderLifecycleTests(TestCase):
         cls.env = (ROOT / "apps/satou-desktop/SafeEnvSettings.cs").read_text(encoding="utf-8")
 
     def test_saved_preference_is_closed_enum_not_authorization(self):
-        self.assertIn('["SATOU_CAPRI_PROVIDER_PREFERENCE"] = "local"', self.env)
+        self.assertIn('["SATOU_CAPRI_PROVIDER_PREFERENCE"] = "groq"', self.env)
+        self.assertIn('["SATOU_GROQ_CHAT_ENABLED"] = "false"', self.env)
         self.assertIn('"SATOU_CAPRI_PROVIDER_PREFERENCE" => value is "local" or "groq"', self.env)
         self.assertIn('["SATOU_CAPRI_PROVIDER_PREFERENCE"] = action == "on" ? "groq" : "local"', self.avatar)
         self.assertIn('["SATOU_GROQ_CHAT_ENABLED"] = action == "on" ? "true" : "false"', self.avatar)
@@ -32,7 +33,7 @@ class StartupProviderLifecycleTests(TestCase):
         self.assertIn('SafeEnvSettings.Read(projectRoot)', self.settings)
         self.assertIn('preferredRoute == "groq" ? 1 : 0', self.settings)
         self.assertIn('readCloudActive?.Invoke() == true ? 1 :', self.settings)
-        self.assertIn('Tanpa itu, Groq tetap OFF sampai konfirmasi baru', self.settings)
+        self.assertIn('Pilihan Local yang disimpan dihormati saat startup', self.settings)
         self.assertIn('requestCloudRoute(action)', self.settings)
 
     def test_capri_desktop_does_not_preload_legacy_chat_model(self):
@@ -85,8 +86,16 @@ class StartupProviderLifecycleTests(TestCase):
         self.assertIn('["SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"] = "false"', self.env)
         self.assertIn('or "SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"', self.env)
         self.assertIn('rememberGroqOnCurrentApply = consent == DialogResult.Yes;', self.avatar)
-        self.assertIn('rememberedGroqResumeAttempted = true;', self.avatar)
-        self.assertIn('TryResumeRememberedGroq();', self.avatar)
+        self.assertIn('groqStartupChecked = true;', self.avatar)
+        self.assertIn('TryStartPreferredGroq();', self.avatar)
+        startup = self.avatar.split("private void TryStartPreferredGroq()", 1)[1]
+        startup = startup.split("private bool SendCapriVoiceConfirmation", 1)[0]
+        self.assertIn('GetValueOrDefault("SATOU_CAPRI_PROVIDER_PREFERENCE") != "groq"', startup)
+        self.assertIn('GetValueOrDefault("GROQ_API_KEY")) return;', startup)
+        self.assertIn('GetValueOrDefault("SATOU_CAPRI_GROQ_REMEMBERED_CONSENT") == "true"', startup)
+        self.assertIn('GetValueOrDefault("SATOU_GROQ_CHAT_ENABLED") == "true"', startup)
+        self.assertIn('SendGroqControl("on");', startup)
+        self.assertIn('RequestGroqToggle("on");', startup)
         self.assertIn('action == "on" && rememberGroqOnCurrentApply ? "true" : "false"', self.avatar)
         self.assertIn('pendingGroqRequestId = ident;', self.avatar)
         self.assertIn('MessageBoxButtons.YesNoCancel', self.avatar)

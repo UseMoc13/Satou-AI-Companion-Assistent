@@ -25,7 +25,7 @@ internal static class SafeEnvSettings
             ["SATOU_GROQ_CHAT_ENABLED"] = "false",
             ["SATOU_GROQ_MEMORY_CONTEXT_ENABLED"] = "false",
             // UI preference only; never a consent receipt or a cloud grant.
-            ["SATOU_CAPRI_PROVIDER_PREFERENCE"] = "local",
+            ["SATOU_CAPRI_PROVIDER_PREFERENCE"] = "groq",
             // Explicit owner approval for resuming typed Groq across restarts.
             // This is independent of route preference and can be revoked.
             ["SATOU_CAPRI_GROQ_REMEMBERED_CONSENT"] = "false",
