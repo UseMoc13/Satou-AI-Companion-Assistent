@@ -544,6 +544,8 @@ def recognize_window_action(text: str, *, explicit_voice: bool = False) -> str |
             break
     bulk = re.fullmatch(r"(tutup|close|buka|buka kembali|tampilkan|kembalikan|restore|kecilkan|perkecil|minimize|minimalkan|perbesar|besarkan|maximize|maksimalkan) semua (?:jendela|window)", value)
     if bulk:
+        if not addressed:
+            return None
         verb = bulk[1]
         action = ("close" if verb in ("tutup", "close") else
                   "restore" if verb in ("buka", "buka kembali", "tampilkan", "kembalikan", "restore") else
