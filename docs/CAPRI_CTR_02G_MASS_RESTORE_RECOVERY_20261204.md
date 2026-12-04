@@ -24,3 +24,14 @@ M04: "Capri, perbesar" on already maximized possession; no repeated sentence. Fi
 M05: Automated tests/build and normal chat regression.
 
 Do not claim complete runtime fix from source changes alone. Next CTR-03 audit, then CIE according to approved roadmap.
+
+
+## Owner acceptance — 2026-12-04 (commit 2f5b4af7)
+
+Owner reports M01 Mass Restore Recovery PASS, M02 Possession Visual Recovery PASS, M03 Safety & Exclusion PASS, M04 Tool Response & Audio PASS, M05 General Regression PASS. Local verification: Python avatar command suite 79/79, Dialogue Bank 6/6, AIE/ACE managed policy 3122/3122, Desktop Smoke 1088/1088, .NET 10 Windows desktop build succeeded with zero errors and one CS0649 warning (SettingsForm.receiveFacts). Owner confirms branch fast-forwarded to 2f5b4af7 and launched Start-Capri-Full.cmd. CTR-02G is accepted; checkpoint checkpoint/capri-ctr02g-owner-accepted-20261204.
+
+Runtime notes: requests emitted RequestsDependencyWarning because installed urllib3/chardet/charset_normalizer versions do not match its supported combination. The log shows two cached bulk-partial playbacks after startup. This alone does not prove duplicate playback of one request; correlate batch request IDs and completion outcomes during CTR-03. Do not silently upgrade packages or alter the user's environment as part of the app fix. The startup line model=gemma3:4b describes one startup/profile log and is not sufficient evidence that typed Capri turns used that model: later lines explicitly report typed Capri route: groq_active and typed Capri reply backend=groq. Verify per-turn routing in CIE-01.
+
+## Next
+
+CTR-03 full tool and command audit, followed by CIE-01 diagnostics. Do not claim CIE conversation quality changes until routed-model evidence and owner QA.
