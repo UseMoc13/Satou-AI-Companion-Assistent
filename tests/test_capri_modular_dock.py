@@ -166,7 +166,9 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn("shellRegionSize!=ClientSize",s)
         self.assertIn("if(Location!=clamped)Location=clamped;",s)
         self.assertIn("LayoutDock(Location,false);Activate();",s)
-        self.assertIn('inputOpen=false;dockInput.Text="";\n        LayoutDock(Location,false);',s)
+        self.assertIn('inputOpen=false;dockInput.Text="";',s)
+        self.assertIn('dockInput.SetPreview(null);',s)
+        self.assertIn('LayoutDock(Location,false);',s)
 
     def test_tools_popup_owns_surface_without_avatar_z_order_fight(self):
         a=read("AvatarForm.cs")
