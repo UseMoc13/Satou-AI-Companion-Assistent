@@ -628,6 +628,12 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         if (not current.active or current.session_epoch != epoch
                 or (cancel is not None and cancel.is_set())):
             return "", "cancelled"
+        if unavailable_reply is not None:
+            from satou.core.capri_avatar_presence_h39ne1f2 import activity_reply_is_grounded
+            if not activity_reply_is_grounded(reply):
+                current.history.clear()
+                current.local_pair = None
+                return unavailable_reply, "local-avatar"
         from satou.evaluation.groq_conversation_quality_h39 import audit_social_turn
         current.last_social_flags = audit_social_turn(
             text, reply, character_id=getattr(ai.settings, "character_id", ""),

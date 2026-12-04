@@ -111,6 +111,16 @@ def question_type(text, *, recent_presence=False):
         return "followup"
     return ""
 
+_DOCK_ENJOYMENT = re.compile(
+    r"(?:(?:apakah|emang|memang) )?seru (?:(?:nggak|gak|tidak) )?"
+    r"(?:duduk|nangkring|bertengger|rebahan) di (?:atas )?dock(?: (?:desktop|aplikasi))?"
+)
+_SKEPTICAL = re.compile(r"(?:yang bener|yang benar|beneran|serius(?: nih)?|masa sih)")
+_ACTIVITY_DRIFT = re.compile(
+    r"\b(?:ngopi|kopi|coffee|meme|memes|sunset|matahari terbenam|"
+    r"laut|ombak|pantai|dermaga|pelabuhan|santai romantis)\b", re.I)
+
+
 def activity_followup(text):
     """Recognize only short replies that can refer to an immediate activity turn."""
     if type(text) is not str or len(text) > 40 or any(ord(c) < 32 for c in text):
@@ -120,7 +130,25 @@ def activity_followup(text):
         return "enjoyment"
     if normalized in ("boleh", "boleh dong", "iya boleh"):
         return "agreement"
+    if _DOCK_ENJOYMENT.fullmatch(normalized):
+        return "dock_enjoyment"
+    if _SKEPTICAL.fullmatch(normalized):
+        return "skeptical"
     return ""
+
+
+def continues_activity(kind, previous_kind):
+    if kind in ("activity", "dock_enjoyment"):
+        return True
+    if kind in ("enjoyment", "agreement"):
+        return previous_kind in ("activity", "location", "followup", "dock_enjoyment")
+    return (kind == "skeptical" and previous_kind in
+            ("activity", "followup", "location", "enjoyment", "dock_enjoyment"))
+
+
+def activity_reply_is_grounded(reply):
+    """Reject known off-topic physical-world imagery before publishing avatar chat."""
+    return len(reply) <= 220 and _ACTIVITY_DRIFT.search(" ".join(reply.split())) is None
 
 
 def activity_fallback(kind):
@@ -128,6 +156,9 @@ def activity_fallback(kind):
         "activity": "Lagi santai di sini. Kalau pengin ngobrol, aku nyimak.",
         "enjoyment": "Lumayan. Lagi santai tuh ada enaknya juga.",
         "agreement": "Boleh yang mana? Aku belum nangkep maksudmu.",
+        "dock_short": "Lumayan. Jeda sebentar di dock, enak juga.",
+        "dock_enjoyment": "Lumayan. Dock desktop itu bangku VIP-ku. Kapasitasnya satu avatar.",
+        "skeptical": "Bener. Enak buat jeda sebentar, tapi ya tetap cuma santai.",
     }
     return phrase(f"presence.chat.{kind}", replies[kind])
 

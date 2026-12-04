@@ -300,6 +300,37 @@ class VoiceEnginePrivacyIntegrationTests(unittest.TestCase):
             self.assertEqual(skeptical[-2]["content"], "Lumayan, enak kalau lagi santai.")
             self.assertIn("maksud 'boleh'", provider.call_args_list[4].args[0][0]["content"])
 
+    def test_failed_grounding_never_reaches_chat_audio_or_cloud_history(self):
+        from satou.core.groq_chat_gateway_h39 import state
+        current = state(self.engine.assistant)
+        current.active = True
+        scene = ("seated", "dock")
+        self.engine._await_confirmation_audio_idle = lambda: True
+        with patch("satou.providers.groq_chat_h39.groq_chat") as provider, patch.object(
+                self.engine, "_speak_gui_answer") as speak:
+            provider.side_effect = [
+                {"answer": "Lagi ngopi sambil ngulik beberapa meme baru."},
+                {"answer": "Asyik duduk di dock sambil menikmati sunset dan ombak."},
+            ]
+            for i, text in enumerate(("Kamu sedang apa?", "ada kegiatan?", "Apakah seru?",
+                                      "apakah seru duduk di dock?", "Yang bener?")):
+                self.engine._process_gui_chat(
+                    f"chat-report-{i}", text, NoneEvent(), self.feed, avatar_scene=scene)
+            self.assertEqual(provider.call_count, 2)
+            dock_messages = provider.call_args_list[1].args[0]
+            self.assertIn("dock aplikasi desktop", dock_messages[0]["content"].lower())
+            self.assertEqual(dock_messages[-1]["content"], "apakah seru duduk di dock?")
+            self.assertEqual(len(dock_messages), 2)
+        self.assertEqual(current.history, [])
+        self.assertEqual([backend for _, backend in self.feed.backends], ["local-avatar"] * 5)
+        self.assertTrue(all("dock" in result[1].lower() for result in self.feed.answers[:4]))
+        self.assertEqual([call.args[1] for call in speak.call_args_list],
+                         [result[1] for result in self.feed.answers])
+        self.assertNotEqual(self.feed.answers[2][1], self.feed.answers[3][1])
+        self.assertIn("santai", self.feed.answers[-1][1])
+        self.assertNotIn("sunset", repr(self.feed.answers))
+        self.assertNotIn("ngopi", repr(self.feed.answers))
+
     def test_activity_groq_error_and_cooldown_use_fixed_dialogue_without_qwen(self):
         from satou.core.groq_chat_gateway_h39 import state
         from satou.providers.groq_chat_h39 import GroqPreviewError
@@ -317,7 +348,7 @@ class VoiceEnginePrivacyIntegrationTests(unittest.TestCase):
             provider.assert_called_once()
         self.assertEqual([backend for _, backend in self.feed.backends], ["local-avatar"] * 3)
         self.assertIn("dock", self.feed.answers[0][1])
-        self.assertIn("santai", self.feed.answers[1][1])
+        self.assertIn("jeda sebentar di dock", self.feed.answers[1][1].lower())
         self.assertGreater(current.cooldown_until, 0)
 
     def test_contextual_second_turn_reports_current_state_not_stale(self):

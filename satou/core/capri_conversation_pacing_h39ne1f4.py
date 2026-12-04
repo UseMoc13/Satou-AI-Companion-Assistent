@@ -50,8 +50,6 @@ _FOUND_BUG = re.compile(
     r"^akhirnya\s+bug\b[^?]*\b(?:ketemu|ditemukan|ketahuan)"
     r"(?:\s+juga)?[!. ]*$", re.I,
 )
-_SKEPTICAL = re.compile(
-    r"^(?:yang bener|yang benar|beneran|serius(?: nih)?|masa sih)[!?. ]*$", re.I)
 _HELP_REQUEST = re.compile(
     r"\b(?:tolong|bantu|gimana|bagaimana|kenapa|solusi|saran|diagnosis)\b", re.I,
 )
@@ -70,7 +68,11 @@ _HINTS = {
     ),
     "avatar_activity": (
         "Sedang merespons di chat. Pakai aku-kamu dan selipkan satu humor kering "
-        "soal situasinya. Variasikan sudutnya; jangan karang aksi atau posisi."
+        "soal situasinya. Jangan mengaku punya kegiatan fisik atau posisi."
+    ),
+    "dock_enjoyment": (
+        "Dock berarti dock aplikasi desktop, tempat avatar duduk. Jawab singkat "
+        "soal jeda santai; jangan beralih ke dermaga atau mengarang pemandangan."
     ),
     "activity_enjoyment": (
         "Tanggapi soal serunya kegiatan yang baru dibahas. Boleh biasa aja. "
@@ -123,6 +125,7 @@ _SHORT_HINTS = {
     ),
     "celebration": "Sambut kabarnya singkat. Bug ditemukan belum tentu diperbaiki. Hindari ejekan dan tebakan.",
     "avatar_activity": "Sedang merespons di chat. Aku-kamu, humor kering; jangan karang aksi atau posisi.",
+    "dock_enjoyment": "Dock aplikasi desktop untuk avatar. Jawab singkat soal santainya, tanpa pemandangan fiktif.",
     "activity_enjoyment": "Tanggapi soal serunya kegiatan yang baru dibahas. Boleh biasa aja; hindari gombal.",
     "skeptical": "Beri alasan baru atau akui ragu. Jangan ulang pujian.",
     "activity_agreement": "Teruskan ajakan tadi, atau tanya maksud 'boleh'.",
@@ -166,14 +169,17 @@ def conversation_mode(text: str, *, previous_user: str = "") -> str:
     if (not t or "\n" in t or "\r" in t
             or t.startswith(("/", "!", ">", '"', "'", chr(96), "{", "["))):
         return ""
-    from satou.core.capri_avatar_presence_h39ne1f2 import activity_followup, question_type
+    from satou.core.capri_avatar_presence_h39ne1f2 import (
+        activity_followup, continues_activity, question_type,
+    )
     if question_type(t) == "activity":
         return "avatar_activity"
     followup = activity_followup(t)
-    if followup and question_type(previous_user) == "activity":
+    if followup in ("skeptical", "dock_enjoyment"):
+        return followup
+    previous_kind = question_type(previous_user) or activity_followup(previous_user)
+    if continues_activity(followup, previous_kind):
         return f"activity_{followup}"
-    if _SKEPTICAL.fullmatch(t):
-        return "skeptical"
     if _BARE_EVALUATION.fullmatch(t):
         return "evaluate_target"
     if _DOCK_CONTEXT.fullmatch(t):

@@ -298,3 +298,9 @@ Settings Capri → Voice kini menyediakan **Perangkat Supertonic**. Pilih CPU at
 - Adaptasi karakter Project Capricorn sebagai nuansa fiksi. Percakapan santai Capri memakai aku-kamu, satu seloroh yang nyambung, dan sedikit humor kering. Balasan pendek tentang keseruan boleh bernada biasa saja tanpa gombal. "Yang bener?" meminta alasan baru, koreksi, atau pengakuan bahwa Capri kurang yakin.
 - Prompt Groq A/B/C dan prompt Qwen punya arahan sesuai kapasitasnya. Mode Formal dan Tegas menggunakan petunjuk aktivitas yang lebih tertahan. Saat pengguna sedih, utamakan empati. Lore tidak menjadi klaim tentang identitas, aktivitas, dan akses nyata aplikasi.
 - Uji terarah memakai rangkaian "kamu sedang apa?", "apakah seru?", dan "yang bener?" dengan transport Groq simulasi. Periksa konteks, batas panjang persona, mode Formal/Tegas, dan tidak adanya snapshot avatar pada permintaan. Kualitas lelucon dari model live tetap perlu dinilai dari dialog nyata.
+
+### Konteks aktivitas dan dock desktop (2026-12-04)
+
+- "Apakah seru duduk di dock?" sekarang dikenali sebagai pertanyaan santai tentang dock desktop. Setelah jawaban status avatar lokal, "apakah seru?" dan "yang bener?" punya balasan pendek yang sesuai tanpa mengirim riwayat lokal ke Groq.
+- Pertanyaan aktivitas yang memenuhi syarat tetap mencoba Groq. Pemeriksaan sebelum publikasi menyaring jawaban terlalu panjang dan istilah yang muncul pada kasus salah konteks, termasuk kopi, meme, ombak dan sunset. Saat tersaring, Dialogue Bank menyediakan cadangan tanpa Qwen. Jawaban yang tersaring tidak masuk chat, TTS, atau riwayat Groq. Pemeriksaan ini bertumpu pada pola teks dan bukan verifikasi semantik umum.
+- Uji sintetis mengulang lima pesan dari laporan dengan dua respons Groq yang salah. Periksa hasil di chat dan panggilan TTS, cakupan persona Groq, serta pemisahan data avatar lokal. Kualitas dialog dari layanan asli masih perlu diuji langsung.

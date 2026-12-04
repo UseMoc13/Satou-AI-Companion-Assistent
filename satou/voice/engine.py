@@ -1599,21 +1599,26 @@ class VoiceEngine:
                     and feed is self._visual_feed and
                     not cancel.is_set()):
                 from satou.core.capri_avatar_presence_h39ne1f2 import (
-                    activity_fallback, activity_followup, grounded_avatar_reply,
-                    question_type,
+                    activity_fallback, activity_followup, continues_activity,
+                    grounded_avatar_reply, question_type,
                 )
                 previous_at = getattr(
                     self, "_capri_avatar_last_reply_at", -1.0)
                 recent = (0 <= previous_at and
                           time.monotonic() - previous_at <= 90.0)
                 kind = question_type(text, recent_presence=recent)
-                if not kind and recent and getattr(self, "_capri_avatar_last_kind", "") == "activity":
-                    kind = activity_followup(text)
-                conversational = kind in ("activity", "enjoyment", "agreement")
+                followup = activity_followup(text) if not kind else ""
+                previous_kind = getattr(self, "_capri_avatar_last_kind", "") if recent else ""
+                if continues_activity(followup, previous_kind):
+                    kind = followup
+                conversational = kind in (
+                    "activity", "dock_enjoyment", "enjoyment", "agreement", "skeptical")
                 if (conversational and session.active and cloud_text_allowed(text)
                         and not request_id.startswith("chat-ws-")):
-                    previous_cloud = session.history[-2]["content"] if len(session.history) >= 2 else ""
-                    if kind == "activity" or question_type(previous_cloud) == "activity":
+                    recent_cloud = session.history[-2:]
+                    previous_cloud = recent_cloud[0]["content"] if len(recent_cloud) == 2 else ""
+                    cloud_kind = question_type(previous_cloud) or activity_followup(previous_cloud)
+                    if continues_activity(kind, cloud_kind):
                         cloud_activity = kind
                 local_answer = grounded_avatar_reply(
                     text, avatar_scene, request_id=request_id,
@@ -1621,7 +1626,10 @@ class VoiceEngine:
                     previous_reply=getattr(self, "_capri_avatar_last_reply", None),
                 )
                 if conversational and local_answer is None:
-                    local_answer = activity_fallback(kind)
+                    fallback_kind = kind
+                    if kind == "enjoyment" and avatar_scene == ("seated", "dock"):
+                        fallback_kind = "dock_short"
+                    local_answer = activity_fallback(fallback_kind)
                 if cloud_activity:
                     activity_backup = local_answer
                 elif local_answer:

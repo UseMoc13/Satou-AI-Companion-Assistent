@@ -60,6 +60,16 @@ class TurnModeTests(unittest.TestCase):
         self.assertIn("dari bug diperbaiki", public_conversation_hint(found))
         self.assertEqual(cloud_completion_budget(upset), 256)
 
+    def test_dock_enjoyment_is_avatar_chat_not_a_general_maritime_intent(self):
+        self.assertEqual(conversation_mode("Apakah seru duduk di dock?"), "dock_enjoyment")
+        self.assertEqual(conversation_mode("apakah seru duduk di dock kapal?"), "")
+        for variant in (CURRENT, CHARACTER_FIRST, CONTEXT_AWARE):
+            for tone in ("normal", "formal", "sarkastis"):
+                p = persona_for(variant, "capri", latest_text="apakah seru duduk di dock?",
+                                dialogue_tone=tone)
+                self.assertIn("dock aplikasi desktop", p.lower())
+                self.assertLessEqual(len(p), 550)
+
     def test_ambiguous_evaluation_without_subject(self):
         for text in (
             "menurutku perlu evaluasi dulu", "sebaiknya evaluasi dulu",
