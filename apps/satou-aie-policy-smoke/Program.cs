@@ -2277,8 +2277,18 @@ finally {if(System.IO.Directory.Exists(ace04a2Root))System.IO.Directory.Delete(a
 Console.WriteLine($"ACE-04A2 contextual possessed window control policy: {passed}/{passed} PASS");
 
 
-Check(CapriAceActionVoicePolicy.Cues.Length==83 &&
-      CapriAceActionVoicePolicy.Cues.Distinct().Count()==83,"ACE04A3 plus Living finite bank");
+Check(CapriAceActionVoicePolicy.Cues.Length==85 &&
+      CapriAceActionVoicePolicy.Cues.Distinct().Count()==85,"ACE04A3 plus Living and bulk finite bank");
+foreach(string ctrCue in new[]{"bulk-complete","bulk-partial"})
+{
+    Check(CapriAceActionVoicePolicy.AllowsCue("natural",ctrCue) &&
+        CapriAceActionVoicePolicy.AllowsCue("minimal",ctrCue) &&
+        CapriAceActionVoicePolicy.AllowsCue("always",ctrCue) &&
+        !CapriAceActionVoicePolicy.AllowsCue("silent",ctrCue),"CTR bulk voice mode "+ctrCue);
+    var ctrFeedback=CapriAceActionVoicePolicy.Result(ctrCue,"Target details");
+    Check(ctrFeedback.Cue==ctrCue && ctrFeedback.Text.StartsWith(CapriAceActionVoicePolicy.Phrase(ctrCue)+"\r\n\r\n",StringComparison.Ordinal),
+        "CTR bulk text/voice parity "+ctrCue);
+}
 Check(!CapriAceActionVoicePolicy.Valid("arbitrary text"),"ACE04A3 reject arbitrary speech");
 Check(CapriAceActionVoicePolicy.Window("PENDING · maximize","maximize")=="","ACE04A3 no pending success audio");
 Check(CapriAceActionVoicePolicy.Window("VERIFIED · maximize","maximize")=="maximize","ACE04A3 verified maximize");
