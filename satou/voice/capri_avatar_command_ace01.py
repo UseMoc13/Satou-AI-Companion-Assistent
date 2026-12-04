@@ -542,7 +542,7 @@ def recognize_window_action(text: str, *, explicit_voice: bool = False) -> str |
         if value.endswith(suffix):
             value = value[:-len(suffix)].strip()
             break
-    bulk = re.fullmatch(r"(tutup|close|buka|buka kembali|tampilkan|kembalikan|restore|kecilkan|perkecil|minimize|minimalkan|perbesar|besarkan|maximize|maksimalkan) semua (?:jendela|window)(?: (kecuali (?:jendela |window )?(?:(?:yang )?(?:sedang )?(?:aku |saya )?(?:aktif|dipakai|digunakan|difokuskan|fokus|sedang dipakai|sedang difokuskan|ini))))?", value)
+    bulk = re.fullmatch(r"(tutup|close|buka|buka kembali|tampilkan|kembalikan|restore|kecilkan|perkecil|minimize|minimalkan|perbesar|besarkan|maximize|maksimalkan) semua (?:jendela|window)(?: (kecuali (?:jendela |window )?(?:yang )?(?:sedang )?(?:aktif|ini|fokus|di ?pakai|di ?gunakan|di ?fokuskan|(?:aku|saya) (?:pakai|gunakan|fokuskan))))?", value)
     if bulk:
         if not addressed:
             return None
