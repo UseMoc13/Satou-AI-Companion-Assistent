@@ -87,12 +87,9 @@ internal sealed partial class SettingsForm : Form
     private Action<string, JsonElement>? receiveSuggestions;
     private readonly Func<Dictionary<string, object>, string?>? requestPerception;
     private Action<string, JsonElement>? receivePerception;
-    private readonly Func<Dictionary<string, object>, string?>? requestFacts;
-    private Action<string, JsonElement>? receiveFacts;
     private Action? selectMemoryLibrary;
     internal void ShowMemoryLibrary() => selectMemoryLibrary?.Invoke();
 
-    public void ApplyFactsResult(string id, JsonElement payload) => receiveFacts?.Invoke(id, payload);
     public void ApplyLibraryResult(string id, JsonElement payload) => receiveLibrary?.Invoke(id, payload);
     public void ApplyCorrectionResult(string id, JsonElement payload) => receiveCorrection?.Invoke(id, payload);
     public void ApplyCapriMemoryResult(string id, JsonElement payload) => receiveCapriMemory?.Invoke(id, payload);
@@ -369,7 +366,6 @@ internal sealed partial class SettingsForm : Form
                         Func<Dictionary<string, object>, string?>? onPersonality = null,
                         Func<Dictionary<string, object>, string?>? onMemory = null,
                         Func<Dictionary<string, object>, string?>? onLibrary = null,
-                        Func<Dictionary<string, object>, string?>? onFacts = null,
                         Func<Dictionary<string, object>, string?>? onSuggestions = null,
                         Func<Dictionary<string, object>, string?>? onPerception = null,
                         Func<CapriGesturePreferences>? onReadGesture = null,
@@ -427,7 +423,6 @@ internal sealed partial class SettingsForm : Form
         requestLibrary = onLibrary;
         requestCorrection = onCorrection;
         requestCapriMemory = onCapriMemory;
-        requestFacts = onFacts;
         requestSuggestions = onSuggestions;
         requestPerception = onPerception;
         readGesture = onReadGesture;
