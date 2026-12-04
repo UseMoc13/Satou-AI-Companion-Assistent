@@ -18,7 +18,7 @@ internal sealed class CompanionDock : Form
     private readonly Label signal = new() { Text = "", TextAlign = ContentAlignment.MiddleCenter };
     private readonly DockButton menu = new("menu"), summon = new("summon"), collapse = new("collapse");
     private readonly DockButton chatButton=new("chat"),toolsButton=new("tools");
-    private readonly TextBox dockInput=new(){MaxLength=500,BorderStyle=BorderStyle.FixedSingle};
+    private readonly CapriCommandPreviewTextBox dockInput=new(){MaxLength=500,BorderStyle=BorderStyle.FixedSingle};
     private bool inputOpen, inlineChatMode;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal bool InlineChatMode => Modular && state.Orientation != "vertical" && inlineChatMode;
@@ -27,6 +27,7 @@ internal sealed class CompanionDock : Form
     internal void SetDockInputAvailable(bool available)
     {
         dockInput.Enabled=available;
+        if(!available)dockInput.SetPreview(null);
     }
     internal void SetInlineChatMode(bool enabled)
     {
@@ -34,6 +35,7 @@ internal sealed class CompanionDock : Form
         // Mode selection is independent of opening/closing the editor.
         name.SetChatMode(InlineChatMode);
         UpdateChatHints();
+        RefreshDockCommandPreview();
     }
     private void UpdateChatHints()
     {
@@ -48,7 +50,36 @@ internal sealed class CompanionDock : Form
     }
     private string inputDraft="";
     private Func<string,bool>? submitDockInput;
-    internal void BindDockInput(Func<string,bool> submit)=>submitDockInput=submit;
+    private string? commandDiscoveryRoot;
+    internal void BindDockInput(Func<string,bool> submit,string? root=null)
+    {
+        submitDockInput=submit;
+        commandDiscoveryRoot=root;
+        RefreshDockCommandPreview();
+    }
+    private void RefreshDockCommandPreview()
+    {
+        if(!InlineChatMode||!inputOpen||!dockInput.Enabled||!dockInput.Focused)
+        {dockInput.SetPreview(null);return;}
+        CapriSlashCatalog.Entry? preview=null;
+        foreach(var entry in CapriCommandDiscovery.Search(dockInput.Text,commandDiscoveryRoot))
+            if(CapriCommandSuggestionPolicy.PreviewSuffix(dockInput.Text,entry.Id).Length>0)
+            {preview=entry;break;}
+        dockInput.SetPreview(preview);
+    }
+    private bool TryAcceptDockCommandPreview()
+    {
+        if(!InlineChatMode||!inputOpen||!dockInput.Focused||!dockInput.HasInlinePreview||
+            dockInput.PreviewEntry is not { } entry)return false;
+        if(!CapriCommandDiscovery.TrySelect(dockInput.Text,entry,commandDiscoveryRoot,out string draft))
+        {RefreshDockCommandPreview();return false;}
+        dockInput.Text=draft;
+        dockInput.SelectionStart=dockInput.TextLength;
+        dockInput.SelectionLength=0;
+        inputDraft=draft;
+        dockInput.SetPreview(null);
+        return true;
+    }
     internal void OpenDockInput(bool addressed)
     {
         if(!InlineChatMode||state.Collapsed)return;
@@ -58,12 +89,14 @@ internal sealed class CompanionDock : Form
         if(addressed&&dockInput.TextLength==0)dockInput.Text="capri, ";
         LayoutDock(Location,false);Activate();
         dockInput.SelectionStart=dockInput.TextLength;dockInput.SelectionLength=0;dockInput.Focus();
+        RefreshDockCommandPreview();
     }
     internal void CloseDockInput(bool clear=false)
     {
         if(!inputOpen){if(clear)inputDraft="";return;}
         inputDraft=clear?"":dockInput.Text;
         inputOpen=false;dockInput.Text="";
+        dockInput.SetPreview(null);
         LayoutDock(Location,false);
     }
     private void SubmitDockDraft()
@@ -276,13 +309,19 @@ internal sealed class CompanionDock : Form
             if(e.Button is MouseButtons.Left or MouseButtons.Right)
                 SetInlineChatMode(!InlineChatMode);
         };
+        dockInput.TextChanged+=(_,_)=>{
+            if(inputOpen)inputDraft=dockInput.Text;
+            RefreshDockCommandPreview();
+        };
+        dockInput.Enter+=(_,_)=>RefreshDockCommandPreview();
+        dockInput.Leave+=(_,_)=>dockInput.SetPreview(null);
         dockInput.KeyDown+=(_,e)=>{
             if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;SubmitDockDraft();}
             else if(e.KeyCode==Keys.Escape){e.SuppressKeyPress=true;CloseDockInput();}
         };
         UpdateChatHints();
         tips.SetToolTip(toolsButton,"Desktop Tools · buka panel");
-        dockInput.AccessibleName="Input chat Dock; Enter untuk kirim, Escape untuk batal";
+        dockInput.AccessibleName="Input chat Dock; Capri, untuk rekomendasi perintah, Tab untuk menerima, Enter untuk kirim, Escape untuk batal";
         Controls.AddRange(new Control[] { grip, name, signal, menu, summon, collapse,chatButton,toolsButton,dockInput });
 
         grip.Paint += (_, e) =>
@@ -638,6 +677,16 @@ internal sealed class CompanionDock : Form
                         Math.Min(Width-lip,plate.Right+Px(7)),plate.Bottom+Px(3));
             }
         }
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg,Keys keyData)
+    {
+        if(keyData==Keys.Tab&&dockInput.Focused&&dockInput.HasInlinePreview)
+        {
+            TryAcceptDockCommandPreview();
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg,keyData);
     }
 
     internal void UpdateStatus(string model, string phase, bool avatarVisible,
