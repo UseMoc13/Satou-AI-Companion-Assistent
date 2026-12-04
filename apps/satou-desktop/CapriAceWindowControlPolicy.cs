@@ -97,7 +97,7 @@ internal static class CapriAceWindowControlPolicy
         value=Regex.Replace(value.TrimEnd('.','!').Trim(),@" +"," ");
         foreach(string suffix in new[]{" dong"," ya"," please"})
             if(value.EndsWith(suffix,StringComparison.Ordinal)){value=value[..^suffix.Length].Trim();break;}
-        var bulk=Regex.Match(value,@"^(tutup|close|buka|buka kembali|tampilkan|kembalikan|restore|kecilkan|perkecil|minimize|minimalkan|perbesar|besarkan|maximize|maksimalkan) semua (?:jendela|window)(?: (kecuali (?:jendela |window )?(?:(?:yang )?(?:sedang )?(?:aku |saya )?(?:aktif|dipakai|digunakan|difokuskan|fokus|sedang dipakai|sedang difokuskan|ini))))?$");
+        var bulk=Regex.Match(value,@"^(tutup|close|buka|buka kembali|tampilkan|kembalikan|restore|kecilkan|perkecil|minimize|minimalkan|perbesar|besarkan|maximize|maksimalkan) semua (?:jendela|window)(?: (kecuali (?:jendela |window )?(?:yang )?(?:sedang )?(?:aktif|ini|fokus|di ?pakai|di ?gunakan|di ?fokuskan|(?:aku|saya) (?:pakai|gunakan|fokuskan))))?$");
         if(bulk.Success)
         {
             if(!addressed)return false;
