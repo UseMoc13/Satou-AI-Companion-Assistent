@@ -183,7 +183,7 @@ public sealed partial class AvatarForm
     private void CancelAceWindowObservation(string reason)
     {
         ClearAceUndo();
-        if(aceBulkRun!=null)FinishAceBulk("dihentikan ("+reason+")");
+        if(AceBulkActive)FinishAceBulk("dihentikan ("+reason+")");
         if(!aceWindowOperation.HasValue)return;
         var op=aceWindowOperation.Value;aceWindowOperation=null;
         aceWindowStatus="OBSERVATION_CANCELLED · "+reason;
