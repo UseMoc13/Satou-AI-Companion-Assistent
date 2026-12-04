@@ -399,6 +399,13 @@ internal static class CompanionWindowSurfaces
         return list.ToArray();
     }
 
+    internal static bool AceOwnWindow(IntPtr hwnd)
+    {
+        if(hwnd==IntPtr.Zero)return false;
+        try {GetWindowThreadProcessId(hwnd,out uint pid);return pid==(uint)Environment.ProcessId;}
+        catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException){return false;}
+    }
+
     internal static IntPtr ForegroundHandle()
     {
         try { return GetForegroundWindow(); }
