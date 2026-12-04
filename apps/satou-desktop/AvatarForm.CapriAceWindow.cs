@@ -55,6 +55,8 @@ public sealed partial class AvatarForm
     private string ExecuteAceWindow(string wire,string source)
     {
         if(!CapriAceWindowControlPolicy.TryWire(wire,out string action,out string app))return "Perintah jendela itu belum kukenal.";
+        if(app=="all")return StartAceBulkWindow(action,source);
+        if(AceBulkActive)return "Kontrol massal masih berlangsung. Gunakan Capri, stop untuk menghentikannya.";
         string Finish(string status,string reply){aceWindowStatus=status;aceLastResult=wire+" · "+source+" · "+status;return AceConversation(source)?AceResultFeedback(CapriAceActionVoicePolicy.Window(status,action),reply):reply;}
         if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return Finish("BLOCKED · CAPRI_INACTIVE","Capri belum siap.");
         if(AceMode()!=CapriAvatarCommandMode.Possessed)return Finish("BLOCKED · NO_POSSESSION","Aku belum merasuki jendela. Pilih target possession dulu, ya.");
@@ -181,6 +183,7 @@ public sealed partial class AvatarForm
     private void CancelAceWindowObservation(string reason)
     {
         ClearAceUndo();
+        if(aceBulkRun!=null)FinishAceBulk("dihentikan ("+reason+")");
         if(!aceWindowOperation.HasValue)return;
         var op=aceWindowOperation.Value;aceWindowOperation=null;
         aceWindowStatus="OBSERVATION_CANCELLED · "+reason;
@@ -189,6 +192,7 @@ public sealed partial class AvatarForm
     }
     private void TickAceWindow()
     {
+        TickAceBulk();
         if(aceUndo is { } saved && (Environment.TickCount64>=saved.Expires ||
             !aceEnabled || !aceWindowControlEnabled || !MoodSessionActive || closing ||
             pendingCharacterSwitch!=null || AceMode()!=CapriAvatarCommandMode.Possessed ||
