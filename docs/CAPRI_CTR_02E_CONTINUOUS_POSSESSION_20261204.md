@@ -24,3 +24,9 @@ M05: stop-avatar and unexpected source/target loss, verify safe recovery, no lef
 M06: completion audio, autocomplete for all four exclusions, existing Head Pat/settings search and direct mode regression.
 
 Continue full tool/command audit after owner acceptance.
+
+## CTR-02F — Owner-authorized direct mass execution (2026-12-04)
+
+At b6a1daba, owner logs confirm 74/74 Python avatar, 6/6 dialogue, 3112/3112 AIE/ACE, 1088/1088 desktop smoke, Windows build PASS (existing CS0649 warning), and bulk-complete cache HIT/playback completed. Checkpoint `checkpoint/capri-ctr02e-3112-automated-pass-20261204`; detailed manual acceptance was not separately reported.
+
+Owner requested no per-command confirmation for all-window and all-except-active operations. CTR-02F removes the bulk modal and confirmation state in both Direct and Sequential modes. The explicit addressed command/reviewed voice or slash route supplies authorization; Avatar Control and Possessed Window Control must remain enabled. Frozen eligible HWND inventory, immutable active exclusion with identity recheck, activity/timeout/stop gates, and normal WM_CLOSE remain unchanged. Do not auto-select Save/Discard; unverified close stops the batch. Single-window close confirmation and voice transcript review are unchanged. Settings and suggestions updated. Added two source regression checks; native build and test execution pending. Test both modes and both scopes without a Capri popup, verify exclusion, permission OFF, normal unsaved-document dialog and stop, and completion audio. CTR-03 full tool audit remains next.
