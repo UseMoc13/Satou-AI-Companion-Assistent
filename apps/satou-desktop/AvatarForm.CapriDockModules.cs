@@ -92,7 +92,7 @@ public sealed partial class AvatarForm
                 chatPanel.AttachmentParent!=dockMusic?.Surface?chatPanel:null,
             ()=>{chatPanel?.FollowDockAttachment();FollowDockSeat();});
         chatPanel?.BindMusicSnapTarget(()=>dockMusic?.AttachmentParent==chatPanel?null:dockMusic?.VisibleSurface);
-        dock?.BindDockInput(SubmitDockInline);
+        dock?.BindDockInput(SubmitDockInline,FindProjectRoot());
     }
     private bool CanShowDockModules()=>CanUseDockModules(false);
     private bool CanUseDockModules(bool allowVoiceBusy,bool allowAvatarDrag=false,bool checkFullscreen=true)
