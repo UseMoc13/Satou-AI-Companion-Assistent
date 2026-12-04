@@ -326,3 +326,8 @@ Owner accepted Groq default at baseline `2552230` and requested full command/too
 ### CTR-01 accepted / CTR-02 candidate (2026-12-04)
 
 Owner retest `460be21e`: 64/64 Python, 3095/3095 AIE/ACE, 1088/1088 desktop smoke, M01–M07 PASS, second build PASS. Checkpoint `checkpoint/capri-ctr01-3095-owner-pass-20261204`. Owner reprioritized Sequential Possession mode, task-result audio, Head Pat cooldown bubble and global settings search. CTR-02 candidate implements these source changes on the same feature branch; see [CTR-02](CAPRI_CTR_02_EXECUTION_AUDIO_SETTINGS_20261204.md). Windows QA pending; full tool/command audit follows acceptance.
+
+
+### CTR-02 accepted / CTR-02E candidate — 2026-12-04
+
+Owner accepted `34da8cc2`: 69/69 Python avatar, 6/6 dialogue, 3099/3099 AIE/ACE, 1088/1088 desktop, build PASS and bulk-complete playback completed. Checkpoint `checkpoint/capri-ctr02-3099-owner-pass-20261204`. CTR-02E refines continuous possession (single initial Face, direct window transfer, final Face) and adds exact original active-window exclusion across both modes; [candidate details](CAPRI_CTR_02E_CONTINUOUS_POSSESSION_20261204.md). Native QA pending. CTR-03 audit follows.
