@@ -16,7 +16,7 @@ public sealed partial class AvatarForm
         // Keep the exact previous identity and anchor after an expected minimize/close.
         internal CapriAceWindow? DetachedSource;
         internal Rectangle DetachedAnchor, OriginalAnchor;
-        internal bool SelectionStarted;
+        internal bool SelectionStarted, FaceStarted;
         internal IntPtr PriorFocus;
         internal long SelectionDeadline=-1;
         internal readonly CapriAceWindow[] Targets;
@@ -29,16 +29,20 @@ public sealed partial class AvatarForm
     }
     private AceBulkRun? aceBulkRun;
     private CapriAceWindow? aceBulkLastExternal;
-    private void ObserveAceBulkForeground()
+    private long aceBulkForegroundProbeAt;
+    private void ObserveAceBulkForeground(bool force=false)
     {
         if(!MoodSessionActive){aceBulkLastExternal=null;return;}
+        long now=Environment.TickCount64;
+        if(!force && now<aceBulkForegroundProbeAt)return;
+        aceBulkForegroundProbeAt=now+150;
         var hwnd=CompanionWindowSurfaces.ForegroundHandle();
         if(CompanionWindowSurfaces.TryAceWindow(hwnd,out var window))aceBulkLastExternal=window;
         else if(!CompanionWindowSurfaces.AceOwnWindow(hwnd))aceBulkLastExternal=null;
     }
     private CapriAceWindow? CaptureAceBulkProtectedWindow()
     {
-        ObserveAceBulkForeground();
+        ObserveAceBulkForeground(force:true);
         if(aceBulkLastExternal is not { } saved || !CompanionWindowSurfaces.TryAceWindow(saved.Handle,out var current) ||
             !CapriAcePossessionPolicy.Same(saved,current))return null;
         return current;
@@ -175,7 +179,7 @@ public sealed partial class AvatarForm
         StopMischiefCue();
         string receipt=verb+" "+eligible.Length+" jendela: "+(sequential?"aku akan merasuki target satu per satu.":"aku mulai memprosesnya tanpa perpindahan avatar.");
         if(protectedWindow.HasValue)receipt+=" Jendela aktif "+protectedWindow.Value.App+" dikecualikan.";
-        aceBulkRun=new AceBulkRun(action,eligible,receipt,Environment.TickCount64,sequential,protectedWindow);
+        aceBulkRun=new AceBulkRun(action,eligible,receipt,Environment.TickCount64,sequential,protectedWindow){FaceStarted=exclusiveFace};
         aceWindowStatus="BULK_PENDING · "+action;
         aceLastResult=aceWindowStatus;
         return receipt;
@@ -259,14 +263,16 @@ public sealed partial class AvatarForm
         if(run.DetachedSource is { } detached)from=detached;
         else if(possessionTarget!=IntPtr.Zero)
         {
-            if(!CurrentAceWindow(out var existing))return false;
+            if(!CurrentAceWindow(out var existing)){FinishAceBulk("berhenti; sumber possession berubah");return false;}
             if(CapriAcePossessionPolicy.Same(existing,current) && CompanionWindowSurfaces.AceWindowFocused(existing))return true;
             from=existing;
         }
         if(!exclusiveFace)
         {
+            if(run.FaceStarted){FinishAceBulk("berhenti; mode Face terputus");return false;}
             ShowLiveFace(CapriFacePreferences.Load(FindProjectRoot()).Payload);
             if(!exclusiveFace){FinishAceBulk("berhenti; transformasi Face gagal");return false;}
+            run.FaceStarted=true;
         }
         ResetAceActivation();aceTransferSource=from;acePossessionPending=current;
         acePossessionDeadline=now+CapriAcePossessionPolicy.SelectionTimeoutMs;
@@ -282,6 +288,7 @@ public sealed partial class AvatarForm
         long now=Environment.TickCount64;
         if(!AceBulkSessionSafe()){FinishAceBulk("dihentikan karena aktivitas atau izin berubah");return;}
         if(now>=run.Deadline){FinishAceBulk("melewati batas waktu");return;}
+        if(run.Sequential && run.FaceStarted && !exclusiveFace){FinishAceBulk("berhenti; mode Face terputus");return;}
         if(run.Index>=run.Targets.Length){FinishAceBulk("selesai");return;}
         var target=run.Targets[run.Index];
         if(run.ProtectedWindow is { } protectedTarget && target.Handle==protectedTarget.Handle)
