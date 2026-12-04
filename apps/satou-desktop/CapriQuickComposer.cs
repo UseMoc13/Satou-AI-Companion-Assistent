@@ -13,6 +13,8 @@ internal sealed class CapriQuickComposer : Form
     private readonly string? projectRoot;
     private string? acceptedPreview;
     private readonly Button slashButton;
+    private readonly ListBox commandSuggestions;
+    private readonly TableLayoutPanel shell;
     private readonly ToolTip tips = new();
     private readonly System.Windows.Forms.Timer idle = new() { Interval = 450 };
     private readonly Func<string, bool> submit;
@@ -45,6 +47,16 @@ internal sealed class CapriQuickComposer : Form
         SetStyle(ControlStyles.AllPaintingInWmPaint |
             ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
 
+        shell = new TableLayoutPanel {
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2,
+            Margin = Padding.Empty, Padding = Padding.Empty,
+            BackColor = colors.ShellBase
+        };
+        shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 29));
+        shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        Controls.Add(shell);
+
         var row = new TableLayoutPanel {
             Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
             Margin = Padding.Empty, Padding = Padding.Empty,
@@ -53,7 +65,37 @@ internal sealed class CapriQuickComposer : Form
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 38));
         row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        Controls.Add(row);
+        shell.Controls.Add(row, 0, 0);
+
+        commandSuggestions = new ListBox {
+            Dock = DockStyle.Fill, Visible = false, IntegralHeight = false,
+            DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 34,
+            BorderStyle = BorderStyle.FixedSingle,
+            BackColor = colors.ShellShade, ForeColor = colors.Text,
+            Font = new Font("Segoe UI", 8.5f), Margin = new Padding(0, 3, 0, 0),
+            AccessibleName = "Rekomendasi perintah Capri"
+        };
+        commandSuggestions.DrawItem += (_, e) => {
+            if(e.Index<0 || e.Index>=commandSuggestions.Items.Count ||
+                commandSuggestions.Items[e.Index] is not CapriSlashCatalog.Entry entry)return;
+            e.DrawBackground();
+            Color textColor=(e.State&DrawItemState.Selected)!=0?colors.RailPrimary:colors.Text;
+            TextRenderer.DrawText(e.Graphics,entry.Id,Font,
+                new Rectangle(e.Bounds.X+8,e.Bounds.Y+2,e.Bounds.Width-16,16),
+                textColor,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(e.Graphics,entry.Description,commandSuggestions.Font,
+                new Rectangle(e.Bounds.X+8,e.Bounds.Y+17,e.Bounds.Width-16,15),
+                colors.Text,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
+            e.DrawFocusRectangle();
+        };
+        commandSuggestions.SelectedIndexChanged += (_,_)=>UpdatePreviewFromSelection();
+        commandSuggestions.MouseClick += (_,e)=>{
+            int index=commandSuggestions.IndexFromPoint(e.Location);
+            if(index<0 || index>=commandSuggestions.Items.Count)return;
+            commandSuggestions.SelectedIndex=index;
+            AcceptSelectedSuggestion();
+        };
+        shell.Controls.Add(commandSuggestions,0,1);
 
         // One right-hand action only. Enter sends; Escape closes.
         // The slash button reuses the existing ChatPanel tool palette.
@@ -74,6 +116,12 @@ internal sealed class CapriQuickComposer : Form
                 e.SuppressKeyPress = true;
                 CloseVoiceCorrection();
                 Hide();
+            }
+            else if(e.KeyCode is Keys.Down or Keys.Up && commandSuggestions.Visible) {
+                e.SuppressKeyPress=true;
+                int delta=e.KeyCode==Keys.Down?1:-1;
+                commandSuggestions.SelectedIndex=Math.Clamp(
+                    commandSuggestions.SelectedIndex+delta,0,commandSuggestions.Items.Count-1);
             }
             else if (e.KeyCode == Keys.Enter) {
                 e.SuppressKeyPress = true;
@@ -123,23 +171,62 @@ internal sealed class CapriQuickComposer : Form
     {
         if(acceptedPreview!=editor.Text)acceptedPreview=null;
         if(voiceCorrection!=null || !Visible || acceptedPreview==editor.Text)
-        {editor.SetPreview(null);return;}
-        var rows=CapriCommandDiscovery.Search(editor.Text,projectRoot);
-        editor.SetPreview(System.Linq.Enumerable.FirstOrDefault(rows,row=>
-            CapriCommandSuggestionPolicy.PreviewSuffix(editor.Text,row.Id).Length>0));
+        {CloseCommandSuggestions();return;}
+        var rows=CapriCommandDiscovery.Search(editor.Text,projectRoot)
+            .Where(row=>row.Kind=="command").Take(24).ToArray();
+        commandSuggestions.BeginUpdate();
+        commandSuggestions.Items.Clear();
+        foreach(var entry in rows)commandSuggestions.Items.Add(entry);
+        commandSuggestions.EndUpdate();
+        bool show=rows.Length>0;
+        commandSuggestions.Visible=show;
+        int listHeight=show?Math.Min(rows.Length,4)*34+4:0;
+        ClientSize=new Size(290,46+listHeight);
+        if(show)
+        {
+            commandSuggestions.SelectedIndex=0;
+            UpdatePreviewFromSelection();
+        }
+        else editor.SetPreview(null);
+    }
+
+    private void UpdatePreviewFromSelection()
+    {
+        if(editor==null)return;
+        editor.SetPreview(commandSuggestions.SelectedItem is CapriSlashCatalog.Entry entry
+            ? entry:null);
+    }
+
+    private void CloseCommandSuggestions()
+    {
+        if(commandSuggestions==null)return;
+        commandSuggestions.Visible=false;
+        commandSuggestions.Items.Clear();
+        ClientSize=new Size(290,46);
+        editor.SetPreview(null);
+    }
+
+    private void AcceptSelectedSuggestion()
+    {
+        if(commandSuggestions.SelectedItem is not CapriSlashCatalog.Entry entry)return;
+        if(CapriCommandDiscovery.TrySelect(editor.Text,entry,projectRoot,out string draft))
+        {
+            acceptedPreview=draft;
+            editor.Text=draft;
+            editor.SelectionStart=editor.TextLength;
+            editor.SelectionLength=0;
+            CloseCommandSuggestions();
+            editor.Focus();
+            Touch();
+        }
+        else RefreshPreview();
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys keyData)
     {
         if(keyData==Keys.Tab && editor.Focused && voiceCorrection==null &&
-            editor.PreviewEntry is { } entry && editor.HasInlinePreview)
+            commandSuggestions.Visible && commandSuggestions.SelectedItem is CapriSlashCatalog.Entry)
         {
-            if(CapriCommandDiscovery.TrySelect(editor.Text,entry,projectRoot,out string draft))
-            {
-                acceptedPreview=draft;editor.Text=draft;
-                editor.SelectionStart=editor.TextLength;editor.SelectionLength=0;
-                editor.SetPreview(null);Touch();
-            }
-            else RefreshPreview();
+            AcceptSelectedSuggestion();
             return true;
         }
         return base.ProcessCmdKey(ref msg,keyData);
@@ -151,6 +238,7 @@ internal sealed class CapriQuickComposer : Form
         if (value.Length == 0) { editor.Focus(); return; }
         if (voiceCorrection == null && value == "/") { openSlash(); return; }
         var correction = voiceCorrection;
+        CloseCommandSuggestions();
         if ((correction ?? submit)(value))
         {
             if (correction != null) CloseVoiceCorrection();
@@ -172,7 +260,7 @@ internal sealed class CapriQuickComposer : Form
     {
         if (voiceCorrection == null) savedChatDraft = editor.Text;
         voiceCorrection = onSave;
-        editor.SetPreview(null);
+        CloseCommandSuggestions();
         slashButton.Enabled = false;
         editor.Text = transcript.Length > editor.MaxLength
             ? transcript[..editor.MaxLength] : transcript;
@@ -263,6 +351,7 @@ internal sealed class CapriQuickComposer : Form
             idle.Stop();
             idle.Dispose();
             tips.Dispose();
+            commandSuggestions.Font.Dispose();
             editor.Font.Dispose();
             foreach (Control control in Controls)
                 if (control is Button button) button.Font.Dispose();
