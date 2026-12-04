@@ -96,7 +96,7 @@ public sealed partial class AvatarForm
         if(action=="focus" && CompanionWindowSurfaces.AceWindowFocused(target))
             return Finish("ALREADY · focus","Jendela "+target.App+" sudah aktif.");
         if(CapriAceWindowControlPolicy.Satisfied(action,initial))
-            return Finish("ALREADY · "+initial,"Jendela "+target.App+" sudah dalam keadaan yang kamu minta.");
+            return Finish("ALREADY · "+initial,"Target: "+target.App+" · "+(initial=="maximized"?"maksimal":initial=="minimized"?"minimal":"ukuran normal")+".");
         if(initial is not ("normal" or "maximized"))return Finish("BLOCKED · TARGET_CHANGED","Jendelanya tidak lagi tersedia.");
         Rectangle? expectedBounds=null;
         CapriAceMonitor[]? monitorLayout=null;
