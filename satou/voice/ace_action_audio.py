@@ -28,6 +28,8 @@ PHRASES = {
     "geometry": "Sudah, jendelanya kuatur sesuai permintaan.",
     "action-received": "Oke, perintah avatarmu kuterima.",
     "avatar-info": "Informasinya ada di chat, ya.",
+    "bulk-complete": "Beres, semua target sudah sesuai perintahmu.",
+    "bulk-partial": "Ada jendela yang belum berhasil kuatur. Cek hasilnya di chat, ya.",
     "avatar-stop": "Oke, aksi avatarnya kuhentikan.",
     "avatar-dance-a": "Ayo, aku coba menari!",
     "avatar-dance-b": "Oke, lihat nih, aku mau joget.",
