@@ -2239,6 +2239,22 @@ foreach(var (phrase,wire) in new (string,string)[]{
     Check(CapriAceWindowControlPolicy.TryParse(phrase,out var bulkWire) && bulkWire==wire,"CTR bulk "+phrase);
     Check(CapriAceWindowControlPolicy.TryWire(wire,out _,out var bulkApp) && bulkApp=="all","CTR bulk wire "+wire);
 }
+foreach(var (phrase,wire) in new[]{
+    ("Capri, tutup semua jendela kecuali jendela aktif","window:close:all-except-active"),
+    ("Capri, kecilkan semua jendela kecuali yang sedang dipakai","window:minimize:all-except-active"),
+    ("Capri, perbesar semua jendela kecuali jendela yang sedang saya gunakan","window:maximize:all-except-active"),
+    ("Capri, buka semua jendela kecuali jendela yang di fokuskan","window:restore:all-except-active"),
+    ("/avatar window:minimize:all-except-active","window:minimize:all-except-active")})
+{
+    Check(CapriAceWindowControlPolicy.TryParse(phrase,out var excludedWire) && excludedWire==wire,"CTR02E exclusion "+phrase);
+    Check(CapriAceWindowControlPolicy.TryWire(wire,out _,out var excludedApp) && excludedApp=="all-except-active","CTR02E wire "+wire);
+}
+Check(CapriAceNaturalPolicy.KnownAvatar("tutup semua jendela kecuali jendela aktif",false),"CTR02E missing address reminder");
+Check(!CapriAceWindowControlPolicy.TryParse("tutup semua jendela kecuali jendela aktif",out _) &&
+    !CapriAceWindowControlPolicy.TryParse("Capri, tutup semua jendela kecuali Notepad",out _) &&
+    !CapriAceWindowControlPolicy.TryParse("Capri, tutup semua jendela kecuali jendela aktif lalu hapus file",out _),"CTR02E reject unaddressed and ambiguous exclusions");
+Check(!CapriAceWindowControlPolicy.TryWire("window:move-left:all-except-active",out _,out _) &&
+    !CapriAceWindowControlPolicy.TryWire("window:kill:all-except-active",out _,out _),"CTR02E limit actions");
 Check(CapriAceNaturalPolicy.KnownAvatar("tutup semua jendela",false),"CTR missing prefix detection");
 Check(!CapriAceWindowControlPolicy.TryParse("Capri, jangan tutup semua jendela",out _) &&
     !CapriAceWindowControlPolicy.TryParse("Capri, tutup semua jendela?",out _) &&
