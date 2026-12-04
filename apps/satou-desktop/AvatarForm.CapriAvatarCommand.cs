@@ -153,6 +153,7 @@ public sealed partial class AvatarForm
         ClearAceVisual();
         CancelAceSpeechAction("perintah baru");
         aceLocalFeedback=null; // do not speak a stale acknowledgement after a new owner turn
+        ClearAceBulkVoice();
         // CUI: exact owner-typed addressed gesture commands stay local.
         // Never expose camera start/stop authority to model/tool output.
         string? screen = TryCapriScreenChat(text);
@@ -240,6 +241,7 @@ public sealed partial class AvatarForm
             StopLiving("mode respons berubah");
             CancelAceSpeechAction("mode respons berubah");
             aceLocalFeedback=null; // a mode change cancels undispatched old acknowledgements
+            ClearAceBulkVoice();
             aceResponsePreviewVariant=0;
             return mode;
         }
@@ -382,6 +384,7 @@ public sealed partial class AvatarForm
         aceVoiceHistory.Enqueue(id);
         while(aceVoiceHistory.Count>64) aceVoiceSeen.Remove(aceVoiceHistory.Dequeue());
         ClearAceVisual();
+        ClearAceBulkVoice();
         CancelAceSpeechAction("perintah suara baru");
         if(aceVoicePending.HasValue) {ShowSurfaceHint("Avatar command sebelumnya masih menunggu.");return;}
         aceVoiceWindowTarget=null;
