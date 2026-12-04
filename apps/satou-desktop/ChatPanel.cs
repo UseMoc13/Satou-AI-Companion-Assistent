@@ -82,8 +82,6 @@ internal sealed class ChatPanel : Form
     private readonly TableLayoutPanel capriHeader;
     private readonly Label capriHeaderTitle;
     private readonly Button capriAllModeButton;
-    private readonly Button capriCommandModeButton;
-    private bool capriCommandSuggestionsEnabled = true;
     private readonly Button compactButton;
     private bool compactInput;
     private int? compactWidth;
@@ -387,11 +385,10 @@ internal sealed class ChatPanel : Form
         // Capri-only Night City compact header: no legacy Show All,
         // Settings, old pagination chrome or extra controls.
         capriHeader = new TableLayoutPanel {
-            Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1,
+            Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1,
             Padding = new Padding(8, 4, 4, 4), Margin = Padding.Empty
         };
         capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 68));
         capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
         capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 30));
         capriHeader.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -402,18 +399,14 @@ internal sealed class ChatPanel : Form
             AccessibleName = "Mode panel Capri"
         };
         capriHeader.Controls.Add(capriHeaderTitle, 0, 0);
-        capriCommandModeButton = MakeButton("Cmd ✓", "Rekomendasi perintah Capri aktif",
-            (_, _) => ToggleCapriCommandSuggestions(), icon: false);
-        capriCommandModeButton.Margin = new Padding(2, 1, 2, 1);
-        capriHeader.Controls.Add(capriCommandModeButton, 1, 0);
         capriAllModeButton = MakeButton("Semua",
             "Tampilkan semua jawaban Capri",
             (_, _) => ToggleCapriAllAnswers(), icon: false);
         capriAllModeButton.Margin = new Padding(2, 1, 2, 1);
         capriAllModeButton.Visible = false;
-        capriHeader.Controls.Add(capriAllModeButton, 2, 0);
+        capriHeader.Controls.Add(capriAllModeButton, 1, 0);
         capriHeader.Controls.Add(MakeButton("×", "Tutup panel Capri",
-            (_, _) => CloseChat()), 3, 0);
+            (_, _) => CloseChat()), 2, 0);
         Point chromeDragStart = Point.Empty, chromeWindowStart = Point.Empty;
         capriHeaderTitle.MouseDown += (_, e) => {
             if (e.Button != MouseButtons.Left) return;
@@ -1013,11 +1006,6 @@ internal sealed class ChatPanel : Form
             capri, capriHistoryView, capriShowAllAnswers);
         capriNavigation.Visible = singleAnswer;
         capriNavigationRow.Height = singleAnswer ? 36 : 0;
-        capriCommandModeButton.Visible = capri && view.Input;
-        capriCommandModeButton.Text = capriCommandSuggestionsEnabled ? "Cmd ✓" : "Cmd ×";
-        capriCommandModeButton.AccessibleName = capriCommandSuggestionsEnabled
-            ? "Matikan rekomendasi perintah Capri" : "Aktifkan rekomendasi perintah Capri";
-        hints.SetToolTip(capriCommandModeButton, capriCommandModeButton.AccessibleName);
         capriAllModeButton.Visible = view.AnswerNavigation;
         capriAllModeButton.Text =
             CapriChatPanelModePolicy.HistoryToggleLabel(capriShowAllAnswers);
@@ -1753,22 +1741,9 @@ internal sealed class ChatPanel : Form
         if(input==null)return;
         input.SetPreview(slashList.SelectedItem is CapriSlashCatalog.Entry item && item.Kind=="command"?item:null);
     }
-    private void ToggleCapriCommandSuggestions()
-    {
-        if (!IsCapriPanel) return;
-        capriCommandSuggestionsEnabled = !capriCommandSuggestionsEnabled;
-        capriCommandModeButton.Text = capriCommandSuggestionsEnabled ? "Cmd ✓" : "Cmd ×";
-        capriCommandModeButton.AccessibleName = capriCommandSuggestionsEnabled
-            ? "Matikan rekomendasi perintah Capri" : "Aktifkan rekomendasi perintah Capri";
-        hints.SetToolTip(capriCommandModeButton, capriCommandModeButton.AccessibleName);
-        if (capriCommandSuggestionsEnabled) RefreshSlashSuggestions();
-        else CloseSlashSuggestions();
-        TouchInteraction();
-    }
-
     private void RefreshSlashSuggestions()
     {
-        if (!IsCapriPanel || !capriCommandSuggestionsEnabled || !CanSwitchCharacter || pathTool != null ||
+        if (!IsCapriPanel || !CanSwitchCharacter || pathTool != null ||
             toolPreviewToken != null || (IsCapriPanel && capriHistoryView))
         {
             CloseSlashSuggestions();
