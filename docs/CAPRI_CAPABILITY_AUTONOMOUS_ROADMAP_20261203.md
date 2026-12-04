@@ -348,3 +348,8 @@ Owner reports no-modal execution working; checkpoint `checkpoint/capri-ctr02f-ow
 ## CTR-02G accepted — 2026-12-04
 
 Owner acceptance on commit 2f5b4af7: M01–M05 PASS; Python avatar 79/79, dialogue bank 6/6, managed AIE/ACE 3122/3122, desktop smoke 1088/1088, Windows build succeeded with one CS0649 warning. Checkpoint: checkpoint/capri-ctr02g-owner-accepted-20261204. Runtime notes and acceptance evidence: CTR-02G_MASS_RESTORE_RECOVERY_20261204.md. Next: CTR-03 full tool/command audit, then CIE-01 per-turn routing diagnostics.
+
+
+## CTR-02G accepted / CTR-03A source audit candidate — 2026-12-04
+
+CTR-02G accepted by owner: M01–M05 PASS; local tests 79 Python avatar, 6 dialogue, 3122 AIE/ACE, 1088 desktop smoke; Windows build succeeded. Checkpoint: `checkpoint/capri-ctr02g-owner-accepted-20261204`. CTR-03A source audit is now documented in [CAPRI_CTR_03_TOOL_COMMAND_AUDIT_20261204.md](CAPRI_CTR_03_TOOL_COMMAND_AUDIT_20261204.md). It maps typed and F8 routes, 50 Agent Desktop suite specs, permission gates, and explicit scope limits. Candidate changes remove the retired Facts callback warning and correlate Mass Window Control audio by batch ID. CTR-03A automated/manual QA remains pending. Next: close verified CTR-03 route gaps, then CIE-01 per-turn routing diagnostics.
