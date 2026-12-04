@@ -233,7 +233,12 @@ public sealed partial class AvatarForm
         else
         {
             patVoiceId = null;
-            if (state == "cancelled") ClearPatHint();
+            if (state == "cancelled")
+            {
+                // Audio cancellation must not remove an already displayed cooldown notice.
+                patVoiceOwned=patVoiceEnding=false;
+                patHintUntil=Math.Max(patHintUntil,now+1000);
+            }
             else
             {
                 // The done ACK precedes the authoritative idle phase.
@@ -406,6 +411,7 @@ public sealed partial class AvatarForm
         if (chatPanel == null || !CanShowPassiveCapriAnswer()) return;
         if (patBubble == null || patBubble.IsDisposed)
             patBubble = new CapriAnswerBox(dockPrefs.Theme, 0, () => {}, chatPanel.Preferences);
+        capriAnswerBox?.Hide(); // Head Pat owns the passive bubble until its deadline.
         patBubble.ApplyAppearance(chatPanel.Preferences);
         patBubble.ApplyAnswer(lines[index], false, false, 0);
         patBubble.ShowAnswerNear(HoverVisualBounds(),
