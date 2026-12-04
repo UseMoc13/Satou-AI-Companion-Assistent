@@ -200,7 +200,7 @@ public sealed partial class AvatarForm
         if(CapriAceWindowControlPolicy.TryParse(text,out var windowWire) &&
             CapriAceWindowControlPolicy.TryWire(windowWire,out var windowAction,out var windowApp) &&
             (possessed || text.TrimStart().StartsWith("/avatar window:",StringComparison.OrdinalIgnoreCase) ||
-             windowApp=="current" || windowApp=="all" || CapriAceWindowControlPolicy.IsGeometry(windowAction)))
+             windowApp=="current" || CapriAceWindowControlPolicy.IsBulkScope(windowApp) || CapriAceWindowControlPolicy.IsGeometry(windowAction)))
             return ExecuteAceWindow(windowWire,"chat");
         // Outside possession, retain CIAE's ordinary named-window routing.
         // A known misspelling of Notepad must not turn into force-kill advice.
@@ -388,7 +388,7 @@ public sealed partial class AvatarForm
         CancelAceSpeechAction("perintah suara baru");
         if(aceVoicePending.HasValue) {ShowSurfaceHint("Avatar command sebelumnya masih menunggu.");return;}
         aceVoiceWindowTarget=null;
-        if(CapriAceWindowControlPolicy.TryWire(action,out _,out var app) && app!="all" && CurrentAceWindow(out var current))aceVoiceWindowTarget=current;
+        if(CapriAceWindowControlPolicy.TryWire(action,out _,out var app) && !CapriAceWindowControlPolicy.IsBulkScope(app) && CurrentAceWindow(out var current))aceVoiceWindowTarget=current;
         aceVoicePending=(id,action,Environment.TickCount64+6000);
     }
     private void TickAceVoice()
@@ -405,7 +405,7 @@ public sealed partial class AvatarForm
         aceVoicePending=null;
         var expectedWindow=aceVoiceWindowTarget;aceVoiceWindowTarget=null;
         string result;
-        if(CapriAceWindowControlPolicy.TryWire(p.Action,out _,out var app) && app!="all" &&
+        if(CapriAceWindowControlPolicy.TryWire(p.Action,out _,out var app) && !CapriAceWindowControlPolicy.IsBulkScope(app) &&
             (!expectedWindow.HasValue || !CurrentAceWindow(out var current) || !CapriAcePossessionPolicy.Same(expectedWindow.Value,current)))
             result="Jendela yang kurasuki sudah berubah atau belum tersedia. Ucapkan perintahnya lagi setelah target siap.";
         else if(!CapriAcePossessionPolicy.TryWire(p.Action) && !CapriAceWindowControlPolicy.TryWire(p.Action,out _,out _))
