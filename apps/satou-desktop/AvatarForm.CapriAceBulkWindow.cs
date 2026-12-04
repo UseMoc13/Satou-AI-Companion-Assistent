@@ -22,7 +22,8 @@ public sealed partial class AvatarForm
         internal readonly CapriAceWindow[] Targets;
         internal readonly long Deadline;
         internal readonly List<string> Results=new();
-        internal int Index, Verified, Already, Failed;
+        internal int Index, Verified, Already, Failed, VisualSkipped;
+        internal string SelectionFailure="";
         internal long StepDeadline=-1;
         internal AceBulkRun(string action,CapriAceWindow[] targets,string receipt,long now,bool sequential,CapriAceWindow? protectedWindow)
         { Action=action;Targets=targets;Receipt=receipt;Sequential=sequential;ProtectedWindow=protectedWindow;Deadline=now+(sequential?Math.Min(900000L,30000L*targets.Length+30000):120000); }
@@ -181,7 +182,7 @@ public sealed partial class AvatarForm
         else run.Failed++;
         run.Index++;
         run.StepDeadline=-1;
-        run.SelectionStarted=false;run.SelectionDeadline=-1;
+        run.SelectionStarted=false;run.SelectionDeadline=-1;run.SelectionFailure="";
     }
 
     private void FinishAceBulk(string reason)
@@ -197,7 +198,8 @@ public sealed partial class AvatarForm
                 // Detached loss never returns to Face mid-batch. At the end,
                 // recover exactly once from the last validated source anchor.
                 if(run.DetachedSource.HasValue)ReleasePossessionToFace("manual");
-                else if(reason=="selesai")ReleasePossession();
+                else if(reason=="selesai" || (reason.StartsWith("berhenti; possession",StringComparison.Ordinal) &&
+                    !possessionEntering && possessionFxStarted<0 && possessionTravel==null))ReleasePossession();
             }
         }
         int remaining=run.Targets.Length-run.Index;
@@ -206,6 +208,7 @@ public sealed partial class AvatarForm
             " sudah sesuai, "+run.Failed+" belum berhasil/terverifikasi, "+remaining+" belum diproses.";
         if(run.Sequential && run.SelectionStarted && run.StepDeadline<0 && remaining>0)
             summary+=" Target aktif mungkin sudah dipulihkan/difokuskan saat menyiapkan possession; tidak ada rollback otomatis.";
+        if(run.VisualSkipped>0)summary+=" "+run.VisualSkipped+" jendela pulih tanpa animasi possession yang terverifikasi.";
         if(run.ProtectedWindow is { } protectedTarget)summary+=" Jendela aktif "+protectedTarget.App+" dikecualikan.";
         if(run.StepDeadline>=0 && remaining>0)
             summary+=" Permintaan untuk jendela aktif dalam antrean sudah dikirim dan tidak dapat ditarik kembali.";
@@ -233,10 +236,28 @@ public sealed partial class AvatarForm
         {
             if(now>=run.SelectionDeadline){FinishAceBulk("berhenti; possession timeout");return false;}
             if(acePossessionPending.HasValue || acePossessionAttaching.HasValue)return false;
-            if(CurrentAceWindow(out var attached) && CapriAcePossessionPolicy.Same(target,attached) &&
-                CompanionWindowSurfaces.AceWindowFocused(attached) && !possessionEntering && possessionFxStarted<0 &&
-                possessionTravel==null && liveFace is {Visible:true,IsDisposed:false})return true;
-            FinishAceBulk("berhenti; possession tidak terverifikasi");return false;
+            if(run.SelectionFailure.Length==0 && CurrentAceWindow(out var attached) && CapriAcePossessionPolicy.Same(target,attached))
+            {
+                if(!CompanionWindowSurfaces.AceWindowFocused(attached))
+                {FinishAceBulk("berhenti; fokus berpindah");return false;}
+                // Ownership can settle before the render timer publishes the final face.
+                return !possessionEntering && possessionFxStarted<0 && possessionTravel==null &&
+                    liveFace is {Visible:true,IsDisposed:false};
+            }
+            string reason=run.SelectionFailure.Length==0?"NOT_ATTACHED":run.SelectionFailure;
+            // Restore itself may already be verified even if safe visual placement failed.
+            // Never silently issue another restore or force foreground activation.
+            if(run.Action=="restore" && CompanionWindowSurfaces.TryAceWindow(target.Handle,out var restored) &&
+                CapriAcePossessionPolicy.Same(target,restored) &&
+                CapriAcePossessionPolicy.BulkRestoreVisualRecovery(reason,CompanionWindowSurfaces.AceWindowState(target),
+                    CompanionWindowSurfaces.AceWindowFocused(restored)))
+            {
+                run.VisualSkipped++;
+                Program.LogDesktopLifecycle("ctr-bulk-restore-verified-visual-skipped-"+reason);
+                AceBulkAdvance(run,"terverifikasi (restore; animasi tidak terverifikasi: "+reason+")",verified:true);
+                return false;
+            }
+            FinishAceBulk("berhenti; possession tidak terverifikasi ("+target.App+" / "+reason+")");return false;
         }
         if(exclusiveFace && (modeReturning || !modeBodyCleared || possessionEntering || possessionFxStarted>=0 ||
             possessionReleaseAt>=0 || possessionTravel!=null || possessionFallback || now-modeStartedAt<modeOptions.TotalMs))return false;
@@ -261,7 +282,7 @@ public sealed partial class AvatarForm
         ResetAceActivation();aceTransferSource=from;acePossessionPending=current;
         acePossessionDeadline=now+CapriAcePossessionPolicy.SelectionTimeoutMs;
         acePossessionStatus="BULK_PENDING · "+current.App;acePriorityUntil=acePossessionDeadline;
-        run.SelectionStarted=true;run.SelectionDeadline=now+30000;
+        run.SelectionStarted=true;run.SelectionDeadline=now+30000;run.SelectionFailure="";
         return false;
     }
 
