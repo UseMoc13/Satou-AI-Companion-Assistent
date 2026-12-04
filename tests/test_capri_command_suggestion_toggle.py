@@ -23,8 +23,10 @@ class CapriCommandSuggestionToggleTests(unittest.TestCase):
 
     def test_natural_capri_prefix_remains_local_draft_discovery(self):
         self.assertIn('value.StartsWith("capri,",StringComparison.Ordinal)', POLICY)
-        self.assertIn('return CapriCommandSuggestionPolicy.Search(text,SettingsForm.ReadLaunchDiscovery(root),Apps(text));',
-                      (ROOT / "apps/satou-desktop/CapriCommandPreviewTextBox.cs").read_text(encoding="utf-8"))
+        discovery = (ROOT / "apps/satou-desktop/CapriCommandPreviewTextBox.cs").read_text(encoding="utf-8")
+        self.assertIn('CapriCommandDiscovery.Search(input.Text,projectRoot).ToArray()', CHAT)
+        self.assertIn('CapriCommandSuggestionPolicy.Search(text,SettingsForm.ReadLaunchDiscovery(root),Apps(text))', discovery)
+        self.assertIn('CapriCommandSuggestionPolicy.TrySelectDraft(text,entry,out draft', discovery)
         self.assertIn('draft=entry.Id;', POLICY)
         self.assertIn('entry.Kind!="command"', POLICY)
 
