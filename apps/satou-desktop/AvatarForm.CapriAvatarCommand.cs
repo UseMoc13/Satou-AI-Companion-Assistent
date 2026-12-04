@@ -17,7 +17,7 @@ public sealed partial class AvatarForm
         exclusiveFace ? (possessionTarget!=IntPtr.Zero ? CapriAvatarCommandMode.Possessed :
             liveFace is {Visible:true,IsDisposed:false} ? CapriAvatarCommandMode.Face : CapriAvatarCommandMode.Hidden) :
         Visible && !restVisualSuppressed ? CapriAvatarCommandMode.Body : CapriAvatarCommandMode.Hidden;
-    private bool AcePriority(long now)=>aceSpeechAction!=null || aceBodyPlan!=null || acePossessionPending.HasValue || acePossessionAttaching.HasValue || now<acePriorityUntil;
+    private bool AcePriority(long now)=>AceBulkActive || possessionBodyReturnPending || aceSpeechAction!=null || aceBodyPlan!=null || acePossessionPending.HasValue || acePossessionAttaching.HasValue || now<acePriorityUntil;
     private string AceStatus()=>$"Avatar Control={(aceEnabled?"ON":"OFF")} · Mode={AceMode()} · Pose={scenePose}\r\n"+
         $"Voice pending={(aceVoicePending.HasValue?"YES":"NO")} · Manual priority={(AcePriority(Environment.TickCount64)?"ON":"OFF")}\r\n"+
         $"Sequence: {acePlanStatus}\r\nPossession: {acePossessionStatus}\r\n"+
@@ -199,7 +199,7 @@ public sealed partial class AvatarForm
         if(CapriAceWindowControlPolicy.TryParse(text,out var windowWire) &&
             CapriAceWindowControlPolicy.TryWire(windowWire,out var windowAction,out var windowApp) &&
             (possessed || text.TrimStart().StartsWith("/avatar window:",StringComparison.OrdinalIgnoreCase) ||
-             windowApp=="current" || CapriAceWindowControlPolicy.IsGeometry(windowAction)))
+             windowApp=="current" || windowApp=="all" || CapriAceWindowControlPolicy.IsGeometry(windowAction)))
             return ExecuteAceWindow(windowWire,"chat");
         // Outside possession, retain CIAE's ordinary named-window routing.
         // A known misspelling of Notepad must not turn into force-kill advice.
@@ -288,7 +288,7 @@ public sealed partial class AvatarForm
     private bool AceBusy()
     {
         var c=AieLocalContext();
-        return c.VoiceBusy || c.GestureActive || c.DesktopTaskActive || c.Dragging ||
+        return AceBulkActive || possessionBodyReturnPending || c.VoiceBusy || c.GestureActive || c.DesktopTaskActive || c.Dragging ||
             c.FocusMode || transit.Active || dockExit.Active || pendingCharacterSwitch!=null ||
             headPatPulse.Active || patEscape || patVoiceOwned || aieProbe.Active ||
             CompanionWindowSurfaces.ForegroundIsFullscreen() ||
@@ -322,6 +322,7 @@ public sealed partial class AvatarForm
             CancelAceSpeechAction("dihentikan pengguna");
             ClearAceMonitorList();CancelAceWindowObservation("USER_STOP");AbortAcePossession("USER_STOP");ClearAceFace("USER_STOP");CancelAcePlan("USER_STOP",true);aceVoicePending=null;acePriorityUntil=-1;
             mischief.Cancel(Environment.TickCount64,"avatar-command-stop");StopMischiefCue();
+            possessionBodyReturnPending=false;
             possessionSelectAt=-1;
             if(!exclusiveFace && !dragging && !transit.Active && !dockExit.Active)
             {StopWalk();CancelSceneTeleport();StopScene(false);behavior.ClearReaction();}
@@ -383,7 +384,7 @@ public sealed partial class AvatarForm
         CancelAceSpeechAction("perintah suara baru");
         if(aceVoicePending.HasValue) {ShowSurfaceHint("Avatar command sebelumnya masih menunggu.");return;}
         aceVoiceWindowTarget=null;
-        if(CapriAceWindowControlPolicy.TryWire(action,out _,out _) && CurrentAceWindow(out var current))aceVoiceWindowTarget=current;
+        if(CapriAceWindowControlPolicy.TryWire(action,out _,out var app) && app!="all" && CurrentAceWindow(out var current))aceVoiceWindowTarget=current;
         aceVoicePending=(id,action,Environment.TickCount64+6000);
     }
     private void TickAceVoice()
@@ -400,7 +401,7 @@ public sealed partial class AvatarForm
         aceVoicePending=null;
         var expectedWindow=aceVoiceWindowTarget;aceVoiceWindowTarget=null;
         string result;
-        if(CapriAceWindowControlPolicy.TryWire(p.Action,out _,out _) &&
+        if(CapriAceWindowControlPolicy.TryWire(p.Action,out _,out var app) && app!="all" &&
             (!expectedWindow.HasValue || !CurrentAceWindow(out var current) || !CapriAcePossessionPolicy.Same(expectedWindow.Value,current)))
             result="Jendela yang kurasuki sudah berubah atau belum tersedia. Ucapkan perintahnya lagi setelah target siap.";
         else if(!CapriAcePossessionPolicy.TryWire(p.Action) && !CapriAceWindowControlPolicy.TryWire(p.Action,out _,out _))
