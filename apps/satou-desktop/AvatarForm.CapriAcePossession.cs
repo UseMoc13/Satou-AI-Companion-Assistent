@@ -337,9 +337,11 @@ public sealed partial class AvatarForm
         {CancelAcePossession("AUTO_TARGET_MOVED");return;}
         if(!modeBodyCleared || now-modeStartedAt<modeOptions.TotalMs)return;
         bool transferring=aceTransferSource.HasValue;
+        bool detached=transferring && aceBulkRun?.DetachedSource is { } held && CapriAcePossessionPolicy.Same(aceTransferSource!.Value,held) &&
+            possessionTarget==held.Handle && possessionPid==held.Pid && possessionThread==held.Thread;
         if(transferring)
         {
-            if(!CurrentAceWindow(out var source) || !CapriAcePossessionPolicy.Same(aceTransferSource!.Value,source))
+            if(!detached && (!CurrentAceWindow(out var source) || !CapriAcePossessionPolicy.Same(aceTransferSource!.Value,source)))
             {CancelAcePossession("TARGET_CHANGED");return;}
         }
         else if(possessionTarget!=IntPtr.Zero)
@@ -384,8 +386,8 @@ public sealed partial class AvatarForm
             // Keep the original standalone anchor across every transfer.
             // Manual preparation has already verified focus; the visual
             // transfer itself never mutates windows or changes focus.
-            var original=possessionOriginalBounds;
-            var sourceAnchor=possessionLastAnchor;
+            var original=detached?aceBulkRun!.OriginalAnchor:possessionOriginalBounds;
+            var sourceAnchor=detached?aceBulkRun!.DetachedAnchor:possessionLastAnchor;
             bool visible=liveFace.Visible && liveFace.Bounds==sourceAnchor;
             bool sourceExposed=sourceAnchor.Width>0 && sourceAnchor.Height>0 &&
                 CompanionWindowSurfaces.RestOcclusionRects(possessionTarget,sourceAnchor).Length==0 &&
@@ -393,6 +395,16 @@ public sealed partial class AvatarForm
             bool destinationExposed=!PossessionTravelUiCovers().Any(r=>r.IntersectsWith(destination));
             bool route=CapriAcePossessionPolicy.TransferRoute(visible,sourceExposed,destinationExposed,
                 !CompanionWindowSurfaces.ForegroundIsFullscreen(),sourceAnchor,destination);
+            if(detached)
+            {
+                // The prior HWND is gone/iconic. Animate energy from the saved
+                // anchor only; never reveal its old face over another window.
+                route=!sourceAnchor.IsEmpty && System.Windows.Forms.Screen.FromRectangle(sourceAnchor).WorkingArea.Contains(sourceAnchor) &&
+                    !PossessionTravelUiCovers().Any(r=>r.IntersectsWith(sourceAnchor)) && destinationExposed &&
+                    !CompanionWindowSurfaces.ForegroundIsFullscreen();
+                aceBulkRun!.DetachedSource=null;
+                Program.LogDesktopLifecycle(route?"ctr-bulk-detached-direct-travel":"ctr-bulk-detached-destination-reveal");
+            }
             ResetPossession();
             AttachTransferredPossession(current,destination,original,sourceAnchor,route,now);
         }
