@@ -1602,6 +1602,7 @@ class VoiceEngine:
                 local_answer = grounded_avatar_reply(
                     text, avatar_scene, request_id=request_id,
                     recent_presence=recent,
+                    previous_reply=getattr(self, "_capri_avatar_last_reply", None),
                 )
                 if local_answer:
                     self._capri_avatar_last_reply_at = time.monotonic()
@@ -1612,6 +1613,7 @@ class VoiceEngine:
                         clear_history_after_external_answer,
                     )
                     clear_history_after_external_answer(self.assistant)
+                    self._capri_avatar_last_reply = local_answer
                     feed.publish_chat_backend(request_id, "local-avatar")
                     feed.publish_result(request_id, local_answer)
                     try:

@@ -8,18 +8,31 @@ import json
 import math
 
 from satou.voice.ace_action_audio import PHRASES, valid_id, _unique
+from satou.voice.dialogue_bank import phrase
 
 TTL_SECONDS = 90
 ACCEPT = frozenset(("ya", "iya", "boleh", "oke", "ok", "ayo", "mau",
                     "boleh tentang apa", "tentang apa", "ngobrol apa",
-                    "bahas apa", "ayo ngobrol", "iya boleh", "boleh dong"))
+                    "bahas apa", "ayo ngobrol", "iya boleh", "boleh dong",
+                    "yuk ngobrol", "boleh ngobrol", "aku mau ngobrol"))
 DECLINE = frozenset(("tidak", "nggak", "enggak", "nanti", "nanti saja",
-                     "lain kali", "lagi sibuk", "aku sibuk", "tidak dulu"))
+                     "lain kali", "lagi sibuk", "aku sibuk", "tidak dulu",
+                     "nggak dulu", "enggak dulu", "lagi nggak bisa", "nanti aja"))
 TOPICS = (
     "Gimana kalau kita mulai dari hal menarik yang kamu alami hari ini?",
     "Boleh. Kita bisa ngobrol tentang game, film, atau hal yang sedang kamu pelajari. Kamu pilih yang mana?",
     "Yuk. Ada sesuatu yang akhir-akhir ini bikin kamu penasaran?",
 )
+
+
+TOPIC_REPLIES = {
+    "living-talk-small-win": ("small-win", "Kemenangan kecil tetap dihitung. Hal apa yang akhirnya berhasil kamu beresin hari ini?"),
+    "living-talk-soundtrack": ("soundtrack", "Kalau harus pilih satu lagu buat menggambarkan harimu, judulnya apa?"),
+    "living-talk-odd-idea": ("odd-idea", "Kalau desktop bisa punya satu fitur absurd, kamu mau apa? Aku pilih tombol mute buat notifikasi yang nyebelin."),
+    "living-talk-plot-twist": ("plot-twist", "Ceritain satu kejadian tak terduga hari ini. Aku penasaran bagian mana yang bikin kamu kaget."),
+    "living-talk-breather": ("breather", "Ada momen hari ini yang bikin kamu bisa tarik napas lega? Sesederhana apa pun boleh."),
+    "living-talk-curiosity": ("curiosity", "Kalau bisa dapat jawaban buat satu hal yang bikin kamu penasaran, kamu pilih pertanyaan apa?"),
+}
 
 
 def validate_packet(line):
@@ -71,12 +84,18 @@ def resolve(invitation, text, now):
         return None
     norm = " ".join(text.casefold().strip(" .,!?:").replace(",", " ").split())
     if norm in DECLINE:
-        from satou.voice.dialogue_bank import phrase
-        return phrase("living.reply.decline", "Oke, aku temani dengan tenang dulu. Panggil aku kalau mau ngobrol.")
+        if invitation.cue in TOPIC_REPLIES:
+            return phrase("living.reply.decline-brief",
+                          "Sip, aku tenang dulu. Panggil kalau sudah senggang.")
+        return phrase("living.reply.decline",
+                      "Oke, aku temani dengan tenang dulu. Panggil aku kalau mau ngobrol.")
     if norm in ACCEPT:
+        topic = TOPIC_REPLIES.get(invitation.cue)
+        if topic is not None:
+            key, reply = topic
+            return phrase(f"living.reply.{key}", reply)
         index = sum(ord(c) for c in invitation.ident[-8:]) % len(TOPICS)
-        from satou.voice.dialogue_bank import phrase
-        return phrase("living.reply.topic-" + str(index+1), TOPICS[index])
+        return phrase(f"living.reply.topic-{index + 1}", TOPICS[index])
     return None
 
 

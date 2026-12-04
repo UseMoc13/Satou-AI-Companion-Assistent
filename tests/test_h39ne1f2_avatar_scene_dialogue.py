@@ -127,9 +127,17 @@ class AvatarStatusPolicyTests(unittest.TestCase):
                 request_id="chat-%08d" % i)
             for i in range(40)
         }
-        self.assertGreaterEqual(len(replies), 3)
+        self.assertEqual(len(replies), 6)
         self.assertTrue(all("dock" in r for r in replies))
         self.assertTrue(all("musik" not in r for r in replies))
+
+    def test_seated_dock_activity_does_not_immediately_repeat(self):
+        scene = ("seated", "dock")
+        original = grounded_avatar_reply("kamu sedang apa", scene, request_id="chat-repeat")
+        next_reply = grounded_avatar_reply("kamu sedang apa", scene, request_id="chat-repeat",
+                                           previous_reply=original)
+        self.assertNotEqual(original, next_reply)
+        self.assertIn("dock", next_reply)
 
     def test_location_question_grounded_no_extra_devices(self):
         result = grounded_avatar_reply(

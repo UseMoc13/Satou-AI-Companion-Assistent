@@ -2259,7 +2259,8 @@ finally {if(System.IO.Directory.Exists(ace04a2Root))System.IO.Directory.Delete(a
 Console.WriteLine($"ACE-04A2 contextual possessed window control policy: {passed}/{passed} PASS");
 
 
-Check(CapriAceActionVoicePolicy.Cues.Length==77,"ACE04A3 plus Living finite bank");
+Check(CapriAceActionVoicePolicy.Cues.Length==83 &&
+      CapriAceActionVoicePolicy.Cues.Distinct().Count()==83,"ACE04A3 plus Living finite bank");
 Check(!CapriAceActionVoicePolicy.Valid("arbitrary text"),"ACE04A3 reject arbitrary speech");
 Check(CapriAceActionVoicePolicy.Window("PENDING · maximize","maximize")=="","ACE04A3 no pending success audio");
 Check(CapriAceActionVoicePolicy.Window("VERIFIED · maximize","maximize")=="maximize","ACE04A3 verified maximize");
@@ -2737,6 +2738,17 @@ foreach(var m in Enum.GetValues<CapriMood>())
     Check(CapriLivingSchedule.Cue(CapriLivingEvent.Speech,m,0,cue)!=cue,"Living no immediate repeat");
     string expr=CapriLivingSchedule.Expression(m,0,"");
     Check(CapriAceFacePolicy.TryId(expr,out _) && CapriLivingSchedule.Expression(m,0,expr)!=expr,"Living finite face cue");
+}
+var newTalkCues=new[]{"small-win","soundtrack","odd-idea","plot-twist","breather","curiosity"};
+var scheduledTalkCues=Enum.GetValues<CapriMood>()
+    .SelectMany(mood=>Enumerable.Range(0,20).Select(roll=>
+        CapriLivingSchedule.Cue(CapriLivingEvent.Speech,mood,roll,"")))
+    .ToHashSet();
+foreach(string topic in newTalkCues)
+{
+    string cue="living-talk-"+topic;
+    Check(scheduledTalkCues.Contains(cue) && CapriAceActionVoicePolicy.Valid(cue) &&
+        CapriAceActionVoicePolicy.Phrase(cue).Length>0,"Living topic has scheduled speech: "+topic);
 }
 var livingRoot=Path.Combine(Path.GetTempPath(),"capri-living-test-"+Guid.NewGuid().ToString("N"));
 try{

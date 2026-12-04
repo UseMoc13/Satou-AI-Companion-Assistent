@@ -4,7 +4,9 @@ namespace Satou.Desktop;
 
 internal static class CapriAceActionVoicePolicy
 {
-    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","avatar-stop","avatar-dance-a","avatar-dance-b","avatar-hop-a","avatar-hop-b","avatar-face-a","avatar-face-b","avatar-motion-a","avatar-motion-b","avatar-body-a","avatar-body-b","avatar-floating-a","avatar-floating-b","avatar-sequence-a","avatar-sequence-b","avatar-mode-already","avatar-control-off","avatar-mode-blocked","avatar-locked","avatar-failed","avatar-release-a","avatar-release-b","avatar-reset","avatar-busy","avatar-dance-c","avatar-hop-c","avatar-face-c","avatar-motion-c","avatar-dance-cheerful","avatar-hop-cheerful","avatar-face-cheerful","avatar-motion-cheerful","avatar-dance-focused","avatar-hop-focused","avatar-face-focused","avatar-motion-focused","avatar-dance-sleepy","avatar-hop-sleepy","avatar-face-sleepy","avatar-motion-sleepy","window-focus","living-start-a","living-start-b","living-start-c","living-talk-a","living-talk-b","living-talk-c","living-talk-d","living-talk-e","living-talk-playful","living-talk-sleepy","living-start-morning","living-start-afternoon","living-start-evening","living-start-night"};
+    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","avatar-stop","avatar-dance-a","avatar-dance-b","avatar-hop-a","avatar-hop-b","avatar-face-a","avatar-face-b","avatar-motion-a","avatar-motion-b","avatar-body-a","avatar-body-b","avatar-floating-a","avatar-floating-b","avatar-sequence-a","avatar-sequence-b","avatar-mode-already","avatar-control-off","avatar-mode-blocked","avatar-locked","avatar-failed","avatar-release-a","avatar-release-b","avatar-reset","avatar-busy","avatar-dance-c","avatar-hop-c","avatar-face-c","avatar-motion-c","avatar-dance-cheerful","avatar-hop-cheerful","avatar-face-cheerful","avatar-motion-cheerful","avatar-dance-focused","avatar-hop-focused","avatar-face-focused","avatar-motion-focused","avatar-dance-sleepy","avatar-hop-sleepy","avatar-face-sleepy","avatar-motion-sleepy","window-focus","living-start-a","living-start-b","living-start-c","living-talk-a","living-talk-b","living-talk-c","living-talk-d","living-talk-e","living-talk-playful","living-talk-sleepy",
+        "living-talk-small-win","living-talk-soundtrack","living-talk-odd-idea","living-talk-plot-twist","living-talk-breather","living-talk-curiosity",
+        "living-start-morning","living-start-afternoon","living-start-evening","living-start-night"};
     internal static bool Valid(string cue)=>Array.IndexOf(Cues,cue)>=0;
     // Finite text/voice pairs, mirrored exactly by the Python bank.
     internal static string Phrase(string cue)=>CapriDialogueBank.Phrase("ace."+cue,DefaultPhrase(cue));
@@ -83,6 +85,12 @@ internal static class CapriAceActionVoicePolicy
         "living-talk-e"=>"Hmm, kamu lagi ingin ngobrol tentang apa?",
         "living-talk-playful"=>"Hehe, mau ngobrol tentang sesuatu yang seru?",
         "living-talk-sleepy"=>"Hmm, kalau mau, kita ngobrol santai saja.",
+        "living-talk-small-win"=>"Ada kemenangan kecil hari ini? Kalau mau, aku pengin dengar.",
+        "living-talk-soundtrack"=>"Kalau hari ini punya lagu tema, kamu pilih apa? Mau bahas?",
+        "living-talk-odd-idea"=>"Aku punya pertanyaan iseng. Mau bayangin satu fitur aneh buat desktop?",
+        "living-talk-plot-twist"=>"Hari ini ada kejadian yang bikin kamu bilang, lah kok bisa? Mau cerita?",
+        "living-talk-breather"=>"Kalau lagi pengin ngobrol pelan-pelan, kita bisa bahas momen paling adem hari ini.",
+        "living-talk-curiosity"=>"Ada hal yang bikin kamu penasaran belakangan ini? Boleh kita obrolin.",
         "living-start-morning"=>"Selamat pagi! Aku sudah siap menemanimu.",
         "living-start-afternoon"=>"Selamat siang! Aku siap kalau kamu membutuhkanku.",
         "living-start-evening"=>"Selamat sore! Semoga harimu berjalan baik.",

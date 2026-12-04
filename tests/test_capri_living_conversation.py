@@ -41,6 +41,21 @@ class LivingConversationTests(unittest.TestCase):
         for text,now in (("Boleh buka Firefox",11),("ya\nklik",11),("ya",9),("ya",100),("ya",float("nan"))):
             self.assertIsNone(resolve(inv,text,now))
 
+    def test_new_cues_keep_their_topic_after_an_acceptance(self):
+        for cue, word in (("small-win", "kemenangan"), ("soundtrack", "lagu"),
+                          ("odd-idea", "desktop"), ("plot-twist", "tak terduga"),
+                          ("breather", "lega"), ("curiosity", "penasaran")):
+            with self.subTest(cue=cue):
+                wire_cue = "living-talk-" + cue
+                self.assertEqual(
+                    validate_packet(packet(dict(action="play", cue=wire_cue, preview=False))),
+                    (ID, "play", wire_cue, False))
+                self.assertIsNone(completed_invitation(ID, wire_cue, True, "completed", 10))
+                inv = completed_invitation(ID, wire_cue, False, "completed", 10)
+                self.assertIn(word, resolve(inv, "Yuk ngobrol.", 11).lower())
+                self.assertIn("tenang", resolve(inv, "Nggak dulu.", 11))
+                self.assertIsNone(resolve(inv, "Boleh buka Firefox", 11))
+
     def test_consume_once_and_no_synthetic_history(self):
         e=SimpleNamespace(settings=SimpleNamespace(character_id="capri"),assistant=object(),
                           _living_invitation=completed_invitation(ID,"living-talk-a",False,"completed",10),

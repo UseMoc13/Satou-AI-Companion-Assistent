@@ -12,6 +12,8 @@ from satou.tools.ciae_action_feedback import CACHEABLE, ACTION_TOOLS
 from satou.voice import ciae_action_audio as ciae
 from satou.voice.confirmation_style import review_message
 from satou.core.personality_profiles import DEFAULTS
+from satou.core.capri_avatar_presence_h39ne1f2 import grounded_avatar_reply
+from satou.voice.capri_living_conversation import TOPIC_REPLIES, completed_invitation, resolve
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -39,7 +41,32 @@ class DialogueTests(unittest.TestCase):
         self.assertEqual({k[8:]:v for k,v in base.items() if k.startswith("headpat.")},headpat.PHRASES)
         self.assertEqual({v for k,v in base.items() if k.startswith("ciae.")},CACHEABLE)
         self.assertEqual(sum(k.startswith("review.") for k in base),41)
-        self.assertEqual(sum(k.startswith("living.reply.") for k in base),4)
+        defaults = {key[13:]:value for key,value in base.items() if key.startswith("living.reply.")}
+        self.assertEqual(len(defaults), 5 + len(TOPIC_REPLIES))
+        for cue, (key, reply) in TOPIC_REPLIES.items():
+            self.assertIn(cue, ace.PHRASES)
+            self.assertEqual(defaults[key], reply)
+
+    def test_new_dialogue_entries_apply_to_the_matched_topic_and_dock(self):
+        def dock():
+            return grounded_avatar_reply("kamu sedang apa", ("seated", "dock"), request_id="chat-bank")
+
+        base, _ = bank.snapshot()
+        original = dock()
+        key = next(key for key, value in base.items() if key.startswith("presence.dock.") and value == original)
+        cue = "living-talk-odd-idea"
+        other = ace.cache_path("living-talk-soundtrack", self.settings, root=self.root)
+        old = ace.cache_path(cue, self.settings, root=self.root)
+        self.write({key:"Duduk di dock, masih betah.",
+                    "ace." + cue:"Mau membahas ide desktop yang nyeleneh?",
+                    "living.reply.odd-idea":"Kalau desktop bisa punya satu tombol baru, namanya apa?"})
+        invitation = completed_invitation("acevoice-" + "a" * 32, cue, False, "completed", 10)
+        self.assertEqual(dock(), "Duduk di dock, masih betah.")
+        self.assertEqual(ace.phrase_for(cue), "Mau membahas ide desktop yang nyeleneh?")
+        self.assertEqual(resolve(invitation,"boleh ngobrol",11),
+                         "Kalau desktop bisa punya satu tombol baru, namanya apa?")
+        self.assertNotEqual(old, ace.cache_path(cue, self.settings, root=self.root))
+        self.assertEqual(other, ace.cache_path("living-talk-soundtrack", self.settings, root=self.root))
 
     def test_change_only_related_cache_and_use_new_text(self):
         old=ace.cache_path("living-start-a",self.settings,root=self.root)

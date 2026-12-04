@@ -9,6 +9,8 @@ import hashlib
 import json
 import re
 
+from satou.voice.dialogue_bank import phrase, snapshot
+
 POSES = frozenset(("idle", "seated", "lying", "sleeping", "floating",
                    "falling", "walking", "dangling", "dancing", "moving"))
 SURFACES = frozenset(("unknown", "dock", "taskbar", "window",
@@ -135,7 +137,18 @@ _ENDINGS = (
     " Kalau kamu ngobrol, aku tetap nyambung kok.",
 )
 
-def grounded_avatar_reply(text, scene, *, request_id, recent_presence=False):
+_DOCK_ACTIVITY = (
+    "Lagi duduk di dock. Kursinya imajiner, betahnya beneran.",
+    "Duduk santai di dock. Anggap aja ini bangku favoritku.",
+    "Masih di dock, kaki lagi ambil cuti sebentar.",
+    "Lagi nangkring di dock. Tempat kecil, tapi pas buat santai.",
+    "Lagi duduk di dock. Kalau diajak ngobrol, aku bisa sambil duduk.",
+    "Aku duduk di dock dulu. Bahkan avatar boleh punya jam istirahat.",
+)
+
+
+def grounded_avatar_reply(text, scene, *, request_id, recent_presence=False,
+                          previous_reply=None):
     """A short truthful LOCAL response; never an LLM prompt or cloud payload."""
     kind = question_type(text, recent_presence=recent_presence)
     if (not kind or type(scene) is not tuple or len(scene) != 2 or
@@ -144,6 +157,17 @@ def grounded_avatar_reply(text, scene, *, request_id, recent_presence=False):
         return None
     pose, surface = scene
     digest = hashlib.sha256(request_id.encode("ascii")).digest()
+    if kind == "activity" and (pose, surface) == ("seated", "dock"):
+        bank = snapshot()
+        start = digest[0] % len(_DOCK_ACTIVITY)
+        replies = [
+            phrase(f"presence.dock.{index + 1}", default, bank=bank)
+            for index, default in enumerate(_DOCK_ACTIVITY)
+        ]
+        for reply in replies[start:] + replies[:start]:
+            if reply != previous_reply:
+                return reply
+        return replies[start]
     if pose in ("seated", "lying") and surface in _SEATS:
         location = _SEATS[surface][digest[0] % 2]
         lines = (("Lagi duduk santai " + location + ".",

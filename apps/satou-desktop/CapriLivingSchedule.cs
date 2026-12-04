@@ -104,9 +104,15 @@ internal sealed class CapriLivingSchedule
     {
         string[] list=kind switch {
             CapriLivingEvent.Startup=>new[]{"living-start-a","living-start-b","living-start-c"},
-            CapriLivingEvent.Speech when mood==CapriMood.Playful || mood==CapriMood.Happy=>new[]{"living-talk-playful","living-talk-a","living-talk-c","living-talk-e"},
-            CapriLivingEvent.Speech when mood==CapriMood.Sleepy=>new[]{"living-talk-sleepy","living-talk-b","living-talk-d"},
-            CapriLivingEvent.Speech=>new[]{"living-talk-a","living-talk-b","living-talk-c","living-talk-d","living-talk-e"},
+            CapriLivingEvent.Speech when mood==CapriMood.Playful || mood==CapriMood.Happy=>new[]{
+                "living-talk-odd-idea","living-talk-plot-twist","living-talk-small-win",
+                "living-talk-soundtrack","living-talk-playful","living-talk-c","living-talk-e"},
+            CapriLivingEvent.Speech when mood==CapriMood.Sleepy=>new[]{
+                "living-talk-breather","living-talk-soundtrack","living-talk-small-win",
+                "living-talk-sleepy","living-talk-b","living-talk-d"},
+            CapriLivingEvent.Speech=>new[]{
+                "living-talk-small-win","living-talk-curiosity","living-talk-plot-twist",
+                "living-talk-breather","living-talk-a","living-talk-b","living-talk-c","living-talk-d","living-talk-e"},
             _=>Array.Empty<string>()};
         if(list.Length==0)return "";
         int i=(roll&int.MaxValue)%list.Length;return list[i]==previous?list[(i+1)%list.Length]:list[i];

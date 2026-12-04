@@ -77,7 +77,7 @@ internal sealed partial class SettingsForm
             {loadedOk=false;status.Text="Katalog tidak tersedia / tidak valid." ;}
         }
         panel.Controls.Add(MakeButton("MUAT / RELOAD KATALOG",(_,_)=>Reload()));
-        panel.Controls.Add(SettingRow("Cari ucapan","Cari kategori, ID, atau teks.",search,84));
+        panel.Controls.Add(SettingRow("Cari ucapan","Cari living-talk untuk ajakan, living.reply untuk balasan, atau presence.dock untuk aktivitas di dock.",search,84));
         panel.Controls.Add(SettingRow("Pilih ucapan","ID tetap; bukan perintah yang dapat dijalankan.",cueChoice,84));
         panel.Controls.Add(SettingRow("Edit kalimat","8–160 karakter; satu baris ucapan.",phraseEdit,120));
         panel.Controls.Add(MakeButton("TERAPKAN KALIMAT KE DRAFT JSON",(_,_)=>{
