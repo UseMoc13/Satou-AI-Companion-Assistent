@@ -142,7 +142,14 @@ public sealed partial class AvatarForm
         bool owned=acePossessionPending.HasValue || acePossessionAttaching.HasValue;
         aceChoiceOpen=false;
         if(owned)
+        {
             acePossessionStatus="CANCELLED · "+reason;
+            if(aceBulkRun is {Sequential:true,SelectionStarted:true} run)
+            {
+                run.SelectionFailure=reason;
+                Program.LogDesktopLifecycle("ctr-bulk-possession-failure-"+reason);
+            }
+        }
         if(acePossessionPending.HasValue || acePossessionAttaching.HasValue) acePriorityUntil=-1;
         acePossessionPending=acePossessionAttaching=aceTransferSource=null;acePossessionDeadline=-1;
         aceFollowOwned=false;ResetAceFollowCandidate();ResetAceActivation();
@@ -313,10 +320,17 @@ public sealed partial class AvatarForm
                 string detail=(transferred?"Target perpindahan: ":"Target possession: ")+attached.App+
                     (CompanionWindowSurfaces.AceWindowFocused(attached)?". Fokus aktif.":". Fokus sudah berubah.");
                 if(automatic){acePossessionReceipt=null;ShowSurfaceHint("Capri mengikuti jendela "+attached.App+".");}
-                else
+                else if(!AceBulkActive)
                 {
                     CompleteAcePossessionReceipt(hadReceipt?AceResultFeedback("attached",detail):detail);
                     if(echoSource.HasValue)QueueAceVisualEcho(echoSource.Value,attached,now);
+                }
+                else
+                {
+                    // The batch owns feedback and animation. Intermediate hints/echoes
+                    // may overlap the next restored target and are not separate replies.
+                    acePossessionReceipt=null;
+                    Program.LogDesktopLifecycle("ctr-bulk-possession-settled");
                 }
             }
             return;
@@ -364,7 +378,8 @@ public sealed partial class AvatarForm
                 acePossessionPending=aceTransferSource=null;acePossessionDeadline=-1;acePriorityUntil=now+1000;
                 ResetAceActivation();aceLastResult=acePossessionStatus="ALREADY · focused · "+current.App;
                 string detail="Target: "+current.App+". Possession tetap aktif.";
-                CompleteAcePossessionReceipt(acePossessionReceipt!=null?AceResultFeedback("window-focus",detail):detail);
+                if(!AceBulkActive)CompleteAcePossessionReceipt(acePossessionReceipt!=null?AceResultFeedback("window-focus",detail):detail);
+                else acePossessionReceipt=null;
                 return;
             }
         }
