@@ -69,6 +69,8 @@ internal static class CapriAceWindowControlPolicy
         action=app="";
         if(string.IsNullOrEmpty(wire)||wire.Length>80||!wire.StartsWith("window:",StringComparison.Ordinal))return false;
         var parts=wire.Split(':');
+        if(parts.Length==3 && parts[2]=="all" && parts[1] is ("maximize" or "minimize" or "restore" or "close"))
+        {action=parts[1];app="all";return true;}
         if(parts.Length!=3 || (parts[1] is not ("maximize" or "minimize" or "restore" or "close" or "monitor-list") &&
             !IsGeometry(parts[1]) && !IsMonitorMove(parts[1]) && !IsScopedAdvanced(parts[1])))return false;
         if((parts[1]=="monitor-list" || IsMonitorMove(parts[1]) || IsScopedAdvanced(parts[1])) && parts[2]!="current")return false;
@@ -90,6 +92,14 @@ internal static class CapriAceWindowControlPolicy
         value=Regex.Replace(value.TrimEnd('.','!').Trim(),@" +"," ");
         foreach(string suffix in new[]{" dong"," ya"," please"})
             if(value.EndsWith(suffix,StringComparison.Ordinal)){value=value[..^suffix.Length].Trim();break;}
+        var bulk=Regex.Match(value,@"^(tutup|close|buka|buka kembali|tampilkan|kembalikan|restore|kecilkan|perkecil|minimize|minimalkan|perbesar|besarkan|maximize|maksimalkan) semua (?:jendela|window)$");
+        if(bulk.Success)
+        {
+            string bulkAction=bulk.Groups[1].Value switch
+            {"tutup" or "close"=>"close","buka" or "buka kembali" or "tampilkan" or "kembalikan" or "restore"=>"restore",
+             "kecilkan" or "perkecil" or "minimize" or "minimalkan"=>"minimize",_=>"maximize"};
+            wire="window:"+bulkAction+":all";return true;
+        }
         if(value is "daftar monitor possession" or "lihat monitor possession")
         {wire="window:monitor-list:current";return true;}
         var monitor=Regex.Match(value,@"^(?:pindah(?:kan)?|geser) (?:jendela|jendelanya) ke monitor (utama|[1-9][0-9]?)$");
