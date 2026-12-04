@@ -254,17 +254,66 @@ class VoiceEnginePrivacyIntegrationTests(unittest.TestCase):
             "gui_avatar_scene", ("chat-a1", "seated", "private-file", self.feed))
         self.assertIsNone(self.engine._capri_avatar_scene_pending)
 
-    def test_local_gui_reply_bypasses_groq_even_if_cloud_active(self):
+    def test_location_bypasses_groq_even_if_cloud_active(self):
         from satou.core.groq_chat_gateway_h39 import state
         state(self.engine.assistant).active = True
         with patch("satou.core.groq_chat_gateway_h39.process_typed_turn",
                    side_effect=AssertionError("Groq called")):
             self.engine._process_gui_chat(
-                "chat-live", "kamu sedang apa?", NoneEvent(),
+                "chat-live", "kamu duduk di mana?", NoneEvent(),
                 self.feed, avatar_scene=("seated", "explorer_window"))
         self.assertEqual(self.feed.backends, [("chat-live", "local-avatar")])
         self.assertEqual(len(self.feed.answers), 1)
         self.assertIn("File Explorer", self.feed.answers[0][1])
+
+    def test_groq_activity_and_short_followups_keep_cloud_context_only(self):
+        from satou.core.groq_chat_gateway_h39 import state
+        state(self.engine.assistant).active = True
+        with patch("satou.providers.groq_chat_h39.groq_chat") as provider:
+            provider.side_effect = [
+                {"answer": "Lagi ambil jeda sambil ngobrol."},
+                {"answer": "Lumayan, enak kalau lagi santai."},
+                {"answer": "Lagi santai aja."},
+                {"answer": "Boleh yang mana?"},
+            ]
+            for i, text in enumerate(("kamu sedang apa", "apakah seru",
+                                      "kamu sedang apa", "boleh")):
+                self.engine._process_gui_chat(
+                    f"chat-activity-{i}", text, NoneEvent(), self.feed,
+                    avatar_scene=("seated", "explorer_window"))
+            self.assertEqual([backend for _, backend in self.feed.backends], ["groq"] * 4)
+            for call in provider.call_args_list:
+                self.assertNotIn("File Explorer", repr(call))
+                self.assertNotIn("explorer_window", repr(call))
+                self.assertNotIn("seated", repr(call))
+            messages = provider.call_args_list[1].args[0]
+            self.assertEqual(messages[-3:], [
+                {"role": "user", "content": "kamu sedang apa"},
+                {"role": "assistant", "content": "Lagi ambil jeda sambil ngobrol."},
+                {"role": "user", "content": "apakah seru"},
+            ])
+            self.assertIn("kegiatan yang baru dibahas", messages[0]["content"])
+            self.assertIn("maksud 'boleh'", provider.call_args_list[3].args[0][0]["content"])
+
+    def test_activity_groq_error_and_cooldown_use_fixed_dialogue_without_qwen(self):
+        from satou.core.groq_chat_gateway_h39 import state
+        from satou.providers.groq_chat_h39 import GroqPreviewError
+        current = state(self.engine.assistant)
+        current.active = True
+        with patch("satou.providers.groq_chat_h39.groq_chat",
+                   side_effect=GroqPreviewError("rate_limited")) as provider, patch(
+                    "satou.core.groq_chat_gateway_h39._local_result",
+                    side_effect=AssertionError("Qwen called")):
+            for ident, text in (("chat-first", "kamu sedang apa"),
+                                ("chat-next", "apakah seru"),
+                                ("chat-repeat", "kamu sedang apa")):
+                self.engine._process_gui_chat(
+                    ident, text, NoneEvent(), self.feed, avatar_scene=("seated", "dock"))
+            provider.assert_called_once()
+        self.assertEqual([backend for _, backend in self.feed.backends], ["local-avatar"] * 3)
+        self.assertIn("dock", self.feed.answers[0][1])
+        self.assertIn("santai", self.feed.answers[1][1])
+        self.assertGreater(current.cooldown_until, 0)
 
     def test_contextual_second_turn_reports_current_state_not_stale(self):
         self.engine._process_gui_chat(
@@ -348,7 +397,7 @@ class VoiceEnginePrivacyIntegrationTests(unittest.TestCase):
                 worker.call_args.kwargs["kwargs"]["avatar_scene"])
         self.assertIsNone(self.engine._capri_avatar_scene_pending)
 
-    def test_presence_reply_not_mislabeled_as_inflight_groq(self):
+    def test_activity_is_marked_as_inflight_groq(self):
         from satou.core.groq_chat_gateway_h39 import state
         state(self.engine.assistant).active = True
         self.engine._handle(
@@ -357,7 +406,7 @@ class VoiceEnginePrivacyIntegrationTests(unittest.TestCase):
         with patch("satou.voice.engine.threading.Thread") as thread:
             self.engine._handle(
                 "gui_chat", ("chat-pose", "kamu sedang apa?", self.feed))
-            self.assertIsNone(self.engine._desktop_groq_turn)
+            self.assertEqual(self.engine._desktop_groq_turn, "chat-pose")
             self.assertEqual(
                 thread.call_args.kwargs["kwargs"]["avatar_scene"],
                 ("seated", "dock"))

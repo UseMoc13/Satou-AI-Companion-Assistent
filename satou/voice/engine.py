@@ -1586,26 +1586,47 @@ class VoiceEngine:
                                     user_text=text, force_full=True)
                             return
                 self._capri_recent_model_answer = None
-            # A local first-party visual state may answer ONLY a narrowly
-            # matched question. No window identity, titles, files or raw
-            # avatar metadata go to either LLM. Preserve normal audio/GUI.
+            from satou.core.groq_chat_gateway_h39 import (
+                state as groq_state, process_typed_turn, process_local_only_turn,
+                cloud_text_allowed,
+            )
+            session = groq_state(self.assistant)
+            cloud_activity = ""
+            activity_backup = None
+            # Positions stay local. In Groq mode, activity chat sends the
+            # user message through the normal opt-in gateway without the snapshot.
             if (getattr(self.settings, "character_id", "") == "capri"
                     and feed is self._visual_feed and
                     not cancel.is_set()):
                 from satou.core.capri_avatar_presence_h39ne1f2 import (
-                    grounded_avatar_reply,
+                    activity_fallback, activity_followup, grounded_avatar_reply,
+                    question_type,
                 )
                 previous_at = getattr(
                     self, "_capri_avatar_last_reply_at", -1.0)
                 recent = (0 <= previous_at and
                           time.monotonic() - previous_at <= 90.0)
+                kind = question_type(text, recent_presence=recent)
+                if not kind and recent and getattr(self, "_capri_avatar_last_kind", "") == "activity":
+                    kind = activity_followup(text)
+                conversational = kind in ("activity", "enjoyment", "agreement")
+                if (conversational and session.active and cloud_text_allowed(text)
+                        and not request_id.startswith("chat-ws-")):
+                    previous_cloud = session.history[-2]["content"] if len(session.history) >= 2 else ""
+                    if kind == "activity" or question_type(previous_cloud) == "activity":
+                        cloud_activity = kind
                 local_answer = grounded_avatar_reply(
                     text, avatar_scene, request_id=request_id,
                     recent_presence=recent,
                     previous_reply=getattr(self, "_capri_avatar_last_reply", None),
                 )
-                if local_answer:
+                if conversational and local_answer is None:
+                    local_answer = activity_fallback(kind)
+                if cloud_activity:
+                    activity_backup = local_answer
+                elif local_answer:
                     self._capri_avatar_last_reply_at = time.monotonic()
+                    self._capri_avatar_last_kind = kind
                     if cancel.is_set():
                         feed.publish_result(request_id, "Balasan dibatalkan.", error=True)
                         return
@@ -1628,7 +1649,8 @@ class VoiceEngine:
                             self.events.put((
                                 "warning", "TTS avatar lokal tidak tersedia."))
                     return
-                self._capri_avatar_last_reply_at = -1.0
+                if not cloud_activity:
+                    self._capri_avatar_last_reply_at = -1.0
 
                 # The user's standalone dock statement is a social remark,
                 # not an OS/location question. A fixed LOCAL acknowledgement
@@ -1661,27 +1683,31 @@ class VoiceEngine:
                                 "warning", "TTS respons dock lokal tidak tersedia."))
                     return
 
-            from satou.core.groq_chat_gateway_h39 import (
-                state as groq_state, process_typed_turn, process_local_only_turn,
-            )
             # GUI text uses the owner-confirmed route. Consented Mic transcripts
             # use the same privacy gateway after local handling; tools and research stay local.
-            session = groq_state(self.assistant)
             if getattr(self.settings, "character_id", "") == "capri":
                 print("[H39-NE1D.1] typed Capri route: " +
                       ("groq_active" if session.active else
                        "qwen_local_only" if session.local_only else "legacy_ollama"))
+            if activity_backup is not None and (cancel.is_set() or not session.active):
+                feed.publish_result(request_id, "Balasan dibatalkan.", error=True)
+                return
             if (getattr(self.settings, "character_id", "") == "capri"
                     and not request_id.startswith("chat-ws-")
                     and (session.active or session.local_only)):
                 from satou.core.capri_technical_prose_h39ne1f12 import (
                     prose_for_capri_technical_answer,
                 )
-                answer, backend = (
-                    process_typed_turn(self.assistant, text, cancel=cancel)
-                    if session.active else
-                    process_local_only_turn(self.assistant, text, cancel=cancel)
-                )
+                if activity_backup is not None:
+                    answer, backend = process_typed_turn(
+                        self.assistant, text, cancel=cancel,
+                        unavailable_reply=activity_backup)
+                else:
+                    answer, backend = (
+                        process_typed_turn(self.assistant, text, cancel=cancel)
+                        if session.active else
+                        process_local_only_turn(self.assistant, text, cancel=cancel)
+                    )
                 if cancel.is_set() or backend == "cancelled":
                     feed.publish_result(request_id, "Balasan dibatalkan.", error=True)
                     return
@@ -1693,13 +1719,19 @@ class VoiceEngine:
                 from satou.core.capri_companion_compact_c1 import compact_companion_reply
                 answer = compact_companion_reply(
                     text, answer, character_id="capri")
+                if cloud_activity:
+                    self._capri_avatar_last_reply_at = time.monotonic()
+                    self._capri_avatar_last_kind = cloud_activity
+                    if backend == "local-avatar":
+                        self._capri_avatar_last_reply = answer
                 print("[H39-NE1D.1] typed Capri reply backend=" + backend)
                 feed.publish_chat_backend(request_id, backend)
                 feed.publish_result(request_id, answer)
                 # Explicit database recall is not a model answer and must
                 # not survive as a stale summary after a correction.
-                self._capri_recent_model_answer = (None if backend=="local-capri-memory"
-                                                   else (answer, time.monotonic()))
+                self._capri_recent_model_answer = (
+                    None if backend in ("local-capri-memory", "local-avatar")
+                    else (answer, time.monotonic()))
                 try:
                     if not cancel.is_set() and self._await_confirmation_audio_idle():
                         if not cancel.is_set():
@@ -3904,16 +3936,15 @@ class VoiceEngine:
                 feed.publish_result(request_id, preview_receipt(shadow))
                 print("[H36-C7A] local intent preview=" + shadow.intent)
                 return True
-            # The local avatar-status response is NOT a Groq in-flight
-            # turn, even when Groq is enabled for unrelated text questions.
+            # Location and pose follow-ups bypass the cloud even in Groq mode.
             local_avatar_turn = False
             if (not research and avatar_scene is not None and
                     getattr(self.settings, "character_id", "") == "capri"):
                 from satou.core.capri_avatar_presence_h39ne1f2 import question_type
                 previously = getattr(self, "_capri_avatar_last_reply_at", -1.0)
                 recent = previously >= 0 and time.monotonic() - previously <= 90.0
-                local_avatar_turn = bool(question_type(
-                    text, recent_presence=recent))
+                local_avatar_turn = question_type(
+                    text, recent_presence=recent) in ("location", "followup")
             # Fixed local dock acknowledgements also bypass Groq and must
             # never be mislabeled as an active cloud request by owner events.
             local_dock_turn = False

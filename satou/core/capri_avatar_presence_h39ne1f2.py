@@ -111,6 +111,27 @@ def question_type(text, *, recent_presence=False):
         return "followup"
     return ""
 
+def activity_followup(text):
+    """Recognize only short replies that can refer to an immediate activity turn."""
+    if type(text) is not str or len(text) > 40 or any(ord(c) < 32 for c in text):
+        return ""
+    normalized = " ".join(text.casefold().strip(" .!?").split())
+    if normalized in ("apakah seru", "seru nggak", "seru gak", "seru", "itu seru nggak"):
+        return "enjoyment"
+    if normalized in ("boleh", "boleh dong", "iya boleh"):
+        return "agreement"
+    return ""
+
+
+def activity_fallback(kind):
+    replies = {
+        "activity": "Lagi santai di sini. Kalau pengin ngobrol, aku nyimak.",
+        "enjoyment": "Lumayan. Lagi santai tuh ada enaknya juga.",
+        "agreement": "Boleh yang mana? Aku belum nangkep maksudmu.",
+    }
+    return phrase(f"presence.chat.{kind}", replies[kind])
+
+
 # Source-verified positions only. No simulated access to any window content.
 _SEATS = {
     "dock": ("di atas dock", "di dock"),

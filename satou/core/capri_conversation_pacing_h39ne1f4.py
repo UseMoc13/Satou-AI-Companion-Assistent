@@ -66,6 +66,9 @@ _HINTS = {
         "Objek evaluasi belum jelas. Jangan analisis topik sebelumnya "
         "atau buat daftar. Tanyakan apa yang ingin dievaluasi dalam satu kalimat."
     ),
+    "avatar_activity": "Jawab sedang santai di chat. Jangan karang aksi, posisi, atau akses layar.",
+    "activity_enjoyment": "Tanggapi soal serunya kegiatan yang baru dibahas. Jangan mengalihkan topik.",
+    "activity_agreement": "Jika tadi ada ajakan, teruskan. Jika tidak, tanya singkat maksud 'boleh'.",
     "dock_ambiguous": (
         "Kata 'dock' kemungkinan dock aplikasi desktop, bukan dermaga. "
         "Jangan karang laut, cuaca, akses desktop atau posisi avatar. "
@@ -110,6 +113,9 @@ _SHORT_HINTS = {
         "Setelah bosan, beri SATU kegiatan konkret dalam 1-2 kalimat; jangan daftar."
     ),
     "celebration": "Sambut kabarnya singkat. Bug ditemukan belum tentu diperbaiki. Hindari ejekan dan tebakan.",
+    "avatar_activity": "Jawab santai di chat. Jangan karang aksi atau posisi.",
+    "activity_enjoyment": "Tanggapi soal serunya kegiatan yang baru dibahas.",
+    "activity_agreement": "Teruskan ajakan tadi, atau tanya maksud 'boleh'.",
     "boredom": "Bosan: tanggapi playful 1-2 kalimat, tanpa menu atau pertanyaan rutin.",
     "comfort": "Akui perasaannya. Hindari menebak penyebab atau menawarkan solusi rutin.",
     "casual": "Obrolan santai: 1-2 kalimat; tanpa daftar atau pertanyaan rutin.",
@@ -140,6 +146,12 @@ def conversation_mode(text: str, *, previous_user: str = "") -> str:
     if (not t or "\n" in t or "\r" in t
             or t.startswith(("/", "!", ">", '"', "'", chr(96), "{", "["))):
         return ""
+    from satou.core.capri_avatar_presence_h39ne1f2 import activity_followup, question_type
+    if question_type(t) == "activity":
+        return "avatar_activity"
+    followup = activity_followup(t)
+    if followup and question_type(previous_user) == "activity":
+        return f"activity_{followup}"
     if _BARE_EVALUATION.fullmatch(t):
         return "evaluate_target"
     if _DOCK_CONTEXT.fullmatch(t):

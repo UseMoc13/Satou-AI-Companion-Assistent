@@ -442,10 +442,13 @@ def _process_public_concept_turn(ai, current: GroqChatState, text: str,
 
 
 def process_typed_turn(ai, text: str, *, cloud=None, now=None,
-                       concept_cloud=None, cancel=None) -> tuple[str, str]:
-    """Return (answer, backend); no automatic retries or permission changes."""
+                       concept_cloud=None, cancel=None,
+                       unavailable_reply=None) -> tuple[str, str]:
+    """Return (answer, backend). An optional local reply replaces provider-error Qwen fallback."""
     current = state(ai)
     if not current.active:
+        if unavailable_reply is not None:
+            return "", "cancelled"
         raise ValueError("Groq chat belum aktif")
     epoch = current.session_epoch
     if cancel is not None and cancel.is_set():
@@ -520,6 +523,8 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         return character_reply, "local-character-identity"
     clock = monotonic() if now is None else now
     if clock < current.cooldown_until:
+        if unavailable_reply is not None:
+            return unavailable_reply, "local-avatar"
         return _local_result(ai, text, "qwen-local-cooldown", cancel)
     native_provider = cloud is None
     if cloud is None:
@@ -614,6 +619,8 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
             current.cooldown_until = clock + (
                 60 if exc.category == "rate_limited" else 30
             )
+        if unavailable_reply is not None:
+            return unavailable_reply, "local-avatar"
         return _local_result(ai, text, "qwen-local-" + exc.category, cancel)
     # OFF and worker completion serialize all cloud history updates.
     # A request already sent cannot be revoked from Groq.
