@@ -32,6 +32,12 @@ _CONCLUSION = re.compile(
 _CODE = re.compile(r"(?m)^\s*(?:\x60{3}|>>>|SELECT\s+|INSERT\s+|def\s+|class\s+)")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 _MARKDOWN = re.compile(r"(?m)^\s*(?:[-*+]\s+|\d{1,2}[.)]\s+|#{1,6}\s+)")
+_CAPRI_INTRO = re.compile(
+    r"^\s*Aku Capri(?:, AI companion Indonesia| di sini)[.!]\s+(?=\S)", re.I,
+)
+_IDENTITY_REQUEST = re.compile(
+    r"\b(?:perkenal\w*|kenalkan|kenalin|siapa\s+kamu|namamu|nama\s+kamu)\b", re.I,
+)
 _MAX_INPUT = 600
 _MAX_ANSWER = 12000
 
@@ -54,7 +60,12 @@ def compact_companion_reply(user_text: str, answer: str, *, character_id: str = 
     # Do not discard their supportive or celebratory context after generation.
     # Apply the same rule in gateway, GUI presentation, and local history.
     from satou.core.capri_conversation_pacing_h39ne1f4 import conversation_mode
-    if conversation_mode(user_text) in ("celebration", "comfort"):
+    from satou.core.social_turn_policy_h39 import capri_review_hint
+    mode = conversation_mode(user_text)
+    if (not _IDENTITY_REQUEST.search(user_text)
+            and (mode in ("celebration", "comfort") or capri_review_hint(user_text))):
+        answer = _CAPRI_INTRO.sub("", answer, count=1)
+    if mode in ("celebration", "comfort"):
         return answer
     max_chars = 180 if _SOCIAL.fullmatch(user_text.strip()) else 390
     if _CONCLUSION.fullmatch(user_text.strip()):

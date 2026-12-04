@@ -115,11 +115,13 @@ class MarkdownSpeechTests(TestCase):
         import satou.voice.voice_profiles as profiles
         worker = VoiceEngine.__new__(VoiceEngine)
         worker.settings = settings()
+        worker.settings.llm_streaming = False
         worker._visual_feed = FakeFeed()
         worker.events = queue.Queue()
         captured = []
         def fake_stream(tokens, audio_settings, cancel, on_speaking=None,
                         on_chunk=None, **kwargs):
+            self.assertTrue(kwargs["completed_reply"])
             value = "".join(tokens)
             captured.append(value)
             if on_chunk is not None:

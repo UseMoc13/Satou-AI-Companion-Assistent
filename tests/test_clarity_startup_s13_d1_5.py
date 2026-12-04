@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import wave
 
-from satou.voice.supertonic_audio import TailAwareSentenceAccumulator
+from satou.voice.supertonic_audio import CoalescingAccumulator, TailAwareSentenceAccumulator
 from satou.voice.supertonic_live import speak_supertonic_stream
 from satou.voice.supertonic_pronunciation import pronunciation_text
 
@@ -23,6 +23,17 @@ def drain(text, fast=True, size=1):
 
 
 class ClarityStartupTests(unittest.TestCase):
+    def test_completed_capri_opens_on_a_short_clause_without_waiting_to_coalesce(self):
+        opening = "Satu kali membuka aplikasi cuma menguji startup,"
+        tail = "sedangkan fitur kritis masih perlu diuji dengan data normal dan kondisi gagal."
+        text = opening + " " + tail
+        for completed in (False, True):
+            acc = CoalescingAccumulator(145, 70, tail_aware=True,
+                                        fast_opening=True, completed_reply=completed)
+            parts = acc.feed(text) + acc.finish()
+            self.assertEqual(" ".join(parts), text)
+            self.assertEqual(parts[0], opening if completed else text)
+
     def test_first_natural_clause_released_before_end(self):
         acc = TailAwareSentenceAccumulator(145, fast_opening=True)
         self.assertEqual(acc.feed(OPENING + " "), [])

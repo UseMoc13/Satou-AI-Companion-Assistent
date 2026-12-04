@@ -42,6 +42,17 @@ _COMFORT = re.compile(
     r"[.!? ]*$",
     re.I,
 )
+_COMFORT_STORY = re.compile(
+    r"^(?:aku|saya)\s+(?:(?:lagi|sedang|merasa)\s+)?"
+    r"(?:kecewa|sedih|capek|lelah|cemas)\s+karena\b", re.I,
+)
+_FOUND_BUG = re.compile(
+    r"^akhirnya\s+bug\b[^?]*\b(?:ketemu|ditemukan|ketahuan)"
+    r"(?:\s+juga)?[!. ]*$", re.I,
+)
+_HELP_REQUEST = re.compile(
+    r"\b(?:tolong|bantu|gimana|bagaimana|kenapa|solusi|saran|diagnosis)\b", re.I,
+)
 _TECHNICAL = re.compile(
     r"\b(?:kode|python|database|server|error|bug|program|skrip|"
     r"evaluasi\s+(?:sistem|aplikasi|kode|proyek|project|hasil)|"
@@ -67,8 +78,8 @@ _HINTS = {
         "bukan daftar atau menu topik. Cukup 1-2 kalimat."
     ),
     "celebration": (
-        "Balas kabar gembira dengan 1-2 kalimat hangat, "
-        "tanpa menu kegiatan, daftar, atau tanya berulang."
+        "Sambut kabar baik spesifik dalam 1-2 kalimat. Bedakan bug ditemukan "
+        "dari bug diperbaiki. Lewati daftar saran."
     ),
     "boredom": (
         "Pengguna hanya bilang bosan: tanggapi santai dan playful "
@@ -98,9 +109,9 @@ _SHORT_HINTS = {
     "suggest_after_boredom": (
         "Setelah bosan, beri SATU kegiatan konkret dalam 1-2 kalimat; jangan daftar."
     ),
-    "celebration": "Kabar baik: sambut dengan 1-2 kalimat saja; tanpa daftar.",
+    "celebration": "Sambut kabarnya singkat. Bug ditemukan belum tentu sudah diperbaiki.",
     "boredom": "Bosan: tanggapi playful 1-2 kalimat, tanpa menu atau pertanyaan rutin.",
-    "comfort": "Tanggapi empatik, tanpa asumsi sebab atau daftar solusi.",
+    "comfort": "Akui perasaannya. Hindari menebak penyebab atau menawarkan solusi rutin.",
     "casual": "Obrolan santai: 1-2 kalimat; tanpa daftar atau pertanyaan rutin.",
 }
 
@@ -139,12 +150,13 @@ def conversation_mode(text: str, *, previous_user: str = "") -> str:
                 and _BORE.search(previous_user)):
             return "suggest_after_boredom"
         return ""
+    if _COMFORT.fullmatch(t) or (
+            _COMFORT_STORY.match(t) and "?" not in t and not _HELP_REQUEST.search(t)):
+        return "comfort"
+    if _CELEBRATE.fullmatch(t) or (_FOUND_BUG.fullmatch(t) and not _HELP_REQUEST.search(t)):
+        return "celebration"
     if _TECHNICAL.search(t):
         return ""
-    if _COMFORT.fullmatch(t):
-        return "comfort"
-    if _CELEBRATE.fullmatch(t):
-        return "celebration"
     if _BORE.search(t) and len(t) <= 75 and "?" not in t:
         return "boredom"
     from satou.core.social_turn_policy_h39 import social_turn_type

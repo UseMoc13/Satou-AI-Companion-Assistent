@@ -55,7 +55,7 @@ _CAPRI_REVIEW_END = re.compile(
 )
 CAPRI_REVIEW_HINT = (
     "Sebut posisi dulu. Pakai 'bener' hanya jika setuju. "
-    "Jika menolak, katakan langsung; beri alasan konkret dan satu saran."
+    "Tanggapi klaim yang sama. Beri alasan konkret dan satu saran."
 )
 
 

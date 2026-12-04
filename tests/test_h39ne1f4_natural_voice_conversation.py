@@ -28,6 +28,15 @@ from satou.providers.groq_chat_h39 import groq_chat
 
 
 class TurnModeTests(unittest.TestCase):
+    def test_reported_curhat_and_bug_news_keep_their_context(self):
+        upset = "Aku kecewa karena satu bagian proyek gagal. Rasanya semua kerjaanku sia-sia."
+        found = "Akhirnya bug yang dari kemarin bikin kesel ketemu juga."
+        self.assertEqual(conversation_mode(upset), "comfort")
+        self.assertEqual(conversation_mode(found), "celebration")
+        self.assertEqual(conversation_mode("Aku kecewa karena build gagal. Tolong bantu."), "")
+        self.assertIn("dari bug diperbaiki", public_conversation_hint(found))
+        self.assertEqual(cloud_completion_budget(upset), 256)
+
     def test_ambiguous_evaluation_without_subject(self):
         for text in (
             "menurutku perlu evaluasi dulu", "sebaiknya evaluasi dulu",

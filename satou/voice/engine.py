@@ -1380,16 +1380,18 @@ class VoiceEngine:
             if smoothed is not audio_settings and getattr(self.settings, "profile", False):
                 print("[H39-NE1F4B] Long local Capri audio: short chunks coalesced")
             audio_settings = smoothed
-        if not getattr(audio_settings, "llm_streaming", False):
+        backend = tts_backend(getattr(audio_settings, "tts_backend", "auto"),
+                              selected_piper_model(audio_settings))
+        live_supertonic = backend == "supertonic" and getattr(self.settings, "supertonic_live_stream", False)
+        capri_audio = live_supertonic and getattr(self.settings, "character_id", "") == "capri"
+        if not getattr(audio_settings, "llm_streaming", False) and not capri_audio:
             if audio_settings is self.settings:
                 self._speak(answer, cancel)
             else:
                 self._speak(answer, cancel, settings_override=audio_settings)
             return
-        backend = tts_backend(getattr(audio_settings, "tts_backend", "auto"),
-                              selected_piper_model(audio_settings))
         stream = None
-        if backend == "supertonic" and getattr(self.settings, "supertonic_live_stream", False):
+        if live_supertonic:
             from satou.voice.supertonic_live import speak_supertonic_stream
             stream = speak_supertonic_stream
         elif backend == "piper" and getattr(self.settings, "tts_chunked", True):
@@ -1418,10 +1420,10 @@ class VoiceEngine:
         import re
         spoken_text = (markdown_to_speech(answer)
                        if needs_markdown_narration(answer) else answer)
-        tokens = iter(re.findall(r"\S+\s*|\s+", spoken_text))
+        tokens = iter((spoken_text,)) if capri_audio else iter(re.findall(r"\S+\s*|\s+", spoken_text))
         stream(tokens, audio_settings, cancel,
                on_speaking=lambda: self.events.put(("speaking", None)),
-               on_chunk=on_chunk)
+               on_chunk=on_chunk, **({"completed_reply": True} if capri_audio else {}))
 
     def _process_gui_chat(self, request_id: str, text: str, cancel: threading.Event,
                           feed, *, avatar_scene=None, living_reply=None) -> None:

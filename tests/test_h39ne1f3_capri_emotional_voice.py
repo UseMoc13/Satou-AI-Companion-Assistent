@@ -172,7 +172,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(speeds, [1.05])
 
     def test_nonstream_path_uses_override_without_changing_display(self):
-        self.engine.settings = FakeSettings(llm_streaming=False)
+        self.engine.settings = FakeSettings(llm_streaming=False, supertonic_live_stream=False)
         seen = []
         with patch("satou.voice.tts.speak",
                    side_effect=lambda text, settings, cancel, on_speaking:

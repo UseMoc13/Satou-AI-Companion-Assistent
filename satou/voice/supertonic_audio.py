@@ -26,7 +26,7 @@ class TailAwareSentenceAccumulator:
     _boundary = re.compile(r"(?<=[.!?。！？])\s+")
     _clause = re.compile(r"(?<=[,;:])\s+")
 
-    def __init__(self, max_chars=145, *, fast_opening=False):
+    def __init__(self, max_chars=145, *, fast_opening=False, completed_reply=False):
         if not 30 <= max_chars <= 280:
             raise ValueError("Natural streaming target must be 30..280")
         self.max_chars = max_chars
@@ -34,6 +34,7 @@ class TailAwareSentenceAccumulator:
         self.split_target = min(max_chars, self.hard_chars - 40)
         self.buffer = ""
         self.fast_opening = bool(fast_opening)
+        self.completed_reply = completed_reply
         self.emitted = False
 
     def _opening_cut(self, boundary):
@@ -47,12 +48,14 @@ class TailAwareSentenceAccumulator:
         sentence_end = boundary.start() if boundary else len(self.buffer)
         if sentence_end <= 110:
             return None
+        min_chars = 40 if self.completed_reply else 55
+        min_words = 5 if self.completed_reply else 7
         for match in self._clause.finditer(self.buffer[:sentence_end]):
             cut = match.start()
-            if 55 <= cut <= 90 and len(self.buffer[cut:sentence_end].strip()) >= 45:
+            if min_chars <= cut <= 90 and len(self.buffer[cut:sentence_end].strip()) >= 45:
                 # Require meaningful text on both sides, not numbers,
                 # a bare salutation, or a trailing one-word fragment.
-                if (len(self.buffer[:cut].split()) >= 7
+                if (len(self.buffer[:cut].split()) >= min_words
                         and len(self.buffer[cut:sentence_end].split()) >= 5):
                     return cut
         return None
@@ -120,14 +123,17 @@ class CoalescingAccumulator:
     an optional tradeoff between first-audio latency and sound continuity.
     """
 
-    def __init__(self, max_chars: int = 145, min_chars: int = 35, *, tail_aware=False, fast_opening=False):
+    def __init__(self, max_chars: int = 145, min_chars: int = 35, *,
+                 tail_aware=False, fast_opening=False, completed_reply=False):
         if not 0 <= min_chars <= max_chars:
             raise ValueError("Invalid minimum Supertonic streaming chunk size")
-        self.sentences = (TailAwareSentenceAccumulator(max_chars, fast_opening=fast_opening) if tail_aware
+        self.sentences = (TailAwareSentenceAccumulator(
+            max_chars, fast_opening=fast_opening, completed_reply=completed_reply) if tail_aware
                           else SentenceAccumulator(max_chars))
         self.max_chars = self.sentences.hard_chars if tail_aware else max_chars
         self.min_chars = min_chars
         self.pending = ""
+        self.first = completed_reply
 
     def _collect(self, phrase: str) -> list[str]:
         if not phrase:
@@ -140,9 +146,13 @@ class CoalescingAccumulator:
             self.pending = phrase
         else:
             self.pending += " " + phrase
-        if len(self.pending) >= self.min_chars:
+        useful_opening = (self.first and not ready and len(self.pending) >= 40
+                          and len(self.pending.split()) >= 5)
+        if len(self.pending) >= self.min_chars or useful_opening:
             ready.append(self.pending)
             self.pending = ""
+        if ready:
+            self.first = False
         return ready
 
     def feed(self, token: str) -> list[str]:

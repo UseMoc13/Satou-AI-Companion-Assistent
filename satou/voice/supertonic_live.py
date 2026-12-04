@@ -24,7 +24,8 @@ _END = object()
 
 
 def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
-                            on_speaking=None, *, synth=None, player=None, on_chunk=None):
+                            on_speaking=None, *, synth=None, player=None, on_chunk=None,
+                            completed_reply=False):
     """Stream text and audio without saving a partial cancelled LLM turn.
 
     `synth` is injectable for offline tests; production uses the persistent
@@ -50,7 +51,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
     min_chars = int(getattr(settings, "supertonic_min_chunk_chars", 0))
     managed = getattr(settings, "character_id", "") in {"satou", "capri"}
     accumulator = CoalescingAccumulator(max_chars, min_chars, tail_aware=managed,
-                                        fast_opening=managed)
+                                        fast_opening=managed, completed_reply=completed_reply)
     language = getattr(settings, "supertonic_language", "auto")
     default = getattr(settings, "language", "id")
     if default not in {"id", "en"}:

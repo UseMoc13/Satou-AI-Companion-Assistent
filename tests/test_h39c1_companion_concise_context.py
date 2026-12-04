@@ -15,6 +15,16 @@ from satou.tools.web_search import SearchResult
 
 
 class CompanionConcisionTests(unittest.TestCase):
+    def test_reported_review_removes_repeated_intro_and_keeps_judgment(self):
+        user = "Kalau aplikasi berhasil dibuka sekali, berarti semua fiturnya siap rilis. Setuju nggak?"
+        answer = "Tidak setuju. Uji itu hanya menunjukkan bahwa aplikasi bisa dibuka."
+        intro = "Aku Capri, AI companion Indonesia.\n"
+        self.assertEqual(compact_companion_reply(user, intro + answer), answer)
+        self.assertEqual(compact_companion_reply(user, intro + answer, character_id="satou"),
+                         intro + answer)
+        self.assertEqual(compact_companion_reply(
+            "Kenalkan dirimu, boleh nggak?", intro + answer), intro + answer)
+
     def setUp(self):
         self.settings = SimpleNamespace(
             character_id="capri", capri_web_search_mode="automatic",
