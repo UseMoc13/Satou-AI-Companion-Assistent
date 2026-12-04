@@ -10,7 +10,7 @@ public sealed partial class AvatarForm
 {
     private sealed class AceBulkRun
     {
-        internal readonly string Action, Receipt;
+        internal readonly string Action, Receipt, Id;
         internal readonly bool Sequential;
         internal readonly CapriAceWindow? ProtectedWindow;
         // Keep the exact previous identity and anchor after an expected minimize/close.
@@ -26,7 +26,7 @@ public sealed partial class AvatarForm
         internal string SelectionFailure="";
         internal long StepDeadline=-1;
         internal AceBulkRun(string action,CapriAceWindow[] targets,string receipt,long now,bool sequential,CapriAceWindow? protectedWindow)
-        { Action=action;Targets=targets;Receipt=receipt;Sequential=sequential;ProtectedWindow=protectedWindow;Deadline=now+(sequential?Math.Min(900000L,30000L*targets.Length+30000):120000); }
+        { Action=action;Targets=targets;Receipt=receipt;Id=Guid.NewGuid().ToString("N");Sequential=sequential;ProtectedWindow=protectedWindow;Deadline=now+(sequential?Math.Min(900000L,30000L*targets.Length+30000):120000); }
     }
     private AceBulkRun? aceBulkRun;
     private CapriAceWindow? aceBulkLastExternal;
@@ -70,11 +70,13 @@ public sealed partial class AvatarForm
     }
     private (string Cue,string Id,long Deadline,int Attempts)? aceBulkVoice;
     private long aceBulkVoiceRetryAt=-1;
-    private void ClearAceBulkVoice(){aceBulkVoice=null;aceBulkVoiceRetryAt=-1;}
+    private string aceBulkVoiceBatchId="";
+    private void ClearAceBulkVoice(){aceBulkVoice=null;aceBulkVoiceRetryAt=-1;aceBulkVoiceBatchId="";}
     private void ReceiveAceBulkVoiceOutcome(string id,string outcome)
     {
         if(aceBulkVoice is not { } pending || pending.Id!=id)return;
-        Program.LogDesktopLifecycle("ctr-bulk-voice-"+outcome);
+        string outcomeCode=outcome switch {"completed"=>"done","rejected"=>"rejected","failed"=>"failed","cancelled"=>"cancelled",_=>"other"};
+        Program.LogDesktopLifecycle("ctr-bulk-voice-"+outcomeCode+"-"+aceBulkVoiceBatchId);
         // A rejected request did not start playback; retry once when idle.
         // Never replay an unknown, cancelled or failed playback.
         if(outcome=="rejected" && pending.Attempts<2 && Environment.TickCount64<pending.Deadline)
@@ -96,7 +98,7 @@ public sealed partial class AvatarForm
         if(SpeakAceAction(pending.Cue,id))
         {
             aceBulkVoice=(pending.Cue,id,pending.Deadline,pending.Attempts+1);
-            Program.LogDesktopLifecycle("ctr-bulk-voice-requested");
+            Program.LogDesktopLifecycle("ctr-bulk-voice-requested-"+aceBulkVoiceBatchId);
         }
         else aceBulkVoiceRetryAt=now+500;
     }
@@ -164,8 +166,8 @@ public sealed partial class AvatarForm
         string receipt=verb+" "+eligible.Length+" jendela: "+(sequential?"aku akan merasuki target satu per satu.":"aku mulai memprosesnya tanpa perpindahan avatar.");
         if(protectedWindow.HasValue)receipt+=" Jendela aktif "+protectedWindow.Value.App+" dikecualikan.";
         if(action=="close")receipt+=" Jika muncul dialog penyimpanan, aku tidak akan memilih simpan atau buang.";
-        Program.LogDesktopLifecycle("ctr-bulk-dispatch-"+action+(exceptActive?"-except-active":"-all")+(sequential?"-sequential":"-direct"));
         aceBulkRun=new AceBulkRun(action,eligible,receipt,Environment.TickCount64,sequential,protectedWindow){FaceStarted=exclusiveFace};
+        Program.LogDesktopLifecycle("ctr-bulk-dispatch-"+aceBulkRun.Id+"-"+action+"-"+(exceptActive?"except":"all")+"-"+(sequential?"seq":"direct"));
         aceWindowStatus="BULK_PENDING · "+action;
         aceLastResult=aceWindowStatus;
         return receipt;
@@ -204,6 +206,7 @@ public sealed partial class AvatarForm
         }
         int remaining=run.Targets.Length-run.Index;
         bool success=run.Failed==0 && remaining==0 && reason=="selesai";
+        Program.LogDesktopLifecycle("ctr-bulk-finish-"+run.Id+"-"+(success?"ok":"partial"));
         string summary="Kontrol massal "+reason+": "+run.Verified+" terverifikasi, "+run.Already+
             " sudah sesuai, "+run.Failed+" belum berhasil/terverifikasi, "+remaining+" belum diproses.";
         if(run.Sequential && run.SelectionStarted && run.StepDeadline<0 && remaining>0)
@@ -222,7 +225,11 @@ public sealed partial class AvatarForm
             var feedback=CapriAceActionVoicePolicy.Result(cue,detail);
             string reply=feedback.Text;
             if(CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),cue))
+            {
+                aceBulkVoiceBatchId=run.Id;
                 aceBulkVoice=(cue,"",Environment.TickCount64+125000,0);
+                Program.LogDesktopLifecycle("ctr-bulk-voice-queued-"+run.Id+"-"+(success?"complete":"partial"));
+            }
             chatPanel?.CompleteLocalAvatarPossession(run.Receipt,reply);
             ShowSurfaceHint(summary);
         }
