@@ -759,7 +759,7 @@ internal sealed partial class SettingsForm : Form
             else if(node is Label label && label.Font.Bold && label.Text.Length<=100)
                 title=label.Text;
             if(!string.IsNullOrWhiteSpace(title) && title.Length<=160 && !title.Any(char.IsControl))
-                settingIndex.Add((index,node,pageLabel+" › "+title,group+" "+pageLabel+" "+title+" "+detail));
+                settingIndex.Add((index,node,title+" · "+pageLabel,group+" "+pageLabel+" "+title+" "+detail));
             if(node is TableLayoutPanel && node.AccessibleName is {Length:>0})return;
             foreach(Control child in node.Controls)IndexSettings(child,index,pageLabel,group);
         }
