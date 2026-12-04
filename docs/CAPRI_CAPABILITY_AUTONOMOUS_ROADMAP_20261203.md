@@ -316,3 +316,8 @@ Settings Capri → Voice kini menyediakan **Perangkat Supertonic**. Pilih CPU at
 - Preferensi bawaan pada Capri Desktop adalah Groq. Jika API key tersedia dan pemilik sudah menyimpan izin Ingat, startup mencoba memulihkan sesi melalui ACK Python yang sama dengan Settings. Jika Groq dipilih namun izin belum tersimpan, startup menawarkan dialog izin yang sama. Preferensi Local yang disimpan tetap berlaku.
 - Flag cloud bawaan dan izin tersimpan tetap OFF. Pilihan batal tidak memberi akses cloud. Dialog lokal berbasis aturan atau Dialogue Bank memakai label LOCAL, sedangkan fallback yang benar-benar memakai Qwen berlabel QWEN FALLBACK. Kondisi privasi dan kegagalan transport masih memakai aturan cadangan yang ada.
 - Uji manual setelah build. Simpan API key, pilih Groq atau terima permintaan saat startup dengan YES (Ingat), lalu restart dan cek status aktif. Kirim pertanyaan biasa yang lolos filter dan cek label Groq. Kirim pertanyaan lokasi avatar untuk mengecek label lokal. Pilih Local dan Terapkan, lalu restart lagi untuk memastikan pilihan pemilik dihormati.
+
+
+### CTR-01 — Command & Tool Reliability candidate (2026-12-04)
+
+Owner accepted Groq default at baseline `2552230` and requested full command/tool audit, mass window control and Possessed-to-Body teleport repair. Candidate branch `feature/capri-ctr-01-tool-reliability` continues ACE-04H: explicit local mass close/minimize/restore/maximize, direct verified bounded per-window dispatch, snapshot confirmation, protected exclusions and staged existing exit/body teleport. See [CTR-01](CAPRI_CTR_01_TOOL_RELIABILITY_20261204.md). Animated sequential possession and full tool audit remain open; Windows build/owner QA pending. Do not mark accepted before runtime evidence.
