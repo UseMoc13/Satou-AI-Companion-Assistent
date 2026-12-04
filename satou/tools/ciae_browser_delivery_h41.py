@@ -1,8 +1,10 @@
-"""H41 local browser delivery candidate. Not connected to Capri live routing.
+"""H41 default-browser delivery primitive used by the local H36 consent gateway.
 
-Only a trusted local caller can supply the current user request, per-browser
-approved executable, live authorization and input lock. No arbitrary URLs,
-model paths, shell command strings, background automation or automatic retry.
+The suite adapter calls this only after its typed/F8 local intent route and
+current category authorization. Explicit browsers use the separate persisted
+executable receipt path. This function is not exposed as a model tool and
+accepts no model-supplied executable path. No arbitrary URLs, shell commands,
+background automation or automatic retry.
 """
 from __future__ import annotations
 from dataclasses import dataclass
