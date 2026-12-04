@@ -19,15 +19,15 @@ public sealed partial class AvatarForm
         { Action=action;Targets=targets;Receipt=receipt;Deadline=now+120000; }
     }
     private AceBulkRun? aceBulkRun;
-    private bool aceBulkConfirming;
+    private bool aceBulkConfirming,aceBulkConfirmCancelled;
     private bool AceBulkActive=>aceBulkRun!=null || aceBulkConfirming;
 
     private bool AceBulkSessionSafe()
     {
         var c=AieLocalContext();
-        return aceEnabled && aceWindowControlEnabled && MoodSessionActive && !closing &&
+        return c.CapriActive && aceEnabled && aceWindowControlEnabled && MoodSessionActive && !closing &&
             pendingCharacterSwitch==null && !c.VoiceBusy && !c.GestureActive && !c.DesktopTaskActive &&
-            !c.Dragging && !c.FocusMode && !pcControl.HasSession && !guiMicCaptureActive &&
+            !c.Dragging && !c.Transitioning && !c.FocusMode && !pcControl.HasSession && !guiMicCaptureActive &&
             !headPatPulse.Active && !patEscape && !CompanionWindowSurfaces.ForegroundIsFullscreen();
     }
 
@@ -50,6 +50,7 @@ public sealed partial class AvatarForm
             "\r\n\r\nAplikasi boleh menampilkan dialog penyimpanan. Capri tidak memilih simpan/buang dan akan berhenti jika penutupan tidak terverifikasi. Terminal dan host runtime tidak ditutup." : "";
         // The existing consent was scoped to a possessed HWND, not all HWNDs.
         // Explicitly approve this frozen local snapshot, with No as default.
+        aceBulkConfirmCancelled=false;
         aceBulkConfirming=true;
         DialogResult answer;
         try
@@ -59,7 +60,7 @@ public sealed partial class AvatarForm
                 "Capri · Kontrol semua jendela",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
         }
         finally {aceBulkConfirming=false;}
-        if(answer!=DialogResult.Yes)return "Kontrol massal dibatalkan.";
+        if(answer!=DialogResult.Yes || aceBulkConfirmCancelled)return "Kontrol massal dibatalkan.";
         if(!AceBulkSessionSafe() || AceBusy() || aceWindowOperation.HasValue ||
             acePossessionPending.HasValue || acePossessionAttaching.HasValue || aceBodyPlan!=null)
             return "Kondisi desktop berubah. Kontrol massal dibatalkan.";
@@ -86,6 +87,7 @@ public sealed partial class AvatarForm
 
     private void FinishAceBulk(string reason)
     {
+        if(aceBulkConfirming)aceBulkConfirmCancelled=true;
         var run=aceBulkRun;
         aceBulkRun=null;
         if(run==null)return;
