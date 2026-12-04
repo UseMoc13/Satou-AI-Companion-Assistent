@@ -9,6 +9,7 @@ public sealed partial class AvatarForm
     private CapriLiveFaceOverlay? liveFace;
     private System.Windows.Forms.Timer? liveFaceTimer;
     private bool exclusiveFace, modeReturning, modeBodyCleared, modePaintBody=true;
+    private bool possessionBodyReturnPending;
     private long modeStartedAt;
     private byte modeFaceAlpha;
     private CapriTransformOptions modeOptions=CapriTransformOptions.Default;
@@ -913,8 +914,15 @@ public sealed partial class AvatarForm
         if(!exclusiveFace) { StopLiveFace(); return LiveFaceStatus(); }
         if(modeReturning) return LiveFaceStatus();
         possessionSelectAt=-1;
-        if(possessionTarget!=IntPtr.Zero || possessionFallback || possessionFxStarted>=0)
-        { StopLiveFace("possession-body-return"); return LiveFaceStatus(); }
+        if(possessionBodyReturnPending) return "TRANSITION · keluar dari Possessed menuju Body Mode.";
+        if(possessionTarget!=IntPtr.Zero || possessionFallback || possessionFxStarted>=0 || possessionTravel!=null)
+        {
+            // Preserve the verified possession exit/recovery choreography. The
+            // face timer starts the ordinary body return only after it settles.
+            possessionBodyReturnPending=true;
+            if(possessionTarget!=IntPtr.Zero) ReleasePossession();
+            return liveFace==null ? LiveFaceStatus() : "TRANSITION · keluar dari Possessed menuju Body Mode.";
+        }
         if(Environment.TickCount64-modeStartedAt<modeOptions.TotalMs)
         { StopLiveFace("switch-cancelled"); return LiveFaceStatus(); }
         modeReturning=true;
@@ -1097,6 +1105,7 @@ public sealed partial class AvatarForm
 
     private void StopLiveFace(string reason = "manual", bool preserveBodyHidden = false)
     {
+        possessionBodyReturnPending=false;
         sfxModeRevealUntil=-1;
         CancelAcePossession("SURFACE_STOP");
         ClearAceFace("surface-stop");
@@ -1320,6 +1329,14 @@ public sealed partial class AvatarForm
                         if(liveFace.TopMost!=desiredTopMost) liveFace.TopMost=desiredTopMost;
                     }
                     if(!TickPossession(now)) {ClearAceVisual();return;}
+                    if(possessionBodyReturnPending && possessionTarget==IntPtr.Zero &&
+                        !possessionFallback && possessionReleaseAt<0 && possessionFxStarted<0 &&
+                        possessionTravel==null && liveFace.Visible)
+                    {
+                        possessionBodyReturnPending=false;
+                        RequestBodyMode();
+                        return; // sample the new mode phase clock on the next tick
+                    }
                     if(modeReturning && modeReturnPerch && !ModePerchStillValid())
                     { StopLiveFace("perch-target-changed"); return; }
                     var transitionFrame=CapriAvatarModePolicy.Sample(now-modeStartedAt,modeReturning,modeOptions.PhaseMs);
