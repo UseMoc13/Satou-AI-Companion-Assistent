@@ -22,6 +22,11 @@ internal static class CapriAcePossessionPolicy
     }
     internal static bool ActivationContextStable(IntPtr origin,IntPtr target,IntPtr foreground)=>
         target!=IntPtr.Zero && (foreground==origin || foreground==target || foreground==IntPtr.Zero);
+    // A restored exact target can count as an OS success even when the
+    // visual anchor is not safe. Do not continue on user focus changes,
+    // cancellation, permission loss, invalid identity, or failed restore.
+    internal static bool BulkRestoreVisualRecovery(string reason,string state,bool focused)=>
+        focused && state is ("normal" or "maximized") && reason is ("NO_SAFE_BOUNDS" or "ACTIVATION_TIMEOUT");
     internal static string SelectionLabel(CapriAceWindow w)=>w.Bounds.IsEmpty?"minimized":
         $"{w.Bounds.Width}×{w.Bounds.Height} · ({w.Bounds.X},{w.Bounds.Y})";
     internal static bool TransferRoute(bool visible,bool sourceExposed,bool destinationExposed,bool safe,Rectangle from,Rectangle to)=>
