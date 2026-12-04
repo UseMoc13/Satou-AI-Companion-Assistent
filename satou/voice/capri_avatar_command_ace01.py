@@ -506,6 +506,8 @@ def valid_window_action(wire: str) -> bool:
     parts = wire.split(":")
     if len(parts) != 3 or parts[0] != "window":
         return False
+    if parts[2] == "all":
+        return parts[1] in ("maximize", "minimize", "restore", "close")
     if (parts[1] == "monitor-list" or valid_monitor_move(parts[1]) or
             parts[1] in _ADVANCED_WINDOW.values() or parts[1].startswith("layout-")):
         if not (parts[1] == "monitor-list" or valid_monitor_move(parts[1]) or
@@ -540,6 +542,13 @@ def recognize_window_action(text: str, *, explicit_voice: bool = False) -> str |
         if value.endswith(suffix):
             value = value[:-len(suffix)].strip()
             break
+    bulk = re.fullmatch(r"(tutup|close|buka|buka kembali|tampilkan|kembalikan|restore|kecilkan|perkecil|minimize|minimalkan|perbesar|besarkan|maximize|maksimalkan) semua (?:jendela|window)", value)
+    if bulk:
+        verb = bulk[1]
+        action = ("close" if verb in ("tutup", "close") else
+                  "restore" if verb in ("buka", "buka kembali", "tampilkan", "kembalikan", "restore") else
+                  "minimize" if verb in ("kecilkan", "perkecil", "minimize", "minimalkan") else "maximize")
+        return "window:" + action + ":all"
     if value in ("daftar monitor possession", "lihat monitor possession"):
         return "window:monitor-list:current"
     monitor = re.fullmatch(r"(?:pindah(?:kan)?|geser) (?:jendela|jendelanya) ke monitor (utama|[1-9][0-9]?)", value)
