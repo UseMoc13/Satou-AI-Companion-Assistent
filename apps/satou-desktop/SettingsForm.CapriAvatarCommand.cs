@@ -66,7 +66,7 @@ internal sealed partial class SettingsForm
         page.VisibleChanged+=(_,_)=>{if(page.Visible){ReadResponseMode();ReadContext();}};
         ReadResponseMode();ReadContext();
         panel.Controls.Add(TextLine("POSSESSED · WINDOW CONTROL",38,true));
-        panel.Controls.Add(TextLine("Izin terpisah untuk memperbesar, minimize, restore dan tutup jendela yang sedang dirasuki. Default OFF; pengaturan tersimpan. Tutup memerlukan konfirmasi, tidak force kill.",125));
+        panel.Controls.Add(TextLine("Izin kontrol jendela dan eksekusi massal. Default OFF; pengaturan tersimpan. Perintah massal eksplisit langsung dijalankan; tutup satu jendela tetap mengikuti konfirmasi sebelumnya. Tidak force kill.",125));
         panel.Controls.Add(MakeButton("ON · izinkan kontrol jendela Possessed",(_,_)=>Status("ace-window-enable")));
         panel.Controls.Add(MakeButton("OFF · cabut izin kontrol jendela",(_,_)=>Status("ace-window-disable")));
         var windowResult=TextLine("Pilih aksi pada target Possessed aktif.",110);
@@ -83,7 +83,7 @@ internal sealed partial class SettingsForm
             bulkStatus.Text="Mode aktif: "+mode;
         }
         panel.Controls.Add(SettingRow("Mode eksekusi semua jendela","Direct: tanpa perpindahan avatar. Sequential: Face sekali, rasuki, eksekusi, langsung pindah target, lalu kembali ke Face.",bulkChoice,110));
-        panel.Controls.Add(TextLine("Mode tersimpan. Sequential memfokuskan/restore target bila perlu. Tambahkan 'kecuali jendela aktif' untuk melindungi jendela awal. Semua aksi tetap meminta konfirmasi.",120));
+        panel.Controls.Add(TextLine("Mode tersimpan. Sequential memfokuskan/restore target bila perlu. Tambahkan 'kecuali jendela aktif' untuk melindungi jendela awal. Perintah massal langsung berjalan bila kedua izin kontrol aktif. Dialog simpan aplikasi tetap berlaku.",120));
         panel.Controls.Add(MakeButton("Simpan mode eksekusi massal",(_,_)=>{
             string mode=bulkChoice.SelectedIndex==1?"sequential":"direct";
             string result=aieProbeCommand?.Invoke("ace-bulk-mode:"+mode) ?? "UNAVAILABLE";
