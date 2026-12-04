@@ -490,8 +490,8 @@ internal sealed partial class SettingsForm : Form
         if (theme.IsCapri)
         {
             navigationSearch = new TextBox {
-                Width = navWidth, PlaceholderText = "Cari halaman...",
-                AccessibleName = "Cari halaman pengaturan Capri", MaxLength = 64,
+                Width = navWidth, PlaceholderText = "Cari semua setting...",
+                AccessibleName = "Cari semua pengaturan Capri", MaxLength = 100,
                 BackColor = Surface, ForeColor = Foreground,
                 Margin = new Padding(0, 4, 0, 10)
             };
@@ -744,16 +744,61 @@ internal sealed partial class SettingsForm : Form
         var groupButtons = new Dictionary<string, Button>(StringComparer.Ordinal);
         var groupItems = new Dictionary<string, List<Button>>(StringComparer.Ordinal);
         var emptySearch = new Label {
-            Text = "Tidak ada halaman yang cocok.", AutoSize = false, Width = navWidth, Height = 42,
+            Text = "Tidak ada pengaturan yang cocok.", AutoSize = false, Width = navWidth, Height = 42,
             ForeColor = Muted, Visible = false
         };
+        // Index captions and control metadata, never editor values or secrets.
+        var settingIndex=new List<(int Page,Control Target,string Title,string Search)>();
+        void IndexSettings(Control node,int index,string pageLabel,string group)
+        {
+            string title="",detail="";
+            if(node.AccessibleName is {Length:>0} named && node is TableLayoutPanel)
+            {title=named;detail=node.AccessibleDescription??"";}
+            else if(node is Button or CheckBox or RadioButton)
+                title=node.Text;
+            else if(node is Label label && label.Font.Bold && label.Text.Length<=100)
+                title=label.Text;
+            if(!string.IsNullOrWhiteSpace(title) && title.Length<=160 && !title.Any(char.IsControl))
+                settingIndex.Add((index,node,pageLabel+" › "+title,group+" "+pageLabel+" "+title+" "+detail));
+            if(node is TableLayoutPanel && node.AccessibleName is {Length:>0})return;
+            foreach(Control child in node.Controls)IndexSettings(child,index,pageLabel,group);
+        }
+        var searchResults=new ListBox {Width=navWidth,Height=300,HorizontalScrollbar=true,
+            BackColor=Surface,ForeColor=Foreground,Visible=false,IntegralHeight=false,
+            AccessibleName="Hasil pencarian pengaturan global"};
+        DarkNative(searchResults);
+        var searchOpen=MakeButton("Buka pengaturan terpilih",(_,_)=>{});
+        searchOpen.Width=navWidth;searchOpen.Visible=false;
+        var searchMatches=new List<(int Page,Control Target,string Title,string Search)>();
+        void OpenSearchResult()
+        {
+            int selected=searchResults.SelectedIndex;
+            if(selected<0 || selected>=searchMatches.Count)return;
+            var match=searchMatches[selected];
+            if(navigationSearch!=null)navigationSearch.Text="";
+            SelectPage(match.Page);
+            // Select containing tabs if necessary and scroll actual controls;
+            // never click a button or change an editor value.
+            var chain=new List<Control>();
+            for(Control? node=match.Target;node!=null && node!=pages[match.Page].Page;node=node.Parent)chain.Add(node);
+            chain.Reverse();
+            foreach(var node in chain)
+                if(node is TabPage tab && tab.Parent is TabControl tabs)tabs.SelectedTab=tab;
+            BeginInvoke((Action)(()=>{
+                if(IsDisposed || match.Target.IsDisposed)return;
+                for(Control? node=match.Target.Parent;node!=null && node!=pages[match.Page].Page.Parent;node=node.Parent)
+                    if(node is ScrollableControl scroll && scroll.AutoScroll)scroll.ScrollControlIntoView(match.Target);
+            }));
+        }
+        searchOpen.Click+=(_,_)=>OpenSearchResult();
+        searchResults.DoubleClick+=(_,_)=>OpenSearchResult();
+        searchResults.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;OpenSearchResult();}};
         string expandedGroup = "";
         void Expand(string key)
         {
             expandedGroup = key;
             string query = navigationSearch?.Text.Trim() ?? "";
             bool searching = query.Length > 0;
-            bool matched = false;
             navigation.SuspendLayout();
             try
             {
@@ -765,14 +810,26 @@ internal sealed partial class SettingsForm : Form
                     header.ForeColor = active ? Accent : Muted;
                     foreach (var item in groupItems[group])
                     {
-                        bool match = searching &&
-                            (item.Text.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-                                || group.Contains(query, StringComparison.CurrentCultureIgnoreCase));
-                        matched |= match;
-                        item.Visible = searching ? match : active;
+                        item.Visible = !searching && active;
                     }
                 }
-                emptySearch.Visible = searching && !matched;
+                searchResults.BeginUpdate();
+                try
+                {
+                    searchResults.Items.Clear();searchMatches.Clear();
+                    if(searching)
+                    {
+                        var tokens=query.Split(' ',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
+                        searchMatches.AddRange(settingIndex.Where(x=>tokens.All(t=>x.Search.Contains(t,StringComparison.CurrentCultureIgnoreCase)))
+                            .OrderByDescending(x=>x.Title.Contains(query,StringComparison.CurrentCultureIgnoreCase)));
+                        foreach(var match in searchMatches)searchResults.Items.Add(match.Title);
+                        if(searchResults.Items.Count>0)searchResults.SelectedIndex=0;
+                    }
+                }
+                finally {searchResults.EndUpdate();}
+                searchResults.Visible=searching && searchMatches.Count>0;
+                searchOpen.Visible=searchResults.Visible;
+                emptySearch.Visible=searching && searchMatches.Count==0;
             }
             finally { navigation.ResumeLayout(); }
         }
@@ -806,10 +863,20 @@ internal sealed partial class SettingsForm : Form
         }
         if (navigationSearch != null)
         {
+            for(int index=0;index<pages.Count;index++)
+            {
+                var page=pages[index].Page;
+                string label=PageLabel(page.Name),group=SettingsPageRegistry.Group(RegistryKey(page.Name),theme.IsCapri);
+                settingIndex.Add((index,page,label,group+" "+label));
+                IndexSettings(page,index,label,group);
+            }
+            navigation.Controls.Add(searchResults);
+            navigation.Controls.Add(searchOpen);
             navigation.Controls.Add(emptySearch);
             navigationSearch.TextChanged += (_, _) => Expand(expandedGroup);
+            navigationSearch.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter && searchResults.SelectedIndex>=0){e.SuppressKeyPress=true;OpenSearchResult();}};
         }
-        else emptySearch.Dispose();
+        else {emptySearch.Dispose();searchResults.Dispose();searchOpen.Dispose();}
         Controls.Add(shell);
         SelectPage(0);
         Activated += (_, _) => refreshChatEditor?.Invoke();
@@ -2881,6 +2948,7 @@ internal sealed partial class SettingsForm : Form
     {
         var row = new TableLayoutPanel {
             Width = 560, Height = height, ColumnCount = 2, RowCount = 1,
+            AccessibleName=label, AccessibleDescription=detail,
             BackColor = Surface, Padding = new Padding(12, 8, 12, 8),
             Margin = new Padding(0, 0, 0, 5),
         };
