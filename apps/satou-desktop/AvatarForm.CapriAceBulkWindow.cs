@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -10,7 +11,11 @@ public sealed partial class AvatarForm
     private sealed class AceBulkRun
     {
         internal readonly string Action, Receipt;
-        internal readonly bool Sequential, StartedInBody;
+        internal readonly bool Sequential;
+        internal readonly CapriAceWindow? ProtectedWindow;
+        // Keep the exact previous identity and anchor after an expected minimize/close.
+        internal CapriAceWindow? DetachedSource;
+        internal Rectangle DetachedAnchor, OriginalAnchor;
         internal bool SelectionStarted;
         internal IntPtr PriorFocus;
         internal long SelectionDeadline=-1;
@@ -19,10 +24,45 @@ public sealed partial class AvatarForm
         internal readonly List<string> Results=new();
         internal int Index, Verified, Already, Failed;
         internal long StepDeadline=-1;
-        internal AceBulkRun(string action,CapriAceWindow[] targets,string receipt,long now,bool sequential,bool startedInBody)
-        { Action=action;Targets=targets;Receipt=receipt;Sequential=sequential;StartedInBody=startedInBody;Deadline=now+(sequential?Math.Min(900000L,30000L*targets.Length+30000):120000); }
+        internal AceBulkRun(string action,CapriAceWindow[] targets,string receipt,long now,bool sequential,CapriAceWindow? protectedWindow)
+        { Action=action;Targets=targets;Receipt=receipt;Sequential=sequential;ProtectedWindow=protectedWindow;Deadline=now+(sequential?Math.Min(900000L,30000L*targets.Length+30000):120000); }
     }
     private AceBulkRun? aceBulkRun;
+    private CapriAceWindow? aceBulkLastExternal;
+    private void ObserveAceBulkForeground()
+    {
+        if(!MoodSessionActive){aceBulkLastExternal=null;return;}
+        var hwnd=CompanionWindowSurfaces.ForegroundHandle();
+        if(CompanionWindowSurfaces.TryAceWindow(hwnd,out var window))aceBulkLastExternal=window;
+        else if(!CompanionWindowSurfaces.AceOwnWindow(hwnd))aceBulkLastExternal=null;
+    }
+    private CapriAceWindow? CaptureAceBulkProtectedWindow()
+    {
+        ObserveAceBulkForeground();
+        if(aceBulkLastExternal is not { } saved || !CompanionWindowSurfaces.TryAceWindow(saved.Handle,out var current) ||
+            !CapriAcePossessionPolicy.Same(saved,current))return null;
+        return current;
+    }
+    private bool AceBulkDetached=>aceBulkRun is {Sequential:true,DetachedSource:not null};
+    // Only an observed, expected loss from our own already-issued operation
+    // can suppress the normal loss-to-Face recovery. Keep the face hidden.
+    private bool HoldAceBulkDeparture()
+    {
+        var run=aceBulkRun;
+        if(run==null || !run.Sequential || liveFace is not {IsDisposed:false})return false;
+        if(run.DetachedSource is { } held)
+            return possessionTarget==held.Handle && possessionPid==held.Pid && possessionThread==held.Thread;
+        if(run.StepDeadline<0 || run.Index>=run.Targets.Length || run.Action is not ("minimize" or "close"))return false;
+        var target=run.Targets[run.Index];
+        if(possessionTarget!=target.Handle || possessionPid!=target.Pid || possessionThread!=target.Thread ||
+            !CapriAceWindowControlPolicy.Satisfied(run.Action,CompanionWindowSurfaces.AceWindowState(target)) ||
+            possessionLastAnchor.IsEmpty || possessionOriginalBounds.IsEmpty)return false;
+        run.DetachedSource=target;run.DetachedAnchor=possessionLastAnchor;run.OriginalAnchor=possessionOriginalBounds;
+        liveFace.Hide();CloseLiveSubtitle();ClosePossessionBorder();ClosePossessionTravel();
+        possessionAmbientNext=possessionAmbientUntil=-1;possessionAmbientKind=possessionPeekStep=0;
+        Program.LogDesktopLifecycle("ctr-bulk-detached-handoff-held");
+        return true;
+    }
     private bool aceBulkConfirming,aceBulkConfirmCancelled;
     private (string Cue,string Id,long Deadline,int Attempts)? aceBulkVoice;
     private long aceBulkVoiceRetryAt=-1;
@@ -86,7 +126,7 @@ public sealed partial class AvatarForm
             !headPatPulse.Active && !patEscape && !CompanionWindowSurfaces.ForegroundIsFullscreen();
     }
 
-    private string StartAceBulkWindow(string action,string source)
+    private string StartAceBulkWindow(string action,string source,bool exceptActive=false)
     {
         if(action is not ("minimize" or "maximize" or "restore" or "close"))return "Perintah massal tidak valid.";
         if(!aceEnabled || !aceWindowControlEnabled)return "Aktifkan Avatar Control dan Possessed Window Control di Settings terlebih dahulu.";
@@ -95,10 +135,13 @@ public sealed partial class AvatarForm
             return "Aku belum bisa menjalankan kontrol massal saat aktivitas lain berlangsung.";
 
         bool sequential=AceBulkMode()=="sequential";
-        bool startedInBody=AceMode()==CapriAvatarCommandMode.Body;
+        CapriAceWindow? protectedWindow=exceptActive?CaptureAceBulkProtectedWindow():null;
+        if(exceptActive && !protectedWindow.HasValue)
+            return "Aku belum bisa memastikan jendela aktif yang harus dilindungi. Fokuskan aplikasi biasa lalu ulangi perintah.";
         var inventory=CompanionWindowSurfaces.AceWindows(out bool complete,includeMinimized:true);
         if(!complete)return "Daftar jendela tidak lengkap; aku tidak akan menjalankan kontrol massal.";
-        var eligible=inventory.Where(w=>CompanionWindowSurfaces.AceBulkEligible(w,action) &&
+        var eligible=inventory.Where(w=>(!protectedWindow.HasValue || w.Handle!=protectedWindow.Value.Handle) &&
+            CompanionWindowSurfaces.AceBulkEligible(w,action) &&
             (action!="restore" || CompanionWindowSurfaces.AceWindowState(w)=="minimized")).ToArray();
         if(eligible.Length==0)return "Tidak ada jendela yang memenuhi syarat untuk perintah ini.";
         string verb=action switch {"minimize"=>"Kecilkan","maximize"=>"Perbesar","restore"=>"Tampilkan kembali",_=>"Tutup"};
@@ -113,12 +156,16 @@ public sealed partial class AvatarForm
         try
         {
             answer=MessageBox.Show(this,verb+" "+eligible.Length+" jendela berikut?\r\n"+names+
+                (protectedWindow.HasValue?"\r\nDikecualikan: "+protectedWindow.Value.App+" · HWND 0x"+protectedWindow.Value.Handle.ToInt64().ToString("X")+" (tetap sepanjang batch).":"")+
                 "\r\nMode: "+(sequential?"Sequential Possession (restore/fokus jika perlu, lalu rasuki target)":"Direct")+
                 "\r\n\r\n"+(inventory.Length-eligible.Length)+" jendela lain dari inventaris tidak termasuk."+caution,
                 "Capri · Kontrol semua jendela",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
         }
         finally {aceBulkConfirming=false;}
         if(answer!=DialogResult.Yes || aceBulkConfirmCancelled)return "Kontrol massal dibatalkan.";
+        if(protectedWindow is { } protectedTarget && (!CompanionWindowSurfaces.TryAceWindow(protectedTarget.Handle,out var protectedNow) ||
+            !CapriAcePossessionPolicy.Same(protectedTarget,protectedNow)))return "Jendela yang dilindungi berubah. Kontrol massal dibatalkan.";
+        // The exclusion is immutable; do not recapture after the confirmation or a focus change.
         if(!AceBulkSessionSafe() || AceBusy() || aceWindowOperation.HasValue ||
             acePossessionPending.HasValue || acePossessionAttaching.HasValue || aceBodyPlan!=null)
             return "Kondisi desktop berubah. Kontrol massal dibatalkan.";
@@ -127,7 +174,8 @@ public sealed partial class AvatarForm
         mischief.Cancel(Environment.TickCount64,"bulk-window");
         StopMischiefCue();
         string receipt=verb+" "+eligible.Length+" jendela: "+(sequential?"aku akan merasuki target satu per satu.":"aku mulai memprosesnya tanpa perpindahan avatar.");
-        aceBulkRun=new AceBulkRun(action,eligible,receipt,Environment.TickCount64,sequential,startedInBody);
+        if(protectedWindow.HasValue)receipt+=" Jendela aktif "+protectedWindow.Value.App+" dikecualikan.";
+        aceBulkRun=new AceBulkRun(action,eligible,receipt,Environment.TickCount64,sequential,protectedWindow);
         aceWindowStatus="BULK_PENDING · "+action;
         aceLastResult=aceWindowStatus;
         return receipt;
@@ -156,10 +204,12 @@ public sealed partial class AvatarForm
         if(run.Sequential)
         {
             if(acePossessionPending.HasValue || acePossessionAttaching.HasValue)AbortAcePossession("BULK_FINISHED");
-            if(reason=="selesai" && exclusiveFace && !closing && MoodSessionActive)
+            if(exclusiveFace && !closing && MoodSessionActive && possessionTarget!=IntPtr.Zero)
             {
-                if(run.StartedInBody)RequestBodyMode();
-                else if(possessionTarget!=IntPtr.Zero)ReleasePossession();
+                // Detached loss never returns to Face mid-batch. At the end,
+                // recover exactly once from the last validated source anchor.
+                if(run.DetachedSource.HasValue)ReleasePossessionToFace("manual");
+                else if(reason=="selesai")ReleasePossession();
             }
         }
         int remaining=run.Targets.Length-run.Index;
@@ -168,6 +218,7 @@ public sealed partial class AvatarForm
             " sudah sesuai, "+run.Failed+" belum berhasil/terverifikasi, "+remaining+" belum diproses.";
         if(run.Sequential && run.SelectionStarted && run.StepDeadline<0 && remaining>0)
             summary+=" Target aktif mungkin sudah dipulihkan/difokuskan saat menyiapkan possession; tidak ada rollback otomatis.";
+        if(run.ProtectedWindow is { } protectedTarget)summary+=" Jendela aktif "+protectedTarget.App+" dikecualikan.";
         if(run.StepDeadline>=0 && remaining>0)
             summary+=" Permintaan untuk jendela aktif dalam antrean sudah dikirim dan tidak dapat ditarik kembali.";
         string detail=summary+"\r\n"+string.Join("\r\n",run.Results);
@@ -205,7 +256,8 @@ public sealed partial class AvatarForm
             !CompanionWindowSurfaces.TryAceSelectionWindow(target.Handle,out var current) || !CapriAcePossessionPolicy.Same(target,current))
         {FinishAceBulk("berhenti; target berubah");return false;}
         CapriAceWindow? from=null;
-        if(possessionTarget!=IntPtr.Zero)
+        if(run.DetachedSource is { } detached)from=detached;
+        else if(possessionTarget!=IntPtr.Zero)
         {
             if(!CurrentAceWindow(out var existing))return false;
             if(CapriAcePossessionPolicy.Same(existing,current) && CompanionWindowSurfaces.AceWindowFocused(existing))return true;
@@ -226,12 +278,14 @@ public sealed partial class AvatarForm
     private void TickAceBulk()
     {
         var run=aceBulkRun;
-        if(run==null){TickAceBulkVoice();return;}
+        if(run==null){if(!aceBulkConfirming)ObserveAceBulkForeground();TickAceBulkVoice();return;}
         long now=Environment.TickCount64;
         if(!AceBulkSessionSafe()){FinishAceBulk("dihentikan karena aktivitas atau izin berubah");return;}
         if(now>=run.Deadline){FinishAceBulk("melewati batas waktu");return;}
         if(run.Index>=run.Targets.Length){FinishAceBulk("selesai");return;}
         var target=run.Targets[run.Index];
+        if(run.ProtectedWindow is { } protectedTarget && target.Handle==protectedTarget.Handle)
+        {FinishAceBulk("berhenti; target dilindungi");return;}
         if(run.Sequential && !run.SelectionStarted && run.StepDeadline<0 && run.PriorFocus!=IntPtr.Zero &&
             CompanionWindowSurfaces.ForegroundHandle()!=run.PriorFocus)
         {FinishAceBulk("berhenti; fokus berpindah");return;}
@@ -240,7 +294,11 @@ public sealed partial class AvatarForm
             CapriAceWindowControlPolicy.Satisfied(run.Action,state);
         if(run.StepDeadline>=0)
         {
-            if(satisfied){AceBulkAdvance(run,"terverifikasi ("+state+")",verified:true);return;}
+            if(satisfied)
+            {
+                if(run.Sequential && run.Action is ("minimize" or "close"))HoldAceBulkDeparture();
+                AceBulkAdvance(run,"terverifikasi ("+state+")",verified:true);return;
+            }
             if(state is ("closed" or "changed") || now>=run.StepDeadline)
             {
                 AceBulkAdvance(run,"tidak terverifikasi ("+state+")");
