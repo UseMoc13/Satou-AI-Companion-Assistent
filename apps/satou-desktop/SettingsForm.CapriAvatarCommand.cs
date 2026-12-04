@@ -82,8 +82,8 @@ internal sealed partial class SettingsForm
             if(mode is "direct" or "sequential")bulkChoice.SelectedIndex=mode=="sequential"?1:0;
             bulkStatus.Text="Mode aktif: "+mode;
         }
-        panel.Controls.Add(SettingRow("Mode eksekusi semua jendela","Direct: tanpa perpindahan avatar. Sequential: fokus, rasuki, verifikasi dan pindah target satu per satu.",bulkChoice,110));
-        panel.Controls.Add(TextLine("Mode tersimpan dan berlaku pada perintah massal berikutnya. Sequential dapat memulihkan dan memfokuskan target yang diminimalkan sebelum masuk. Semua aksi tetap meminta konfirmasi daftar target.",120));
+        panel.Controls.Add(SettingRow("Mode eksekusi semua jendela","Direct: tanpa perpindahan avatar. Sequential: Face sekali, rasuki, eksekusi, langsung pindah target, lalu kembali ke Face.",bulkChoice,110));
+        panel.Controls.Add(TextLine("Mode tersimpan. Sequential memfokuskan/restore target bila perlu. Tambahkan 'kecuali jendela aktif' untuk melindungi jendela awal. Semua aksi tetap meminta konfirmasi.",120));
         panel.Controls.Add(MakeButton("Simpan mode eksekusi massal",(_,_)=>{
             string mode=bulkChoice.SelectedIndex==1?"sequential":"direct";
             string result=aieProbeCommand?.Invoke("ace-bulk-mode:"+mode) ?? "UNAVAILABLE";
