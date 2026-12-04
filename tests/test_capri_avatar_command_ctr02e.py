@@ -64,7 +64,7 @@ class Ctr02ERegressionTests(unittest.TestCase):
         bulk = source("AvatarForm.CapriAceBulkWindow.cs")
         self.assertNotIn("RequestBodyMode()", bulk)
         self.assertIn('if(run.DetachedSource.HasValue)ReleasePossessionToFace("manual");', bulk)
-        self.assertIn('else if(reason=="selesai")ReleasePossession();', bulk)
+        self.assertIn('else if(reason=="selesai" || (reason.StartsWith("berhenti; possession"', bulk)
         self.assertIn('if(run.FaceStarted){FinishAceBulk("berhenti; mode Face terputus");return false;}', bulk)
 
 
