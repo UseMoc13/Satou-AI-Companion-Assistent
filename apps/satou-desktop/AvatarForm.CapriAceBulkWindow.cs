@@ -23,11 +23,47 @@ public sealed partial class AvatarForm
     }
     private AceBulkRun? aceBulkRun;
     private bool aceBulkConfirming,aceBulkConfirmCancelled;
+    private (string Cue,string Id,long Deadline,int Attempts)? aceBulkVoice;
+    private long aceBulkVoiceRetryAt=-1;
+    private void ClearAceBulkVoice(){aceBulkVoice=null;aceBulkVoiceRetryAt=-1;}
+    private void ReceiveAceBulkVoiceOutcome(string id,string outcome)
+    {
+        if(aceBulkVoice is not { } pending || pending.Id!=id)return;
+        Program.LogDesktopLifecycle("ctr-bulk-voice-"+outcome);
+        // A rejected request did not start playback; retry once when idle.
+        // Never replay an unknown, cancelled or failed playback.
+        if(outcome=="rejected" && pending.Attempts<2 && Environment.TickCount64<pending.Deadline)
+        {
+            aceBulkVoice=(pending.Cue,"",pending.Deadline,pending.Attempts);
+            aceBulkVoiceRetryAt=Environment.TickCount64+500;
+        }
+        else ClearAceBulkVoice();
+    }
+    private void TickAceBulkVoice()
+    {
+        if(aceBulkVoice is not { } pending)return;
+        long now=Environment.TickCount64;
+        if(now>=pending.Deadline || !MoodSessionActive || closing || pendingCharacterSwitch!=null ||
+            !CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),pending.Cue)) {ClearAceBulkVoice();return;}
+        if(pending.Id.Length!=0 || now<aceBulkVoiceRetryAt || AceBusy() || !voiceReady || voicePhase!="idle" ||
+            aceSpeechAction!=null || aceVoicePending.HasValue || aceLocalFeedback.HasValue)return;
+        string id="acevoice-"+Guid.NewGuid().ToString("N");
+        if(SpeakAceAction(pending.Cue,id))
+        {
+            aceBulkVoice=(pending.Cue,id,pending.Deadline,pending.Attempts+1);
+            Program.LogDesktopLifecycle("ctr-bulk-voice-requested");
+        }
+        else aceBulkVoiceRetryAt=now+500;
+    }
     private bool AceBulkActive=>aceBulkRun!=null || aceBulkConfirming;
-    private string AceBulkModePath()=>System.IO.Path.Combine(FindProjectRoot(),"workspace","avatar","capri-bulk-mode-v1.txt");
+    private string? AceBulkModePath()
+    {
+        var root=FindProjectRoot();
+        return string.IsNullOrWhiteSpace(root)?null:System.IO.Path.Combine(root,"workspace","avatar","capri-bulk-mode-v1.txt");
+    }
     private string AceBulkMode()
     {
-        try {string path=AceBulkModePath();return CapriHeadPatPreferences.SafePath(path) && System.IO.File.Exists(path) &&
+        try {string? path=AceBulkModePath();return path!=null && CapriHeadPatPreferences.SafePath(path) && System.IO.File.Exists(path) &&
             new System.IO.FileInfo(path).Length==10 && System.IO.File.ReadAllText(path)=="sequential" ? "sequential":"direct";}
         catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException){return "direct";}
     }
@@ -36,7 +72,8 @@ public sealed partial class AvatarForm
         if(command=="ace-bulk-mode-status")return AceBulkMode();
         string mode=command["ace-bulk-mode:".Length..];
         if(mode is not ("direct" or "sequential") || AceBulkActive || !MoodSessionActive || closing)return "INVALID_OR_BUSY";
-        return CapriHeadPatPreferences.SaveText(AceBulkModePath(),mode)?mode:"SAVE_FAILED";
+        string? path=AceBulkModePath();
+        return path!=null && CapriHeadPatPreferences.SaveText(path,mode)?mode:"SAVE_FAILED";
     }
 
     private bool AceBulkSessionSafe()
@@ -125,6 +162,8 @@ public sealed partial class AvatarForm
         bool success=run.Failed==0 && remaining==0 && reason=="selesai";
         string summary="Kontrol massal "+reason+": "+run.Verified+" terverifikasi, "+run.Already+
             " sudah sesuai, "+run.Failed+" belum berhasil/terverifikasi, "+remaining+" belum diproses.";
+        if(run.Sequential && run.SelectionStarted && run.StepDeadline<0 && remaining>0)
+            summary+=" Target aktif mungkin sudah dipulihkan/difokuskan saat menyiapkan possession; tidak ada rollback otomatis.";
         if(run.StepDeadline>=0 && remaining>0)
             summary+=" Permintaan untuk jendela aktif dalam antrean sudah dikirim dan tidak dapat ditarik kembali.";
         string detail=summary+"\r\n"+string.Join("\r\n",run.Results);
@@ -137,7 +176,7 @@ public sealed partial class AvatarForm
             var feedback=CapriAceActionVoicePolicy.Result(cue,detail);
             string reply=feedback.Text;
             if(CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),cue))
-                aceLocalFeedback=(cue,Environment.TickCount64+125000);
+                aceBulkVoice=(cue,"",Environment.TickCount64+125000,0);
             chatPanel?.CompleteLocalAvatarPossession(run.Receipt,reply);
             ShowSurfaceHint(summary);
         }
@@ -183,7 +222,7 @@ public sealed partial class AvatarForm
     private void TickAceBulk()
     {
         var run=aceBulkRun;
-        if(run==null)return;
+        if(run==null){TickAceBulkVoice();return;}
         long now=Environment.TickCount64;
         if(!AceBulkSessionSafe()){FinishAceBulk("dihentikan karena aktivitas atau izin berubah");return;}
         if(now>=run.Deadline){FinishAceBulk("melewati batas waktu");return;}
