@@ -2262,6 +2262,12 @@ Check(!CapriAceWindowControlPolicy.TryParse("Capri, jangan tutup semua jendela",
 Check(!CapriAceWindowControlPolicy.TryWire("window:kill:all",out _,out _) &&
     !CapriAceWindowControlPolicy.TryWire("window:move-left:all",out _,out _) &&
     !CapriAceWindowControlPolicy.TryWire("window:monitor-list:all",out _,out _),"CTR bounded wire grammar");
+Check(CapriAcePossessionPolicy.BulkRestoreVisualRecovery("NO_SAFE_BOUNDS","normal",true),"CTR02G verified normal restore without safe anchor");
+Check(CapriAcePossessionPolicy.BulkRestoreVisualRecovery("ACTIVATION_TIMEOUT","maximized",true),"CTR02G verified maximized restore with visual timeout");
+Check(!CapriAcePossessionPolicy.BulkRestoreVisualRecovery("ACTIVATION_TIMEOUT","normal",false),"CTR02G no recovery after focus loss");
+Check(!CapriAcePossessionPolicy.BulkRestoreVisualRecovery("NO_SAFE_BOUNDS","minimized",true),"CTR02G no recovery before actual restore");
+foreach(string ctrRecoveryReason in new[]{"ACTIVATION_CONTEXT_CHANGED","TARGET_CHANGED","USER_STOP","ACTIVATION_PERMISSION","SESSION_OR_TIMEOUT","RESTORE_FAILED"})
+    Check(!CapriAcePossessionPolicy.BulkRestoreVisualRecovery(ctrRecoveryReason,"normal",true),"CTR02G preserve guard "+ctrRecoveryReason);
 Check(!CapriAceWindowControlPolicy.TryParse("tutup semua",out _),"ACE04A2 no all");
 Check(!CapriAceWindowControlPolicy.TryParse("tutup notepad lalu firefox",out _),"ACE04A2 no sequence");
 Check(!CapriAceWindowControlPolicy.TryWire("window:kill:current",out _,out _),"ACE04A2 no force kill");
