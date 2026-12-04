@@ -23,6 +23,8 @@
     "ace.geometry": "Sudah, jendelanya kuatur sesuai permintaan.",
     "ace.action-received": "Oke, perintah avatarmu kuterima.",
     "ace.avatar-info": "Informasinya ada di chat, ya.",
+    "ace.bulk-complete": "Beres, semua target sudah sesuai perintahmu.",
+    "ace.bulk-partial": "Ada jendela yang belum berhasil kuatur. Cek hasilnya di chat, ya.",
     "ace.avatar-stop": "Oke, aksi avatarnya kuhentikan.",
     "ace.avatar-dance-a": "Ayo, aku coba menari!",
     "ace.avatar-dance-b": "Oke, lihat nih, aku mau joget.",
