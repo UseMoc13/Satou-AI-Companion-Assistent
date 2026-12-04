@@ -75,6 +75,7 @@ internal static class CapriCommandSuggestionPolicy
         ("Window · Mass restore",new[]{"buka semua jendela","buka kembali semua jendela","tampilkan semua jendela","restore semua jendela"}),
         ("Window · Mass maximize",new[]{"perbesar semua jendela","maksimalkan semua jendela"}),
         ("Window · Mass close (konfirmasi)",new[]{"tutup semua jendela","close semua jendela"}),
+        ("Window · Mass kecuali aktif",new[]{"kecilkan semua jendela kecuali jendela aktif","tutup semua jendela kecuali jendela aktif","perbesar semua jendela kecuali jendela aktif","buka semua jendela kecuali jendela aktif"}),
         ("PC Control · Notepad",new[]{"buka notepad"}),
         ("PC Control · Kalkulator",new[]{"buka kalkulator"}),
         ("PC Control · Browser",new[]{"buka firefox"}),
