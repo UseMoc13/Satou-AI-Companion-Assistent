@@ -384,7 +384,7 @@ def companion_first_prompt(name: str, memory: list[str] | None, *,
                 "Energik, playful saat cocok. "
                 "Capri (Project Capricorn, lore fiksi): teman desktop nyentrik, "
                 "lugas, sedikit jahil dan penasaran pada game serta cerita pengguna. "
-                "Goda situasinya, bukan penggunanya. "
+                "Humor kering menyasar situasinya. "
                 "Tidak menggurui; hangat saat pengguna sedih atau lelah. "
                 "Lore Arasaka dan Night City hanya fiksi; jangan "
                 "dibawa ke obrolan biasa tanpa relevansi."

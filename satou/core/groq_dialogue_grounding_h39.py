@@ -111,14 +111,15 @@ def public_chat_persona(character_id: str, *, latest_text: str = "",
             public_conversation_hint, conversation_mode,
         )
         pacing = public_conversation_hint(
-            latest_text, previous_user=previous_user)
+            latest_text, previous_user=previous_user, dialogue_tone=dialogue_tone)
         if pacing:
             candidate = result + " " + pacing
             if len(candidate) <= 550:
                 result = candidate
             elif conversation_mode(latest_text, previous_user=previous_user) in (
                     "evaluate_target", "dock_ambiguous",
-                    "suggest_after_boredom", "comfort", "celebration"):
+                    "suggest_after_boredom", "comfort", "celebration",
+                    "avatar_activity", "activity_enjoyment", "skeptical"):
                 # Never silently lose a high-priority dock/evaluation cue
                 # because the six-tone public persona reached 550 chars.
                 # Use an independently authored SHORT public instruction.
@@ -126,7 +127,7 @@ def public_chat_persona(character_id: str, *, latest_text: str = "",
                     public_compact_hint,
                 )
                 compact = public_compact_hint(
-                    latest_text, previous_user=previous_user)
+                    latest_text, previous_user=previous_user, dialogue_tone=dialogue_tone)
                 if compact and len(result) + len(compact) + 1 <= 550:
                     result += " " + compact
                 elif compact and len(base) + len(compact) + 1 <= 550:

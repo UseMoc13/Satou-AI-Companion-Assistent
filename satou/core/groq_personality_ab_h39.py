@@ -63,7 +63,8 @@ def persona_for(variant: str, character_id: str, *,
     if character_id == "capri":
         from satou.core.capri_conversation_pacing_h39ne1f4 import public_compact_hint
         from satou.core.social_turn_policy_h39 import capri_review_hint
-        pacing = (public_compact_hint(latest_text, previous_user=previous_user)
+        pacing = (public_compact_hint(latest_text, previous_user=previous_user,
+                                      dialogue_tone=dialogue_tone)
                   or capri_review_hint(latest_text))
     if variant == CONTEXT_AWARE:
         # A shortened public continuity rule leaves enough budget for a

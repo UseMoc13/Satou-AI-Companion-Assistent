@@ -292,3 +292,9 @@ Settings Capri → Voice kini menyediakan **Perangkat Supertonic**. Pilih CPU at
 - Groq menerima teks chat yang lolos filter dan konteks Groq yang diizinkan. Pose, posisi avatar, dan teks Dialogue Bank tidak dikirim. Pertanyaan lokasi tetap lokal. Saat Groq mati, gagal, atau cooldown, aktivitas memakai jawaban tetap lokal. Giliran ini tidak beralih ke Qwen.
 - Audit default Voice Dialogue Bank menemukan ucapan startup dan ajakan yang masih generik serta dua kalimat review mic yang bisa terdengar menyalahkan pengguna. Enam ucapan itu diperbarui, dengan tiga entri baru di `presence.chat.*` untuk cadangan aktivitas. Kalimat verifikasi, izin, serta review formal tetap lugas sesuai konteksnya. Override pengguna tetap diutamakan.
 - Uji live melalui chat dengan Groq aktif. Kirim "kamu sedang apa" lalu "apakah seru" dan cek label atau log backend Groq. Tanyakan "kamu duduk di mana" untuk mengecek jawaban lokasi lokal. Ulangi pertanyaan aktivitas dengan Groq mati untuk mengecek Dialogue Bank.
+
+### Humor dan respons terhadap keraguan Capri (2026-12-04)
+
+- Adaptasi karakter Project Capricorn sebagai nuansa fiksi. Percakapan santai Capri memakai aku-kamu, satu seloroh yang nyambung, dan sedikit humor kering. Balasan pendek tentang keseruan boleh bernada biasa saja tanpa gombal. "Yang bener?" meminta alasan baru, koreksi, atau pengakuan bahwa Capri kurang yakin.
+- Prompt Groq A/B/C dan prompt Qwen punya arahan sesuai kapasitasnya. Mode Formal dan Tegas menggunakan petunjuk aktivitas yang lebih tertahan. Saat pengguna sedih, utamakan empati. Lore tidak menjadi klaim tentang identitas, aktivitas, dan akses nyata aplikasi.
+- Uji terarah memakai rangkaian "kamu sedang apa?", "apakah seru?", dan "yang bener?" dengan transport Groq simulasi. Periksa konteks, batas panjang persona, mode Formal/Tegas, dan tidak adanya snapshot avatar pada permintaan. Kualitas lelucon dari model live tetap perlu dinilai dari dialog nyata.

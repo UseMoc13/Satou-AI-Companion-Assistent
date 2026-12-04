@@ -28,6 +28,29 @@ from satou.providers.groq_chat_h39 import groq_chat
 
 
 class TurnModeTests(unittest.TestCase):
+    def test_capri_humor_cues_respect_provider_limits_and_selected_tone(self):
+        from satou.core.dialogue_tone_h39ne1c import TONES, qwen_capri_persona
+
+        for variant in (CURRENT, CHARACTER_FIRST, CONTEXT_AWARE):
+            for tone in TONES:
+                with self.subTest(variant=variant, tone=tone):
+                    activity = persona_for(variant, "capri",
+                        latest_text="kamu sedang apa?", dialogue_tone=tone)
+                    skeptical = persona_for(variant, "capri",
+                        latest_text="yang bener?", previous_user="apakah seru?",
+                        dialogue_tone=tone)
+                    self.assertLessEqual(len(activity), 550)
+                    self.assertLessEqual(len(skeptical), 550)
+                    self.assertIn("akui ragu", skeptical)
+                    if tone in ("formal", "tegas"):
+                        self.assertNotIn("humor kering", activity)
+                    else:
+                        self.assertIn("humor kering", activity)
+                    self.assertIn("jangan karang aksi atau posisi", activity.lower()
+                                  .replace("tanpa mengarang", "jangan karang"))
+        self.assertIn("humor kering", qwen_capri_persona("kamu sedang apa?"))
+        self.assertNotIn("humor kering", qwen_capri_persona("kamu sedang apa?", dialogue_tone="formal"))
+
     def test_reported_curhat_and_bug_news_keep_their_context(self):
         upset = "Aku kecewa karena satu bagian proyek gagal. Rasanya semua kerjaanku sia-sia."
         found = "Akhirnya bug yang dari kemarin bikin kesel ketemu juga."

@@ -273,15 +273,16 @@ class VoiceEnginePrivacyIntegrationTests(unittest.TestCase):
             provider.side_effect = [
                 {"answer": "Lagi ambil jeda sambil ngobrol."},
                 {"answer": "Lumayan, enak kalau lagi santai."},
+                {"answer": "Biasa aja. Aku tadi agak lebay."},
                 {"answer": "Lagi santai aja."},
                 {"answer": "Boleh yang mana?"},
             ]
             for i, text in enumerate(("kamu sedang apa", "apakah seru",
-                                      "kamu sedang apa", "boleh")):
+                                      "yang bener?", "kamu sedang apa", "boleh")):
                 self.engine._process_gui_chat(
                     f"chat-activity-{i}", text, NoneEvent(), self.feed,
                     avatar_scene=("seated", "explorer_window"))
-            self.assertEqual([backend for _, backend in self.feed.backends], ["groq"] * 4)
+            self.assertEqual([backend for _, backend in self.feed.backends], ["groq"] * 5)
             for call in provider.call_args_list:
                 self.assertNotIn("File Explorer", repr(call))
                 self.assertNotIn("explorer_window", repr(call))
@@ -293,7 +294,11 @@ class VoiceEnginePrivacyIntegrationTests(unittest.TestCase):
                 {"role": "user", "content": "apakah seru"},
             ])
             self.assertIn("kegiatan yang baru dibahas", messages[0]["content"])
-            self.assertIn("maksud 'boleh'", provider.call_args_list[3].args[0][0]["content"])
+            self.assertIn("humor kering", provider.call_args_list[0].args[0][0]["content"])
+            skeptical = provider.call_args_list[2].args[0]
+            self.assertIn("akui ragu", skeptical[0]["content"])
+            self.assertEqual(skeptical[-2]["content"], "Lumayan, enak kalau lagi santai.")
+            self.assertIn("maksud 'boleh'", provider.call_args_list[4].args[0][0]["content"])
 
     def test_activity_groq_error_and_cooldown_use_fixed_dialogue_without_qwen(self):
         from satou.core.groq_chat_gateway_h39 import state

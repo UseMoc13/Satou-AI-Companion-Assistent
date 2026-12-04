@@ -50,6 +50,8 @@ _FOUND_BUG = re.compile(
     r"^akhirnya\s+bug\b[^?]*\b(?:ketemu|ditemukan|ketahuan)"
     r"(?:\s+juga)?[!. ]*$", re.I,
 )
+_SKEPTICAL = re.compile(
+    r"^(?:yang bener|yang benar|beneran|serius(?: nih)?|masa sih)[!?. ]*$", re.I)
 _HELP_REQUEST = re.compile(
     r"\b(?:tolong|bantu|gimana|bagaimana|kenapa|solusi|saran|diagnosis)\b", re.I,
 )
@@ -66,8 +68,15 @@ _HINTS = {
         "Objek evaluasi belum jelas. Jangan analisis topik sebelumnya "
         "atau buat daftar. Tanyakan apa yang ingin dievaluasi dalam satu kalimat."
     ),
-    "avatar_activity": "Jawab sedang santai di chat. Jangan karang aksi, posisi, atau akses layar.",
-    "activity_enjoyment": "Tanggapi soal serunya kegiatan yang baru dibahas. Jangan mengalihkan topik.",
+    "avatar_activity": (
+        "Sedang merespons di chat. Pakai aku-kamu dan selipkan satu humor kering "
+        "soal situasinya. Variasikan sudutnya; jangan karang aksi atau posisi."
+    ),
+    "activity_enjoyment": (
+        "Tanggapi soal serunya kegiatan yang baru dibahas. Boleh biasa aja. "
+        "Pakai humor kering kalau pas, tanpa pujian gombal."
+    ),
+    "skeptical": "Jawab keraguannya: luruskan, beri alasan baru atau akui ragu. Jangan ulang pujian.",
     "activity_agreement": "Jika tadi ada ajakan, teruskan. Jika tidak, tanya singkat maksud 'boleh'.",
     "dock_ambiguous": (
         "Kata 'dock' kemungkinan dock aplikasi desktop, bukan dermaga. "
@@ -95,7 +104,7 @@ _HINTS = {
     ),
     "casual": (
         "Untuk obrolan santai, jawab 1-2 kalimat natural, "
-        "tanpa daftar panjang dan tanpa pertanyaan rutin."
+        "pakai aku-kamu. Boleh satu lelucon tentang detail situasinya, tanpa pujian rutin."
     ),
 }
 
@@ -113,19 +122,30 @@ _SHORT_HINTS = {
         "Setelah bosan, beri SATU kegiatan konkret dalam 1-2 kalimat; jangan daftar."
     ),
     "celebration": "Sambut kabarnya singkat. Bug ditemukan belum tentu diperbaiki. Hindari ejekan dan tebakan.",
-    "avatar_activity": "Jawab santai di chat. Jangan karang aksi atau posisi.",
-    "activity_enjoyment": "Tanggapi soal serunya kegiatan yang baru dibahas.",
+    "avatar_activity": "Sedang merespons di chat. Aku-kamu, humor kering; jangan karang aksi atau posisi.",
+    "activity_enjoyment": "Tanggapi soal serunya kegiatan yang baru dibahas. Boleh biasa aja; hindari gombal.",
+    "skeptical": "Beri alasan baru atau akui ragu. Jangan ulang pujian.",
     "activity_agreement": "Teruskan ajakan tadi, atau tanya maksud 'boleh'.",
     "boredom": "Bosan: tanggapi playful 1-2 kalimat, tanpa menu atau pertanyaan rutin.",
     "comfort": "Akui perasaannya. Hindari menebak penyebab atau menawarkan solusi rutin.",
-    "casual": "Obrolan santai: 1-2 kalimat; tanpa daftar atau pertanyaan rutin.",
+    "casual": "Obrolan santai: aku-kamu, satu humor situasional jika pas.",
 }
 
 
-def public_compact_hint(text: str, *, previous_user: str = "") -> str:
+_RESTRAINED_HINTS = {
+    "avatar_activity": "Sedang merespons di chat. Jawab singkat tanpa mengarang aksi atau posisi.",
+    "activity_enjoyment": "Tanggapi soal serunya kegiatan yang baru dibahas dengan jujur.",
+    "casual": "Tanggapi detail pesan dengan singkat dan hangat.",
+}
+
+
+def public_compact_hint(text: str, *, previous_user: str = "",
+                        dialogue_tone: str = "normal") -> str:
     """Short public instruction for B/C persona variants."""
-    return _SHORT_HINTS.get(
-        conversation_mode(text, previous_user=previous_user), "")
+    mode = conversation_mode(text, previous_user=previous_user)
+    if dialogue_tone in ("formal", "tegas") and mode in _RESTRAINED_HINTS:
+        return _RESTRAINED_HINTS[mode]
+    return _SHORT_HINTS.get(mode, "")
 
 
 # 192 is a soft provider generation budget; does not override safety policy.
@@ -152,6 +172,8 @@ def conversation_mode(text: str, *, previous_user: str = "") -> str:
     followup = activity_followup(t)
     if followup and question_type(previous_user) == "activity":
         return f"activity_{followup}"
+    if _SKEPTICAL.fullmatch(t):
+        return "skeptical"
     if _BARE_EVALUATION.fullmatch(t):
         return "evaluate_target"
     if _DOCK_CONTEXT.fullmatch(t):
@@ -178,9 +200,13 @@ def conversation_mode(text: str, *, previous_user: str = "") -> str:
     return ""
 
 
-def public_conversation_hint(text: str, *, previous_user: str = "") -> str:
+def public_conversation_hint(text: str, *, previous_user: str = "",
+                             dialogue_tone: str = "normal") -> str:
     """Never returns raw user input or derived private facts."""
-    return _HINTS.get(conversation_mode(text, previous_user=previous_user), "")
+    mode = conversation_mode(text, previous_user=previous_user)
+    if dialogue_tone in ("formal", "tegas") and mode in _RESTRAINED_HINTS:
+        return _RESTRAINED_HINTS[mode]
+    return _HINTS.get(mode, "")
 
 
 def cloud_completion_budget(text: str, *, previous_user: str = "",
