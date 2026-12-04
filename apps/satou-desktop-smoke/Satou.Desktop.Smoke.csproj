@@ -1,0 +1,90 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../satou-desktop/AvatarPreferences.cs" Link="AvatarPreferences.cs" />
+    <Compile Include="../satou-desktop/SafeEnvSettings.cs" Link="SafeEnvSettings.cs" />
+    <Compile Include="../satou-desktop/CapriCapabilityIntentPolicy.cs" Link="CapriCapabilityIntentPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriScreenCommandPolicy.cs" Link="CapriScreenCommandPolicy.cs" />
+    <Compile Include="../satou-desktop/ApiKeyEnvStore.cs" Link="ApiKeyEnvStore.cs" />
+    <Compile Include="../satou-desktop/ChatPreferences.cs" Link="ChatPreferences.cs" />
+    <Compile Include="../satou-desktop/ChatChoices.cs" Link="ChatChoices.cs" />
+    <Compile Include="../satou-desktop/CalendarDraft.cs" Link="CalendarDraft.cs" />
+    <Compile Include="../satou-desktop/CalendarRequest.cs" Link="CalendarRequest.cs" />
+    <Compile Include="../satou-desktop/AnimationPolicy.cs" Link="AnimationPolicy.cs" />
+    <Compile Include="../satou-desktop/CompanionBehavior.cs" Link="CompanionBehavior.cs" />
+    <Compile Include="../satou-desktop/CapriPoseFamily.cs" Link="CapriPoseFamily.cs" />
+    <Compile Include="../satou-desktop/CapriLipSync.cs" Link="CapriLipSync.cs" />
+    <Compile Include="../satou-desktop/CapriDockTransition.cs" Link="CapriDockTransition.cs" />
+    <Compile Include="../satou-desktop/DockTransitPolicy.cs" Link="DockTransitPolicy.cs" />
+    <Compile Include="../satou-desktop/DockTransitFx.cs" Link="DockTransitFx.cs" />
+    <Compile Include="../satou-desktop/CapriRibbonsFx.cs" Link="CapriRibbonsFx.cs" />
+    <Compile Include="../satou-desktop/AvatarWalkController.cs" Link="AvatarWalkController.cs" />
+    <Compile Include="../satou-desktop/CapriGravityMotion.cs" Link="CapriGravityMotion.cs" />
+    <Compile Include="../satou-desktop/CapriIdleMotionPolicy.cs" Link="CapriIdleMotionPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriChatPlacement.cs" Link="CapriChatPlacement.cs" />
+    <Compile Include="../satou-desktop/CapriVoiceConfirmationPopup.cs" Link="CapriVoiceConfirmationPopup.cs" />
+    <Compile Include="../satou-desktop/CapriBubbleTailPolicy.cs" Link="CapriBubbleTailPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriOverlayReservationPolicy.cs" Link="CapriOverlayReservationPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriUiOverlayPolicy.cs" Link="CapriUiOverlayPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriAnswerHistoryPolicy.cs" Link="CapriAnswerHistoryPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriConversationTurnPolicy.cs" Link="CapriConversationTurnPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriMicTimerPolicy.cs" Link="CapriMicTimerPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriMicReplyPolicy.cs" Link="CapriMicReplyPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriChatReflowPolicy.cs" Link="CapriChatReflowPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriMicControlPolicy.cs" Link="CapriMicControlPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriGestureMicOwnershipPolicy.cs" Link="CapriGestureMicOwnershipPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriGestureMicWirePolicy.cs" Link="CapriGestureMicWirePolicy.cs" />
+    <Compile Include="../satou-desktop/CapriHistoryViewportPolicy.cs" Link="CapriHistoryViewportPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriChatPanelModePolicy.cs" Link="CapriChatPanelModePolicy.cs" />
+    <Compile Include="../satou-desktop/CapriNightCityFrameGeometry.cs" Link="CapriNightCityFrameGeometry.cs" />
+    <Compile Include="../satou-desktop/CapriHoverVisibilityPolicy.cs" Link="CapriHoverVisibilityPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriAnswerVisibilityPolicy.cs" Link="CapriAnswerVisibilityPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriAnswerBubblePolicy.cs" Link="CapriAnswerBubblePolicy.cs" />
+    <Compile Include="../satou-desktop/CapriJustifiedTextLayout.cs" Link="CapriJustifiedTextLayout.cs" />
+    <Compile Include="../satou-desktop/CapriShadowStyle.cs" Link="CapriShadowStyle.cs" />
+    <Compile Include="../satou-desktop/CapriLandingGeometry.cs" Link="CapriLandingGeometry.cs" />
+    <Compile Include="../satou-desktop/CapriDockSeatPolicy.cs" Link="CapriDockSeatPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriRecallLandingPolicy.cs" Link="CapriRecallLandingPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriRandomTeleportPolicy.cs" Link="CapriRandomTeleportPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriSurfaceTeleportPolicy.cs" Link="CapriSurfaceTeleportPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriDropContactPolicy.cs" Link="CapriDropContactPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriPerchFacingPolicy.cs" Link="CapriPerchFacingPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriMicroGlitchPolicy.cs" Link="CapriMicroGlitchPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriSeatStabilityPolicy.cs" Link="CapriSeatStabilityPolicy.cs" />
+    <Compile Include="../satou-desktop/CompanionScenePolicy.cs" Link="CompanionScenePolicy.cs" />
+    <Compile Include="../satou-desktop/ReminderNoticePolicy.cs" Link="ReminderNoticePolicy.cs" />
+    <Compile Include="../satou-desktop/CapriVisualPolicy.cs" Link="CapriVisualPolicy.cs" />
+    <Compile Include="../satou-desktop/BehaviorPreferences.cs" Link="BehaviorPreferences.cs" />
+    <Compile Include="../satou-desktop/SettingsVisualTheme.cs" Link="SettingsVisualTheme.cs" />
+    <Compile Include="../satou-desktop/SettingsThemeScrollBar.cs" Link="SettingsThemeScrollBar.cs" />
+    <Compile Include="../satou-desktop/DockPreferences.cs" Link="DockPreferences.cs" />
+    <Compile Include="../satou-desktop/CapriMediaPolicy.cs" Link="CapriMediaPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriMusicEnjoyment.cs" Link="CapriMusicEnjoyment.cs" />
+    <Compile Include="../satou-desktop/DockSpawn.cs" Link="DockSpawn.cs" />
+    <Compile Include="../satou-desktop/DockNameText.cs" Link="DockNameText.cs" />
+    <Compile Include="../satou-desktop/DockLayout.cs" Link="DockLayout.cs" />
+    <Compile Include="../satou-desktop/CapriDockPanelPlacement.cs" Link="CapriDockPanelPlacement.cs" />
+    <Compile Include="../satou-desktop/DockVisualStyle.cs" Link="DockVisualStyle.cs" />
+    <Compile Include="../satou-desktop/GestureStatusPolicy.cs" Link="GestureStatusPolicy.cs" />
+    <Compile Include="../satou-desktop/GestureStatusStreamMonitor.cs" Link="GestureStatusStreamMonitor.cs" />
+    <Compile Include="../satou-desktop/CapriGesturePreferences.cs" Link="CapriGesturePreferences.cs" />
+    <Compile Include="../satou-desktop/CapriGestureConsentDialog.cs" Link="CapriGestureConsentDialog.cs" />
+    <Compile Include="../satou-desktop/CapriGestureMappingPreferences.cs" Link="CapriGestureMappingPreferences.cs" />
+    <Compile Include="../satou-desktop/VisualVoicePacketGuard.cs" Link="VisualVoicePacketGuard.cs" />
+    <Compile Include="../satou-desktop/CapriGestureDeadzonePreview.cs" Link="CapriGestureDeadzonePreview.cs" />
+    <Compile Include="../satou-desktop/CapriGestureProcess.cs" Link="CapriGestureProcess.cs" />
+    <Compile Include="../satou-desktop/CapriGestureCursorFeedback.cs" Link="CapriGestureCursorFeedback.cs" />
+    <Compile Include="../satou-desktop/CapriGestureAuditPolicy.cs" Link="CapriGestureAuditPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriGestureStartupPolicy.cs" Link="CapriGestureStartupPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriGestureStartupDoctor.cs" Link="CapriGestureStartupDoctor.cs" />
+    <Compile Include="../satou-desktop/CapriPreviewIdentityPolicy.cs" Link="CapriPreviewIdentityPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriUnifiedSessionPolicy.cs" Link="CapriUnifiedSessionPolicy.cs" />
+  </ItemGroup>
+</Project>

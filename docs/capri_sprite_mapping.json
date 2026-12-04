@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "source": "assets.zip / assets/sprites (verified 2026-11-25)",
+  "documentation": "docs/CAPRI_DESKTOP_NATIVE_ASSET_CONTRACT.md",
+  "rules": {
+    "standing": {
+      "source_facing": "left",
+      "normal_direction": -1,
+      "flipped_direction": 1,
+      "mirror_for_flipped_direction": true
+    },
+    "surface": {
+      "source_facing": "right",
+      "normal_direction": 1,
+      "flipped_direction": -1,
+      "mirror_for_flipped_direction": true
+    }
+  },
+  "families": {
+    "idle": {
+      "rule": "standing",
+      "normal": "idle.png",
+      "flipped": "idle_flipped.png",
+      "frames": 60,
+      "cell_width": 116,
+      "cell_height": 384,
+      "fps": 24
+    },
+    "idle_blink": {
+      "rule": "standing",
+      "normal": "idle_blink.png",
+      "flipped": "idle_blink_flipped.png",
+      "frames": 8,
+      "cell_width": 116,
+      "cell_height": 384,
+      "fps": 24
+    },
+    "idle_blink_glitch": {
+      "rule": "standing",
+      "normal": "idle_blink_glitch.png",
+      "flipped": "idle_blink_glitch_flipped.png",
+      "frames": 8,
+      "cell_width": 116,
+      "cell_height": 384,
+      "fps": 12
+    },
+    "perch": {
+      "rule": "surface",
+      "normal": "perch.png",
+      "flipped": "perch_flipped.png",
+      "frames": 60,
+      "cell_width": 196,
+      "cell_height": 384,
+      "fps": 30
+    },
+    "perch_blink": {
+      "rule": "surface",
+      "normal": "perch_blink.png",
+      "flipped": "perch_blink_flipped.png",
+      "frames": 8,
+      "cell_width": 196,
+      "cell_height": 384,
+      "fps": 30
+    },
+    "perch_blink_glitch": {
+      "rule": "surface",
+      "normal": "perch_blink_glitch.png",
+      "flipped": "perch_blink_glitch_flipped.png",
+      "frames": 8,
+      "cell_width": 196,
+      "cell_height": 384,
+      "fps": 12
+    },
+    "perch_glitch": {
+      "rule": "surface",
+      "normal": "perch_glitch.png",
+      "flipped": "perch_glitch_flipped.png",
+      "frames": 10,
+      "cell_width": 288,
+      "cell_height": 384,
+      "fps": 15
+    },
+    "perch_talk": {
+      "rule": "surface",
+      "normal": "perch_talk.png",
+      "flipped": "perch_talk_flipped.png",
+      "frames": 60,
+      "cell_width": 196,
+      "cell_height": 384,
+      "fps": 30
+    },
+    "perch_music": {
+      "rule": "surface",
+      "normal": "perch_music.png",
+      "flipped": "perch_music_flipped.png",
+      "frames": 60,
+      "cell_width": 196,
+      "cell_height": 384,
+      "fps": 30
+    },
+    "perch_leave": {
+      "rule": "surface",
+      "normal": "perch_leave.png",
+      "flipped": "perch_leave_flipped.png",
+      "frames": 12,
+      "cell_width": 288,
+      "cell_height": 384,
+      "fps": 15
+    },
+    "perch_arrive": {
+      "rule": "surface",
+      "normal": "perch_arrive.png",
+      "flipped": "perch_arrive_flipped.png",
+      "frames": 14,
+      "cell_width": 288,
+      "cell_height": 384,
+      "fps": 15
+    },
+    "laydown": {
+      "rule": "surface",
+      "normal": "laydown.png",
+      "flipped": "laydown_flipped.png",
+      "frames": 60,
+      "cell_width": 372,
+      "cell_height": 250,
+      "fps": 30
+    },
+    "laydown_blink": {
+      "rule": "surface",
+      "normal": "laydown_blink.png",
+      "flipped": "laydown_blink_flipped.png",
+      "frames": 8,
+      "cell_width": 372,
+      "cell_height": 250,
+      "fps": 30
+    },
+    "laydown_blink_glitch": {
+      "rule": "surface",
+      "normal": "laydown_blink_glitch.png",
+      "flipped": "laydown_blink_glitch_flipped.png",
+      "frames": 8,
+      "cell_width": 372,
+      "cell_height": 250,
+      "fps": 12
+    },
+    "laydown_glitch": {
+      "rule": "surface",
+      "normal": "laydown_glitch.png",
+      "flipped": "laydown_glitch_flipped.png",
+      "frames": 10,
+      "cell_width": 440,
+      "cell_height": 250,
+      "fps": 15
+    },
+    "laydown_talk": {
+      "rule": "surface",
+      "normal": "laydown_talk.png",
+      "flipped": "laydown_talk_flipped.png",
+      "frames": 60,
+      "cell_width": 372,
+      "cell_height": 250,
+      "fps": 30
+    },
+    "laydown_sleep": {
+      "rule": "surface",
+      "normal": "laydown_sleep.png",
+      "flipped": "laydown_sleep_flipped.png",
+      "frames": 60,
+      "cell_width": 372,
+      "cell_height": 250,
+      "fps": 30
+    },
+    "laydown_leave": {
+      "rule": "surface",
+      "normal": "laydown_leave.png",
+      "flipped": "laydown_leave_flipped.png",
+      "frames": 12,
+      "cell_width": 440,
+      "cell_height": 250,
+      "fps": 15
+    }
+  },
+  "state_flow": {
+    "idle": {
+      "base": "idle",
+      "blink": "idle_blink",
+      "glitch": [
+        "idle_blink_glitch"
+      ],
+      "random_turn": "floating_lock_only"
+    },
+    "perch": {
+      "base": "perch",
+      "blink": "perch_blink",
+      "glitch": [
+        "perch_glitch",
+        "perch_blink_glitch"
+      ],
+      "talk": "perch_talk",
+      "leave": "perch_leave",
+      "arrive": "perch_arrive"
+    },
+    "laydown": {
+      "base": "laydown",
+      "blink": "laydown_blink",
+      "glitch": [
+        "laydown_glitch",
+        "laydown_blink_glitch"
+      ],
+      "talk": "laydown_talk",
+      "sleep": "laydown_sleep",
+      "leave": "laydown_leave",
+      "arrive_fallback": "laydown_glitch"
+    }
+  },
+  "constraints": [
+    "An animation variant never changes the physics pose or its facing.",
+    "Select a native _flipped file and GDI mirror using the same rule for each pose family.",
+    "Never use standing idle sprite as fallback while seated or lying.",
+    "Do not reintroduce form.png or disapires.png into runtime.",
+    "Keep micro glitch and random glitch on the same weighted selector."
+  ]
+}

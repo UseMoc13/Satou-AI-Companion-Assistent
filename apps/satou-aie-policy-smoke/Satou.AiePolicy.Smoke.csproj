@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../satou-desktop/CapriInteractionPolicy.cs" Link="CapriInteractionPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriInteractionLifecycle.cs" Link="CapriInteractionLifecycle.cs" />
+    <Compile Include="../satou-desktop/CapriInteractionRuntimeProbe.cs" Link="CapriInteractionRuntimeProbe.cs" />
+    <Compile Include="../satou-desktop/CapriHeadPatPolicy.cs" Link="CapriHeadPatPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriHeadPatPreferences.cs" Link="CapriHeadPatPreferences.cs" />
+    <Compile Include="../satou-desktop/CapriFaceExpressionPolicy.cs" Link="CapriFaceExpressionPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriFaceCaptionPolicy.cs" Link="CapriFaceCaptionPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriFacePreferences.cs" Link="CapriFacePreferences.cs" />
+    <Compile Include="../satou-desktop/CapriBodyCalibrationPolicy.cs" Link="CapriBodyCalibrationPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriAvatarModePolicy.cs" Link="CapriAvatarModePolicy.cs" />
+    <Compile Include="../satou-desktop/CapriPossessionPolicy.cs" Link="CapriPossessionPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriMoodEngine.cs" Link="CapriMoodEngine.cs" />
+    <Compile Include="../satou-desktop/CapriSpeechAccent.cs" Link="CapriSpeechAccent.cs" />
+    <Compile Include="../satou-desktop/CapriMischiefScheduler.cs" Link="CapriMischiefScheduler.cs" />
+    <Compile Include="../satou-desktop/CapriAvatarCommandPolicy.cs" Link="CapriAvatarCommandPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriAceFacePolicy.cs" Link="CapriAceFacePolicy.cs" />
+    <Compile Include="../satou-desktop/CapriAcePossessionPolicy.cs" Link="CapriAcePossessionPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriAceNaturalPolicy.cs" Link="CapriAceNaturalPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriAceWindowControlPolicy.cs" Link="CapriAceWindowControlPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriAceActionVoicePolicy.cs" Link="CapriAceActionVoicePolicy.cs" />
+    <Compile Include="../satou-desktop/CapriDialogueBank.cs" Link="CapriDialogueBank.cs" />
+    <Compile Include="../satou-desktop/CapriLivingSchedule.cs" Link="CapriLivingSchedule.cs" />
+    <Compile Include="../satou-desktop/CapriSlashCatalog.cs" Link="CapriSlashCatalog.cs" />
+    <Compile Include="../satou-desktop/CapriCommandSuggestionPolicy.cs" Link="CapriCommandSuggestionPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriCapabilityIntentPolicy.cs" Link="CapriCapabilityIntentPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriScreenCommandPolicy.cs" Link="CapriScreenCommandPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriChatPanelModePolicy.cs" Link="CapriChatPanelModePolicy.cs" />
+  </ItemGroup>
+</Project>

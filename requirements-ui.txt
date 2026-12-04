@@ -1,0 +1,2 @@
+# Optional S9 UI Accessibility v1 (Windows only). Do not install in RVC environment.
+pywinauto>=0.6.8,<0.7

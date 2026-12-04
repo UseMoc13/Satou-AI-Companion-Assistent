@@ -1,0 +1,66 @@
+name: H39 Capri Dock Reply and TTS Safety QA
+
+on:
+  push:
+    branches:
+      - "feature/h39-ne1f4c*"
+    paths:
+      - "satou/core/capri_dock_ack_h39ne1f4c.py"
+      - "satou/voice/engine.py"
+      - "satou/voice/supertonic_live.py"
+      - "satou/voice/local_reply_audio_pacing_h39ne1f4b.py"
+      - "satou/settings.py"
+      - "apps/satou-desktop/SafeEnvSettings.cs"
+      - "apps/satou-desktop/SettingsForm.cs"
+      - "tests/test_h39ne1f4c*.py"
+      - "tests/test_h39ne1f4b*.py"
+      - ".github/workflows/h39-capri-dock-tts-safety.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capri-dock-tts-safety-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Privacy-safe dock response and Supertonic (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    env:
+      GROQ_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: New dock and safe TTS defaults QA
+        run: python -m unittest discover -s tests -p "test_h39ne1f4c*.py" -v
+      - name: Prior dock and smoothing QA (explicit opt-in still supported)
+        run: python -m unittest discover -s tests -p "test_h39ne1f4b*.py" -q
+      - name: Previous natural voice and provider permissions
+        run: python -m unittest discover -s tests -p "test_h39ne1f4_natural_voice_conversation.py" -q
+      - name: Existing local-avatar dialog privacy
+        run: python -m unittest discover -s tests -p "test_h39ne1f2*.py" -q
+      - name: Previous emotional voice
+        run: python -m unittest discover -s tests -p "test_h39ne1f3*.py" -q
+      - name: Prior memory read-only cloud privacy
+        run: python -m unittest discover -s tests -p "test_h39ne1e7k2_readonly_cloud_privacy.py" -q
+
+  desktop:
+    name: Native Capri Settings .NET 10 (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet build apps/satou-desktop/Satou.Desktop.csproj --nologo

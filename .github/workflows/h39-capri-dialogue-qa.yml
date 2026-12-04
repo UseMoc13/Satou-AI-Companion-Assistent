@@ -1,0 +1,54 @@
+name: H39 Capri Social Dialogue Quality QA
+
+on:
+  push:
+    branches:
+      - "feature/h39-ne1f*"
+    paths:
+      - "satou/core/social_turn_policy_h39.py"
+      - "satou/core/groq_dialogue_grounding_h39.py"
+      - "satou/evaluation/groq_conversation_quality_h39.py"
+      - "tests/test_h39ne1f*.py"
+      - ".github/workflows/h39-capri-dialogue-qa.yml"
+  pull_request:
+    paths:
+      - "satou/core/social_turn_policy_h39.py"
+      - "satou/core/groq_dialogue_grounding_h39.py"
+      - "satou/evaluation/groq_conversation_quality_h39.py"
+      - "tests/test_h39ne1f*.py"
+      - ".github/workflows/h39-capri-dialogue-qa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: h39-dialogue-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline_dialogue:
+    name: Privacy-safe social calibration (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    timeout-minutes: 15
+    env:
+      GROQ_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+      - name: H39-NE1F.1 focused offline regression
+        run: python -m unittest discover -s tests -p "test_h39ne1f*.py" -v
+      - name: H39 existing social calibration regression
+        run: python -m unittest discover -s tests -p "test_h39b327c_social_turn_control.py" -q
+      - name: H39 public tone and prompt regression
+        run: python -m unittest discover -s tests -p "test_h39ne1c_dialogue_tones.py" -q
+      - name: Prior Groq conversation QA regression
+        run: python -m unittest discover -s tests -p "test_h39b327f_conversation_qa.py" -q

@@ -1,0 +1,29 @@
+using System;
+using System.Drawing;
+
+namespace Satou.Desktop;
+
+// Store the initial seat in dock-local coordinates. Following the dock by
+// the avatar's old *screen* center lets a dragged dock slide out from under
+// Capri, or moves Capri toward a random new point on the dock.
+internal static class CapriDockSeatPolicy
+{
+    internal static int LocalCenterX(Rectangle support, Point seatedLocation,
+        int actorWidth) => seatedLocation.X + actorWidth / 2 - support.Left;
+
+    internal static bool TryFollow(Rectangle support, Rectangle monitor,
+        Size actor, int displayHeight, int localCenterX, out Point position) =>
+        CapriLandingGeometry.TrySeat(support, monitor, actor, displayHeight,
+            support.Left + localCenterX, out position);
+
+    internal static bool RecentlyMoved(long lastMovedAt, long now) =>
+        lastMovedAt >= 0 && now >= lastMovedAt && now - lastMovedAt <= 650;
+
+    // During a dock layout/DPI transition the ledge may briefly fail
+    // geometry checks; never reset an attached seated avatar to (0,0).
+    internal static Point Translate(Point current, Rectangle previous,
+        Rectangle currentSupport) => previous.IsEmpty
+            ? current
+            : new Point(current.X + currentSupport.Left - previous.Left,
+                current.Y + currentSupport.Top - previous.Top);
+}

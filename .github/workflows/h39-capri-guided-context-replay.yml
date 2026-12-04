@@ -1,0 +1,90 @@
+name: H39 Capri Guided Context Replay QA
+
+on:
+  push:
+    branches:
+      - "feature/h39-ne1f11*"
+    paths:
+      - "satou/voice/capri_chat_speech_h39ne1f6.py"
+      - "satou/voice/engine.py"
+      - "satou/desktop_bridge/voice_feed.py"
+      - "satou/cli.py"
+      - ".env.example"
+      - "apps/satou-desktop/ChatChoices.cs"
+      - "apps/satou-desktop/AvatarForm.cs"
+      - "apps/satou-desktop/ChatPanel.cs"
+      - "apps/satou-desktop/CapriGuidedChoicesPopup.cs"
+      - "satou/voice/capri_guided_speech_h39ne1f7.py"
+      - "satou/core/capri_technical_style_h39ne1f5.py"
+      - "satou/settings.py"
+      - "apps/satou-desktop/SafeEnvSettings.cs"
+      - "apps/satou-desktop/SettingsForm.cs"
+      - "tests/test_h39ne1f6*.py"
+      - "tests/test_h39ne1f7*.py"
+      - "tests/test_h39ne1f8*.py"
+      - "tests/test_h39ne1f9*.py"
+      - "tests/test_h39ne1f10*.py"
+      - "tests/test_h39ne1f11*.py"
+      - ".github/workflows/h39-capri-guided-context-replay.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capri-guided-context-replay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Capri guided spoken choices/privacy regression (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    env:
+      GROQ_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install requirements
+        run: python -m pip install -r requirements.txt
+      - name: H39-NE1F11 guided context/full replay and long wire QA
+        run: python -m unittest discover -s tests -p "test_h39ne1f11*.py" -v
+      - name: H39-NE1F10 Mic review priority and deferred Guided popup QA
+        run: python -m unittest discover -s tests -p "test_h39ne1f10*.py" -v
+      - name: H39-NE1F9 natural guided speech, close-only UI, independent options
+        run: python -m unittest discover -s tests -p "test_h39ne1f9*.py" -v
+      - name: H39-NE1F8 native popup IPC and numbered choices QA
+        run: python -m unittest discover -s tests -p "test_h39ne1f8*.py" -v
+      - name: H39-NE1F7 guided typed/F9 choice QA
+        run: python -m unittest discover -s tests -p "test_h39ne1f7*.py" -v
+      - name: H39-NE1F6 speech mode QA
+        run: python -m unittest discover -s tests -p "test_h39ne1f6*.py" -v
+      - name: H39-NE1F5 local technical persona
+        run: python -m unittest discover -s tests -p "test_h39ne1f5*.py" -q
+      - name: Groq privacy/local fallback
+        run: python -m unittest discover -s tests -p "test_h39b327_groq_optin_fallback.py" -q
+      - name: Qwen grounding
+        run: python -m unittest discover -s tests -p "test_h39b328d_qwen_device_grounding.py" -q
+      - name: Dock + streaming playback safety
+        run: python -m unittest discover -s tests -p "test_h39ne1f4c*.py" -q
+      - name: Prior audio/pacing
+        run: python -m unittest discover -s tests -p "test_h39ne1f4_natural_voice_conversation.py" -q
+      - name: Emotional delivery
+        run: python -m unittest discover -s tests -p "test_h39ne1f3*.py" -q
+
+  desktop:
+    name: Capri Settings .NET 10 (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet build apps/satou-desktop/Satou.Desktop.csproj --nologo

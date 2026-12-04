@@ -1,0 +1,19 @@
+{
+  "mic": "F9",
+  "confirm": "F8",
+  "edit": "F7",
+  "cancel-extra": "",
+  "gesture-stop-extra": "",
+  "chat": "Ctrl+Alt+C",
+  "capri-chat": "Ctrl+Alt+P",
+  "all-chat": "",
+  "quick-input": "",
+  "tools": "",
+  "settings": "",
+  "recall": "",
+  "hide": "",
+  "body-face": "",
+  "gesture-start": "",
+  "pc-stop": "",
+  "dock-toggle": "Ctrl+Alt+D"
+}

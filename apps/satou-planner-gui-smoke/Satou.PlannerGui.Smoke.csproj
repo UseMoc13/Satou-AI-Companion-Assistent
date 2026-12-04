@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../satou-desktop/CapriPlannerGuiContract.cs" Link="CapriPlannerGuiContract.cs" />
+    <Compile Include="../satou-desktop/SafeEnvSettings.cs" Link="SafeEnvSettings.cs" />
+    <EmbeddedResource Include="../satou-desktop/SettingsForm.cs" LogicalName="SettingsForm.source" />
+    <EmbeddedResource Include="../satou-desktop/ChatMarkdownRenderer.cs" LogicalName="ChatMarkdownRenderer.source" />
+  </ItemGroup>
+</Project>

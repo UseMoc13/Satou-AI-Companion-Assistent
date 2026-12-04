@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Satou.Gesture.Status.Smoke</AssemblyName>
+    <RootNamespace>Satou.Desktop</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../satou-desktop/GestureStatusPolicy.cs" Link="GestureStatusPolicy.cs" />
+    <Compile Include="../satou-desktop/GestureStatusStreamMonitor.cs" Link="GestureStatusStreamMonitor.cs" />
+  </ItemGroup>
+</Project>

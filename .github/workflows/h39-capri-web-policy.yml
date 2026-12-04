@@ -1,0 +1,119 @@
+name: H39 Capri Web Policy & Memory Boundary QA
+
+on:
+  push:
+    branches:
+      - "feature/h39-ne1f14[ab]*"
+    paths:
+      - "satou/voice/capri_chat_speech_h39ne1f6.py"
+      - "satou/voice/engine.py"
+      - "satou/desktop_bridge/voice_feed.py"
+      - "satou/cli.py"
+      - ".env.example"
+      - "apps/satou-desktop/ChatChoices.cs"
+      - "apps/satou-desktop/AvatarForm.cs"
+      - "apps/satou-desktop/ChatPanel.cs"
+      - "apps/satou-desktop/CapriGuidedChoicesPopup.cs"
+      - "satou/voice/capri_guided_speech_h39ne1f7.py"
+      - "satou/core/capri_technical_style_h39ne1f5.py"
+      - "satou/core/capri_technical_prose_h39ne1f12.py"
+      - "satou/voice/markdown_speech_h39ne1f13.py"
+      - "satou/tools/capri_web_policy_h39ne1f14a.py"
+      - "satou/tools/capri_web_chat_h39ne1f14b.py"
+      - "satou/tools/web_grounding.py"
+      - "satou/tools/web_manager.py"
+      - "satou/memory/knowledge.py"
+      - "satou/memory/evidence_review.py"
+      - "tests/test_h39ne1f14*.py"
+      - "satou/voice/text_cleaner.py"
+      - "apps/satou-desktop/ChatMarkdownRenderer.cs"
+      - "apps/satou-markdown-render-smoke/**"
+      - "tests/test_h39ne1f13*.py"
+      - "tests/test_speech_quality.py"
+      - "satou/settings.py"
+      - "apps/satou-desktop/SafeEnvSettings.cs"
+      - "apps/satou-desktop/SettingsForm.cs"
+      - "tests/test_h39ne1f6*.py"
+      - "tests/test_h39ne1f7*.py"
+      - "tests/test_h39ne1f8*.py"
+      - "tests/test_h39ne1f9*.py"
+      - "tests/test_h39ne1f10*.py"
+      - "tests/test_h39ne1f11*.py"
+      - "tests/test_h39ne1f12*.py"
+      - ".github/workflows/h39-capri-web-policy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capri-web-policy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Capri guided spoken choices/privacy regression (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    env:
+      GROQ_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install requirements
+        run: python -m pip install -r requirements.txt
+      - name: H39-NE1F14 policy and simulated retrieval (offline)
+        run: python -m unittest discover -s tests -p "test_h39ne1f14*.py" -v
+      - name: Existing web search and provider consent regressions
+        run: python -m unittest discover -s tests -p "test_web_search.py" -v
+      - name: Existing local knowledge and evidence-review regressions
+        run: python -m unittest discover -s tests -p "test_evidence_review.py" -v
+      - name: H39-NE1F13 safe RichTextBox Markdown and spoken audio narrative
+        run: python -m unittest discover -s tests -p "test_h39ne1f13*.py" -v
+      - name: Legacy TTS backend cleanup regression (dependency-light)
+        run: python -m unittest discover -s tests -p "test_tts.py" -v
+      - name: H39-NE1F12 prose-only technical formatting and Chat/Guided audio parity
+        run: python -m unittest discover -s tests -p "test_h39ne1f12*.py" -v
+      - name: H39-NE1F11 guided context/full replay and long wire QA
+        run: python -m unittest discover -s tests -p "test_h39ne1f11*.py" -v
+      - name: H39-NE1F10 Mic review priority and deferred Guided popup QA
+        run: python -m unittest discover -s tests -p "test_h39ne1f10*.py" -v
+      - name: H39-NE1F9 natural guided speech, close-only UI, independent options
+        run: python -m unittest discover -s tests -p "test_h39ne1f9*.py" -v
+      - name: H39-NE1F8 native popup IPC and numbered choices QA
+        run: python -m unittest discover -s tests -p "test_h39ne1f8*.py" -v
+      - name: H39-NE1F7 guided typed/F9 choice QA
+        run: python -m unittest discover -s tests -p "test_h39ne1f7*.py" -v
+      - name: H39-NE1F6 speech mode QA
+        run: python -m unittest discover -s tests -p "test_h39ne1f6*.py" -v
+      - name: H39-NE1F5 local technical persona
+        run: python -m unittest discover -s tests -p "test_h39ne1f5*.py" -q
+      - name: Groq privacy/local fallback
+        run: python -m unittest discover -s tests -p "test_h39b327_groq_optin_fallback.py" -q
+      - name: Qwen grounding
+        run: python -m unittest discover -s tests -p "test_h39b328d_qwen_device_grounding.py" -q
+      - name: Dock + streaming playback safety
+        run: python -m unittest discover -s tests -p "test_h39ne1f4c*.py" -q
+      - name: Prior audio/pacing
+        run: python -m unittest discover -s tests -p "test_h39ne1f4_natural_voice_conversation.py" -q
+      - name: Emotional delivery
+        run: python -m unittest discover -s tests -p "test_h39ne1f3*.py" -q
+
+  desktop:
+    name: Capri Settings .NET 10 (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet build apps/satou-desktop/Satou.Desktop.csproj --nologo
+      - name: Native RichEdit table RTF builder smoke
+        run: dotnet run --project apps/satou-markdown-render-smoke/Satou.Markdown.Render.Smoke.csproj --nologo

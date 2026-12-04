@@ -1,0 +1,65 @@
+name: H39 Capri Dock and Long Local Audio QA
+
+on:
+  push:
+    branches:
+      - "feature/h39-ne1f4b*"
+    paths:
+      - "satou/core/capri_conversation_pacing_h39ne1f4.py"
+      - "satou/core/groq_dialogue_grounding_h39.py"
+      - "satou/core/groq_personality_ab_h39.py"
+      - "satou/voice/local_reply_audio_pacing_h39ne1f4b.py"
+      - "satou/voice/engine.py"
+      - "satou/voice/supertonic_live.py"
+      - "satou/settings.py"
+      - "apps/satou-desktop/SettingsForm.cs"
+      - "apps/satou-desktop/SafeEnvSettings.cs"
+      - "tests/test_h39ne1f4b*.py"
+      - ".github/workflows/h39-capri-dock-local-audio.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: h39-capri-dock-tts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused:
+    name: Dock and local Supertonic (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    env:
+      GROQ_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: NE1F4B dock and audio policy
+        run: python -m unittest discover -s tests -p "test_h39ne1f4b*.py" -v
+      - name: Previous Capri social prompt policies
+        run: python -m unittest discover -s tests -p "test_h39ne1f4_natural_voice_conversation.py" -q
+      - name: Previous emotional Supertonic engine
+        run: python -m unittest discover -s tests -p "test_h39ne1f3*.py" -q
+      - name: Previous avatar local-only scene
+        run: python -m unittest discover -s tests -p "test_h39ne1f2*.py" -q
+      - name: Previous privacy and Groq authorization
+        run: python -m unittest discover -s tests -p "test_h39ne1e7k2_readonly_cloud_privacy.py" -q
+
+  desktop:
+    name: Windows native Capri Settings build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet build apps/satou-desktop/Satou.Desktop.csproj --nologo

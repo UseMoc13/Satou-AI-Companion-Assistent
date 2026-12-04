@@ -1,0 +1,2 @@
+# S9.1 optional screenshot capture; do not install in RVC runtime.
+Pillow>=10.0,<13

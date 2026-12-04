@@ -1,0 +1,110 @@
+"""Offline dialogue catalog coverage and selective audio cache invalidation."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from threading import Event
+from satou.voice import dialogue_bank as bank
+from satou.voice import ace_action_audio as ace, aie_headpat_audio as headpat
+from satou.tools.ciae_action_feedback import CACHEABLE, ACTION_TOOLS
+from satou.voice import ciae_action_audio as ciae
+from satou.voice.confirmation_style import review_message
+from satou.core.personality_profiles import DEFAULTS
+from satou.core.capri_avatar_presence_h39ne1f2 import grounded_avatar_reply
+from satou.voice.capri_living_conversation import TOPIC_REPLIES, completed_invitation, resolve
+
+ROOT=Path(__file__).resolve().parents[1]
+
+class DialogueTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name)
+        (self.root/"config").mkdir()
+        (self.root/"config"/"capri-dialogue.defaults.json").write_bytes((ROOT/"config"/"capri-dialogue.defaults.json").read_bytes())
+        self.file=self.root/"workspace"/"avatar"/"capri-dialogue.json"
+        self.file.parent.mkdir(parents=True)
+        self.settings=SimpleNamespace(character_id="capri",tts_backend="supertonic",supertonic_steps=7)
+        self.patch=patch("satou.voice.dialogue_bank.root_path",return_value=self.root)
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+        self.addCleanup(bank.defaults.cache_clear)
+
+    def write(self, values):
+        self.file.write_text(json.dumps({"version":1,"phrases":values}),encoding="utf-8")
+
+    def test_coverage(self):
+        base,_=bank.snapshot()
+        self.assertEqual({k[4:]:v for k,v in base.items() if k.startswith("ace.")},ace.PHRASES)
+        self.assertEqual({k[8:]:v for k,v in base.items() if k.startswith("headpat.")},headpat.PHRASES)
+        self.assertEqual({v for k,v in base.items() if k.startswith("ciae.")},CACHEABLE)
+        self.assertEqual(sum(k.startswith("review.") for k in base),41)
+        defaults = {key[13:]:value for key,value in base.items() if key.startswith("living.reply.")}
+        self.assertEqual(len(defaults), 5 + len(TOPIC_REPLIES))
+        for cue, (key, reply) in TOPIC_REPLIES.items():
+            self.assertIn(cue, ace.PHRASES)
+            self.assertEqual(defaults[key], reply)
+
+    def test_new_dialogue_entries_apply_to_the_matched_topic_and_dock(self):
+        def dock():
+            return grounded_avatar_reply("kamu sedang apa", ("seated", "dock"), request_id="chat-bank")
+
+        base, _ = bank.snapshot()
+        original = dock()
+        key = next(key for key, value in base.items() if key.startswith("presence.dock.") and value == original)
+        cue = "living-talk-odd-idea"
+        other = ace.cache_path("living-talk-soundtrack", self.settings, root=self.root)
+        old = ace.cache_path(cue, self.settings, root=self.root)
+        self.write({key:"Duduk di dock, masih betah.",
+                    "ace." + cue:"Mau membahas ide desktop yang nyeleneh?",
+                    "living.reply.odd-idea":"Kalau desktop bisa punya satu tombol baru, namanya apa?"})
+        invitation = completed_invitation("acevoice-" + "a" * 32, cue, False, "completed", 10)
+        self.assertEqual(dock(), "Duduk di dock, masih betah.")
+        self.assertEqual(ace.phrase_for(cue), "Mau membahas ide desktop yang nyeleneh?")
+        self.assertEqual(resolve(invitation,"boleh ngobrol",11),
+                         "Kalau desktop bisa punya satu tombol baru, namanya apa?")
+        self.assertNotEqual(old, ace.cache_path(cue, self.settings, root=self.root))
+        self.assertEqual(other, ace.cache_path("living-talk-soundtrack", self.settings, root=self.root))
+
+    def test_change_only_related_cache_and_use_new_text(self):
+        old=ace.cache_path("living-start-a",self.settings,root=self.root)
+        other=ace.cache_path("living-start-b",self.settings,root=self.root)
+        self.write({"ace.living-start-a":"Halo, aku sudah siap bermain!"})
+        new=ace.cache_path("living-start-a",self.settings,root=self.root)
+        self.assertNotEqual(old,new)
+        self.assertEqual(other,ace.cache_path("living-start-b",self.settings,root=self.root))
+        with patch("satou.voice.tts.speak") as speak, patch("satou.voice.ace_action_audio.cache_path", wraps=ace.cache_path) as key:
+            ace.speak_action_feedback("living-start-a",self.settings,Event())
+            self.assertEqual(speak.call_args.args[0],"Halo, aku sudah siap bermain!")
+            self.assertEqual(key.call_args.kwargs["spoken"],speak.call_args.args[0])
+        self.write({})
+        self.assertEqual(old,ace.cache_path("living-start-a",self.settings,root=self.root))
+
+    def test_other_banks(self):
+        base,_=bank.snapshot()
+        key=next(k for k in base if k.startswith("ciae."))
+        original=base[key];tool=sorted(ACTION_TOOLS)[0]
+        old=ciae.action_cache_path(tool,original,self.settings,root=self.root)
+        pat=headpat.cache_path("warning-0",self.settings,root=self.root)
+        self.write({key:"Perintah tadi telah kukirim.", "headpat.warning-0":"Hei, pelan sedikit, ya.",
+                    "review.empty.playful.1":"Aku belum mendengar suara apa pun."})
+        self.assertNotEqual(old,ciae.action_cache_path(tool,original,self.settings,root=self.root))
+        self.assertNotEqual(pat,headpat.cache_path("warning-0",self.settings,root=self.root))
+        with patch("satou.voice.confirmation_style.load_personality",return_value=DEFAULTS["capri"]):
+            self.assertEqual(review_message("capri","empty","",0),"Aku belum mendengar suara apa pun.")
+
+    def test_malformed_unknown_duplicate_fall_back(self):
+        for raw in ('{"version":1,"phrases":{"unknown":"Valid words here."}}',
+                    '{"version":1,"phrases":{"ace.living-start-a":"Valid words here.","ace.living-start-a":"Duplicate words here."}}',
+                    '{"version":1,"phrases":{"ace.living-start-a":"bad"}}',
+                    '{"version":1,"phrases":{"ace.living-start-a":"newline\\ninvalid"}}',
+                    '{"version":true,"phrases":{}}','{'):
+            self.file.write_text(raw,encoding="utf-8")
+            self.assertEqual(ace.phrase_for("living-start-a"),ace.PHRASES["living-start-a"])
+
+    def test_bmp_and_printable_validation(self):
+        self.assertTrue(bank.valid_text("Kalimat baru yang valid."))
+        self.assertFalse(bank.valid_text("Kalimat dengan emoji 😀."))
+        self.assertFalse(bank.valid_text("Kalimat\nbaris baru."))

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../satou-desktop/AvatarPreferences.cs" Link="AvatarPreferences.cs" />
+    <Compile Include="../satou-desktop/AnimationPolicy.cs" Link="AnimationPolicy.cs" />
+    <Compile Include="../satou-desktop/DockPreferences.cs" Link="DockPreferences.cs" />
+    <Compile Include="../satou-desktop/DockSpawn.cs" Link="DockSpawn.cs" />
+    <Compile Include="../satou-desktop/DockNameText.cs" Link="DockNameText.cs" />
+    <Compile Include="../satou-desktop/DockLayout.cs" Link="DockLayout.cs" />
+    <Compile Include="../satou-desktop/DockVisualStyle.cs" Link="DockVisualStyle.cs" />
+    <Compile Include="../satou-desktop/CompanionDock.cs" Link="CompanionDock.cs" />
+    <Compile Include="../satou-desktop/BehaviorPreferences.cs" Link="BehaviorPreferences.cs" />
+    <Compile Include="../satou-desktop/CompanionBehavior.cs" Link="CompanionBehavior.cs" />
+    <Compile Include="../satou-desktop/CapriVisualPolicy.cs" Link="CapriVisualPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriVisualAssets.cs" Link="CapriVisualAssets.cs" />
+    <Compile Include="../satou-desktop/CapriDesktopAnimations.cs" Link="CapriDesktopAnimations.cs" />
+    <Compile Include="../satou-desktop/CapriPoseFamily.cs" Link="CapriPoseFamily.cs" />
+    <Compile Include="../satou-desktop/CapriLipSync.cs" Link="CapriLipSync.cs" />
+    <Compile Include="../satou-desktop/CapriDockTransition.cs" Link="CapriDockTransition.cs" />
+    <Compile Include="../satou-desktop/DockTransitPolicy.cs" Link="DockTransitPolicy.cs" />
+    <Compile Include="../satou-desktop/DockTransitFx.cs" Link="DockTransitFx.cs" />
+    <Compile Include="../satou-desktop/AvatarPackStore.cs" Link="AvatarPackStore.cs" />
+    <Compile Include="../satou-desktop/SpriteAssets.cs" Link="SpriteAssets.cs" />
+  </ItemGroup>
+</Project>
