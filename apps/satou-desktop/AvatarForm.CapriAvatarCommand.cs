@@ -145,8 +145,8 @@ public sealed partial class AvatarForm
         if(!voiceReady || voicePhase!="idle" || AceBusy() || aceFaceCache!=null || aceBodyPlan!=null ||
             aceVoicePending.HasValue || acePossessionPending.HasValue || acePossessionAttaching.HasValue ||
             aceWindowOperation.HasValue)return;
-        aceLocalFeedback=null;
-        SpeakAceAction(pending.Cue);
+        if(!CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),pending.Cue)){aceLocalFeedback=null;return;}
+        if(SpeakAceAction(pending.Cue))aceLocalFeedback=null;
     }
     private string? TryAvatarChat(string text)
     {
@@ -223,6 +223,7 @@ public sealed partial class AvatarForm
     private string AceSettingsCommand(string command)
     {
         if(command=="ace-status") return AceStatus();
+        if(command=="ace-bulk-mode-status" || command.StartsWith("ace-bulk-mode:",StringComparison.Ordinal))return AceBulkSettings(command);
         if(command=="ace-response-status")return AceResponseMode();
         if(command=="ace-response-context")
         {
