@@ -321,3 +321,8 @@ Settings Capri → Voice kini menyediakan **Perangkat Supertonic**. Pilih CPU at
 ### CTR-01 — Command & Tool Reliability candidate (2026-12-04)
 
 Owner accepted Groq default at baseline `2552230` and requested full command/tool audit, mass window control and Possessed-to-Body teleport repair. Candidate branch `feature/capri-ctr-01-tool-reliability` continues ACE-04H: explicit local mass close/minimize/restore/maximize, direct verified bounded per-window dispatch, snapshot confirmation, protected exclusions and staged existing exit/body teleport. See [CTR-01](CAPRI_CTR_01_TOOL_RELIABILITY_20261204.md). Animated sequential possession and full tool audit remain open; Windows build/owner QA pending. Do not mark accepted before runtime evidence.
+
+
+### CTR-01 accepted / CTR-02 candidate (2026-12-04)
+
+Owner retest `460be21e`: 64/64 Python, 3095/3095 AIE/ACE, 1088/1088 desktop smoke, M01–M07 PASS, second build PASS. Checkpoint `checkpoint/capri-ctr01-3095-owner-pass-20261204`. Owner reprioritized Sequential Possession mode, task-result audio, Head Pat cooldown bubble and global settings search. CTR-02 candidate implements these source changes on the same feature branch; see [CTR-02](CAPRI_CTR_02_EXECUTION_AUDIO_SETTINGS_20261204.md). Windows QA pending; full tool/command audit follows acceptance.
