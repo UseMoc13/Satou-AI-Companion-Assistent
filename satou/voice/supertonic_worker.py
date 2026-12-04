@@ -1,6 +1,6 @@
 """Private line-delimited JSON worker for Supertonic's separate Python venv.
 
-Never accepts network addresses or executable commands. Loads CPU ONNX once.
+Never accepts network addresses or executable commands. Loads ONNX once.
 Stdout is reserved exclusively for JSON protocol replies.
 """
 from __future__ import annotations
@@ -46,22 +46,48 @@ def _working_set_bytes() -> int | None:
     return None
 
 
+def _load_model(onnx: Path, device: str):
+    import helper
+
+    if device == "cpu":
+        return helper.load_text_to_speech(str(onnx), use_gpu=False)
+
+    import onnxruntime as ort
+
+    provider = "CUDAExecutionProvider"
+    if provider not in ort.get_available_providers():
+        raise RuntimeError("ONNX Runtime CUDA provider unavailable")
+    preload_dlls = getattr(ort, "preload_dlls", None)
+    if callable(preload_dlls):
+        preload_dlls()
+    # The upstream helper's GPU toggle is not implemented. Reuse its
+    # model wiring and select the execution provider on each ONNX session.
+    sessions = helper.load_onnx_all(
+        str(onnx), ort.SessionOptions(), [provider, "CPUExecutionProvider"])
+    if len(sessions) != 4 or any(session.get_providers()[:1] != [provider]
+                                 for session in sessions):
+        raise RuntimeError("CUDA did not initialize on every Supertonic session")
+    return helper.TextToSpeech(
+        helper.load_cfgs(str(onnx)), helper.load_text_processor(str(onnx)), *sessions)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", required=True)
     parser.add_argument("--assets", required=True)
     parser.add_argument("--voice", choices=("F1", "F2", "F3", "F4", "F5"), required=True)
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     args = parser.parse_args()
     source = Path(args.source).expanduser().resolve()
     assets = Path(args.assets).expanduser().resolve()
     sys.path.insert(0, str(source / "py"))
     try:
         import soundfile as sf
-        from helper import load_text_to_speech, load_voice_style
+        from helper import load_voice_style
         with redirect_stdout(io.StringIO()):
-            model = load_text_to_speech(str(assets / "onnx"), use_gpu=False)
+            model = _load_model(assets / "onnx", args.device)
             style = load_voice_style([str(assets / "voice_styles" / (args.voice + ".json"))])
-        print(json.dumps({"ready": True}), flush=True)
+        print(json.dumps({"ready": True, "device": args.device}), flush=True)
     except Exception as exc:
         print(json.dumps({"ready": False, "error": type(exc).__name__}), flush=True)
         return 1

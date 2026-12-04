@@ -1382,6 +1382,11 @@ class VoiceEngine:
             audio_settings = smoothed
         backend = tts_backend(getattr(audio_settings, "tts_backend", "auto"),
                               selected_piper_model(audio_settings))
+        if (getattr(self.settings, "character_id", "") == "capri"
+                and backend == "supertonic" and reply_backend == "groq"
+                and getattr(self.settings, "supertonic_cuda_python", "")):
+            from satou.voice.runtime_style import voice_settings
+            audio_settings = voice_settings(audio_settings, None, supertonic_use_cuda=True)
         live_supertonic = backend == "supertonic" and getattr(self.settings, "supertonic_live_stream", False)
         capri_audio = live_supertonic and getattr(self.settings, "character_id", "") == "capri"
         if not getattr(audio_settings, "llm_streaming", False) and not capri_audio:

@@ -79,7 +79,7 @@ _HINTS = {
     ),
     "celebration": (
         "Sambut kabar baik spesifik dalam 1-2 kalimat. Bedakan bug ditemukan "
-        "dari bug diperbaiki. Lewati daftar saran."
+        "dari bug diperbaiki. Hindari ejekan, tebakan, atau tawaran bantuan."
     ),
     "boredom": (
         "Pengguna hanya bilang bosan: tanggapi santai dan playful "
@@ -109,7 +109,7 @@ _SHORT_HINTS = {
     "suggest_after_boredom": (
         "Setelah bosan, beri SATU kegiatan konkret dalam 1-2 kalimat; jangan daftar."
     ),
-    "celebration": "Sambut kabarnya singkat. Bug ditemukan belum tentu sudah diperbaiki.",
+    "celebration": "Sambut kabarnya singkat. Bug ditemukan belum tentu diperbaiki. Hindari ejekan dan tebakan.",
     "boredom": "Bosan: tanggapi playful 1-2 kalimat, tanpa menu atau pertanyaan rutin.",
     "comfort": "Akui perasaannya. Hindari menebak penyebab atau menawarkan solusi rutin.",
     "casual": "Obrolan santai: 1-2 kalimat; tanpa daftar atau pertanyaan rutin.",

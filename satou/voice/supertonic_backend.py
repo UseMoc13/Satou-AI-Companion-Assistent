@@ -55,6 +55,8 @@ class _Worker:
         self._responses = None
         self._reader = None
         self._identity = None
+        self._device = None
+        self._cuda_retry_at = 0.0
         self._last_activity = time.monotonic()
         self._idle_stop_requested = False
         self._next_idle_check = 0.0
@@ -86,6 +88,7 @@ class _Worker:
 
     def _clear_stopped(self, proc):
         self._proc = self._identity = self._responses = self._reader = None
+        self._device = None
         self._idle_stop_requested = False
         for stream in (proc.stdin, proc.stdout):
             if stream:
@@ -149,6 +152,11 @@ class _Worker:
         with self._lock:
             self._stop()
 
+    def release_cuda(self):
+        with self._lock:
+            if self._device == "cuda" and not self._stop():
+                print("[Supertonic] CUDA worker still shutting down.", flush=True)
+
     @staticmethod
     def _read_responses(proc, result_queue):
         try:
@@ -177,9 +185,14 @@ class _Worker:
                     self._stop()
                     raise TimeoutError("Supertonic inference timed out")
 
-    def _start(self, settings, cancel, timeout):
+    def _start(self, settings, cancel, timeout, *, device="cpu"):
         python, source, assets, voice = configuration(settings)
-        identity = (str(python), str(source), str(assets), voice)
+        if device == "cuda":
+            python = Path(settings.supertonic_cuda_python).expanduser()
+            if not python.is_absolute() or not python.is_file():
+                raise FileNotFoundError("Configure an absolute CUDA Python executable")
+            python = python.resolve()
+        identity = (str(python), str(source), str(assets), voice, device)
         if self._idle_stop_requested:
             proc = self._proc
             try:
@@ -196,7 +209,7 @@ class _Worker:
         worker_file = Path(__file__).with_name("supertonic_worker.py")
         proc = subprocess.Popen(
             [str(python), "-u", str(worker_file), "--source", str(source),
-             "--assets", str(assets), "--voice", voice],
+             "--assets", str(assets), "--voice", voice, "--device", device],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             text=True, encoding="utf-8", bufsize=1,
             cwd=str(source / "py"),
@@ -204,6 +217,7 @@ class _Worker:
         )
         self._proc = proc
         self._identity = identity
+        self._device = device
         self._responses = queue.Queue()
         self._reader = threading.Thread(
             target=self._read_responses, args=(proc, self._responses),
@@ -212,9 +226,12 @@ class _Worker:
         response = self._await(cancel, timeout)
         if response is None:
             return
-        if response.get("ready") is not True:
+        if response.get("ready") is not True or (
+                device == "cuda" and response.get("device") != "cuda"):
             self._stop()
             raise RuntimeError("Supertonic failed to initialize: " + str(response.get("error", "UnknownError")))
+        if getattr(settings, "profile", False) or device == "cuda":
+            print(f"[Supertonic] worker ready device={device}", flush=True)
         self._last_activity = time.monotonic()
 
     def synthesize(self, text, lang, output, settings, cancel):
@@ -222,32 +239,48 @@ class _Worker:
         with self._lock:
             if cancel.is_set():
                 return False
-            self._start(settings, cancel, timeout)
-            if cancel.is_set() or self._proc is None:
-                return False
-            from satou.voice.supertonic_step_experiment_c53 import select_supertonic_steps
-            steps = select_supertonic_steps(settings)
-            speed = float(getattr(settings, "supertonic_speed", 1.05))
-            if (bool(getattr(settings, "profile", False))
-                    and getattr(settings, "character_id", "") == "capri"):
-                # Numeric-only: never log the synthesized phrase or user data.
-                print(f"[Profile] C5.3 Capri Supertonic inference steps: {steps}")
-            request = {"action": "synthesize", "text": text, "lang": lang,
-                       "output": str(output), "steps": steps, "speed": speed}
-            try:
-                self._proc.stdin.write(json.dumps(request, ensure_ascii=False) + "\n")
-                self._proc.stdin.flush()
-            except (BrokenPipeError, OSError):
-                self._stop()
-                raise RuntimeError("Supertonic worker communication failed")
-            response = self._await(cancel, timeout)
-            if response is None:
-                return False
-            if response.get("ok") is not True:
-                self._stop()
-                raise RuntimeError("Supertonic synthesis failed: " + str(response.get("error", "UnknownError")))
-            self._last_activity = time.monotonic()
-            return True
+            if (getattr(settings, "supertonic_use_cuda", False) is True
+                    and getattr(settings, "supertonic_cuda_python", "")
+                    and time.monotonic() >= self._cuda_retry_at):
+                try:
+                    return self._synthesize_once(
+                        text, lang, output, settings, cancel, min(20, timeout), device="cuda")
+                except (OSError, RuntimeError) as exc:
+                    if cancel.is_set():
+                        return False
+                    self._cuda_retry_at = time.monotonic() + 300
+                    print(f"[Supertonic] CUDA unavailable; retrying on CPU ({type(exc).__name__}).",
+                          flush=True)
+            return self._synthesize_once(text, lang, output, settings, cancel, timeout)
+
+    def _synthesize_once(self, text, lang, output, settings, cancel, timeout, *, device="cpu"):
+        if cancel.is_set():
+            return False
+        self._start(settings, cancel, timeout, device=device)
+        if cancel.is_set() or self._proc is None:
+            return False
+        from satou.voice.supertonic_step_experiment_c53 import select_supertonic_steps
+        steps = select_supertonic_steps(settings)
+        speed = float(getattr(settings, "supertonic_speed", 1.05))
+        if (bool(getattr(settings, "profile", False))
+                and getattr(settings, "character_id", "") == "capri"):
+            print(f"[Profile] C5.3 Capri Supertonic inference steps: {steps}; device={device}")
+        request = {"action": "synthesize", "text": text, "lang": lang,
+                   "output": str(output), "steps": steps, "speed": speed}
+        try:
+            self._proc.stdin.write(json.dumps(request, ensure_ascii=False) + "\n")
+            self._proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            self._stop()
+            raise RuntimeError("Supertonic worker communication failed")
+        response = self._await(cancel, timeout)
+        if response is None:
+            return False
+        if response.get("ok") is not True:
+            self._stop()
+            raise RuntimeError("Supertonic synthesis failed: " + str(response.get("error", "UnknownError")))
+        self._last_activity = time.monotonic()
+        return True
 
 
 WORKER = _Worker()

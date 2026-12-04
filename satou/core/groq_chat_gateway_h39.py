@@ -316,6 +316,11 @@ def _local_fallback(ai, text: str, *, cancel=None) -> str:
         local_messages.extend(({"role": "user", "content": previous[0]},
                                {"role": "assistant", "content": previous[1]}))
     local_messages.append({"role": "user", "content": text})
+    if local_capri and getattr(ai.settings, "supertonic_cuda_python", ""):
+        from satou.voice.supertonic_backend import WORKER
+        WORKER.release_cuda()
+        if cancel is not None and cancel.is_set():
+            return ""
     reply = ai.local.chat(_LOCAL_MODEL, local_messages,
         num_ctx=2048, max_tokens=token_budget, keep_alive="10m")
     if technical_hint and getattr(ai.settings, "profile", False) is True:
@@ -342,6 +347,15 @@ def _local_fallback(ai, text: str, *, cancel=None) -> str:
 
 
 def _local_result(ai, text, backend, cancel=None):
+    if backend == "qwen-local-cooldown" and getattr(ai.settings, "profile", False):
+        reason = state(ai).last_failure
+        if reason not in (
+                "rate_limited", "authentication_failed", "model_or_account_forbidden",
+                "service_unavailable", "request_failed", "missing_api_key",
+                "network_unavailable", "unexpected_status", "response_too_large",
+                "invalid_response"):
+            reason = "unknown"
+        print(f"[Groq] Qwen cooldown; preceding failure={reason}")
     reply = _local_fallback(ai, text) if cancel is None else _local_fallback(ai, text, cancel=cancel)
     return ("", "cancelled") if cancel is not None and cancel.is_set() else (reply, backend)
 

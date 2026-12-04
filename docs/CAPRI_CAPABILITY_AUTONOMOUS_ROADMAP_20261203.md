@@ -258,3 +258,22 @@ Uji percakapan di `2fed35e` menunjukkan hasil parsial. Capri menjelaskan mengapa
 Uji percakapan pengguna masih menunjukkan perkenalan berulang, kekeliruan pada detail klaim yang dikritik, dan saran yang tidak diminta pada curhat atau kabar bug baru ditemukan. Instruksi persona memperjelas kapan perkenalan sesuai. Format pembuka berulang yang persis dikenal dihapus dari jawaban kritik, curhat, dan kabar baik sebelum ditampilkan atau dibacakan. Permintaan eksplisit untuk berkenalan memakai perilaku yang ada. Petunjuk curhat mengutamakan tanggapan empatik atas pengalaman pengguna. Petunjuk kabar bug membedakan menemukan penyebab dari menyelesaikan perbaikan.
 
 Untuk jawaban Capri yang sudah lengkap, opsi Supertonic Live Stream sekarang dapat dipakai dengan streaming LLM mati. Antrean sintesis dapat mendahulukan klausa pembuka yang bermakna dan memproses bagian selanjutnya saat audio pertama diputar. Batas untuk klausa pembuka dan lanjutan menjaga teks tetap utuh. Kontrol tempo dan langkah sintesis tetap menggunakan konfigurasi yang dipilih. Untuk mengukur dampaknya pada Windows, lihat metrik profil `Supertonic first synthesis`, `Supertonic first playback callback`, dan `Supertonic inter-chunk queue wait`. Tes terarah lulus 167 kasus, termasuk pemisahan klausa, narasi tabel dengan streaming LLM mati, dan pemilihan jalur sesuai pengaturan audio. Waktu aktual mulai audio dan jeda antarpotongan masih perlu diukur pada perangkat pengguna.
+
+### Batch 4 — Uji CUDA untuk Supertonic Capri
+
+Capri dapat memakai CUDA untuk sintesis lokal pada jawaban yang berlabel `groq`. Konfigurasi kosong memakai Python CPU yang biasa. Saat CUDA aktif, worker memeriksa bahwa keempat sesi ONNX mengaktifkan provider CUDA. ONNX masih dapat menempatkan operator tertentu pada CPU. Jika percobaan CUDA gagal atau melewati 20 detik, potongan yang sama dicoba sekali di CPU lalu CUDA dijeda lima menit. Pembatalan menghentikan giliran tanpa percobaan CPU. Worker CUDA dilepas sebelum inferensi Qwen di jalur Capri terkelola. Mulai worker CUDA setelah startup atau perpindahan dari CPU dapat menambah waktu pada jawaban pertama.
+
+Untuk mengaktifkan eksperimen, buat lingkungan terpisah dari Command Prompt.
+
+```cmd
+py -3.12 -m venv "%LOCALAPPDATA%\Satou\supertonic-cuda"
+"%LOCALAPPDATA%\Satou\supertonic-cuda\Scripts\python.exe" -m pip install "onnxruntime-gpu[cuda,cudnn]" numpy soundfile
+```
+
+Isi `SATOU_SUPERTONIC_CUDA_PYTHON` di `.env` dengan path absolut ke `Scripts\python.exe` di lingkungan baru, lalu restart Capri. Pertahankan Python CPU sebagai cadangan. Cari `worker ready device=cuda` dan `device=cuda` di log profil saat menjawab lewat Groq. Untuk A/B, gunakan teks, jumlah langkah, tempo, dan pengaturan chunk yang sama. Catat sintesis pertama, callback playback, serta jeda antarpotongan. Bandingkan giliran pertama setelah restart dengan beberapa giliran ketika worker sudah siap. [Dokumentasi CUDA ONNX Runtime](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html)
+
+RTX 3050 Laptop GPU 4 GB terdeteksi di Windows. Lingkungan yang terpasang melaporkan ONNX Runtime 1.23.1 dengan provider CPU dan Azure, sehingga pengukuran CUDA masih menunggu lingkungan GPU. Uji suara sintetis dengan langkah 7 menghasilkan dua WAV valid di CPU. Sintesis terukur 8,745 dan 10,779 detik saat regresi berjalan bersamaan. Angka ini merupakan pemeriksaan runtime, tanpa playback atau pembandingan performa.
+
+Kalimat tentang bug yang baru ditemukan lolos filter Groq. Petunjuk perayaan sekarang meminta respons singkat tanpa ejekan atau tebakan. Saat terjadi fallback karena cooldown, log profil menunjukkan kategori kegagalan Groq yang sebelumnya tercatat. Tes terarah lulus 107 kasus, termasuk pemilihan perangkat, verifikasi sesi CUDA, fallback, pembatalan, dan pelepasan worker sebelum Qwen.
+
+Uji worker Windows memakai Python CPU sebagai pengganti lingkungan tanpa provider CUDA. Jalur cadangan memilih CPU dan menghasilkan WAV valid pada langkah sintesis 7. Regresi 6.944 tes mencatat 30 kegagalan, 6 error, dan 7 skip dengan daftar yang sama seperti baseline `8b41473`.

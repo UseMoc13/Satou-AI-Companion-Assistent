@@ -165,6 +165,7 @@ class Settings:
     supertonic_volume_gain: float = float(os.getenv("SATOU_SUPERTONIC_VOLUME_GAIN", "1.0"))
     # S8.3-E opt-in: Ollama token streaming with queued Supertonic WAVs.
     supertonic_live_stream: bool = _flag("SATOU_SUPERTONIC_LIVE_STREAM", False)
+    supertonic_cuda_python: str = os.getenv("SATOU_SUPERTONIC_CUDA_PYTHON", "").strip()
     # S8.3-F opt-in only: avoid tiny chunks and repeated mixer initialization.
     supertonic_min_chunk_chars: int = int(os.getenv("SATOU_SUPERTONIC_MIN_CHUNK_CHARS", "0"))
     # NE1F.4B: optional long local Capri answer short-chunk coalescing.
