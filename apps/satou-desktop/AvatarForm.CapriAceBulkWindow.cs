@@ -10,17 +10,34 @@ public sealed partial class AvatarForm
     private sealed class AceBulkRun
     {
         internal readonly string Action, Receipt;
+        internal readonly bool Sequential, StartedInBody;
+        internal bool SelectionStarted;
+        internal long SelectionDeadline=-1;
         internal readonly CapriAceWindow[] Targets;
         internal readonly long Deadline;
         internal readonly List<string> Results=new();
         internal int Index, Verified, Already, Failed;
         internal long StepDeadline=-1;
-        internal AceBulkRun(string action,CapriAceWindow[] targets,string receipt,long now)
-        { Action=action;Targets=targets;Receipt=receipt;Deadline=now+120000; }
+        internal AceBulkRun(string action,CapriAceWindow[] targets,string receipt,long now,bool sequential,bool startedInBody)
+        { Action=action;Targets=targets;Receipt=receipt;Sequential=sequential;StartedInBody=startedInBody;Deadline=now+(sequential?Math.Min(900000L,30000L*targets.Length+30000):120000); }
     }
     private AceBulkRun? aceBulkRun;
     private bool aceBulkConfirming,aceBulkConfirmCancelled;
     private bool AceBulkActive=>aceBulkRun!=null || aceBulkConfirming;
+    private string AceBulkModePath()=>System.IO.Path.Combine(FindProjectRoot(),"workspace","avatar","capri-bulk-mode-v1.txt");
+    private string AceBulkMode()
+    {
+        try {string path=AceBulkModePath();return CapriHeadPatPreferences.SafePath(path) && System.IO.File.Exists(path) &&
+            new System.IO.FileInfo(path).Length==10 && System.IO.File.ReadAllText(path)=="sequential" ? "sequential":"direct";}
+        catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException){return "direct";}
+    }
+    private string AceBulkSettings(string command)
+    {
+        if(command=="ace-bulk-mode-status")return AceBulkMode();
+        string mode=command["ace-bulk-mode:".Length..];
+        if(mode is not ("direct" or "sequential") || AceBulkActive || !MoodSessionActive || closing)return "INVALID_OR_BUSY";
+        return CapriHeadPatPreferences.SaveText(AceBulkModePath(),mode)?mode:"SAVE_FAILED";
+    }
 
     private bool AceBulkSessionSafe()
     {
@@ -39,6 +56,8 @@ public sealed partial class AvatarForm
             acePossessionPending.HasValue || acePossessionAttaching.HasValue || aceBodyPlan!=null)
             return "Aku belum bisa menjalankan kontrol massal saat aktivitas lain berlangsung.";
 
+        bool sequential=AceBulkMode()=="sequential";
+        bool startedInBody=AceMode()==CapriAvatarCommandMode.Body;
         var inventory=CompanionWindowSurfaces.AceWindows(out bool complete,includeMinimized:true);
         if(!complete)return "Daftar jendela tidak lengkap; aku tidak akan menjalankan kontrol massal.";
         var eligible=inventory.Where(w=>CompanionWindowSurfaces.AceBulkEligible(w,action) &&
@@ -56,6 +75,7 @@ public sealed partial class AvatarForm
         try
         {
             answer=MessageBox.Show(this,verb+" "+eligible.Length+" jendela berikut?\r\n"+names+
+                "\r\nMode: "+(sequential?"Sequential Possession (restore/fokus jika perlu, lalu rasuki target)":"Direct")+
                 "\r\n\r\n"+(inventory.Length-eligible.Length)+" jendela lain dari inventaris tidak termasuk."+caution,
                 "Capri · Kontrol semua jendela",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
         }
@@ -67,8 +87,8 @@ public sealed partial class AvatarForm
         ClearAceUndo();
         mischief.Cancel(Environment.TickCount64,"bulk-window");
         StopMischiefCue();
-        string receipt=verb+" "+eligible.Length+" jendela: aku mulai memprosesnya satu per satu tanpa perpindahan avatar.";
-        aceBulkRun=new AceBulkRun(action,eligible,receipt,Environment.TickCount64);
+        string receipt=verb+" "+eligible.Length+" jendela: "+(sequential?"aku akan merasuki target satu per satu.":"aku mulai memprosesnya tanpa perpindahan avatar.");
+        aceBulkRun=new AceBulkRun(action,eligible,receipt,Environment.TickCount64,sequential,startedInBody);
         aceWindowStatus="BULK_PENDING · "+action;
         aceLastResult=aceWindowStatus;
         return receipt;
@@ -83,6 +103,7 @@ public sealed partial class AvatarForm
         else run.Failed++;
         run.Index++;
         run.StepDeadline=-1;
+        run.SelectionStarted=false;run.SelectionDeadline=-1;
     }
 
     private void FinishAceBulk(string reason)
@@ -91,6 +112,15 @@ public sealed partial class AvatarForm
         var run=aceBulkRun;
         aceBulkRun=null;
         if(run==null)return;
+        if(run.Sequential)
+        {
+            if(acePossessionPending.HasValue || acePossessionAttaching.HasValue)AbortAcePossession("BULK_FINISHED");
+            if(reason=="selesai" && exclusiveFace && !closing && MoodSessionActive)
+            {
+                if(run.StartedInBody)RequestBodyMode();
+                else if(possessionTarget!=IntPtr.Zero)ReleasePossession();
+            }
+        }
         int remaining=run.Targets.Length-run.Index;
         bool success=run.Failed==0 && remaining==0 && reason=="selesai";
         string summary="Kontrol massal "+reason+": "+run.Verified+" terverifikasi, "+run.Already+
@@ -102,11 +132,52 @@ public sealed partial class AvatarForm
         aceLastResult=aceWindowStatus;
         if(!closing && MoodSessionActive)
         {
-            // Finite cached voice says exactly the same first line as chat.
-            string reply=AceResultFeedback("avatar-info",detail);
+            // Queue the matching cached result instead of dropping it during a transition.
+            string cue=success?"bulk-complete":"bulk-partial";
+            var feedback=CapriAceActionVoicePolicy.Result(cue,detail);
+            string reply=feedback.Text;
+            if(CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),cue))
+                aceLocalFeedback=(cue,Environment.TickCount64+125000);
             chatPanel?.CompleteLocalAvatarPossession(run.Receipt,reply);
             ShowSurfaceHint(summary);
         }
+    }
+
+    // Reuse the existing exact-target possession activation and transfer state machine.
+    // No name re-resolution and no OS mutation until attachment is observed.
+    private bool PrepareAceBulkPossession(AceBulkRun run,CapriAceWindow target,long now)
+    {
+        if(run.SelectionStarted)
+        {
+            if(now>=run.SelectionDeadline){FinishAceBulk("berhenti; possession timeout");return false;}
+            if(acePossessionPending.HasValue || acePossessionAttaching.HasValue)return false;
+            if(CurrentAceWindow(out var attached) && CapriAcePossessionPolicy.Same(target,attached) &&
+                CompanionWindowSurfaces.AceWindowFocused(attached) && !possessionEntering && possessionFxStarted<0 &&
+                possessionTravel==null && liveFace is {Visible:true,IsDisposed:false})return true;
+            FinishAceBulk("berhenti; possession tidak terverifikasi");return false;
+        }
+        if(exclusiveFace && (modeReturning || !modeBodyCleared || possessionEntering || possessionFxStarted>=0 ||
+            possessionReleaseAt>=0 || possessionTravel!=null || possessionFallback || now-modeStartedAt<modeOptions.TotalMs))return false;
+        if(!CompanionWindowSurfaces.AceBulkEligible(target,run.Action) ||
+            !CompanionWindowSurfaces.TryAceSelectionWindow(target.Handle,out var current) || !CapriAcePossessionPolicy.Same(target,current))
+        {FinishAceBulk("berhenti; target berubah");return false;}
+        CapriAceWindow? from=null;
+        if(possessionTarget!=IntPtr.Zero)
+        {
+            if(!CurrentAceWindow(out var existing))return false;
+            if(CapriAcePossessionPolicy.Same(existing,current) && CompanionWindowSurfaces.AceWindowFocused(existing))return true;
+            from=existing;
+        }
+        if(!exclusiveFace)
+        {
+            ShowLiveFace(CapriFacePreferences.Load(FindProjectRoot()).Payload);
+            if(!exclusiveFace){FinishAceBulk("berhenti; transformasi Face gagal");return false;}
+        }
+        ResetAceActivation();aceTransferSource=from;acePossessionPending=current;
+        acePossessionDeadline=now+CapriAcePossessionPolicy.SelectionTimeoutMs;
+        acePossessionStatus="BULK_PENDING · "+current.App;acePriorityUntil=acePossessionDeadline;
+        run.SelectionStarted=true;run.SelectionDeadline=now+30000;
+        return false;
     }
 
     private void TickAceBulk()
@@ -131,7 +202,15 @@ public sealed partial class AvatarForm
             }
             return;
         }
-        if(satisfied && state!="closed"){AceBulkAdvance(run,"sudah sesuai ("+state+")",already:true);return;}
+        if(satisfied && state!="closed" && !run.SelectionStarted){AceBulkAdvance(run,"sudah sesuai ("+state+")",already:true);return;}
+        if(run.Sequential)
+        {
+            if(!PrepareAceBulkPossession(run,target,now))return;
+            if(aceBulkRun!=run)return;
+            state=CompanionWindowSurfaces.AceWindowState(target);
+            if(run.Action=="restore" && state is ("normal" or "maximized"))
+            {AceBulkAdvance(run,"terverifikasi ("+state+")",verified:true);return;}
+        }
         if(state=="closed" || !CompanionWindowSurfaces.AceBulkEligible(target,run.Action) ||
             !CompanionWindowSurfaces.RequestAceBulkWindowAction(target,run.Action))
         {
