@@ -86,7 +86,8 @@ internal static class CapriAceWindowControlPolicy
         if(value.StartsWith("/avatar window:",StringComparison.Ordinal))
         {wire=value[8..];return TryWire(wire,out _,out _);}
         if(value.EndsWith("?"))return false;
-        if(value.StartsWith("capri,")||value.StartsWith("capri "))value=value[6..].Trim();
+        bool addressed=value.StartsWith("capri,")||value.StartsWith("capri ");
+        if(addressed)value=value[6..].Trim();
         foreach(string prefix in new[]{"bisa tolong ","tolong ","mohon ","coba "})
             if(value.StartsWith(prefix,StringComparison.Ordinal)){value=value[prefix.Length..].Trim();break;}
         value=Regex.Replace(value.TrimEnd('.','!').Trim(),@" +"," ");
@@ -95,6 +96,7 @@ internal static class CapriAceWindowControlPolicy
         var bulk=Regex.Match(value,@"^(tutup|close|buka|buka kembali|tampilkan|kembalikan|restore|kecilkan|perkecil|minimize|minimalkan|perbesar|besarkan|maximize|maksimalkan) semua (?:jendela|window)$");
         if(bulk.Success)
         {
+            if(!addressed)return false;
             string bulkAction=bulk.Groups[1].Value switch
             {"tutup" or "close"=>"close","buka" or "buka kembali" or "tampilkan" or "kembalikan" or "restore"=>"restore",
              "kecilkan" or "perkecil" or "minimize" or "minimalkan"=>"minimize",_=>"maximize"};
