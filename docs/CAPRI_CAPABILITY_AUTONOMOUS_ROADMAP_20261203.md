@@ -331,3 +331,10 @@ Owner retest `460be21e`: 64/64 Python, 3095/3095 AIE/ACE, 1088/1088 desktop smok
 ### CTR-02 accepted / CTR-02E candidate — 2026-12-04
 
 Owner accepted `34da8cc2`: 69/69 Python avatar, 6/6 dialogue, 3099/3099 AIE/ACE, 1088/1088 desktop, build PASS and bulk-complete playback completed. Checkpoint `checkpoint/capri-ctr02-3099-owner-pass-20261204`. CTR-02E refines continuous possession (single initial Face, direct window transfer, final Face) and adds exact original active-window exclusion across both modes; [candidate details](CAPRI_CTR_02E_CONTINUOUS_POSSESSION_20261204.md). Native QA pending. CTR-03 audit follows.
+
+
+## CTR-02F — Owner-authorized direct mass execution (2026-12-04)
+
+At b6a1daba, owner logs confirm 74/74 Python avatar, 6/6 dialogue, 3112/3112 AIE/ACE, 1088/1088 desktop smoke, Windows build PASS (existing CS0649 warning), and bulk-complete cache HIT/playback completed. Checkpoint `checkpoint/capri-ctr02e-3112-automated-pass-20261204`; detailed manual acceptance was not separately reported.
+
+Owner requested no per-command confirmation for all-window and all-except-active operations. CTR-02F removes the bulk modal and confirmation state in both Direct and Sequential modes. The explicit addressed command/reviewed voice or slash route supplies authorization; Avatar Control and Possessed Window Control must remain enabled. Frozen eligible HWND inventory, immutable active exclusion with identity recheck, activity/timeout/stop gates, and normal WM_CLOSE remain unchanged. Do not auto-select Save/Discard; unverified close stops the batch. Single-window close confirmation and voice transcript review are unchanged. Settings and suggestions updated. Added two source regression checks; native build and test execution pending. Test both modes and both scopes without a Capri popup, verify exclusion, permission OFF, normal unsaved-document dialog and stop, and completion audio. CTR-03 full tool audit remains next.
