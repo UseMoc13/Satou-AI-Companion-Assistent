@@ -2227,7 +2227,25 @@ Check(CapriAceWindowControlPolicy.TryParse("/avatar window:restore:current",out 
 Check(!CapriAceWindowControlPolicy.TryParse("jangan tutup",out _),"ACE04A2 negation rejected");
 Check(!CapriAceWindowControlPolicy.TryParse("perbesar?",out _),"ACE04A2 question rejected");
 Check(!CapriAceWindowControlPolicy.TryParse("perbesar teks di notepad",out _),"ACE04A2 no content zoom");
-Check(!CapriAceWindowControlPolicy.TryParse("tutup semua jendela",out _),"ACE04A2 no mass close");
+Check(!CapriAceWindowControlPolicy.TryParse("tutup semua jendela",out _),"CTR explicit prefix required");
+foreach(var (phrase,wire) in new (string,string)[]{
+    ("Capri, tutup semua jendela","window:close:all"),
+    ("Capri, buka semua jendela","window:restore:all"),
+    ("Capri, buka kembali semua jendela","window:restore:all"),
+    ("Capri, kecilkan semua jendela","window:minimize:all"),
+    ("Capri, tolong perbesar semua jendela dong.","window:maximize:all"),
+    ("/avatar window:minimize:all","window:minimize:all")})
+{
+    Check(CapriAceWindowControlPolicy.TryParse(phrase,out var bulkWire) && bulkWire==wire,"CTR bulk "+phrase);
+    Check(CapriAceWindowControlPolicy.TryWire(wire,out _,out var bulkApp) && bulkApp=="all","CTR bulk wire "+wire);
+}
+Check(CapriAceNaturalPolicy.KnownAvatar("tutup semua jendela",false),"CTR missing prefix detection");
+Check(!CapriAceWindowControlPolicy.TryParse("Capri, jangan tutup semua jendela",out _) &&
+    !CapriAceWindowControlPolicy.TryParse("Capri, tutup semua jendela?",out _) &&
+    !CapriAceWindowControlPolicy.TryParse("Capri, tutup semua jendela lalu hapus file",out _),"CTR unsafe/ambiguous text rejected");
+Check(!CapriAceWindowControlPolicy.TryWire("window:kill:all",out _,out _) &&
+    !CapriAceWindowControlPolicy.TryWire("window:move-left:all",out _,out _) &&
+    !CapriAceWindowControlPolicy.TryWire("window:monitor-list:all",out _,out _),"CTR bounded wire grammar");
 Check(!CapriAceWindowControlPolicy.TryParse("tutup semua",out _),"ACE04A2 no all");
 Check(!CapriAceWindowControlPolicy.TryParse("tutup notepad lalu firefox",out _),"ACE04A2 no sequence");
 Check(!CapriAceWindowControlPolicy.TryWire("window:kill:current",out _,out _),"ACE04A2 no force kill");
