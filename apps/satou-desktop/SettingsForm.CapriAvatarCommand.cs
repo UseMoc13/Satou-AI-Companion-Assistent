@@ -73,6 +73,25 @@ internal sealed partial class SettingsForm
         foreach(string op in new[]{"maximize","minimize","restore","close","move-left","move-right","move-up","move-down","snap-left","snap-right","center","resize-800x600","resize-1024x768"})
             panel.Controls.Add(MakeButton("Jalankan · "+op,(_,_)=>{windowResult.Text=aieProbeCommand?.Invoke("ace-preview:window:"+op+":current") ?? "UNAVAILABLE";Status();}));
         panel.Controls.Add(windowResult);
+        panel.Controls.Add(TextLine("MASS WINDOW CONTROL · EXECUTION MODE",38,true));
+        var bulkChoice=MakeChoice(new[]{"Direct Control","Sequential Possession"},0);
+        var bulkStatus=TextLine("Membaca mode eksekusi...",85);
+        void ReadBulkMode()
+        {
+            string mode=aieProbeCommand?.Invoke("ace-bulk-mode-status") ?? "UNAVAILABLE";
+            if(mode is "direct" or "sequential")bulkChoice.SelectedIndex=mode=="sequential"?1:0;
+            bulkStatus.Text="Mode aktif: "+mode;
+        }
+        panel.Controls.Add(SettingRow("Mode eksekusi semua jendela","Direct: tanpa perpindahan avatar. Sequential: fokus, rasuki, verifikasi dan pindah target satu per satu.",bulkChoice,110));
+        panel.Controls.Add(TextLine("Mode tersimpan dan berlaku pada perintah massal berikutnya. Sequential dapat memulihkan dan memfokuskan target yang diminimalkan sebelum masuk. Semua aksi tetap meminta konfirmasi daftar target.",120));
+        panel.Controls.Add(MakeButton("Simpan mode eksekusi massal",(_,_)=>{
+            string mode=bulkChoice.SelectedIndex==1?"sequential":"direct";
+            string result=aieProbeCommand?.Invoke("ace-bulk-mode:"+mode) ?? "UNAVAILABLE";
+            if(result==mode)ReadBulkMode();else bulkStatus.Text="Gagal menyimpan: "+result;
+        }));
+        panel.Controls.Add(bulkStatus);
+        page.VisibleChanged+=(_,_)=>{if(page.Visible)ReadBulkMode();};
+        ReadBulkMode();
         panel.Controls.Add(TextLine("POSSESSED · ADVANCED LAYOUT & FOCUS",38,true));
         panel.Controls.Add(TextLine("Fokus hanya dengan permintaan eksplisit. Layout bekerja pada jendela normal tanpa mengambil fokus; undo satu perubahan posisi/ukuran terverifikasi pada monitor yang sama, berlaku 120 detik dan tidak menimpa perubahan manual.",125));
         var advancedResult=TextLine("Baca status atau pilih layout.",180);
