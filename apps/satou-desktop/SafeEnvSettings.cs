@@ -15,6 +15,8 @@ namespace Satou.Desktop;
 /// </summary>
 internal static class SafeEnvSettings
 {
+    internal const string CapriCudaPythonKey = "SATOU_SUPERTONIC_CUDA_PYTHON";
+
     internal static readonly IReadOnlyDictionary<string, string> Defaults =
         new Dictionary<string, string>(StringComparer.Ordinal) {
             ["SATOU_ASSISTANT_ENABLED"] = "true",
@@ -120,6 +122,7 @@ internal static class SafeEnvSettings
             ["SATOU_SUPERTONIC_VOLUME_GAIN"] = "1.0",
             ["SATOU_PIPER_SPEED"] = "1.0",
             ["SATOU_SUPERTONIC_LIVE_STREAM"] = "false",
+            [CapriCudaPythonKey] = "",
             ["SATOU_MAX_TOKENS"] = "128",
             ["SATOU_VOICE_MAX_TOKENS"] = "256",
             ["SATOU_VOICE_CONCISE_MAX_TOKENS"] = "160",
@@ -161,6 +164,8 @@ internal static class SafeEnvSettings
 
     private static bool IsValid(string key, string value)
     {
+        if (key == CapriCudaPythonKey)
+            return value == "" || IsCapriCudaPythonPath(value);
         if (!Defaults.ContainsKey(key) || value is null || value.Length > (key.StartsWith("SATOU_CAPRI_APP_SLOT_", StringComparison.Ordinal) ? 160 : 96))
             return false;
         if (value.Length == 0)
@@ -260,6 +265,19 @@ internal static class SafeEnvSettings
         };
     }
 
+    internal static bool IsCapriCudaPythonPath(string? value) =>
+        value is { Length: >= 13 and <= 260 }
+        && char.IsAsciiLetter(value[0]) && value[1] == ':' && value[2] is ('\\' or '/')
+        && value == value.Trim() && !value.Any(char.IsControl)
+        && value[2..].IndexOfAny([':', '\'', '"', '<', '>', '|', '?', '*']) < 0
+        && !value.Contains("${", StringComparison.Ordinal)
+        && Path.GetFileName(value).Equals("python.exe", StringComparison.OrdinalIgnoreCase);
+
+    private static string FormatValue(string key, string value) =>
+        key == CapriCudaPythonKey && value.Length > 0
+            ? "\"" + value.Replace('\\', '/') + "\""
+            : value;
+
     private static bool TopicCategoriesValid(string value)
     {
         var allowed = new HashSet<string>(StringComparer.Ordinal)
@@ -342,11 +360,11 @@ internal static class SafeEnvSettings
                     lines.RemoveAt(i--);
                     continue;
                 }
-                lines[i] = key + "=" + updates[key];
+                lines[i] = key + "=" + FormatValue(key, updates[key]);
             }
             foreach (var (key, value) in updates)
             {
-                if (!seen.Contains(key)) lines.Add(key + "=" + value);
+                if (!seen.Contains(key)) lines.Add(key + "=" + FormatValue(key, value));
             }
             tmp = Path.Combine(root, ".env.satou-" +
                 Guid.NewGuid().ToString("N") + ".tmp");

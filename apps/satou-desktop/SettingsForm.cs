@@ -4769,6 +4769,7 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(TextLine(heading, 38, true));
         panel.Controls.Add(TextLine(introduction, 38));
         if (theme.IsCapri && title == "Runtime") BuildCapriStartup(panel);
+        if (theme.IsCapri && title == "Voice") BuildCapriSupertonicDevice(panel);
         if (title == "AI Models")
         {
             BuildCloudAndKeyEditors(panel);

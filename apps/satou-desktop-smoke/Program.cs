@@ -1609,6 +1609,22 @@ try
            "settings UI reads only allowlisted model values");
     Verify(inputs["SATOU_MODEL_CHAT_SATOU"] == "" && inputs["SATOU_MODEL_CHAT_CAPRI"] == "",
            "existing configurations inherit the shared chat model");
+    const string cudaKey = SafeEnvSettings.CapriCudaPythonKey;
+    var cudaEnv = new Dictionary<string, string> { [cudaKey] = @"C:\Voice #2\Scripts\python.exe" };
+    Verify(inputs[cudaKey] == "" && SafeEnvSettings.TrySave(root, cudaEnv, out _) &&
+           SafeEnvSettings.Read(root)[cudaKey] == "C:/Voice #2/Scripts/python.exe" &&
+           File.ReadAllText(Path.Combine(root, ".env")).Contains(cudaKey + "=\"C:/Voice #2/Scripts/python.exe\""),
+           "CUDA preference defaults to CPU and safely round-trips a Windows path");
+    foreach (string invalidCuda in new[] { @"Scripts\python.exe", @"\\server\share\python.exe",
+                 "C:/${OTHER}/python.exe", "C:/bin/other.exe", "C:/tmp\nSATOU_PROFILE=true/python.exe" })
+    {
+        cudaEnv[cudaKey] = invalidCuda;
+        Verify(!SafeEnvSettings.TrySave(root, cudaEnv, out _), "CUDA preference rejects an invalid Python path");
+    }
+    cudaEnv[cudaKey] = "";
+    Verify(SafeEnvSettings.TrySave(root, cudaEnv, out _) && SafeEnvSettings.Read(root)[cudaKey] == "" &&
+           File.ReadAllText(Path.Combine(root, ".env")).Contains("GEMINI_API_KEY=private_dummy_secret"),
+           "selecting CPU clears the CUDA path and preserves other settings");
     Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
         ["SATOU_MODEL_CHAT_SATOU"] = "",
         ["SATOU_MODEL_CHAT_CAPRI"] = "gemma3:4b",
