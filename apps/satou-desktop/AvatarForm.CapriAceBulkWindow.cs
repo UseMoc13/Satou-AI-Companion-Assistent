@@ -67,7 +67,6 @@ public sealed partial class AvatarForm
         Program.LogDesktopLifecycle("ctr-bulk-detached-handoff-held");
         return true;
     }
-    private bool aceBulkConfirming,aceBulkConfirmCancelled;
     private (string Cue,string Id,long Deadline,int Attempts)? aceBulkVoice;
     private long aceBulkVoiceRetryAt=-1;
     private void ClearAceBulkVoice(){aceBulkVoice=null;aceBulkVoiceRetryAt=-1;}
@@ -100,7 +99,7 @@ public sealed partial class AvatarForm
         }
         else aceBulkVoiceRetryAt=now+500;
     }
-    private bool AceBulkActive=>aceBulkRun!=null || aceBulkConfirming;
+    private bool AceBulkActive=>aceBulkRun!=null;
     private string? AceBulkModePath()
     {
         var root=FindProjectRoot();
@@ -149,27 +148,11 @@ public sealed partial class AvatarForm
             (action!="restore" || CompanionWindowSurfaces.AceWindowState(w)=="minimized")).ToArray();
         if(eligible.Length==0)return "Tidak ada jendela yang memenuhi syarat untuk perintah ini.";
         string verb=action switch {"minimize"=>"Kecilkan","maximize"=>"Perbesar","restore"=>"Tampilkan kembali",_=>"Tutup"};
-        string names=string.Join(", ",eligible.GroupBy(w=>w.App).Select(g=>g.Key+" ("+g.Count()+")"));
-        string caution=action=="close" ?
-            "\r\n\r\nAplikasi boleh menampilkan dialog penyimpanan. Capri tidak memilih simpan/buang dan akan berhenti jika penutupan tidak terverifikasi. Terminal dan host runtime tidak ditutup." : "";
-        // The existing consent was scoped to a possessed HWND, not all HWNDs.
-        // Explicitly approve this frozen local snapshot, with No as default.
-        aceBulkConfirmCancelled=false;
-        aceBulkConfirming=true;
-        DialogResult answer;
-        try
-        {
-            answer=MessageBox.Show(this,verb+" "+eligible.Length+" jendela berikut?\r\n"+names+
-                (protectedWindow.HasValue?"\r\nDikecualikan: "+protectedWindow.Value.App+" · HWND 0x"+protectedWindow.Value.Handle.ToInt64().ToString("X")+" (tetap sepanjang batch).":"")+
-                "\r\nMode: "+(sequential?"Sequential Possession (restore/fokus jika perlu, lalu rasuki target)":"Direct")+
-                "\r\n\r\n"+(inventory.Length-eligible.Length)+" jendela lain dari inventaris tidak termasuk."+caution,
-                "Capri · Kontrol semua jendela",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
-        }
-        finally {aceBulkConfirming=false;}
-        if(answer!=DialogResult.Yes || aceBulkConfirmCancelled)return "Kontrol massal dibatalkan.";
+        // Owner-approved direct execution for explicit local mass commands.
+        // Both persisted control permissions and the frozen target scope remain mandatory.
         if(protectedWindow is { } protectedTarget && (!CompanionWindowSurfaces.TryAceWindow(protectedTarget.Handle,out var protectedNow) ||
             !CapriAcePossessionPolicy.Same(protectedTarget,protectedNow)))return "Jendela yang dilindungi berubah. Kontrol massal dibatalkan.";
-        // The exclusion is immutable; do not recapture after the confirmation or a focus change.
+        // The exclusion is immutable; do not recapture after dispatch or a focus change.
         if(!AceBulkSessionSafe() || AceBusy() || aceWindowOperation.HasValue ||
             acePossessionPending.HasValue || acePossessionAttaching.HasValue || aceBodyPlan!=null)
             return "Kondisi desktop berubah. Kontrol massal dibatalkan.";
@@ -179,6 +162,8 @@ public sealed partial class AvatarForm
         StopMischiefCue();
         string receipt=verb+" "+eligible.Length+" jendela: "+(sequential?"aku akan merasuki target satu per satu.":"aku mulai memprosesnya tanpa perpindahan avatar.");
         if(protectedWindow.HasValue)receipt+=" Jendela aktif "+protectedWindow.Value.App+" dikecualikan.";
+        if(action=="close")receipt+=" Jika muncul dialog penyimpanan, aku tidak akan memilih simpan atau buang.";
+        Program.LogDesktopLifecycle("ctr-bulk-dispatch-"+action+(exceptActive?"-except-active":"-all")+(sequential?"-sequential":"-direct"));
         aceBulkRun=new AceBulkRun(action,eligible,receipt,Environment.TickCount64,sequential,protectedWindow){FaceStarted=exclusiveFace};
         aceWindowStatus="BULK_PENDING · "+action;
         aceLastResult=aceWindowStatus;
@@ -201,7 +186,6 @@ public sealed partial class AvatarForm
 
     private void FinishAceBulk(string reason)
     {
-        if(aceBulkConfirming)aceBulkConfirmCancelled=true;
         var run=aceBulkRun;
         aceBulkRun=null;
         if(run==null)return;
@@ -284,7 +268,7 @@ public sealed partial class AvatarForm
     private void TickAceBulk()
     {
         var run=aceBulkRun;
-        if(run==null){if(!aceBulkConfirming)ObserveAceBulkForeground();TickAceBulkVoice();return;}
+        if(run==null){ObserveAceBulkForeground();TickAceBulkVoice();return;}
         long now=Environment.TickCount64;
         if(!AceBulkSessionSafe()){FinishAceBulk("dihentikan karena aktivitas atau izin berubah");return;}
         if(now>=run.Deadline){FinishAceBulk("melewati batas waktu");return;}
