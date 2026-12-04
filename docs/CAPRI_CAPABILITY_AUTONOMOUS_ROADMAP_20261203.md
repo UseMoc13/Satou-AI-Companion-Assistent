@@ -343,3 +343,8 @@ Owner requested no per-command confirmation for all-window and all-except-active
 ## CTR-02F accepted / CTR-02G candidate / CIE approved — 2026-12-04
 
 Owner reports no-modal execution working; checkpoint `checkpoint/capri-ctr02f-owner-accepted-20261204` at 87df4d09 (no new automated log supplied). Transcript exposed partial mass restore and duplicate status feedback. [CTR-02G recovery](CAPRI_CTR_02G_MASS_RESTORE_RECOVERY_20261204.md) candidate native QA pending. CTR-03 full tool audit follows. Owner approved [CIE-01–10 roadmap](CAPRI_CIE_ROADMAP_20261204.md) for diagnostics, knowledge, continuity, personality, humor, storytelling, awareness, memory, retrieval and integrated QA. CIE not yet implemented.
+
+
+## CTR-02G accepted — 2026-12-04
+
+Owner acceptance on commit 2f5b4af7: M01–M05 PASS; Python avatar 79/79, dialogue bank 6/6, managed AIE/ACE 3122/3122, desktop smoke 1088/1088, Windows build succeeded with one CS0649 warning. Checkpoint: checkpoint/capri-ctr02g-owner-accepted-20261204. Runtime notes and acceptance evidence: CTR-02G_MASS_RESTORE_RECOVERY_20261204.md. Next: CTR-03 full tool/command audit, then CIE-01 per-turn routing diagnostics.
