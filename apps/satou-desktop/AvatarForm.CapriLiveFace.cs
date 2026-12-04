@@ -661,6 +661,7 @@ public sealed partial class AvatarForm
     private bool TickPossession(long now)
     {
         if(liveFace==null) return false;
+        if(AceBulkDetached && HoldAceBulkDeparture())return false;
         if(CapriPossessionPolicy.ReleaseReady(possessionReleaseAt,now))
         {
             possessionReleaseAt=-1;
@@ -711,6 +712,7 @@ public sealed partial class AvatarForm
             !CapriPossessionPolicy.SameTarget(possessionPid,possessionThread,currentPid,currentThread) ||
             !PossessionBounds(window,out var bounds))
         {
+            if(HoldAceBulkDeparture())return false;
             bool minimized=CompanionWindowSurfaces.PossessionTargetMinimized(possessionTarget,possessionPid,possessionThread);
             ReleasePossessionToFace(minimized ? "target-minimized" : "target-lost");
             return false;
