@@ -154,7 +154,7 @@ internal static class CapriAceNaturalPolicy
         {
             if(CapriAceWindowControlPolicy.TryParse(value,out var wire) &&
                 CapriAceWindowControlPolicy.TryWire(wire,out var action,out var app) &&
-                (possessed||app=="current"||CapriAceWindowControlPolicy.IsGeometry(action)))return true;
+                (possessed||app=="current"||app=="all"||CapriAceWindowControlPolicy.IsGeometry(action)))return true;
             return CapriAcePossessionPolicy.TryParse(value,out _) || CapriAceFacePolicy.TryParse(value,out _) ||
                 CapriBodySequencePolicy.TryParse(value,out _) || CapriAvatarCommandPolicy.TryParse(value,out _,out _);
         }
