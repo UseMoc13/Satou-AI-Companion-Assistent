@@ -6196,7 +6196,7 @@ public sealed partial class AvatarForm : Form
                     string id=audioId.GetString()??"", outcome=audioOutcome.GetString()??"";
                     if(!CapriAceActionVoicePolicy.AudioId(id) || !CapriAceActionVoicePolicy.AudioOutcome(outcome))continue;
                     if(!closing && !IsDisposed && IsHandleCreated)
-                        BeginInvoke((Action)(()=>{ReceiveLivingVoiceOutcome(id,outcome);ReceiveAceSpeechOutcome(id,outcome);}));
+                        BeginInvoke((Action)(()=>{ReceiveLivingVoiceOutcome(id,outcome);ReceiveAceSpeechOutcome(id,outcome);ReceiveAceBulkVoiceOutcome(id,outcome);}));
                     continue;
                 }
                 if (packetType == "avatar.command.reviewed")
