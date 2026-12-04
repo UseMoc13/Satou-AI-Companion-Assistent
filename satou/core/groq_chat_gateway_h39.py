@@ -630,7 +630,9 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
             return "", "cancelled"
         if unavailable_reply is not None:
             from satou.core.capri_avatar_presence_h39ne1f2 import activity_reply_is_grounded
-            if not activity_reply_is_grounded(reply):
+            previous_reply = current.history[-1]["content"] if current.history else ""
+            if (not activity_reply_is_grounded(reply)
+                    or " ".join(reply.casefold().split()) == " ".join(previous_reply.casefold().split())):
                 current.history.clear()
                 current.local_pair = None
                 return unavailable_reply, "local-avatar"

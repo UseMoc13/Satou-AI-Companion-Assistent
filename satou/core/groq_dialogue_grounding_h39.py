@@ -119,7 +119,8 @@ def public_chat_persona(character_id: str, *, latest_text: str = "",
             elif conversation_mode(latest_text, previous_user=previous_user) in (
                     "evaluate_target", "dock_ambiguous",
                     "suggest_after_boredom", "comfort", "celebration",
-                    "avatar_activity", "dock_enjoyment", "activity_enjoyment", "skeptical"):
+                    "avatar_activity", "repeat_activity", "more_activity",
+                    "dock_enjoyment", "activity_enjoyment", "skeptical"):
                 # Never silently lose a high-priority dock/evaluation cue
                 # because the six-tone public persona reached 550 chars.
                 # Use an independently authored SHORT public instruction.

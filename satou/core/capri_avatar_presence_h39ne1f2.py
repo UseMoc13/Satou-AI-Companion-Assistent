@@ -19,7 +19,7 @@ _ID = re.compile(r"^chat-[A-Za-z0-9_-]{1,40}$")
 _ACTIVITY = re.compile(
     r"^(?:(?:halo|hai|hei)[,!\s]+)?"
     r"(?:(?:kamu|kau|capri|avatar(?:\s+kamu|mu))\s+)?"
-    r"(?:(?:lagi|sedang)\s+)?"
+    r"(?:sekarang\s+)?(?:(?:lagi|sedang)\s+)?"
     r"(?:apa\s+(?:yang\s+)?(?:kamu\s+)?(?:lakukan|kerjakan)"
     r"|ngapain|apa(?:\s+nih|\s+sih|\s+sekarang)?)"
     r"[?!.\s]*$", re.I,
@@ -115,10 +115,23 @@ _DOCK_ENJOYMENT = re.compile(
     r"(?:(?:apakah|emang|memang) )?seru (?:(?:nggak|gak|tidak) )?"
     r"(?:duduk|nangkring|bertengger|rebahan) di (?:atas )?dock(?: (?:desktop|aplikasi))?"
 )
+_MORE_ACTIVITY = re.compile(
+    r"(?:selain (?:itu|yang tadi) )?(?:(?:apa(?:kah)? )?(?:ada|punya)|"
+    r"(?:(?:nggak|gak|ga|enggak|tidak) ada)) (?:kegiatan|akti[vf]itas) lain"
+    r"(?: (?:lagi|nggak|gak|nih))?"
+)
+ACTIVITY_PROGRESSION = frozenset(("more_activity", "repeat_activity"))
+_ACTIVITY_CONTEXT = frozenset(("activity", "followup", "location", "dock_enjoyment",
+                               "enjoyment")) | ACTIVITY_PROGRESSION
 _SKEPTICAL = re.compile(r"(?:yang bener|yang benar|beneran|serius(?: nih)?|masa sih)")
 _ACTIVITY_DRIFT = re.compile(
     r"\b(?:ngopi|kopi|coffee|meme|memes|sunset|matahari terbenam|"
     r"laut|ombak|pantai|dermaga|pelabuhan|santai romantis)\b", re.I)
+_ROUTINE_ACTIVITY_REPLY = re.compile(
+    r"\b(?:(?:ngebaca|membaca|mengolah|memproses|menganalisis) data|"
+    r"(?:nunggu(?:in)?|menunggu) (?:pertanyaan|perintah|instruksi)|"
+    r"siap (?:untuk )?(?:ngebantu|membantu|ngasih jawaban|memberi jawaban))\b", re.I
+)
 
 
 def activity_followup(text):
@@ -130,6 +143,8 @@ def activity_followup(text):
         return "enjoyment"
     if normalized in ("boleh", "boleh dong", "iya boleh"):
         return "agreement"
+    if _MORE_ACTIVITY.fullmatch(normalized):
+        return "more_activity"
     if _DOCK_ENJOYMENT.fullmatch(normalized):
         return "dock_enjoyment"
     if _SKEPTICAL.fullmatch(normalized):
@@ -138,29 +153,42 @@ def activity_followup(text):
 
 
 def continues_activity(kind, previous_kind):
-    if kind in ("activity", "dock_enjoyment"):
+    if kind in ("activity", "repeat_activity", "dock_enjoyment"):
         return True
-    if kind in ("enjoyment", "agreement"):
-        return previous_kind in ("activity", "location", "followup", "dock_enjoyment")
-    return (kind == "skeptical" and previous_kind in
-            ("activity", "followup", "location", "enjoyment", "dock_enjoyment"))
+    return (kind in ("enjoyment", "agreement", "skeptical", "more_activity")
+            and previous_kind in _ACTIVITY_CONTEXT)
+
+
+def is_repeated_activity(previous_kind):
+    return previous_kind in _ACTIVITY_CONTEXT
 
 
 def activity_reply_is_grounded(reply):
-    """Reject known off-topic physical-world imagery before publishing avatar chat."""
-    return len(reply) <= 220 and _ACTIVITY_DRIFT.search(" ".join(reply.split())) is None
+    """Reject known off-topic claims and generic service lines in activity chat."""
+    normalized = " ".join(reply.split())
+    return (len(reply) <= 220 and _ACTIVITY_DRIFT.search(normalized) is None
+            and _ROUTINE_ACTIVITY_REPLY.search(normalized) is None)
 
 
-def activity_fallback(kind):
+def activity_fallback(kind, *, previous_reply=None):
     replies = {
         "activity": "Lagi santai di sini. Kalau pengin ngobrol, aku nyimak.",
+        "more_activity": "Belum ada kegiatan lain. Ide iseng: tombol mute paling dramatis itu namanya apa?",
+        "repeat_activity": "Masih di sini. Kalau jeda ini punya judul episode, mungkin Jeda Tanpa Drama.",
         "enjoyment": "Lumayan. Lagi santai tuh ada enaknya juga.",
         "agreement": "Boleh yang mana? Aku belum nangkep maksudmu.",
         "dock_short": "Lumayan. Jeda sebentar di dock, enak juga.",
         "dock_enjoyment": "Lumayan. Dock desktop itu bangku VIP-ku. Kapasitasnya satu avatar.",
         "skeptical": "Bener. Enak buat jeda sebentar, tapi ya tetap cuma santai.",
     }
-    return phrase(f"presence.chat.{kind}", replies[kind])
+    reply = phrase(f"presence.chat.{kind}", replies[kind])
+    if reply == previous_reply and kind in ACTIVITY_PROGRESSION:
+        alternative = {
+            "more_activity": "Masih santai. Aku punya ide lain: kasih judul film buat harimu sejauh ini.",
+            "repeat_activity": "Masih santai. Episode ini kayaknya sengaja nggak punya adegan kejar-kejaran.",
+        }
+        return phrase(f"presence.chat.{kind}_alt", alternative[kind])
+    return reply
 
 
 # Source-verified positions only. No simulated access to any window content.

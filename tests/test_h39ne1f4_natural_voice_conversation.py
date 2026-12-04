@@ -60,6 +60,16 @@ class TurnModeTests(unittest.TestCase):
         self.assertIn("dari bug diperbaiki", public_conversation_hint(found))
         self.assertEqual(cloud_completion_budget(upset), 256)
 
+    def test_activity_progression_requires_a_relevant_previous_turn(self):
+        for question in ("selain itu ada aktifitas lain?", "ga ada kegiatan lain?"):
+            self.assertEqual(conversation_mode(question), "")
+            self.assertEqual(conversation_mode(question, previous_user="kamu sedang apa?"),
+                             "more_activity")
+        self.assertEqual(conversation_mode("sekarang sedang apa?", previous_user="ga ada kegiatan lain?"),
+                         "repeat_activity")
+        self.assertEqual(conversation_mode("sekarang sedang apa?", previous_user="judul film itu?"),
+                         "avatar_activity")
+
     def test_dock_enjoyment_is_avatar_chat_not_a_general_maritime_intent(self):
         self.assertEqual(conversation_mode("Apakah seru duduk di dock?"), "dock_enjoyment")
         self.assertEqual(conversation_mode("apakah seru duduk di dock kapal?"), "")

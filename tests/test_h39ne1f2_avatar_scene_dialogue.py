@@ -331,6 +331,42 @@ class VoiceEnginePrivacyIntegrationTests(unittest.TestCase):
         self.assertNotIn("sunset", repr(self.feed.answers))
         self.assertNotIn("ngopi", repr(self.feed.answers))
 
+    def test_repeated_activity_questions_progress_after_stiff_cloud_answers(self):
+        from satou.core.groq_chat_gateway_h39 import state
+        current = state(self.engine.assistant)
+        current.active = True
+        replies = [
+            {"answer": "Sedang ngebaca data, siap ngasih jawaban."},
+            {"answer": "Gak ada yang lagi, cuma nungguin pertanyaan kamu."},
+        ]
+        with patch("satou.providers.groq_chat_h39.groq_chat", side_effect=replies) as provider:
+            for i, text in enumerate(("kamu sedang apa?", "selain itu ada aktifitas lain?",
+                                      "ga ada kegiatan lain?", "sekarang sedang apa?")):
+                self.engine._process_gui_chat(
+                    f"chat-progress-{i}", text, NoneEvent(), self.feed,
+                    avatar_scene=("seated", "dock"))
+        self.assertEqual(provider.call_count, 2)
+        self.assertEqual(current.history, [])
+        self.assertEqual([route for _, route in self.feed.backends], ["local-avatar"] * 4)
+        texts = [answer for _, answer, _ in self.feed.answers]
+        self.assertEqual(len(set(texts)), 4)
+        self.assertIn("tombol mute", texts[1])
+        self.assertIn("judul film", texts[2])
+        self.assertIn("Jeda Tanpa Drama", texts[3])
+
+    def test_activity_followup_uses_groq_after_a_clean_cloud_answer(self):
+        from satou.core.groq_chat_gateway_h39 import state
+        state(self.engine.assistant).active = True
+        with patch("satou.providers.groq_chat_h39.groq_chat") as provider:
+            provider.side_effect = [{"answer": "Lagi ambil jeda, kebetulan bebas drama."},
+                                    {"answer": "Belum ada. Kasih soundtrack buat hari ini, yuk."}]
+            for i, text in enumerate(("kamu sedang apa?", "selain itu ada aktifitas lain?")):
+                self.engine._process_gui_chat(f"chat-cloud-{i}", text, NoneEvent(), self.feed)
+        self.assertEqual([route for _, route in self.feed.backends], ["groq", "groq"])
+        messages = provider.call_args_list[1].args[0]
+        self.assertIn("kegiatan lain", messages[0]["content"])
+        self.assertEqual(messages[-2]["content"], "Lagi ambil jeda, kebetulan bebas drama.")
+
     def test_activity_groq_error_and_cooldown_use_fixed_dialogue_without_qwen(self):
         from satou.core.groq_chat_gateway_h39 import state
         from satou.providers.groq_chat_h39 import GroqPreviewError

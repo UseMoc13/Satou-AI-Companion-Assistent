@@ -70,6 +70,14 @@ _HINTS = {
         "Sedang merespons di chat. Pakai aku-kamu dan selipkan satu humor kering "
         "soal situasinya. Jangan mengaku punya kegiatan fisik atau posisi."
     ),
+    "repeat_activity": (
+        "Pertanyaan aktivitas diulang. Jawab jujur dan beri satu celetukan baru "
+        "yang nyambung, tanpa mengarang aktivitas atau mengulang balasan tadi."
+    ),
+    "more_activity": (
+        "Akui singkat kalau tak ada kegiatan lain. Buka satu topik kecil yang konkret atau "
+        "beri celetukan baru, tanpa peran customer service atau klaim aksi."
+    ),
     "dock_enjoyment": (
         "Dock berarti dock aplikasi desktop, tempat avatar duduk. Jawab singkat "
         "soal jeda santai; jangan beralih ke dermaga atau mengarang pemandangan."
@@ -125,6 +133,8 @@ _SHORT_HINTS = {
     ),
     "celebration": "Sambut kabarnya singkat. Bug ditemukan belum tentu diperbaiki. Hindari ejekan dan tebakan.",
     "avatar_activity": "Sedang merespons di chat. Aku-kamu, humor kering; jangan karang aksi atau posisi.",
+    "repeat_activity": "Aktivitas ditanya lagi. Beri satu sudut baru; jangan karang aksi.",
+    "more_activity": "Kalau tak ada kegiatan lain, lempar satu ide konkret tanpa mengarang aksi.",
     "dock_enjoyment": "Dock aplikasi desktop untuk avatar. Jawab singkat soal santainya, tanpa pemandangan fiktif.",
     "activity_enjoyment": "Tanggapi soal serunya kegiatan yang baru dibahas. Boleh biasa aja; hindari gombal.",
     "skeptical": "Beri alasan baru atau akui ragu. Jangan ulang pujian.",
@@ -137,6 +147,8 @@ _SHORT_HINTS = {
 
 _RESTRAINED_HINTS = {
     "avatar_activity": "Sedang merespons di chat. Jawab singkat tanpa mengarang aksi atau posisi.",
+    "repeat_activity": "Jawab singkat dengan sudut baru dan tanpa mengarang tindakan.",
+    "more_activity": "Akui jika tidak ada kegiatan dan beri satu topik percakapan yang relevan.",
     "activity_enjoyment": "Tanggapi soal serunya kegiatan yang baru dibahas dengan jujur.",
     "casual": "Tanggapi detail pesan dengan singkat dan hangat.",
 }
@@ -170,16 +182,16 @@ def conversation_mode(text: str, *, previous_user: str = "") -> str:
             or t.startswith(("/", "!", ">", '"', "'", chr(96), "{", "["))):
         return ""
     from satou.core.capri_avatar_presence_h39ne1f2 import (
-        activity_followup, continues_activity, question_type,
+        activity_followup, continues_activity, is_repeated_activity, question_type,
     )
+    previous_kind = question_type(previous_user) or activity_followup(previous_user)
     if question_type(t) == "activity":
-        return "avatar_activity"
+        return "repeat_activity" if is_repeated_activity(previous_kind) else "avatar_activity"
     followup = activity_followup(t)
     if followup in ("skeptical", "dock_enjoyment"):
         return followup
-    previous_kind = question_type(previous_user) or activity_followup(previous_user)
     if continues_activity(followup, previous_kind):
-        return f"activity_{followup}"
+        return "more_activity" if followup == "more_activity" else f"activity_{followup}"
     if _BARE_EVALUATION.fullmatch(t):
         return "evaluate_target"
     if _DOCK_CONTEXT.fullmatch(t):
