@@ -167,7 +167,7 @@ public sealed partial class AvatarForm
         if(protectedWindow.HasValue)receipt+=" Jendela aktif "+protectedWindow.Value.App+" dikecualikan.";
         if(action=="close")receipt+=" Jika muncul dialog penyimpanan, aku tidak akan memilih simpan atau buang.";
         aceBulkRun=new AceBulkRun(action,eligible,receipt,Environment.TickCount64,sequential,protectedWindow){FaceStarted=exclusiveFace};
-        Program.LogDesktopLifecycle("ctr-bulk-dispatch-"+aceBulkRun.Id+"-"+action+"-"+(exceptActive?"except":"all")+"-"+(sequential?"seq":"direct"));
+        Program.LogDesktopLifecycle("ctr-bd-"+aceBulkRun.Id+"-"+action+"-"+(exceptActive?"except":"all")+"-"+(sequential?"seq":"direct"));
         aceWindowStatus="BULK_PENDING · "+action;
         aceLastResult=aceWindowStatus;
         return receipt;
