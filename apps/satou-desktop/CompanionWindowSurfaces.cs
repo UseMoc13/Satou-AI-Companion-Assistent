@@ -350,6 +350,35 @@ internal static class CompanionWindowSurfaces
         };
     }
 
+    // Explicit batch scope is separate from the single possessed HWND.
+    // Protect runtime hosts and ordinary system surfaces in addition to the
+    // existing shell/owner/PID/thread checks in the selection policy.
+    internal static bool AceBulkEligible(CapriAceWindow target,string action)
+    {
+        if(target.App is "capri-launcher" or "capri" or "satou" or "satou-desktop" or "python" or "pythonw" or "dotnet" or
+            "runtimebroker" or "systemsettings" or "textinputhost" or "securityhealthservice" or "widgets" or "conhost" or "openconsole")
+            return false;
+        if(action=="close" && target.App is ("windowsterminal" or "cmd" or "powershell" or "pwsh"))
+            return false;
+        return TryAceSelectionWindow(target.Handle,out var current) && CapriAcePossessionPolicy.Same(target,current) &&
+            IsWindowEnabled(target.Handle) && !IsHungAppWindow(target.Handle);
+    }
+
+    internal static bool RequestAceBulkWindowAction(CapriAceWindow expected,string action)
+    {
+        if(!AceBulkEligible(expected,action))return false;
+        string state=AceWindowState(expected);
+        if(state is not ("normal" or "maximized" or "minimized"))return false;
+        return action switch
+        {
+            "maximize"=>ShowWindowAsync(expected.Handle,3),
+            "minimize"=>ShowWindowAsync(expected.Handle,6),
+            "restore" when state=="minimized"=>ShowWindowAsync(expected.Handle,9),
+            "close"=>PostMessage(expected.Handle,0x0010,IntPtr.Zero,IntPtr.Zero),
+            _=>false
+        };
+    }
+
     internal static CapriAceWindow[] AceWindows(out bool complete,bool includeMinimized=false)
     {
         var list=new List<CapriAceWindow>();
