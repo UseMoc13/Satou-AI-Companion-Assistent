@@ -12,6 +12,7 @@ public sealed partial class AvatarForm
         internal readonly string Action, Receipt;
         internal readonly bool Sequential, StartedInBody;
         internal bool SelectionStarted;
+        internal IntPtr PriorFocus;
         internal long SelectionDeadline=-1;
         internal readonly CapriAceWindow[] Targets;
         internal readonly long Deadline;
@@ -121,6 +122,7 @@ public sealed partial class AvatarForm
         if(!AceBulkSessionSafe() || AceBusy() || aceWindowOperation.HasValue ||
             acePossessionPending.HasValue || acePossessionAttaching.HasValue || aceBodyPlan!=null)
             return "Kondisi desktop berubah. Kontrol massal dibatalkan.";
+        ClearAceBulkVoice();
         ClearAceUndo();
         mischief.Cancel(Environment.TickCount64,"bulk-window");
         StopMischiefCue();
@@ -135,6 +137,8 @@ public sealed partial class AvatarForm
     {
         var target=run.Targets[run.Index];
         run.Results.Add((run.Index+1)+". "+target.App+" · "+status);
+        if(run.Sequential && verified && run.Action is ("restore" or "maximize"))run.PriorFocus=target.Handle;
+        else if(run.SelectionStarted || run.StepDeadline>=0)run.PriorFocus=IntPtr.Zero;
         if(verified)run.Verified++;
         else if(already)run.Already++;
         else run.Failed++;
@@ -228,6 +232,9 @@ public sealed partial class AvatarForm
         if(now>=run.Deadline){FinishAceBulk("melewati batas waktu");return;}
         if(run.Index>=run.Targets.Length){FinishAceBulk("selesai");return;}
         var target=run.Targets[run.Index];
+        if(run.Sequential && !run.SelectionStarted && run.StepDeadline<0 && run.PriorFocus!=IntPtr.Zero &&
+            CompanionWindowSurfaces.ForegroundHandle()!=run.PriorFocus)
+        {FinishAceBulk("berhenti; fokus berpindah");return;}
         string state=CompanionWindowSurfaces.AceWindowState(target);
         bool satisfied=run.Action=="restore" ? state is ("normal" or "maximized") :
             CapriAceWindowControlPolicy.Satisfied(run.Action,state);
