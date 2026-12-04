@@ -30,3 +30,8 @@ Natural conversation grounded in actual runtime state and user context, accurate
 
 ## Constraints
 Preserve existing avatar, audio caching, gesture and tools. No external user-specific payload expansion without explicit consent. CIE-01 inspection first; do not claim LLM quality improved until QA. Stage-by-stage checkpoints.
+
+
+## Dependency update — 2026-12-04
+
+CTR-02G is owner-accepted. CTR-03A route audit is in progress and must be accepted before CIE-01. The provided runtime log contains a startup model label and later per-turn Groq route confirmation; only per-turn diagnostics can settle actual provider/model/fallback. Preserve this as the first CIE-01 acceptance scenario.
