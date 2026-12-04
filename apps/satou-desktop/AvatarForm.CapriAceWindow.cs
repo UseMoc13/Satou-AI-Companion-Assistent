@@ -55,7 +55,7 @@ public sealed partial class AvatarForm
     private string ExecuteAceWindow(string wire,string source)
     {
         if(!CapriAceWindowControlPolicy.TryWire(wire,out string action,out string app))return "Perintah jendela itu belum kukenal.";
-        if(app=="all")return StartAceBulkWindow(action,source);
+        if(CapriAceWindowControlPolicy.IsBulkScope(app))return StartAceBulkWindow(action,source,app=="all-except-active");
         if(AceBulkActive)return "Kontrol massal masih berlangsung. Gunakan Capri, stop avatar untuk menghentikannya.";
         string Finish(string status,string reply){aceWindowStatus=status;aceLastResult=wire+" · "+source+" · "+status;return AceConversation(source)?AceResultFeedback(CapriAceActionVoicePolicy.Window(status,action),reply):reply;}
         if(!MoodSessionActive || closing || pendingCharacterSwitch!=null)return Finish("BLOCKED · CAPRI_INACTIVE","Capri belum siap.");
