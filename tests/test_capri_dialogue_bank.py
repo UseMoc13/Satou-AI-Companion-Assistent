@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from threading import Event
 from satou.voice import dialogue_bank as bank
+from satou.voice import audio_bank_manager as audio_bank
 from satou.voice import ace_action_audio as ace, aie_headpat_audio as headpat
 from satou.tools.ciae_action_feedback import CACHEABLE, ACTION_TOOLS
 from satou.voice import ciae_action_audio as ciae
