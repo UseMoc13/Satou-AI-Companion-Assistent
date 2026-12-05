@@ -252,6 +252,10 @@ public sealed partial class AvatarForm
             StartLivingVoice(CapriLivingSchedule.Cue(kind,mood,livingRandom.Next(),livingLastCue),now);
         else if(kind==CapriLivingEvent.Chatter)
         {
+            // Keep the existing Face/Body reaction as a visual companion to
+            // the new short spoken idle-chatter cue when the active mode allows it.
+            if(LivingExpressionAvailable())
+                livingStatus=PresentLivingExpression(now,false);
             string cue=CapriLivingSchedule.ChatterCue(mood,livingRandom.Next(),livingLastCue);
             StartLivingVoice(cue,now);
         }
