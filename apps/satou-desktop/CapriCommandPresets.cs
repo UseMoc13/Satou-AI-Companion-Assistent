@@ -12,6 +12,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
 {
     private readonly Func<string, bool> submitCommand;
     private readonly Func<CapriCommandPresetPreferences, bool> savePreferences;
+    private readonly Func<bool> canKeepSurface;
     private readonly string? projectRoot;
     private readonly TableLayoutPanel shell;
     private readonly Panel header;
@@ -30,18 +31,19 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
     private bool layoutDirty = true;
     private int renderedSlotCount;
     private Form? placementDock;
-    private Rectangle lastAnchor;
-    private Rectangle lastAvoid;
+    private bool lastAvatarTopMost;
 
     internal CapriCommandPresetMenu(
         CapriCommandPresetPreferences initial,
         string theme,
         string? root,
+        Func<bool> canKeep,
         Func<string, bool> submit,
-        Func<CapriCommandPresetPreferences, bool> save) : base(true)
+        Func<CapriCommandPresetPreferences, bool> save) : base(false)
     {
         preferences = initial.Valid ? initial : CapriCommandPresetPreferences.Default;
         projectRoot = root;
+        canKeepSurface = canKeep;
         submitCommand = submit;
         savePreferences = save;
         palette = DockVisualStyle.ForTheme(theme);
@@ -134,47 +136,51 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         RepositionLast();
     }
 
-    internal bool ShowAboveDock(Form dock, Rectangle anchor, Rectangle avoid)
+    internal bool ShowAboveDock(Form dock, bool avatarTopMost)
     {
         if (IsDisposed || dock.IsDisposed || !dock.Visible) return false;
         placementDock = dock;
-        lastAnchor = anchor;
-        lastAvoid = avoid;
-        if (!PlaceAboveDock(dock, anchor, avoid)) return false;
+        lastAvatarTopMost = avatarTopMost;
+        if (!PlaceAboveDock(dock, avatarTopMost)) return false;
         if (!Visible) Show(dock);
         BringToFront();
         return true;
     }
 
-    internal bool PlaceAboveDock(Form dock, Rectangle anchor, Rectangle avoid)
+    internal bool PlaceAboveDock(Form dock, bool avatarTopMost)
     {
         if (IsDisposed || dock.IsDisposed || !dock.Visible) return false;
         placementDock = dock;
-        lastAnchor = anchor;
-        lastAvoid = avoid;
+        lastAvatarTopMost = avatarTopMost;
 
         Rectangle work = Screen.FromRectangle(dock.Bounds).WorkingArea;
         int availableHeight = dock.Top - work.Top - 6;
         if (availableHeight < 144) return false;
 
         int desiredHeight = 36 + (preferences.Expanded ? 3 : 2) * 70 + 26 + 4;
+        int desiredWidth = Math.Max(280, dock.Width);
         var preferred = CapriCommandPresetPlacement.Above(
-            dock.Bounds, anchor, avoid, new Size(390, desiredHeight), work);
+            dock.Bounds, new Size(desiredWidth, desiredHeight), work);
         if (preferred.IsEmpty) return false;
 
         RefreshLayout(availableHeight, preferred.Width);
         var placement = CapriCommandPresetPlacement.Above(
-            dock.Bounds, anchor, avoid, Size, work);
+            dock.Bounds, Size, work);
         if (placement.IsEmpty) return false;
-        Bounds = placement;
-        TopMost = dock.TopMost;
+
+        // The animation tick calls this method frequently. Avoid even a
+        // same-bounds HWND update: native ComboBox drop-downs close when
+        // their owner window is needlessly repositioned.
+        if (Bounds != placement) Bounds = placement;
+        bool targetTopMost = dock.TopMost || avatarTopMost;
+        if (TopMost != targetTopMost) TopMost = targetTopMost;
         return true;
     }
 
     private void RepositionLast()
     {
         if (Visible && placementDock is { IsDisposed: false, Visible: true })
-            PlaceAboveDock(placementDock, lastAnchor, lastAvoid);
+            PlaceAboveDock(placementDock, lastAvatarTopMost);
     }
 
     private Button HeaderButton(string text, int width)
@@ -223,7 +229,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         int height = availableHeight.HasValue
             ? Math.Min(desiredHeight, availableHeight.Value)
             : desiredHeight;
-        int width = Math.Clamp(availableWidth ?? 390, 280, 390);
+        int width = Math.Max(280, availableWidth ?? 390);
         if (height < 144) return;
 
         var wantedSize = new Size(width, height);
@@ -238,7 +244,11 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         grid.Controls.Clear();
 
         var slots = preferences.Slots ?? CapriCommandPresetPreferences.Default.Slots!;
-        int tileWidth = preferences.Expanded ? 80 : 112;
+        int columns = preferences.Expanded ? 4 : 3;
+        int minimumTileWidth = preferences.Expanded ? 56 : 72;
+        int maximumTileWidth = preferences.Expanded ? 80 : 112;
+        int tileWidth = Math.Clamp((width - 24) / columns - 8,
+            minimumTileWidth, maximumTileWidth);
         for (int index = 0; index < visibleCount; index++)
         {
             int slotIndex = index;
@@ -312,22 +322,33 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
             status.Text = "Belum terkirim. Pastikan Capri siap dan tidak ada draft Chat yang terkunci.";
     }
 
+    internal bool EditorOpen => editorOpen;
+
     private void OpenEditor(int selectedSlot)
     {
         if (editorOpen || IsDisposed) return;
         editorOpen = true;
+        bool restoreMenu = Visible;
+        if (restoreMenu) Hide();
         try
         {
             using var editor = new CapriCommandPresetEditor(
-                preferences, palette, selectedSlot, projectRoot);
-            if (editor.ShowDialog(this) == DialogResult.OK)
+                preferences, palette, selectedSlot, projectRoot)
+            {
+                TopMost = true,
+                StartPosition = FormStartPosition.CenterScreen
+            };
+            // The menu is deliberately hidden while the editor is modal.
+            // It is a separate top-level window so a passive/owned popup
+            // cannot cover the editor or swallow native control interaction.
+            if (editor.ShowDialog() == DialogResult.OK)
             {
                 if (Persist(editor.Result))
                     status.Text = "Preset tersimpan.";
                 else
                 {
                     CapriCommandPresetIconCatalog.CleanupUnreferenced(projectRoot, preferences);
-                    MessageBox.Show(this,
+                    MessageBox.Show(editor,
                         "Preset tidak dapat disimpan. Periksa akses folder workspace/avatar.",
                         "Capri Command Presets", MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
@@ -337,8 +358,10 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         finally
         {
             editorOpen = false;
-            if (!IsDisposed && Visible)
-                BringToFront();
+            if (!IsDisposed && restoreMenu &&
+                placementDock is { IsDisposed: false, Visible: true } &&
+                canKeepSurface())
+                ShowAboveDock(placementDock, lastAvatarTopMost);
         }
     }
 
@@ -372,6 +395,7 @@ internal sealed class CapriCommandPresetEditor : Form
     private readonly Font headingFont = new("Segoe UI", 9f, FontStyle.Bold);
     private readonly ToolTip iconTips = new();
     private readonly HashSet<string> importedIcons = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Button> iconButtons = new(StringComparer.Ordinal);
     private string customIconFile = "";
     private int selectedSlot;
     private bool loading;
@@ -396,7 +420,7 @@ internal sealed class CapriCommandPresetEditor : Form
         ShowInTaskbar = false;
         MinimizeBox = false;
         MaximizeBox = false;
-        ClientSize = new Size(760, 500);
+        ClientSize = new Size(760, 520);
         BackColor = palette.ShellBase;
         ForeColor = palette.Text;
         Font = new Font("Segoe UI", 9f);
@@ -413,7 +437,7 @@ internal sealed class CapriCommandPresetEditor : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 104));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -441,11 +465,15 @@ internal sealed class CapriCommandPresetEditor : Form
             DropDownStyle = ComboBoxStyle.DropDownList,
             BackColor = palette.NamePlate,
             ForeColor = palette.Text,
-            IntegralHeight = false
+            IntegralHeight = false,
+            DropDownHeight = 300,
+            DropDownWidth = 190,
+            MaxDropDownItems = 12,
+            FlatStyle = FlatStyle.Flat
         };
         for (int i = 0; i < CapriCommandPresetPreferences.SlotCount; i++)
             slotPicker.Items.Add("Slot " + (i + 1).ToString("00"));
-        slotPicker.SelectedIndexChanged += (_, _) => {
+        slotPicker.SelectionChangeCommitted += (_, _) => {
             if (loading || slotPicker.SelectedIndex < 0) return;
             CaptureSelected();
             selectedSlot = slotPicker.SelectedIndex;
@@ -495,8 +523,13 @@ internal sealed class CapriCommandPresetEditor : Form
         iconTips.SetToolTip(clearImage, "Hapus logo gambar dan gunakan ikon teks");
         browseImage.Click += (_, _) => BrowseCustomIcon();
         clearImage.Click += (_, _) => {
-            customIconFile = "";
-            iconEditor.Clear();
+            loading = true;
+            try
+            {
+                customIconFile = "";
+                iconEditor.Clear();
+            }
+            finally { loading = false; }
             UpdateIconPreview();
         };
         iconSettings.Controls.Add(browseImage);
@@ -517,13 +550,13 @@ internal sealed class CapriCommandPresetEditor : Form
         {
             var iconButton = new Button {
                 Text = item.Glyph,
-                Size = new Size(34, 30),
-                Margin = new Padding(2),
+                Size = new Size(42, 38),
+                Margin = new Padding(3),
                 FlatStyle = FlatStyle.Flat,
                 UseVisualStyleBackColor = false,
                 BackColor = palette.ButtonFill,
                 ForeColor = palette.Text,
-                Font = new Font("Segoe UI Emoji", 14f),
+                Font = new Font("Segoe UI Emoji", 17f),
                 Cursor = Cursors.Hand,
                 AccessibleName = "Ikon " + item.Name
             };
@@ -532,6 +565,7 @@ internal sealed class CapriCommandPresetEditor : Form
             iconButton.FlatAppearance.MouseOverBackColor = palette.ButtonHover;
             iconTips.SetToolTip(iconButton, item.Name);
             iconButton.Click += (_, _) => SelectBuiltInIcon(item.Glyph);
+            iconButtons[item.Glyph] = iconButton;
             iconGallery.Controls.Add(iconButton);
         }
         var galleryPanel = new TableLayoutPanel {
@@ -632,11 +666,17 @@ internal sealed class CapriCommandPresetEditor : Form
         save.Click += (_, _) => SaveAndClose();
         cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
         clear.Click += (_, _) => {
-            nameEditor.Clear();
-            iconEditor.Clear();
-            commandEditor.Clear();
-            customIconFile = "";
+            loading = true;
+            try
+            {
+                nameEditor.Clear();
+                iconEditor.Clear();
+                commandEditor.Clear();
+                customIconFile = "";
+            }
+            finally { loading = false; }
             UpdateIconPreview();
+            RefreshCommandSuggestions();
         };
         actions.Controls.Add(save);
         actions.Controls.Add(cancel);
@@ -763,6 +803,22 @@ internal sealed class CapriCommandPresetEditor : Form
         iconGlyphPreview.Visible = !iconPreview.Visible;
         iconGlyphPreview.Text = string.IsNullOrWhiteSpace(iconEditor.Text)
             ? "＋" : iconEditor.Text;
+        UpdateIconGallerySelection();
+    }
+
+    private void UpdateIconGallerySelection()
+    {
+        bool customImageSelected = !string.IsNullOrEmpty(customIconFile);
+        string current = iconEditor.Text.Trim();
+        foreach (var pair in iconButtons)
+        {
+            bool selected = !customImageSelected &&
+                string.Equals(current, pair.Key, StringComparison.Ordinal);
+            pair.Value.BackColor = selected ? palette.RailPrimary : palette.ButtonFill;
+            pair.Value.FlatAppearance.BorderSize = selected ? 2 : 1;
+            pair.Value.FlatAppearance.BorderColor = selected
+                ? palette.Text : palette.ButtonBorder;
+        }
     }
 
     private string DiscoveryQuery()
