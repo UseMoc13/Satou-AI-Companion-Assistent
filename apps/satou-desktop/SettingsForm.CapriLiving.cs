@@ -18,7 +18,7 @@ internal sealed partial class SettingsForm
         var expression = new CheckBox { Text = "Random Expression / Idle Chatter", Checked = p.Expression, AutoSize = true, BackColor = Surface, ForeColor = Foreground };
         panel.Controls.Add(SettingRow("Startup greeting", "Sekali per proses Capri, minimal 2 detik setelah VoiceEngine siap. Aktivitas prioritas tetap memblokir salam (maksimum 90 detik).", start, 104));
         panel.Controls.Add(SettingRow("Random conversation", "Default ON. Ajakan lebih bermakna, pertanyaan terbuka, dan topik yang dapat dilanjutkan. Tidak sering muncul.", talk, 94));
-        panel.Controls.Add(SettingRow("Random expression / idle chatter", "Default ON. Dialog receh dan singkat, misalnya menggoda, mengeluh, komentar spontan, atau candaan kecil. Tidak membuat undangan percakapan.", expression, 100));
+        panel.Controls.Add(SettingRow("Random expression / idle chatter", "Default ON. Dialog receh dan singkat, misalnya menggoda, mengeluh, komentar spontan, atau candaan kecil; Face/Body dapat memberi reaksi visual singkat. Tidak membuat undangan percakapan.", expression, 100));
 
         NumericUpDown Number(int min, int max, int value)
         {
