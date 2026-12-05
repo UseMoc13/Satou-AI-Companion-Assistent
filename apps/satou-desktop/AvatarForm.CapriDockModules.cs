@@ -153,6 +153,7 @@ public sealed partial class AvatarForm
             case "chat":
             case "capri-chat":
                 dockTools?.Hide();
+                capriCommandPresets?.Hide();
                 if(dock.InlineChatMode)ShowDockInput(action=="capri-chat");
                 else if (chatPanel is { IsDisposed: false, CanSwitchCharacter: true } panel)
                 {
@@ -226,7 +227,7 @@ public sealed partial class AvatarForm
     private void ShowDockInput(bool addressed)
     {
         if(dock==null||chatPanel is not {IsDisposed:false}||!chatPanel.CanSwitchCharacter)return;
-        dockTools?.Hide();chatPanel.Hide();capriComposer?.Hide();capriAnswerBox?.Hide();capriHoverBar?.Hide();
+        dockTools?.Hide();capriCommandPresets?.Hide();chatPanel.Hide();capriComposer?.Hide();capriAnswerBox?.Hide();capriHoverBar?.Hide();
         dock.SetDockInputAvailable(true);
         dock.OpenDockInput(addressed);
     }
