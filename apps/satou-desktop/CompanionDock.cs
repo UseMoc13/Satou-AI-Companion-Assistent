@@ -46,7 +46,7 @@ internal sealed class CompanionDock : Form
         chatButton.AccessibleName=InlineChatMode
             ? "Input Dock · kiri: tanpa awalan · kanan: capri, "
             : "Chatbox · kiri: tanpa awalan · kanan: capri, ";
-        menu.AccessibleName=Modular?"Settings":"Menu: klik kiri settings; klik kanan chat";
+        menu.AccessibleName=Modular?"Settings · klik kanan preset perintah Capri":"Menu: klik kiri settings; klik kanan chat";
     }
     private string inputDraft="";
     private Func<string,bool>? submitDockInput;
@@ -199,6 +199,11 @@ internal sealed class CompanionDock : Form
         return new Point(Left + Width / 2, Top + Height / 2);
     }
 
+    internal Rectangle SettingsButtonScreenBounds =>
+        menu.IsHandleCreated && menu.Visible
+            ? menu.RectangleToScreen(menu.ClientRectangle)
+            : Rectangle.Empty;
+
     internal CompanionDock(DockPreferences initial, Action settings, Action chat,
         Action call, Action quickHide, Action<Point> showEmotes,
         Action<DockPreferences> onChanged, Action<string>? onModule=null)
@@ -218,13 +223,18 @@ internal sealed class CompanionDock : Form
         summon.AccessibleName = "Klik kiri: panggil/recall; klik kanan Capri: Body/Face; Shift+klik kanan: hide; tahan kanan: emote";
         collapse.AccessibleName = "Ciutkan atau tampilkan dock";
         menu.Click += (_, _) => settings();
-        menu.MouseUp += (_, e) => { if (!Modular && e.Button == MouseButtons.Right) chat(); };
+        menu.MouseUp += (_, e) => {
+            if (e.Button != MouseButtons.Right) return;
+            if (Modular) moduleAction?.Invoke("command-presets");
+            else chat();
+        };
         menu.KeyDown += (_, e) =>
         {
-            if (!Modular && (e.KeyCode == Keys.Apps || (e.Shift && e.KeyCode == Keys.F10)))
+            if (e.KeyCode == Keys.Apps || (e.Shift && e.KeyCode == Keys.F10))
             {
                 e.SuppressKeyPress = true;
-                chat();
+                if (Modular) moduleAction?.Invoke("command-presets");
+                else chat();
             }
         };
         // Mouse buttons have distinct semantics; do not let a right click
@@ -271,7 +281,7 @@ internal sealed class CompanionDock : Form
                 if(inputOpen)CloseDockInput();else ChangeCompact();
             }
         };
-        tips.SetToolTip(menu, "Klik kiri: Settings · klik kanan: Chat");
+        tips.SetToolTip(menu, Modular ? "Klik kiri: Settings · klik kanan: preset perintah Capri" : "Klik kiri: Settings · klik kanan: Chat");
         tips.SetToolTip(summon, "Klik kiri: panggil/recall · klik kanan Capri: Body/Face · Shift+kanan: hide · tahan kanan: emote");
         tips.SetToolTip(grip, "Klik kiri: geser dock · klik kanan: redup/normal");
         grip.MouseUp += (_, e) =>
