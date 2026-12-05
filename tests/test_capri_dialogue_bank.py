@@ -51,6 +51,17 @@ class DialogueTests(unittest.TestCase):
             self.assertNotIn("Silakan", value)
             self.assertNotIn("Dengan senang hati", value)
 
+    def test_desktop_action_dialogue_is_short_and_conversational(self):
+        base, _ = bank.snapshot()
+        self.assertEqual(base["ciae.app.notepad.sent.1"], "Oke, kuminta Windows buka Notepad.")
+        self.assertEqual(base["ciae.app.notepad.verified.2"], "Nah, jendela Notepad sudah muncul.")
+        self.assertEqual(base["ciae.window.maximize.1"], "Kubesarkan dulu.")
+        self.assertEqual(base["ciae.link.1"], "Link-nya sudah kukirim ke browser.")
+        for key in ("ciae.app.notepad.sent.1", "ciae.app.notepad.verified.2",
+                    "ciae.window.maximize.1", "ciae.link.1"):
+            self.assertNotIn("permintaan", base[key].lower())
+            self.assertNotIn("dengan senang hati", base[key].lower())
+
     def test_coverage(self):
         base,_=bank.snapshot()
         self.assertEqual({k[4:]:v for k,v in base.items() if k.startswith("ace.")},ace.PHRASES)
