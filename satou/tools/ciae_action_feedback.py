@@ -8,7 +8,7 @@ from satou.tools.agent_desktop_suite_catalog_h36 import BROWSER_TOOL, REGISTERED
 from satou.tools.ciae_application_preview_h41 import preview_browser
 from satou.tools.ciae_registered_launch import launch_target
 
-BROWSER_LABEL={"firefox":"Firefox","chrome":"Chrome","msedge":"Edge","default":"browser default"}
+BROWSER_LABEL={"firefox":"Firefox","chrome":"Chrome","msedge":"Edge","default":"browser bawaan"}
 APP_LABEL={"calculator":"Kalkulator","notepad":"Notepad","paint":"Paint","file explorer":"File Explorer",
            "firefox":"Firefox","chrome":"Chrome","msedge":"Edge","discord":"Discord","steam":"Steam"}
 ACTION_TOOLS=frozenset((BROWSER_TOOL,REGISTERED_LAUNCH_TOOL,REGISTERED_WINDOW_TOOL,TASK_PLAN_TOOL,"agent_desktop_launch"))
@@ -32,38 +32,38 @@ def varied(items):
 def browser_phrases(browser,site,search):
     action="pencarian" if search else "halaman "+site
     return (f"Sudah kukirim ke {browser}.",
-            f"Oke, permintaan {site} lewat {browser} sudah terkirim.",
-            f"Aku sudah meminta {browser} membuka {action}.",
-            f"Siap, {action} kukirim lewat {browser}.")
+            f"Oke, {action} lewat {browser}.",
+            f"Kuminta {browser} buka {action}.",
+            f"Kukirim {action} ke {browser}.")
 
 
 def app_phrases(label,state):
     if state=="existing":
-        return (f"{label} sudah terbuka, kok.",f"Jendela {label} sudah ada.",
-                f"Sudah ada jendela {label}.",f"{label} sudah punya jendela terbuka.")
+        return (f"{label} sudah kebuka, kok.",f"Jendela {label} sudah ada.",
+                f"Lho, {label} sudah terbuka.",f"{label} ternyata sudah jalan.")
     if state=="verified":
-        return (f"Jendela {label} sudah terbuka.",f"Oke, jendela {label} terdeteksi.",
-                f"Sudah ada jendela {label}.",f"Siap, jendela {label} sudah terlihat.")
-    return (f"Oke, perintah buka {label} terkirim.",f"Sudah kuminta Windows membuka {label}.",
-            f"Siap, aku sudah mengirim perintah buka {label}.",f"Permintaan membuka {label} sudah kukirim.")
+        return (f"{label} sudah kebuka.",f"Nah, jendela {label} sudah muncul.",
+                f"Jendela {label} sudah kelihatan di layar.",f"Sip, {label} sudah ada.")
+    return (f"Oke, kuminta Windows buka {label}.",f"Perintah buka {label} sudah kukirim.",
+            f"Lagi kuminta Windows buka {label}.",f"Kukirim perintah buat buka {label}.")
 
 
-LINK_PHRASES=("Oke, linknya sudah kukirim ke browser.","Link sudah terkirim.",
-              "Siap, aku sudah mengirim linknya.","Sudah kukirim alamatnya ke browser.")
+LINK_PHRASES=("Link-nya sudah kukirim ke browser.","Oke, link itu sudah kukirim.",
+              "Sudah kukirim alamatnya ke browser.","Nah, link-nya tinggal dibuka di browser.")
 WINDOW_PHRASES={
-    "focus":("Oke, jendelanya sudah aktif.","Fokusnya sudah berpindah.","Jendelanya sudah menjadi fokus."),
-    "minimize":("Sudah kukecilkan.","Oke, jendelanya sudah diminimize.","Siap, jendelanya sudah diperkecil."),
-    "maximize":("Sudah kubesarkan.","Oke, jendelanya sudah maksimal.","Siap, jendelanya sudah dimaximize."),
-    "restore":("Sudah kukembalikan ke ukuran normal.","Oke, jendelanya sudah normal.","Siap, jendelanya sudah dipulihkan."),
-    "unminimize":("Jendelanya sudah dipulihkan.","Oke, jendelanya sudah tampil lagi.","Sudah kukembalikan jendelanya."),
-    "sent":("Perintah jendela sudah kukirim.","Oke, perintahnya sudah terkirim.","Sudah kukirim perintahnya.")
+    "focus":("Sudah, jendelanya aktif.","Nah, fokusnya sudah pindah ke sana.","Jendela itu sekarang yang aktif."),
+    "minimize":("Kukecilkan dulu.","Jendelanya sudah minggir.","Sudah, jendelanya diminimalkan."),
+    "maximize":("Kubesarkan dulu.","Nah, jendelanya sudah maksimal.","Sudah, jendelanya kubesarkan."),
+    "restore":("Kukembalikan ke ukuran semula.","Sudah, ukurannya normal lagi.","Nah, balik seperti tadi."),
+    "unminimize":("Sudah kumunculkan lagi.","Jendelanya tampil lagi.","Nah, sudah balik ke layar."),
+    "sent":("Kukirim perintahnya.","Oke, perintahnya sudah kukirim.","Sudah kukirim. Tunggu sebentar.")
 }
 # Only these literal labels enter persistent cache; custom aliases use a generic
 # acknowledgement, never store a user's shortcut name, path, URL or query.
 CACHEABLE=frozenset(LINK_PHRASES).union(*WINDOW_PHRASES.values(),
-    ("Tool belum berhasil. Detail kendalanya ada di chat.",
-     "Urutan belum selesai. Detailnya ada di chat.",
-     "Semua langkah sudah terverifikasi.",
+    ("Tool-nya belum berhasil. Detailnya ada di chat.",
+     "Langkahnya belum beres. Cek detailnya di chat.",
+     "Semua langkah sudah dicek dan beres.",
      "Langkah terakhir sudah kukirim. Rinciannya ada di chat."),
     *(browser_phrases(b,s,q) for b in BROWSER_LABEL.values() for s in ("YouTube","Google") for q in (False,True)),
     *(app_phrases(a,state) for a in (*APP_LABEL.values(),"aplikasinya") for state in ("existing","verified","sent")))
