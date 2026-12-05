@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Windows.Forms;
 using System.Drawing;
 
@@ -344,9 +342,9 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
                 TopMost = true,
                 StartPosition = FormStartPosition.CenterScreen
             };
-            // The menu is deliberately hidden while the editor is modal.
-            // It is a separate top-level window so a passive/owned popup
-            // cannot cover the editor or swallow native control interaction.
+            // The menu is hidden while the editor is modal. The editor
+            // owns activation and z-order so native dropdowns and buttons
+            // remain interactive without the dock popup being raised over it.
             if (editor.ShowDialog() == DialogResult.OK)
             {
                 if (Persist(editor.Result))
@@ -422,7 +420,7 @@ internal sealed class CapriCommandPresetEditor : Form
 
         Text = "Capri Command Preset";
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        StartPosition = FormStartPosition.CenterParent;
+        StartPosition = FormStartPosition.CenterScreen;
         ShowInTaskbar = false;
         MinimizeBox = false;
         MaximizeBox = false;
