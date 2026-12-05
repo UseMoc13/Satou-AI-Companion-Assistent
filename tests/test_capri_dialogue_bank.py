@@ -35,6 +35,22 @@ class DialogueTests(unittest.TestCase):
     def write(self, values):
         self.file.write_text(json.dumps({"version":1,"phrases":values}),encoding="utf-8")
 
+    def test_capri_action_dialogue_has_a_casual_direct_voice(self):
+        base, _ = bank.snapshot()
+        expected = {
+            "ace.choose": "Pilih jendelanya dulu, choom.",
+            "ace.missing": "Jendelanya belum kelihatan. Buka dulu, dong.",
+            "ace.busy": "Lagi ada urusan. Kasih aku sebentar.",
+            "ace.unverified": "Belum bisa kupastikan aksinya berhasil.",
+            "ace.avatar-failed": "Yah, gagal. Aksi itu belum bisa kujalankan.",
+            "ace.living-start-a": "Hei, aku balik. Ada apa?",
+            "presence.chat.agreement": "Hah, yang mana? Aku belum nangkep maksudmu.",
+        }
+        for key, value in expected.items():
+            self.assertEqual(base[key], value)
+            self.assertNotIn("Silakan", value)
+            self.assertNotIn("Dengan senang hati", value)
+
     def test_coverage(self):
         base,_=bank.snapshot()
         self.assertEqual({k[4:]:v for k,v in base.items() if k.startswith("ace.")},ace.PHRASES)
