@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -468,6 +469,7 @@ internal sealed class CapriCommandPresetEditor : Form
     private readonly FlowLayoutPanel iconGallery;
     private readonly PictureBox iconPreview;
     private readonly Label iconGlyphPreview;
+    private readonly Font headingFont = new("Segoe UI", 9f, FontStyle.Bold);
     private readonly HashSet<string> importedIcons = new(StringComparer.Ordinal);
     private string customIconFile = "";
     private int selectedSlot;
@@ -529,7 +531,7 @@ internal sealed class CapriCommandPresetEditor : Form
             Text = "COMMAND PRESET  /  EDITOR",
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+            Font = headingFont,
             BackColor = palette.ShellShade,
             ForeColor = palette.Text
         };
@@ -975,6 +977,8 @@ internal sealed class CapriCommandPresetEditor : Form
         if (disposing)
         {
             iconPreview.Image?.Dispose();
+            iconPreview.Image = null;
+            headingFont.Dispose();
             if (DialogResult != DialogResult.OK)
                 foreach (string asset in importedIcons)
                     CapriCommandPresetIconCatalog.Delete(projectRoot, asset);
