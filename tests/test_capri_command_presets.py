@@ -4,6 +4,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PRESETS = (ROOT / "apps/satou-desktop/CapriCommandPresets.cs").read_text(encoding="utf-8")
+PREFERENCES = (ROOT / "apps/satou-desktop/CapriCommandPresetPreferences.cs").read_text(encoding="utf-8")
+SMOKE_PROJECT = (ROOT / "apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj").read_text(encoding="utf-8")
 ASSETS = (ROOT / "apps/satou-desktop/CapriCommandPresetAssets.cs").read_text(encoding="utf-8")
 DOCK = (ROOT / "apps/satou-desktop/CompanionDock.cs").read_text(encoding="utf-8")
 MODULES = (ROOT / "apps/satou-desktop/AvatarForm.CapriDockModules.cs").read_text(encoding="utf-8")
@@ -13,10 +15,14 @@ AVATAR = (ROOT / "apps/satou-desktop/AvatarForm.cs").read_text(encoding="utf-8")
 
 class CapriCommandPresetsTests(unittest.TestCase):
     def test_preset_store_has_exactly_twelve_validated_slots(self):
-        self.assertIn("internal const int SlotCount = 12;", PRESETS)
-        self.assertIn("Slots is { Length: SlotCount }", PRESETS)
-        self.assertIn('capri-command-presets.json', PRESETS)
-        self.assertIn("public string IconFile { get; init; }", PRESETS)
+        self.assertIn("internal const int SlotCount = 12;", PREFERENCES)
+        self.assertIn("Slots is { Length: SlotCount }", PREFERENCES)
+        self.assertIn('capri-command-presets.json', PREFERENCES)
+        self.assertIn("public string IconFile { get; init; }", PREFERENCES)
+
+    def test_smoke_project_links_preset_models_and_assets(self):
+        self.assertIn("CapriCommandPresetPreferences.cs", SMOKE_PROJECT)
+        self.assertIn("CapriCommandPresetAssets.cs", SMOKE_PROJECT)
 
     def test_menu_switches_between_six_and_twelve_visible_slots(self):
         self.assertIn("preferences.Expanded ? 12 : 6", PRESETS)
@@ -80,6 +86,8 @@ class CapriCommandPresetsTests(unittest.TestCase):
         self.assertIn("CapriCommandPresetIconCatalog.Load", PRESETS)
         self.assertIn("capri-command-preset-icons/", ASSETS)
         self.assertIn("CleanupUnreferenced", ASSETS)
+        self.assertIn("Image.FromStream(input, false, true)", ASSETS)
+        self.assertNotIn("Image.FromFile", ASSETS)
         self.assertNotIn("HttpClient", ASSETS)
 
     def test_presets_do_not_bypass_the_existing_tool_router(self):
