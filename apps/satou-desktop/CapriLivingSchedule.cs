@@ -138,7 +138,8 @@ internal sealed class CapriLivingSchedule
     internal CapriLivingEvent Tick(
         long now, bool active, bool eligible, bool deferDue,
         int conversationWaitRoll, int chatterWaitRoll,
-        bool speechAvailable = true)
+        bool speechAvailable = true, bool chatterAvailable = true,
+        bool expressionAvailable = true)
     {
         if (now < 0 || now < lastTick) return CapriLivingEvent.None;
         lastTick = now;
@@ -162,7 +163,9 @@ internal sealed class CapriLivingSchedule
         }
 
         bool conversation = Preferences.Speech && speechAvailable;
-        bool chatter = Preferences.Expression && speechAvailable;
+        // Silent mode may still show the legacy visual reaction; spoken idle
+        // chatter additionally requires the Avatar Control voice policy.
+        bool chatter = Preferences.Expression && (chatterAvailable || expressionAvailable);
         if (!eligible)
         {
             // Only a voice reservation defers already-due work. User activity,
