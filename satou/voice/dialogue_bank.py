@@ -60,6 +60,14 @@ def snapshot(root=None):
         custom = read(root / "workspace" / "avatar" / "capri-dialogue.json")
         if not custom.keys() <= base.keys():
             raise ValueError("unknown cue")
+        # Existing Settings saves may contain a full copy of the old defaults.
+        # Drop only untouched old-default values; keep the owner's real edits.
+        try:
+            previous = read(root / "config" / "capri-dialogue.migration-v1.json")
+        except (OSError, ValueError, RecursionError):
+            previous = {}
+        custom = {key: value for key, value in custom.items()
+                  if not (previous.get(key) == value and base.get(key) != value)}
     except (OSError, ValueError, RecursionError):
         custom = {}
     return base, custom
