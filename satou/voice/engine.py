@@ -3087,7 +3087,7 @@ class VoiceEngine:
                     getattr(self, "_cui_screen_active", None) is not None or
                     getattr(self, "_capri_guided_speech_pending", None) is not None or
                     getattr(self, "_living_voice_owner", None) is not None))
-                or self._pc_session.state != "off"
+                or (pc_state != "off" and not pc_result_voice)
                 or any(getattr(self, key, None) is not None for key in (
                     "_avatar_tool", "_pc_action_preparing", "_pc_action_pending",
                     "_pc_action_running", "_planner_gui_review", "_planner_gui_running",
