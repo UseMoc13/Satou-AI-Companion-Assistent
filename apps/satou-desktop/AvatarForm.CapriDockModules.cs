@@ -107,7 +107,7 @@ public sealed partial class AvatarForm
     private void TickDockModules()
     {
         bool available=CanShowDockModules();
-        if(!available)dockTools?.Hide();
+        if(!available){dockTools?.Hide();capriCommandPresets?.Hide();}
         // Keep the selected input layout during ordinary replies. Other
         // desktop/gesture/modal activities still close it and preserve drafts.
         if(!CanUseDockModules(true)||chatPanel?.Visible==true)dock?.CloseDockInput();
@@ -124,6 +124,7 @@ public sealed partial class AvatarForm
     private void DisposeDockModules()
     {
         dockTools?.Dispose();dockTools=null;
+        capriCommandPresets?.Dispose();capriCommandPresets=null;
         dockMusic?.Dispose();dockMusic=null;
         musicNotes?.Dispose();musicNotes=null;musicEnjoymentMode="";
     }
@@ -147,6 +148,11 @@ public sealed partial class AvatarForm
                         else panel.ClearUnusedDockAddress();
                     }
                 }
+                break;
+            case "command-presets":
+                dock.CloseDockInput();
+                dockTools?.Hide();
+                ToggleCapriCommandPresets();
                 break;
             case "tools":dock.CloseDockInput();ToggleDockTools();break;
             case "music-toggle":dockTools?.Hide();dockMusic?.Toggle();break;
