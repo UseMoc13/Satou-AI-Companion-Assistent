@@ -16,6 +16,8 @@ internal sealed partial class SettingsForm
             Width=530,Height=420,BackColor=Surface,ForeColor=Foreground,
             Font=new System.Drawing.Font("Consolas",10)};
         DarkNative(editor);
+        bool draftDirty=false, suppressDraftDirty=false;
+        editor.TextChanged += (_,_) => { if(!suppressDraftDirty) draftDirty=true; };
         var status=TextLine("Klik Muat untuk membuka katalog.",100);
         var search=new TextBox{Width=360,BackColor=Surface,ForeColor=Foreground,PlaceholderText="Cari ID atau kalimat..."};
         var cueChoice=new ComboBox{Width=360,DropDownStyle=ComboBoxStyle.DropDownList};
@@ -83,7 +85,10 @@ internal sealed partial class SettingsForm
                 if(!CapriHeadPatPreferences.SafePath(path))throw new IOException("Path tidak aman.");
                 loadedFile=File.Exists(path)?CapriDialogueBank.ReadRaw(path):null;
                 loadedOk=true;
+                suppressDraftDirty=true;
                 editor.Text=CapriDialogueBank.Serialize(merged);
+                suppressDraftDirty=false;
+                draftDirty=false;
                 RefreshChoices();
                 status.Text=invalid?"File override tidak valid; default aktif. Perbaiki file eksternal atau simpan ulang secara sadar."
                     :$"{merged.Count} ucapan · UTF-8 JSON · perubahan dibaca pada pemakaian berikutnya.";
@@ -113,6 +118,8 @@ internal sealed partial class SettingsForm
             if(requestStudio==null || cueChoice.SelectedItem is not string id ||
                 !id.StartsWith("ace.",StringComparison.Ordinal))
             {status.Text="Pilih cue ACE/Living terlebih dahulu.";return;}
+            if(draftDirty)
+            {status.Text="Simpan perubahan kalimat terlebih dahulu, lalu sintesis ulang audio.";return;}
             if(pendingAudioBank!=null){status.Text="Sintesis audio masih berjalan.";return;}
             string cue=id["ace.".Length..];
             pendingAudioBank=requestStudio(new System.Collections.Generic.Dictionary<string,object>{
