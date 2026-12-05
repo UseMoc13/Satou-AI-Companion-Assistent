@@ -79,7 +79,9 @@ def public_chat_persona(character_id: str, *, latest_text: str = "",
     """Only fixed public instructions. Never concatenate private user text."""
     if character_id not in ("satou", "capri"):
         raise ValueError("Unknown managed character")
-    from satou.core.social_turn_policy_h39 import capri_review_hint, public_turn_hint
+    from satou.core.social_turn_policy_h39 import (
+        capri_review_hint, capri_reply_variation_hint, public_turn_hint,
+    )
     from satou.core.dialogue_tone_h39ne1c import CAPRI_VOICE, public_tone_policy
 
     name = "Satou" if character_id == "satou" else "Capri"
@@ -98,6 +100,10 @@ def public_chat_persona(character_id: str, *, latest_text: str = "",
         previous_assistant=previous_assistant,
     )
     result = base + (" " + hint if hint else "")
+    if character_id == "capri":
+        variation = capri_reply_variation_hint(previous_assistant)
+        if variation and len(result) + len(variation) + 1 <= 550:
+            result += " " + variation
     # Preserve the fixed identity/tone/critical policy. A verbose social
     # cue plus its anti-repetition suffix can overflow before pacing runs.
     if len(result) > 550:
