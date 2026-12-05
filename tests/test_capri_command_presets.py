@@ -45,7 +45,7 @@ class CapriCommandPresetsTests(unittest.TestCase):
         self.assertIn("nameEditor = EditorBox(32)", PRESETS)
         self.assertIn("iconEditor = EditorBox(8)", PRESETS)
         self.assertIn("MaxLength = 500", PRESETS)
-        self.assertIn("OpenEditor(slotIndex)", PRESETS)
+        self.assertIn("QueueOpenEditor(slotIndex)", PRESETS)
 
     def test_menu_uses_activating_surface_for_native_dropdown_controls(self):
         self.assertIn("CapriCommandPresetMenu : CapriDockModuleForm", PRESETS)
@@ -79,6 +79,11 @@ class CapriCommandPresetsTests(unittest.TestCase):
         self.assertIn("if (TopMost != targetTopMost) TopMost = targetTopMost", PRESETS)
         self.assertIn("ReassertCapriOverlay(capriCommandPresets)", AVATAR)
         self.assertIn("presets.Visible || presets.EditorOpen", MODULES)
+
+    def test_editor_open_is_deferred_until_native_mouse_event_finishes(self):
+        self.assertIn("private void QueueOpenEditor(int selectedSlot)", PRESETS)
+        self.assertIn("BeginInvoke((Action)(() => OpenEditor(selectedSlot)))", PRESETS)
+        self.assertIn("QueueOpenEditor(slotIndex)", PRESETS)
 
     def test_editor_is_topmost_modal_and_restores_menu_after_edit(self):
         self.assertIn("internal bool EditorOpen => editorOpen;", PRESETS)
