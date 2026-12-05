@@ -172,7 +172,8 @@ internal static class CapriCommandPresetIconCatalog
     {
         if (!TryFolder(root, false, out string folder) || !preferences.Valid) return;
         var keep = new HashSet<string>(
-            preferences.Slots!.Where(slot => !string.IsNullOrEmpty(slot.IconFile))
+            preferences.Layouts!.SelectMany(layout => layout.Slots!)
+                .Where(slot => !string.IsNullOrEmpty(slot.IconFile))
                 .Select(slot => Path.GetFileName(slot.IconFile)),
             StringComparer.OrdinalIgnoreCase);
         try
