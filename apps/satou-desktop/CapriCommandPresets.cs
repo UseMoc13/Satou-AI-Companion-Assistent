@@ -123,6 +123,8 @@ internal sealed class CapriCommandPresetMenu : Form
     private readonly Button editButton;
     private readonly Button closeButton;
     private readonly Font slotFont = new("Segoe UI Emoji", 9.5f, FontStyle.Bold);
+    private readonly Font headerFont = new("Segoe UI", 8f, FontStyle.Bold);
+    private readonly Font titleFont = new("Segoe UI", 9f, FontStyle.Bold);
     private CapriCommandPresetPreferences preferences;
     private DockVisualStyle palette;
     private bool editorOpen;
@@ -167,7 +169,7 @@ internal sealed class CapriCommandPresetMenu : Form
             Width = 176,
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(10, 0, 0, 0),
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+            Font = titleFont,
             ForeColor = palette.Text,
             BackColor = palette.ShellShade
         };
@@ -196,7 +198,7 @@ internal sealed class CapriCommandPresetMenu : Form
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(8, 0, 4, 0),
             AutoEllipsis = true,
-            Font = new Font("Segoe UI", 8f),
+            Font = Font,
             BackColor = palette.ShellShade,
             ForeColor = palette.Text,
             Text = "Klik slot untuk menjalankan · klik kanan untuk mengubah"
@@ -262,7 +264,7 @@ internal sealed class CapriCommandPresetMenu : Form
             UseVisualStyleBackColor = false,
             BackColor = palette.ButtonFill,
             ForeColor = palette.Text,
-            Font = new Font("Segoe UI", 8f, FontStyle.Bold),
+            Font = headerFont,
             Margin = Padding.Empty,
             Cursor = Cursors.Hand,
             TabStop = true
@@ -399,9 +401,13 @@ internal sealed class CapriCommandPresetMenu : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
-            slotFont.Dispose();
         base.Dispose(disposing);
+        if (disposing)
+        {
+            slotFont.Dispose();
+            headerFont.Dispose();
+            titleFont.Dispose();
+        }
     }
 }
 
@@ -438,7 +444,7 @@ internal sealed class CapriCommandPresetEditor : Form
         ClientSize = new Size(650, 322);
         BackColor = palette.ShellBase;
         ForeColor = palette.Text;
-        Font = new Font("Segoe UI", 9f);
+        Font = SystemFonts.MessageBoxFont;
 
         var layout = new TableLayoutPanel {
             Dock = DockStyle.Fill,
