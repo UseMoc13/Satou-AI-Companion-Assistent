@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "feature/h39-ne1f4*"
+      - "feature/capri-ctr-01-tool-reliability"
     paths:
       - "satou/core/capri_conversation_pacing_h39ne1f4.py"
       - "satou/core/groq_dialogue_grounding_h39.py"
