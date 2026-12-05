@@ -290,7 +290,6 @@ public sealed partial class AvatarForm
             return livingStatus=PresentLivingExpression(Environment.TickCount64,true);
         if(command is "living-preview-start" or "living-preview-talk")
         {
-            long now=Environment.TickCount64;
             if(!LivingEligible(now,true))return "BLOCKED · aktivitas atau audio belum siap";
             var kind=command=="living-preview-start"?CapriLivingEvent.Startup:CapriLivingEvent.Speech;
             string cue=kind==CapriLivingEvent.Startup
