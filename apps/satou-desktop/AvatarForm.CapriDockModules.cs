@@ -93,7 +93,7 @@ public sealed partial class AvatarForm
             CanKeepMusicOverlay,CanShowDockModules,()=>ScreenCaptureOwnsSurface,
             ()=>chatPanel is {Visible:true,IsDisposed:false}&&
                 chatPanel.AttachmentParent!=dockMusic?.Surface?chatPanel:null,
-            ()=>{chatPanel?.FollowDockAttachment();FollowDockSeat();});
+            ()=>{chatPanel?.FollowDockAttachment();FollowDockSeat();TickMusicEnjoyment();});
         chatPanel?.BindMusicSnapTarget(()=>dockMusic?.AttachmentParent==chatPanel?null:dockMusic?.VisibleSurface);
         dock?.BindDockInput(SubmitDockInline,FindProjectRoot());
     }
