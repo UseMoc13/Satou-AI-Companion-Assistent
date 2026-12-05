@@ -100,7 +100,10 @@ class ModularDockTests(unittest.TestCase):
         avatar=read("AvatarForm.cs").split("private void OpenDockChat()",1)[1].split("private void RefreshDock()",1)[0]
         self.assertIn("chatPanel.ToggleNear(dock",avatar)
         self.assertNotIn('case "name-chat-',m)
-        self.assertIn("if (!Modular && e.Button == MouseButtons.Right) chat();",s)
+        menu=s.split("menu.MouseUp+=",1)[1].split("menu.KeyDown+=",1)[0]
+        self.assertIn("if (e.Button != MouseButtons.Right) return;",menu)
+        self.assertIn('if (Modular) moduleAction?.Invoke("command-presets");',menu)
+        self.assertIn("else chat();",menu)
     def test_dock_input_only_retains_history_without_passive_preview(self):
         c=read("ChatPanel.cs")
         self.assertIn("turn.SuppressPassivePreview",c)
@@ -178,7 +181,10 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn("!exclusiveFace && !DockToolsOwnsSurface && CapriUiOverlayPolicy.CanShowPassiveAnswer",a)
         self.assertIn("!exclusiveFace && !DockToolsOwnsSurface && CapriUiOverlayPolicy.CanKeepQuickInput",a)
         self.assertIn('bool eligible = packId == "capri-desktop" && Visible && !DockToolsOwnsSurface',a)
-        self.assertIn("private bool DockToolsOwnsSurface => openingDockTools ||",m)
+        surface_owner=m.split("private bool DockToolsOwnsSurface =>",1)[1].split("private long lastNativeCaptureSeen",1)[0]
+        self.assertIn("openingDockTools ||",surface_owner)
+        self.assertIn("dockTools is {Visible:true,IsDisposed:false}",surface_owner)
+        self.assertIn("presets.Visible || presets.EditorOpen",surface_owner)
         self.assertIn("finally{openingDockTools=false;}",m)
         self.assertIn("panel.VisibleChanged+=",m)
         self.assertIn("if(!closing&&!IsDisposed&&!DockToolsOwnsSurface)",m)
@@ -190,12 +196,24 @@ class ModularDockTests(unittest.TestCase):
         self.assertIn('if(e.Button==MouseButtons.Left)moduleAction?.Invoke("tools")',s)
         self.assertIn('else if(e.Button==MouseButtons.Right)moduleAction?.Invoke("music-toggle")',s)
         self.assertNotIn("toolsButton.Click+=",s)
-        self.assertIn('case "music-toggle":dockTools?.Hide();dockMusic?.Toggle();break;',read("AvatarForm.CapriDockModules.cs"))
+        music_action=read("AvatarForm.CapriDockModules.cs").split('case "music-toggle":',1)[1].split("break;",1)[0]
+        self.assertIn("dockTools?.Hide();",music_action)
+        self.assertIn("capriCommandPresets?.Hide();",music_action)
+        self.assertIn("dockMusic?.Toggle();",music_action)
         self.assertIn("manualHidden=true;expanded=manualOpen=false",m)
         self.assertIn("bool firstPlayback = playing && !playbackStarted;",m)
         self.assertIn("if (firstPlayback) manualHidden = false;",m)
         self.assertNotIn("suppressed",m)
         self.assertIn("if(manualHidden){panel.Hide();mini.Hide();return;}",m)
+    def test_music_pose_restores_immediately_when_surface_hides(self):
+        m=read("AvatarForm.CapriDockModules.cs")
+        self.assertIn("dockMusic=new CapriMusicPanel",m)
+        callback=m.split("dockMusic=new CapriMusicPanel",1)[1].split(");",1)[0]
+        self.assertIn("TickMusicEnjoyment();",callback)
+        self.assertIn("dockMusic?.IsExpandedSurfaceVisible==true&&dockMusic.IsPlaying",m)
+        panel=read("CapriMusicPanel.cs")
+        self.assertIn("expanded = manualOpen = expandAfterPause = false;",panel)
+        self.assertIn("manualHidden=true;expanded=manualOpen=false;",panel)
     def test_music_overlay_drag_snap_and_passive_position(self):
         m=read("CapriMusicPanel.cs")
         self.assertIn("title.MouseDown+=",m)
