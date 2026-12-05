@@ -62,6 +62,8 @@ WINDOW_PHRASES={
 # acknowledgement, never store a user's shortcut name, path, URL or query.
 CACHEABLE=frozenset(LINK_PHRASES).union(*WINDOW_PHRASES.values(),
     ("Tool-nya belum berhasil. Detailnya ada di chat.",
+     "Tool belum berhasil. Detail kendalanya ada di chat.",
+     "Urutan belum selesai. Detailnya ada di chat.",
      "Langkahnya belum beres. Cek detailnya di chat.",
      "Semua langkah sudah dicek dan beres.",
      "Langkah terakhir sudah kukirim. Rinciannya ada di chat."),
