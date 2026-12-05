@@ -4,7 +4,7 @@ WebSearch uses fixed public queries only. Titles and excerpts are untrusted,
 official HTTPS result links are shown separately, and local-only synthesis
 can use extracted facts but never raw search results or personal memory.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 import time
 from urllib.parse import urlsplit
@@ -183,6 +183,14 @@ class CapriWebChat:
             if _EXPLICIT_WEB.search(text) and not _OPTOUT.search(text):
                 voice_plan = plan_capri_web_search(
                     settings, text, capability_ready=True)
+                # F8-confirmed explicit public wording is per-request consent;
+                # the pure policy function itself remains fail-closed/ask.
+                if voice_plan.action == "ask" and voice_plan.public_query:
+                    voice_plan = replace(
+                        voice_plan, action="execute_when_ready",
+                        reason="confirmed_explicit_voice_request",
+                        needs_approval=False,
+                    )
                 if voice_plan.action == "execute_when_ready":
                     return self._search(
                         settings, voice_plan, cancel, search,
@@ -230,6 +238,14 @@ class CapriWebChat:
         decision = plan_capri_web_search(
             settings, text, capability_ready=True)
         from satou.tools.capri_web_policy_h39ne1f14a import _EXPLICIT_WEB
+        # A typed explicit public command is itself the user's one-shot
+        # consent. Keep the pure policy result as ask for other callers.
+        if (_EXPLICIT_WEB.search(text) and decision.action == "ask"
+                and decision.public_query):
+            decision = replace(
+                decision, action="execute_when_ready",
+                reason="explicit_typed_request", needs_approval=False,
+            )
         if _EXPLICIT_WEB.search(text) and decision.action == "blocked":
             return _unsupported_explicit_search(decision)
         # Reuse a short-lived response only for the SAME vetted public query.
