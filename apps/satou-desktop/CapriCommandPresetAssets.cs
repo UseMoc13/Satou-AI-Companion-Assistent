@@ -79,7 +79,8 @@ internal static class CapriCommandPresetIconCatalog
         {
             var info = new FileInfo(sourcePath);
             if (info.Length is <= 0 or > 4 * 1024 * 1024) return null;
-            using var source = Image.FromFile(sourcePath, false, true);
+            using var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var source = Image.FromStream(input, false, true);
             if (source.Width is < 1 or > 4096 || source.Height is < 1 or > 4096)
                 return null;
             using var normalized = RenderSquare(source);
