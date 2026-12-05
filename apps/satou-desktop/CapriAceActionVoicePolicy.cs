@@ -4,7 +4,7 @@ namespace Satou.Desktop;
 
 internal static class CapriAceActionVoicePolicy
 {
-    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","bulk-complete","bulk-partial","avatar-stop","avatar-dance-a","avatar-dance-b","avatar-hop-a","avatar-hop-b","avatar-face-a","avatar-face-b","avatar-motion-a","avatar-motion-b","avatar-body-a","avatar-body-b","avatar-floating-a","avatar-floating-b","avatar-sequence-a","avatar-sequence-b","avatar-mode-already","avatar-control-off","avatar-mode-blocked","avatar-locked","avatar-failed","avatar-release-a","avatar-release-b","avatar-reset","avatar-busy","avatar-dance-c","avatar-hop-c","avatar-face-c","avatar-motion-c","avatar-dance-cheerful","avatar-hop-cheerful","avatar-face-cheerful","avatar-motion-cheerful","avatar-dance-focused","avatar-hop-focused","avatar-face-focused","avatar-motion-focused","avatar-dance-sleepy","avatar-hop-sleepy","avatar-face-sleepy","avatar-motion-sleepy","window-focus","living-start-a","living-start-b","living-start-c","living-talk-a","living-talk-b","living-talk-c","living-talk-d","living-talk-e","living-talk-playful","living-talk-sleepy",
+    internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","bulk-complete","bulk-partial","avatar-stop","avatar-dance-a","avatar-dance-b","avatar-hop-a","avatar-hop-b","avatar-face-a","avatar-face-b","avatar-motion-a","avatar-motion-b","avatar-body-a","avatar-body-b","avatar-floating-a","avatar-floating-b","avatar-sequence-a","avatar-sequence-b","avatar-mode-already","avatar-control-off","avatar-mode-blocked","avatar-locked","avatar-failed","avatar-release-a","avatar-release-b","avatar-reset","avatar-busy","avatar-dance-c","avatar-hop-c","avatar-face-c","avatar-motion-c","avatar-dance-cheerful","avatar-hop-cheerful","avatar-face-cheerful","avatar-motion-cheerful","avatar-dance-focused","avatar-hop-focused","avatar-face-focused","avatar-motion-focused","avatar-dance-sleepy","avatar-hop-sleepy","avatar-face-sleepy","avatar-motion-sleepy","window-focus","pc-focus-success","pc-focus-missing","pc-focus-choose","pc-action-cancelled","pc-action-failed","living-start-a","living-start-b","living-start-c","living-talk-a","living-talk-b","living-talk-c","living-talk-d","living-talk-e","living-talk-playful","living-talk-sleepy",
         "living-talk-small-win","living-talk-soundtrack","living-talk-odd-idea","living-talk-plot-twist","living-talk-breather","living-talk-curiosity","living-chatter-tease","living-chatter-observe","living-chatter-prank","living-chatter-smirk","living-chatter-snack","living-chatter-bored","living-chatter-yawn","living-chatter-quiet",
         "living-start-morning","living-start-afternoon","living-start-evening","living-start-night"};
     internal static bool Valid(string cue)=>Array.IndexOf(Cues,cue)>=0;
@@ -77,6 +77,11 @@ internal static class CapriAceActionVoicePolicy
        "avatar-face-sleepy"=>"Hmm, lihat ekspresiku, ya.",
        "avatar-motion-sleepy"=>"Oke, aku coba bergerak sebentar.",
         "window-focus"=>"Sudah, jendelanya sekarang aktif.",
+        "pc-focus-success"=>"Nah, Notepad-nya sudah aktif.",
+        "pc-focus-missing"=>"Notepad belum terbuka. Buka dulu, lalu coba lagi.",
+        "pc-focus-choose"=>"Ada lebih dari satu jendela Notepad. Tentukan targetnya dulu.",
+        "pc-action-cancelled"=>"Oke, aksi PC dibatalkan. Tidak ada perubahan.",
+        "pc-action-failed"=>"Aku belum bisa memastikan aksi PC berhasil.",
         "living-start-a"=>"Hei, aku balik. Ada apa?",
         "living-start-b"=>"Hei, aku balik. Kalau ada yang seru, aku siap nyimak.",
         "living-start-c"=>"Aku nongol lagi. Santai, aku nggak bawa daftar tugas.",
