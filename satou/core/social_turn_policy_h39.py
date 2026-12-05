@@ -250,7 +250,7 @@ def capri_reply_variation_hint(previous_assistant: str) -> str:
     """A fixed cue to vary the next opening without quoting prior dialogue."""
     if (type(previous_assistant) is str and 1 <= len(previous_assistant) <= 550
             and _REPEATABLE_OPENING.match(previous_assistant)):
-        return "Pilih pembuka berbeda; langsung ke detail baru."
+        return "Jangan ulang pembuka; pilih pembuka berbeda dan langsung ke detail baru."
     return ""
 
 
