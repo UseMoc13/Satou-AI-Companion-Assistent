@@ -82,7 +82,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         editButton = HeaderButton("EDIT", 54);
         expandButton = HeaderButton("12 SLOT", 76);
         closeButton.Click += (_, _) => Hide();
-        editButton.Click += (_, _) => OpenEditor(FirstEmptySlot());
+        editButton.Click += (_, _) => QueueOpenEditor(FirstEmptySlot());
         expandButton.Click += (_, _) => ToggleExpanded();
         header.Controls.Add(title);
         header.Controls.Add(closeButton);
@@ -271,7 +271,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
             button.Click += (_, _) => ActivateSlot(slotIndex);
             button.MouseUp += (_, e) => {
                 if (e.Button == MouseButtons.Right)
-                    OpenEditor(slotIndex);
+                    QueueOpenEditor(slotIndex);
             };
             tips.SetToolTip(button, slot.Configured
                 ? label + " · " + slot.Command
@@ -310,7 +310,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         var slot = slots[index];
         if (!slot.Configured)
         {
-            OpenEditor(index);
+            QueueOpenEditor(index);
             return;
         }
 
@@ -323,6 +323,12 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
     }
 
     internal bool EditorOpen => editorOpen;
+
+    private void QueueOpenEditor(int selectedSlot)
+    {
+        if (IsDisposed || !IsHandleCreated) return;
+        BeginInvoke((Action)(() => OpenEditor(selectedSlot)));
+    }
 
     private void OpenEditor(int selectedSlot)
     {
