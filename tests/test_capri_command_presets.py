@@ -29,7 +29,7 @@ class CapriCommandPresetsTests(unittest.TestCase):
     def test_slot_click_executes_through_existing_capri_chat_route(self):
         self.assertIn("submitCommand(slot.Command)", PRESETS)
         self.assertIn("SubmitCapriQuick(text, suppressPassivePreview: true)", INTEGRATION)
-        self.assertIn("case \\"command-presets\\"", MODULES)
+        self.assertIn('case "command-presets"', MODULES)
 
     def test_each_slot_can_edit_name_icon_and_command(self):
         self.assertIn("nameEditor = EditorBox(32)", PRESETS)
