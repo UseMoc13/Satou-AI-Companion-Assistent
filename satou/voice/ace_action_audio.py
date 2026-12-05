@@ -89,7 +89,7 @@ PHRASES = {
     "living-talk-curiosity": "Ada hal yang bikin kamu penasaran belakangan ini? Boleh kita obrolin.",
     "living-chatter-tease": "Heh, kamu dari tadi serius banget. Santai sedikit, dong.",
     "living-chatter-observe": "Aku cuma duduk di sini, tapi suasananya tetap sibuk.",
-    "living-chatter-prank": "Kalau aku pura-pura tidur, kamu bakal sadar nggak?",
+    "living-chatter-prank": "Kalau aku pura-pura tidur, jangan percaya. Aku cuma lagi malas.",
     "living-chatter-smirk": "Hmm. Aku punya komentar, tapi nanti kamu protes.",
     "living-chatter-snack": "Ngomong-ngomong, ngemil sekarang kedengarannya ide bagus.",
     "living-chatter-bored": "Hadeh, sepi banget. Bahkan kipas laptop lebih ekspresif.",
