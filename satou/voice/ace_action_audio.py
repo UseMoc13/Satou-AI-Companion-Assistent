@@ -116,7 +116,7 @@ PC_RESULT_CUES = frozenset({
 
 def pc_result_voice_allowed(cue, *, session_state, lease_valid, action_idle):
     """Allow only a finite PC result cue after its one-shot action has settled."""
-    if cue not in PC_RESULT_CUES or action_idle is not True:
+    if type(cue) is not str or cue not in PC_RESULT_CUES or action_idle is not True:
         return False
     if session_state == "read_only":
         return lease_valid is True
