@@ -172,7 +172,7 @@ def start_guided_speech(settings, answer: str, *, now: float,
     if user_text is None:
         sentences = [
             _WHITESPACE.sub(" ", part.strip().casefold())
-            for part in re.split(r"(?<=[.!?])\\s+", answer)
+            for part in re.split(r"(?<=[.!?])\s+", answer)
             if len(part.strip()) >= 12
         ]
         if len(sentences) >= 4 and max(sentences.count(item) for item in set(sentences)) >= 4:
@@ -182,7 +182,7 @@ def start_guided_speech(settings, answer: str, *, now: float,
     if type(user_text) is str and _DIRECT_EXPLANATION.search(user_text):
         from satou.core.capri_technical_prose_h39ne1f12 import technical_prose_required
         structured = bool(re.search(
-            r"(?m)^\\s*(?:#{1,6}\\s|[-*]\\s|\\d+[.)]\\s)", answer
+            r"(?m)^\s*(?:#{1,6}\s|[-*]\s|\d+[.)]\s)", answer
         ))
         if not technical_prose_required(settings, user_text) or not structured:
             return None
@@ -304,12 +304,12 @@ def resolve_guided_speech(settings, session, text: str, *, now: float):
         )
     explicit = _conclusion_from_answer(session.answer)
     if explicit:
-        message = explicit + "\\n\\n" + FOLLOW_UP
+        message = explicit + "\n\n" + FOLLOW_UP
         next_session = GuidedSpeechSession(
             session.answer, "full_offer", session.expires_at,
         )
         return GuidedSpeechResolution(message, message, next_session, choice)
-    if re.search(r"(?i)\\b(?:postgresql|postgres|sql|query\\s+plan|indeks)\\b",
+    if re.search(r"(?i)\b(?:postgresql|postgres|sql|query\s+plan|indeks)\b",
                  session.answer):
         excerpt = _guided_preview(session.answer)
         message = (
