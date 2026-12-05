@@ -228,10 +228,19 @@ def plan_capri_web_search(
         return WebPolicyDecision(mode, "local", "manual_only")
     if not capability_ready:
         return WebPolicyDecision(mode, "staged", "retrieval_not_connected")
-    # A direct, explicit user command is itself per-request consent in
-    # Manual and Automatic modes. Ask First deliberately retains its
-    # separate one-shot approval, even when the user asks explicitly.
-    if explicit and mode in {"manual", "automatic"}:
+    # A fixed, allowlisted public-city weather request explicitly asking
+    # to check the internet is a direct one-shot instruction in every
+    # enabled mode. The destination is a constant BMKG query, never raw text.
+    # This narrow exception prevents explicit weather requests falling
+    # through to generic chat without broadening Manual technical search.
+    if explicit and reason == "public_weather":
+        return WebPolicyDecision(
+            mode, "execute_when_ready", "explicit_public_weather_request",
+            query, provider, False,
+        )
+    # Explicit technical searches dispatch directly only in Automatic.
+    # Manual and Ask First keep the one-shot approval step for these topics.
+    if explicit and mode == "automatic":
         return WebPolicyDecision(
             mode, "execute_when_ready", "explicit_user_request",
             query, provider, False,
