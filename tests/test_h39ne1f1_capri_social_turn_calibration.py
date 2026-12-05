@@ -45,6 +45,49 @@ class CapriNe1f1CalibrationTests(unittest.TestCase):
                 self.assertIn("setujui dengan alasan", hint)
                 self.assertIn("Jangan otomatis kontra", hint)
 
+    def test_overconfident_release_claims_get_evidence_based_review(self):
+        from satou.core.social_turn_policy_h39 import capri_review_hint
+        claims = (
+            "Satu manual test sudah cukup untuk release.",
+            "Sekali buka aplikasi berarti sudah siap rilis.",
+            "Aplikasi ini sudah aman untuk rilis.",
+            "One manual test proves this is release-ready.",
+        )
+        for text in claims:
+            with self.subTest(text=text):
+                hint = capri_review_hint(text)
+                self.assertIn("Uji bukti dan asumsi", hint)
+                self.assertIn("verifikasi yang masih kurang", hint)
+        self.assertEqual(capri_review_hint("Jelaskan cara menjalankan satu manual test."), "")
+
+    def test_claim_review_does_not_force_disagreement(self):
+        from satou.core.social_turn_policy_h39 import capri_review_hint
+        hint = capri_review_hint("Aplikasi ini sudah aman untuk rilis.")
+        self.assertIn("jika bukti cukup, akui", hint)
+        self.assertIn("tanpa mencari-cari kesalahan", hint)
+
+    def test_repeatable_opening_is_avoided_without_echoing_previous_text(self):
+        from satou.core.social_turn_policy_h39 import capri_reply_variation_hint
+        previous = "Wah, aku paham. PRIVATE-CHAT-MARKER"
+        hint = capri_reply_variation_hint(previous)
+        self.assertIn("Jangan ulang pembuka", hint)
+        self.assertNotIn("PRIVATE-CHAT-MARKER", hint)
+        self.assertEqual(capri_reply_variation_hint("Aku di sini, lanjut."), "")
+
+    def test_groq_persona_uses_only_fixed_variation_and_claim_hints(self):
+        previous = "Oke, aku paham. PRIVATE-CHAT-MARKER"
+        prompt = public_chat_persona(
+            "capri", latest_text="Satu manual test sudah cukup untuk release.",
+            previous_assistant=previous,
+        )
+        self.assertIn("Uji bukti dan asumsi", prompt)
+        self.assertNotIn("PRIVATE-CHAT-MARKER", prompt)
+        varied = public_chat_persona(
+            "capri", latest_text="Halo", previous_assistant=previous,
+        )
+        self.assertIn("Jangan ulang pembuka", varied)
+        self.assertNotIn("PRIVATE-CHAT-MARKER", varied)
+
     def test_presence_does_not_invent_personal_lifestyle(self):
         hint = public_turn_hint("sedang apa?", character_id="capri")
         self.assertIn("merespons di chat", hint)
