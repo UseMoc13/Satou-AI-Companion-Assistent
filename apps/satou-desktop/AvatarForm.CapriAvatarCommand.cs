@@ -291,6 +291,8 @@ public sealed partial class AvatarForm
     }
     private string? TryAvatarChat(string text)
     {
+        if(CapriLivingControlPolicy.TryParse(text,out var livingControl))
+            return LivingCommand(livingControl);
         ClearAceVisual();
         CancelAceSpeechAction("perintah baru");
         aceLocalFeedback=null; // do not speak a stale acknowledgement after a new owner turn
@@ -445,6 +447,7 @@ public sealed partial class AvatarForm
     private string ExecuteAvatarCommand(string id,string source)
     {
         string Finish(string result) {aceLastResult=id+" · "+source+" · "+result;return result;}
+        if(CapriLivingControlPolicy.ValidWire(id))return Finish(LivingCommand(id));
         if(CapriAceWindowControlPolicy.TryWire(id,out _,out _))return ExecuteAceWindow(id,source);
         if(CapriAcePossessionPolicy.TryWire(id)) return ExecuteAcePossession(id,source);
         if((acePossessionPending.HasValue || acePossessionAttaching.HasValue) && id is not ("stop" or "help" or "status")) return Finish("BLOCKED · POSSESSION_PENDING");
@@ -529,7 +532,7 @@ public sealed partial class AvatarForm
     private void QueueAceVoice(string id,string action)
     {
         if(!MoodSessionActive || !voiceReady || pendingCharacterSwitch!=null ||
-            !CapriAvatarCommandPolicy.VoiceId(id) || !(CapriAvatarCommandPolicy.TryId(action,out _) || CapriAceFacePolicy.TryId(action,out _) || CapriAcePossessionPolicy.TryWire(action) || CapriAceWindowControlPolicy.TryWire(action,out _,out _) || CapriBodySequencePolicy.TryWire(action,out _))
+            !CapriAvatarCommandPolicy.VoiceId(id) || !(CapriAvatarCommandPolicy.TryId(action,out _) || CapriAceFacePolicy.TryId(action,out _) || CapriAcePossessionPolicy.TryWire(action) || CapriAceWindowControlPolicy.TryWire(action,out _,out _) || CapriBodySequencePolicy.TryWire(action,out _) || CapriLivingControlPolicy.ValidWire(action))
             || !aceVoiceSeen.Add(id)) return;
         aceVoiceHistory.Enqueue(id);
         while(aceVoiceHistory.Count>64) aceVoiceSeen.Remove(aceVoiceHistory.Dequeue());
