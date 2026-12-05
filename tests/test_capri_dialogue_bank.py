@@ -164,3 +164,57 @@ class DialogueTests(unittest.TestCase):
         self.assertTrue(bank.valid_text("Kalimat baru yang valid."))
         self.assertFalse(bank.valid_text("Kalimat dengan emoji 😀."))
         self.assertFalse(bank.valid_text("Kalimat\nbaris baru."))
+
+ 
+class AudioBankSearchTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "ace-v1").mkdir()
+        self.settings = SimpleNamespace(character_id="capri", tts_backend="supertonic")
+        self.ids = ("a" * 64, "b" * 64, "c" * 64)
+        for digest in self.ids[:2]:
+            (self.root / "ace-v1" / (digest + ".wav")).write_bytes(b"not-a-wav")
+        (self.root / (self.ids[2] + ".wav")).write_bytes(b"not-a-wav")
+        self.known = {
+            "ace:" + self.ids[0]: ("living-chatter-tease", "Heh, kamu serius banget."),
+            "ace:" + self.ids[1]: ("living-talk-a", "Hei, mau ngobrol sebentar?"),
+            "ciae:" + self.ids[2]: ("action", "Notepad sudah terbuka."),
+        }
+
+    def test_search_matches_phrase_and_cue_case_insensitively(self):
+        with patch.object(audio_bank, "current_entries", return_value=self.known):
+            result = audio_bank.list_entries(self.settings, 0, self.root, query="SERius", kind="ace")
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["entries"][0]["cue"], "living-chatter-tease")
+        self.assertEqual(result["query"], "SERius")
+        self.assertEqual(result["kind"], "ace")
+
+    def test_category_and_pagination_apply_after_search(self):
+        with patch.object(audio_bank, "current_entries", return_value=self.known):
+            ace_rows = audio_bank.list_entries(self.settings, 0, self.root, kind="ace")
+            ciae_rows = audio_bank.list_entries(self.settings, 0, self.root, kind="ciae")
+            second_page = audio_bank.list_entries(self.settings, 1, self.root, kind="ace")
+        self.assertEqual(ace_rows["total"], 2)
+        self.assertEqual(ciae_rows["total"], 1)
+        self.assertEqual(second_page["total"], 2)
+        self.assertEqual(len(second_page["entries"]), 1)
+
+    def test_list_request_accepts_only_bounded_search_fields(self):
+        base = {"action": "bank-list", "character": "capri", "offset": 0}
+        self.assertTrue(audio_bank.valid_payload({**base, "query": "idle chatter", "kind": "ace"}))
+        self.assertTrue(audio_bank.valid_payload(base))
+        for extra in ({"query": "x" * 121}, {"query": "bad\\nquery"},
+                      {"kind": "../ace"}, {"query": []}):
+            self.assertFalse(audio_bank.valid_payload({**base, **extra}))
+
+    def test_generate_request_accepts_only_finite_dialogue_cue(self):
+        self.assertTrue(audio_bank.valid_payload({
+            "action": "bank-generate", "character": "capri",
+            "cue": "living-chatter-tease",
+        }))
+        self.assertFalse(audio_bank.valid_payload({
+            "action": "bank-generate", "character": "capri",
+            "cue": "../../outside.wav",
+        }))
