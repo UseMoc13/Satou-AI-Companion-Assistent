@@ -58,13 +58,21 @@ internal static class CapriCommandPresetIconCatalog
 
     internal static string? Import(string? root, string sourcePath)
     {
-        if (string.IsNullOrWhiteSpace(sourcePath) ||
-            !File.Exists(sourcePath) || IsReparsePoint(sourcePath))
+        string extension;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(sourcePath) ||
+                !File.Exists(sourcePath) || IsReparsePoint(sourcePath))
+                return null;
+            extension = Path.GetExtension(sourcePath).ToLowerInvariant();
+            if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".ico"))
+                return null;
+        }
+        catch (Exception exception) when (exception is IOException or
+            UnauthorizedAccessException or ArgumentException)
+        {
             return null;
-
-        string extension = Path.GetExtension(sourcePath).ToLowerInvariant();
-        if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".ico"))
-            return null;
+        }
 
         string? temporary = null;
         try
