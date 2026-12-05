@@ -261,7 +261,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
 
         Rectangle work = Screen.FromRectangle(dock.Bounds).WorkingArea;
         int availableHeight = dock.Top - work.Top - 6;
-        if (availableHeight < 60) return false;
+        if (availableHeight < 144) return false;
 
         int desiredHeight = 36 + (preferences.Expanded ? 3 : 2) * 70 + 26 + 4;
         var preferred = CapriCommandPresetPlacement.Above(
@@ -330,7 +330,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
             ? Math.Min(desiredHeight, availableHeight.Value)
             : desiredHeight;
         int width = Math.Clamp(availableWidth ?? 390, 280, 390);
-        if (height < 60) return;
+        if (height < 144) return;
 
         var wantedSize = new Size(width, height);
         if (ClientSize != wantedSize) ClientSize = wantedSize;
