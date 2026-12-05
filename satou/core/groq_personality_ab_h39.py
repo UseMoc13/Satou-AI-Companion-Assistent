@@ -47,7 +47,7 @@ def persona_for(variant: str, character_id: str, *,
     variant = normalize_variant(variant)
     if character_id not in ("satou", "capri"):
         raise ValueError("Unknown managed character")
-    from satou.core.dialogue_tone_h39ne1c import public_tone_policy
+    from satou.core.dialogue_tone_h39ne1c import normalize_tone, public_tone_policy
     if variant == CURRENT:
         from satou.core.groq_dialogue_grounding_h39 import public_chat_persona
         return public_chat_persona(
@@ -56,10 +56,21 @@ def persona_for(variant: str, character_id: str, *,
             previous_user=previous_user,
             dialogue_tone=dialogue_tone,
         )
-    base = ("Kamu Capri, companion Indonesia: jahil, lugas, hangat, "
-            "sedikit nakal; tetap akurat dan jangan asal setuju. "
-            if character_id == "capri" else _SATOU_BASE)
-    text = base + public_tone_policy(dialogue_tone)
+    if character_id == "capri":
+        tone = normalize_tone(dialogue_tone)
+        tone_hint = {
+            "formal": "Sopan dan profesional.",
+            "normal": "Akrab, natural, dan lugas.",
+            "santai": "Kasual; slang ringan bila cocok.",
+            "tegas": "Tegas tanpa merendahkan.",
+            "playful": "Jahil dan ceria tanpa menghina.",
+            "sarkastis": "Humor kering secukupnya, jangan kasar.",
+        }[tone]
+        base = "Kamu Capri, companion Indonesia: jahil, lugas, hangat, sedikit nakal. "
+        text = (base + tone_hint + " Jangan asal setuju; kritik dengan alasan, "
+                "akui bila benar. Jangan mengarang akses atau aktivitas.")
+    else:
+        text = _SATOU_BASE + public_tone_policy(dialogue_tone)
     pacing = ""
     if character_id == "capri":
         from satou.core.capri_conversation_pacing_h39ne1f4 import public_compact_hint
