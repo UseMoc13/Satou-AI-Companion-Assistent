@@ -97,6 +97,10 @@ internal sealed class CapriMusicPanel:IDisposable
     private bool manualHidden, lastPlaying;
     internal Form Surface=>panel;
     internal Form? VisibleSurface => panel is {Visible:true,IsDisposed:false}?panel:null;
+    // Music-driven avatar poses are allowed only while the expanded panel is visible.
+    // Collapsing to the mini chip or hiding the panel restores the normal avatar pose.
+    internal bool IsExpandedSurfaceVisible => !disposed&&expanded&&!manualHidden&&
+        panel is {Visible:true,IsDisposed:false};
     private readonly CapriDockModuleForm panel=new(true);
     private readonly CapriDockModuleForm mini=new(true);
     private readonly Button miniButton=new(){Text="♫   Music   ⌃",Dock=DockStyle.Fill,AccessibleName="Expand Music"};

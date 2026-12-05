@@ -23,7 +23,7 @@ public sealed partial class AvatarForm
             MischiefOwners()!=0||AcePriority(Environment.TickCount64)||
             behavior.IsCapriPlayfulActive(Environment.TickCount64);
         return CapriMusicEnjoymentPolicy.Mode(dockPrefs.MusicAvatarEnjoyment,
-            dockMusic?.IsPlaying==true,blocked,sceneSeated,scenePose,
+            dockMusic?.IsExpandedSurfaceVisible==true&&dockMusic.IsPlaying,blocked,sceneSeated,scenePose,
             CapriPhysicsActive&&capriGravity.Floating,
             desktopAnimations?.HasClip("perch_music")==true);
     }
