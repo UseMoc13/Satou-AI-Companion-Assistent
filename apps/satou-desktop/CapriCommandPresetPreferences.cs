@@ -28,13 +28,19 @@ internal sealed record CapriCommandPresetLayout(
     string Name = "",
     CapriCommandPresetSlot[]? Slots = null)
 {
-    internal bool Valid =>
-        Guid.TryParseExact(Id, "N", out _) &&
-        !string.IsNullOrWhiteSpace(Name) &&
-        Name.Trim().Length == Name.Length &&
-        Safe(Name, 32) &&
-        Slots is { Length: CapriCommandPresetPreferences.SlotCount } &&
-        Slots.All(slot => slot != null && slot.Valid);
+    internal bool Valid
+    {
+        get
+        {
+            var slots = Slots;
+            return Guid.TryParseExact(Id, "N", out _) &&
+                !string.IsNullOrWhiteSpace(Name) &&
+                Name.Trim().Length == Name.Length &&
+                Safe(Name, 32) &&
+                slots is { Length: CapriCommandPresetPreferences.SlotCount } &&
+                slots.All(slot => slot != null && slot.Valid);
+        }
+    }
 
     internal static CapriCommandPresetLayout Create(string name) =>
         new(Guid.NewGuid().ToString("N"), name,
@@ -64,26 +70,38 @@ internal sealed record CapriCommandPresetPreferences(
         Enumerable.Range(0, SlotCount)
             .Select(_ => new CapriCommandPresetSlot()).ToArray();
 
-    internal CapriCommandPresetLayout ActiveLayout =>
-        Layouts?.FirstOrDefault(layout =>
-            string.Equals(layout.Id, ActiveLayoutId, StringComparison.Ordinal)) ??
-        Layouts?.FirstOrDefault() ??
-        new CapriCommandPresetLayout(DefaultLayoutId, "Main", EmptySlots());
+    internal CapriCommandPresetLayout ActiveLayout
+    {
+        get
+        {
+            var layouts = Layouts;
+            return layouts?.FirstOrDefault(layout =>
+                string.Equals(layout.Id, ActiveLayoutId, StringComparison.Ordinal)) ??
+                layouts?.FirstOrDefault() ??
+                new CapriCommandPresetLayout(DefaultLayoutId, "Main", EmptySlots());
+        }
+    }
 
     internal CapriCommandPresetSlot[] ActiveSlots =>
         ActiveLayout.Slots ?? EmptySlots();
 
-    internal bool Valid =>
-        Slots == null &&
-        Layouts is { Length: > 0 } &&
-        Layouts.Length <= MaxLayouts &&
-        Layouts.All(layout => layout != null && layout.Valid) &&
-        Layouts.Select(layout => layout.Id)
-            .Distinct(StringComparer.Ordinal).Count() == Layouts.Length &&
-        Layouts.Select(layout => layout.Name)
-            .Distinct(StringComparer.OrdinalIgnoreCase).Count() == Layouts.Length &&
-        Layouts.Any(layout => string.Equals(
-            layout.Id, ActiveLayoutId, StringComparison.Ordinal));
+    internal bool Valid
+    {
+        get
+        {
+            var layouts = Layouts;
+            return Slots == null &&
+                layouts is { Length: > 0 } &&
+                layouts.Length <= MaxLayouts &&
+                layouts.All(layout => layout != null && layout.Valid) &&
+                layouts.Select(layout => layout.Id)
+                    .Distinct(StringComparer.Ordinal).Count() == layouts.Length &&
+                layouts.Select(layout => layout.Name)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Count() == layouts.Length &&
+                layouts.Any(layout => string.Equals(
+                    layout.Id, ActiveLayoutId, StringComparison.Ordinal));
+        }
+    }
 
     internal CapriCommandPresetPreferences WithActiveSlots(
         CapriCommandPresetSlot[] slots)
