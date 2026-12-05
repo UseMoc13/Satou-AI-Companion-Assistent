@@ -7243,6 +7243,71 @@ try
                "[C16-G172] phase=preloading_opencv; PRIVATE") == null,
         "G17.8 preloader failure and private stdout are sanitized");
 
+    // C17-CTR: multiple independent named preset layouts and legacy migration.
+    var presetRoot = Path.Combine(root, "command-preset-layouts");
+    var presetDefaults = CapriCommandPresetPreferences.Default;
+    Verify(presetDefaults.Valid &&
+           presetDefaults.Layouts is { Length: 1 } &&
+           presetDefaults.ActiveLayout.Name == "Main" &&
+           presetDefaults.ActiveSlots.Length == CapriCommandPresetPreferences.SlotCount,
+        "C17-CTR one valid default layout with twelve empty slots");
+
+    var desktopSlots = CapriCommandPresetPreferences.EmptySlots();
+    desktopSlots[0] = new CapriCommandPresetSlot(
+        "Notepad", "📝", "Capri, buka notepad");
+    var desktopLayout = CapriCommandPresetLayout.Create("Desktop") with {
+        Slots = desktopSlots
+    };
+    var multiLayout = presetDefaults with {
+        Layouts = new[] { presetDefaults.ActiveLayout, desktopLayout },
+        ActiveLayoutId = desktopLayout.Id
+    };
+    Verify(multiLayout.Valid &&
+           multiLayout.ActiveLayout.Name == "Desktop" &&
+           multiLayout.ActiveSlots[0].Command == "Capri, buka notepad",
+        "C17-CTR switching active layout selects its own commands");
+
+    var editedSlots = multiLayout.ActiveSlots.ToArray();
+    editedSlots[1] = new CapriCommandPresetSlot(
+        "Browser", "🌐", "Capri, buka firefox");
+    var editedLayout = multiLayout.WithActiveSlots(editedSlots);
+    Verify(editedLayout.Valid &&
+           editedLayout.ActiveSlots[1].Command == "Capri, buka firefox" &&
+           editedLayout.Layouts![0].Slots![0].Command == "",
+        "C17-CTR editing active slots does not mutate another layout");
+
+    Verify(CapriCommandPresetPreferences.Save(presetRoot, editedLayout) &&
+           CapriCommandPresetPreferences.Load(presetRoot) is var savedLayouts &&
+           savedLayouts.Valid &&
+           savedLayouts.Layouts!.Length == 2 &&
+           savedLayouts.ActiveLayout.Name == "Desktop" &&
+           savedLayouts.ActiveSlots[1].Command == "Capri, buka firefox",
+        "C17-CTR multiple layouts and active page persist across restart");
+
+    var legacySlots = CapriCommandPresetPreferences.EmptySlots();
+    legacySlots[0] = new CapriCommandPresetSlot(
+        "Legacy Notepad", "📝", "Capri, buka notepad");
+    var legacyPreferences = new CapriCommandPresetPreferences(true, legacySlots);
+    File.WriteAllText(CapriCommandPresetPreferences.PathFor(presetRoot),
+        System.Text.Json.JsonSerializer.Serialize(legacyPreferences));
+    var migratedLayouts = CapriCommandPresetPreferences.Load(presetRoot);
+    Verify(migratedLayouts.Valid &&
+           migratedLayouts.Expanded &&
+           migratedLayouts.Layouts is { Length: 1 } &&
+           migratedLayouts.ActiveLayout.Name == "Main" &&
+           migratedLayouts.ActiveSlots[0].Name == "Legacy Notepad" &&
+           migratedLayouts.ActiveSlots[0].Command == "Capri, buka notepad",
+        "C17-CTR old single-layout preset file migrates without losing slots");
+
+    var duplicateName = multiLayout with {
+        Layouts = new[] {
+            multiLayout.Layouts![0],
+            multiLayout.Layouts[1] with { Name = multiLayout.Layouts[0].Name }
+        }
+    };
+    Verify(!duplicateName.Valid,
+        "C17-CTR duplicate layout names are rejected");
+
     Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
