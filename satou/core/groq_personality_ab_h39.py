@@ -81,6 +81,11 @@ def persona_for(variant: str, character_id: str, *,
                                       dialogue_tone=dialogue_tone)
                   or capri_review_hint(latest_text))
         variation = capri_reply_variation_hint(previous_assistant)
+        if (pacing and variation
+                and len(text) + len(pacing) + len(variation) + 2 > 550):
+            from satou.core.social_turn_policy_h39 import CAPRI_CLAIM_COMPACT_HINT
+            if "Jangan menganggap klaim benar" in pacing:
+                pacing = CAPRI_CLAIM_COMPACT_HINT
     else:
         variation = ""
     if variant == CONTEXT_AWARE:
