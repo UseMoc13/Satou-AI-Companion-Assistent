@@ -72,7 +72,7 @@ class FakeFeed:
 def make_engine(settings):
     engine = VoiceEngine.__new__(VoiceEngine)
     engine.settings = settings
-    engine.assistant = SimpleNamespace(reply_stream=lambda text, cancel: [LONG_TABLE])
+    engine.assistant = SimpleNamespace(reply_stream=lambda text, cancel=None, **kwargs: [LONG_TABLE])
     engine.events = queue.Queue()
     feed = FakeFeed()
     engine._visual_feed = feed
