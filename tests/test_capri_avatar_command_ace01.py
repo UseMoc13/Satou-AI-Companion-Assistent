@@ -26,7 +26,10 @@ class CapriAvatarCommandTests(unittest.TestCase):
             "Capri, jangan bicara 2 jam": "living-pause:7200",
             "Capri, bicara lagi dalam 3 menit": "living-delay:180",
             "Capri, kamu bisa berbicara lagi dalam 10 detik": "living-delay:10",
+            "Capri, kamu bisa berbicara lagi 5 menit lagi": "living-delay:300",
+            "Capri, kamu bisa berbicara 2 menit lagi": "living-delay:120",
             "Capri, kamu bisa berbicara sekarang": "living-resume",
+            "Capri, kamu bisa berbicara lagi sekarang": "living-resume",
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
