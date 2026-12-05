@@ -60,7 +60,8 @@ public sealed partial class AvatarForm
     private string? dockToolsTheme;
     private bool openingDockTools;
     private bool DockToolsOwnsSurface => openingDockTools ||
-        dockTools is {Visible:true,IsDisposed:false};
+        dockTools is {Visible:true,IsDisposed:false} ||
+        capriCommandPresets is {Visible:true,IsDisposed:false};
     private long lastNativeCaptureSeen=-1;
     private bool ScreenCaptureOwnsSurface
     {
@@ -107,7 +108,10 @@ public sealed partial class AvatarForm
     private void TickDockModules()
     {
         bool available=CanShowDockModules();
-        if(!available){dockTools?.Hide();capriCommandPresets?.Hide();}
+        if(!available)dockTools?.Hide();
+        // Presets are dock-owned and must survive Capri being hovered or
+        // dragged while seated. Other activity/permission gates still close it.
+        if(!CanKeepCommandPresets())capriCommandPresets?.Hide();
         // Keep the selected input layout during ordinary replies. Other
         // desktop/gesture/modal activities still close it and preserve drafts.
         if(!CanUseDockModules(true)||chatPanel?.Visible==true)dock?.CloseDockInput();
@@ -118,7 +122,18 @@ public sealed partial class AvatarForm
             {dockTools.ApplyPalette(DockVisualStyle.ForTheme(dockPrefs.Theme));dockToolsTheme=dockPrefs.Theme;}
             if(!dockTools.PlaceAbove(dock,new Size(354,232)))dockTools.Hide();
         }
-        dockMusic?.Tick(dockTools?.Visible==true);
+        if(capriCommandPresets is {Visible:true}&&dock!=null)
+        {
+            if(capriCommandPresetsTheme!=dockPrefs.Theme)
+            {
+                capriCommandPresets.ApplyPalette(dockPrefs.Theme);
+                capriCommandPresetsTheme=dockPrefs.Theme;
+            }
+            if(!capriCommandPresets.PlaceAboveDock(
+                dock,dock.SettingsButtonScreenBounds,HoverVisualBounds()))
+                capriCommandPresets.Hide();
+        }
+        dockMusic?.Tick(dockTools?.Visible==true||capriCommandPresets?.Visible==true);
         TickMusicEnjoyment();
     }
     private void DisposeDockModules()
@@ -154,8 +169,16 @@ public sealed partial class AvatarForm
                 dockTools?.Hide();
                 ToggleCapriCommandPresets();
                 break;
-            case "tools":dock.CloseDockInput();ToggleDockTools();break;
-            case "music-toggle":dockTools?.Hide();dockMusic?.Toggle();break;
+            case "tools":
+                dock.CloseDockInput();
+                capriCommandPresets?.Hide();
+                ToggleDockTools();
+                break;
+            case "music-toggle":
+                dockTools?.Hide();
+                capriCommandPresets?.Hide();
+                dockMusic?.Toggle();
+                break;
         }
     }
     // Only the two explicit local UI surfaces are seat targets, never a
