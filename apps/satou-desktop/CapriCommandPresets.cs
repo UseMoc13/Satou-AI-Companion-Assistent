@@ -476,6 +476,7 @@ internal sealed class CapriCommandPresetEditor : Form
     private readonly PictureBox iconPreview;
     private readonly Label iconGlyphPreview;
     private readonly Font headingFont = new("Segoe UI", 9f, FontStyle.Bold);
+    private readonly ToolTip iconTips = new();
     private readonly HashSet<string> importedIcons = new(StringComparer.Ordinal);
     private string customIconFile = "";
     private int selectedSlot;
@@ -596,6 +597,8 @@ internal sealed class CapriCommandPresetEditor : Form
         iconSettings.Controls.Add(iconEditor);
         var browseImage = ActionButton("Pilih logo…", false, 96);
         var clearImage = ActionButton("Reset ikon", false, 86);
+        iconTips.SetToolTip(browseImage, "Impor logo gambar dari file lokal");
+        iconTips.SetToolTip(clearImage, "Hapus logo gambar dan gunakan ikon teks");
         browseImage.Click += (_, _) => BrowseCustomIcon();
         clearImage.Click += (_, _) => {
             customIconFile = "";
@@ -633,6 +636,7 @@ internal sealed class CapriCommandPresetEditor : Form
             iconButton.FlatAppearance.BorderSize = 1;
             iconButton.FlatAppearance.BorderColor = palette.ButtonBorder;
             iconButton.FlatAppearance.MouseOverBackColor = palette.ButtonHover;
+            iconTips.SetToolTip(iconButton, item.Name);
             iconButton.Click += (_, _) => SelectBuiltInIcon(item.Glyph);
             iconGallery.Controls.Add(iconButton);
         }
@@ -984,6 +988,7 @@ internal sealed class CapriCommandPresetEditor : Form
         {
             iconPreview.Image?.Dispose();
             iconPreview.Image = null;
+            iconTips.Dispose();
             headingFont.Dispose();
             if (DialogResult != DialogResult.OK)
                 foreach (string asset in importedIcons)
