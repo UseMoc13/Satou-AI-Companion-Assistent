@@ -2262,6 +2262,16 @@ try
         !negativePreset.IntersectsWith(negativePresetAvoid) &&
         negativePreset.Bottom <= negativePresetDock.Top-6,
         "command preset panel respects negative-coordinate monitor and seated-avatar clearance");
+    Verify(CapriCommandPresetPreferences.Default.Valid &&
+        CapriCommandPresetIconCatalog.BuiltIn.Length>=20,
+        "command presets start with twelve valid slots and a built-in icon catalog");
+    string presetAssetId = new string('a',32);
+    Verify(CapriCommandPresetIconCatalog.ValidAssetPath(
+        "capri-command-preset-icons/"+presetAssetId+".png") &&
+        !CapriCommandPresetIconCatalog.ValidAssetPath("../outside.png") &&
+        !CapriCommandPresetIconCatalog.ValidAssetPath("capri-command-preset-icons/../../outside.png"),
+        "custom preset icon paths reject traversal and accept only generated PNG assets");
+
 
     var extreme = DockLayout.Calculate(compactPref with { Orientation = "vertical",ScalePercent=180 },
         192,new Size(480,320));
