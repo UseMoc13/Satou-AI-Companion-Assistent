@@ -70,6 +70,10 @@ CAPRI_CLAIM_HINT = (
     "Uji bukti dan asumsi, sebut risiko atau verifikasi yang masih kurang; "
     "jika bukti cukup, akui tanpa mencari-cari kesalahan."
 )
+CAPRI_CLAIM_COMPACT_HINT = (
+    "Uji bukti dan asumsi; sebut risiko/verifikasi yang kurang; "
+    "akui jika bukti cukup."
+)
 _REPEATABLE_OPENING = re.compile(
     r"^\s*(?:wah|nah|oke|hmm|heh|hah|menarik|aku\s+paham|aku\s+ngerti|"
     r"betul|benar|setuju|sip|yah|waduh)\b", re.I,
