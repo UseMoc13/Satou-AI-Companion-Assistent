@@ -89,15 +89,15 @@ def recognize_living_control(text: str) -> str | None:
         return total if 1 <= total <= 86400 else None
 
     match = re.fullmatch(
-        r"(?:tolong\\s+)?(?:diam|jangan\\s+(?:bicara|berbicara|ngomong))"
-        r"(?:\\s+(?:selama\\s+)?([0-9]{1,5})\\s*(detik|menit|jam))", value)
+        r"(?:tolong\s+)?(?:diam|jangan\s+(?:bicara|berbicara|ngomong))"
+        r"(?:\s+(?:selama\s+)?([0-9]{1,5})\s*(detik|menit|jam))", value)
     if match:
         seconds = duration(*match.groups())
         return f"living-pause:{seconds}" if seconds is not None else None
     match = re.fullmatch(
-        r"(?:(?:kamu\\s+)?(?:bisa|boleh)\\s+)?"
-        r"(?:bicara|berbicara|ngomong)\\s+(?:lagi\\s+)?"
-        r"(?:dalam|setelah)\\s+([0-9]{1,5})\\s*(detik|menit|jam)(?:\\s+lagi)?", value)
+        r"(?:(?:kamu\s+)?(?:bisa|boleh)\s+)?"
+        r"(?:bicara|berbicara|ngomong)\s+(?:lagi\s+)?"
+        r"(?:dalam|setelah)\s+([0-9]{1,5})\s*(detik|menit|jam)(?:\s+lagi)?", value)
     if match:
         seconds = duration(*match.groups())
         return f"living-delay:{seconds}" if seconds is not None else None
