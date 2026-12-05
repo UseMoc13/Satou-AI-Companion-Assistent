@@ -357,7 +357,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         int count = preferences.Layouts?.Length ?? 0;
         previousLayoutButton.Enabled = index > 0;
         nextLayoutButton.Enabled = index >= 0 && index < count - 1;
-        layoutNameButton.Text = preferences.ActiveLayout.Name;
+        layoutNameButton.Text = preferences.ActiveLayout.Name + "  ▾";
         layoutNameButton.AccessibleDescription =
             $"Layout {Math.Max(1, index + 1)} dari {count}. Klik untuk memilih atau mengelola layout.";
         tips.SetToolTip(layoutNameButton, layoutNameButton.AccessibleDescription);
