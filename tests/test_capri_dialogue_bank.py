@@ -52,6 +52,23 @@ class DialogueTests(unittest.TestCase):
             self.assertNotIn("Silakan", value)
             self.assertNotIn("Dengan senang hati", value)
 
+
+    def test_idle_chatter_has_its_own_bank_and_never_arms_conversation_invitation(self):
+        base, _ = bank.snapshot()
+        cues = (
+            "living-chatter-tease", "living-chatter-observe", "living-chatter-prank",
+            "living-chatter-smirk", "living-chatter-snack", "living-chatter-bored",
+            "living-chatter-yawn", "living-chatter-quiet",
+        )
+        for cue in cues:
+            with self.subTest(cue=cue):
+                self.assertIn(cue, ace.PHRASES)
+                self.assertEqual(base["ace." + cue], ace.PHRASES[cue])
+                self.assertIsNone(completed_invitation(
+                    "acevoice-" + "a" * 32, cue, False, "completed", 10))
+        self.assertIn("living-talk-a", ace.PHRASES)
+        self.assertNotEqual(base["ace.living-talk-a"], base["ace.living-chatter-tease"])
+
     def test_desktop_action_dialogue_is_short_and_conversational(self):
         base, _ = bank.snapshot()
         self.assertEqual(base["ciae.app.notepad.sent.1"], "Oke, kuminta Windows buka Notepad.")
