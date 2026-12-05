@@ -617,8 +617,10 @@ class VoiceEngine:
             if (confirmed_text is None
                     and getattr(self.settings, "character_id", "") == "capri"
                     and not cancel.is_set()):
-                from satou.tools.capri_web_policy_h39ne1f14a import _EXPLICIT_WEB
-                if _EXPLICIT_WEB.search(transcript):
+                from satou.voice.capri_web_voice_guard_h39ne1f14a import (
+                    is_explicit_web_request,
+                )
+                if is_explicit_web_request(transcript):
                     if getattr(self.settings, "voice_confirmation", True):
                         self.events.put(("confirm_required", transcript))
                     else:
@@ -642,8 +644,10 @@ class VoiceEngine:
             if (confirmed_text is not None
                     and getattr(self.settings, "character_id", "") == "capri"
                     and self._visual_feed is not None and not cancel.is_set()):
-                from satou.tools.capri_web_policy_h39ne1f14a import _EXPLICIT_WEB
-                if _EXPLICIT_WEB.search(transcript):
+                from satou.voice.capri_web_voice_guard_h39ne1f14a import (
+                    is_explicit_web_request,
+                )
+                if is_explicit_web_request(transcript):
                     from satou.tools.capri_web_chat_h39ne1f14b import CapriWebChat
                     web_chat = getattr(self, "_capri_web_chat", None)
                     if web_chat is None:
