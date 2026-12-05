@@ -148,7 +148,7 @@ class CapriCommandPresetsTests(unittest.TestCase):
         self.assertIn("WithActiveSlots", PREFERENCES)
         self.assertIn("if (value.Layouts == null)", PREFERENCES)
         self.assertIn("legacySlots.ToArray()", PREFERENCES)
-        self.assertIn("Layouts.Select(layout => layout.Name)", PREFERENCES)
+        self.assertIn("layouts.Select(layout => layout.Name)", PREFERENCES)
 
     def test_layout_navigation_is_centered_between_previous_and_next_buttons(self):
         self.assertIn('previousLayoutButton = NavigationButton("‹")', PRESETS)
