@@ -195,8 +195,8 @@ internal static class CapriCommandPresetIconCatalog
 
 internal static class CapriCommandPresetPlacement
 {
-    internal static Rectangle Above(Rectangle dock, Rectangle anchor,
-        Rectangle avoid, Size wanted, Rectangle work, int gap = 6)
+    internal static Rectangle Above(Rectangle dock, Size wanted,
+        Rectangle work, int gap = 6)
     {
         if (dock.IsEmpty || work.IsEmpty || wanted.Width < 280 ||
             wanted.Height < 144 || work.Width < 280 || gap < 0)
@@ -207,51 +207,14 @@ internal static class CapriCommandPresetPlacement
 
         int width = Math.Min(wanted.Width, work.Width);
         int height = Math.Min(wanted.Height, availableHeight);
+        int x = dock.Left + (dock.Width - width) / 2;
+        x = Math.Clamp(x, work.Left, work.Right - width);
         int y = dock.Top - height - gap;
-        int centered = dock.Left + (dock.Width - width) / 2;
-        int preferred = anchor.IsEmpty ? centered : anchor.Right - width;
-        var candidates = new List<int>
-        {
-            preferred,
-            avoid.IsEmpty ? centered : avoid.Right + gap,
-            avoid.IsEmpty ? centered : avoid.Left - width - gap,
-            centered,
-            dock.Right - width,
-            dock.Left,
-            work.Left,
-            work.Right - width
-        };
 
-        foreach (int raw in candidates.Distinct())
-        {
-            int x = Math.Clamp(raw, work.Left, work.Right - width);
-            var bounds = new Rectangle(x, y, width, height);
-            if (!work.Contains(bounds) || bounds.Bottom > dock.Top - gap ||
-                (!avoid.IsEmpty && bounds.IntersectsWith(avoid)))
-                continue;
-            return bounds;
-        }
-
-        // On narrow monitors, use the widest clear side of the seated avatar.
-        if (!avoid.IsEmpty)
-        {
-            int leftSpace = Math.Max(0, avoid.Left - gap - work.Left);
-            int rightSpace = Math.Max(0, work.Right - avoid.Right - gap);
-            int sideWidth = Math.Max(leftSpace, rightSpace);
-            if (sideWidth >= 280)
-            {
-                width = Math.Min(width, sideWidth);
-                int x = rightSpace >= leftSpace
-                    ? avoid.Right + gap
-                    : avoid.Left - width - gap;
-                x = Math.Clamp(x, work.Left, work.Right - width);
-                var bounds = new Rectangle(x, y, width, height);
-                if (work.Contains(bounds) && !bounds.IntersectsWith(avoid) &&
-                    bounds.Bottom <= dock.Top - gap)
-                    return bounds;
-            }
-        }
-        return Rectangle.Empty;
+        var bounds = new Rectangle(x, y, width, height);
+        return work.Contains(bounds) && bounds.Bottom <= dock.Top - gap
+            ? bounds
+            : Rectangle.Empty;
     }
 }
 
