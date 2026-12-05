@@ -19,7 +19,7 @@ public sealed partial class AvatarForm
         Visible && !restVisualSuppressed ? CapriAvatarCommandMode.Body : CapriAvatarCommandMode.Hidden;
     private bool AcePriority(long now)=>AceBulkActive || possessionBodyReturnPending || aceSpeechAction!=null || aceBodyPlan!=null || acePossessionPending.HasValue || acePossessionAttaching.HasValue || now<acePriorityUntil;
     private string AceStatus()=>$"Avatar Control={(aceEnabled?"ON":"OFF")} · Mode={AceMode()} · Pose={scenePose}\r\n"+
-        $"Voice pending={(aceVoicePending.HasValue?"YES":"NO")} · Manual priority={(AcePriority(Environment.TickCount64)?"ON":"OFF")}\r\n"+
+        $"Voice pending={(aceVoicePending.HasValue?"YES":"NO")} · Mode transition pending={(aceModeActionPending.HasValue?"YES":"NO")} · Manual priority={(AcePriority(Environment.TickCount64)?"ON":"OFF")}\r\n"+
         $"Sequence: {acePlanStatus}\r\nPossession: {acePossessionStatus}\r\n"+
         $"Possessed Window Control={(aceWindowControlEnabled?"ON":"OFF")} · {aceWindowStatus}\r\n"+
         $"Action Response: {AceResponseMode()} · Auto Follow: {(aceAutoFollow?"ON (sesi)":"OFF")}\r\n"+
@@ -35,6 +35,7 @@ public sealed partial class AvatarForm
     }
     private sealed record SpeechAction(string Id,string Action,string Source,string Receipt,CapriAvatarCommandMode Mode,long Deadline,string Outcome="");
     private SpeechAction? aceSpeechAction;
+    private (string Action,string Source,long Deadline)? aceModeActionPending;
     private void CancelAceSpeechAction(string reason)
     {
         var pending=aceSpeechAction;aceSpeechAction=null;
@@ -47,14 +48,21 @@ public sealed partial class AvatarForm
             ShowSurfaceHint(message);
         }
     }
-    private string RunAceLocalAction(string action,string source)=>
-        CapriBodySequencePolicy.TryWire(action,out var steps)?StartAcePlan(steps,source):ExecuteAvatarCommand(action,source);
+    private string RunAceLocalAction(string action,string source)
+    {
+        string? transition=TryQueueBodyModeAction(action,source);
+        if(transition!=null)return transition;
+        return CapriBodySequencePolicy.TryWire(action,out var steps)?StartAcePlan(steps,source):ExecuteAvatarCommand(action,source);
+    }
     private string SpeechActionBlock(string action)
     {
         if(aceBodyPlan!=null || acePossessionPending.HasValue || acePossessionAttaching.HasValue || aceWindowOperation.HasValue)
             return "AVATAR_ACTION_ACTIVE";
         if(CapriBodySequencePolicy.TryWire(action,out _))
-            return AcePlanSafe() && !AceBusy()?"":"MODE_OR_ACTIVITY";
+            return AceMode()==CapriAvatarCommandMode.Face ? BodyModeTransitionBlock(action) :
+                AcePlanSafe() && !AceBusy()?"":"MODE_OR_ACTIVITY";
+        if(AceMode()==CapriAvatarCommandMode.Face && RequiresBodyMode(action))
+            return BodyModeTransitionBlock(action);
         if(CapriAceFacePolicy.TryId(action,out _))
             return CapriAceFacePolicy.Block(aceEnabled,MoodSessionActive && pendingCharacterSwitch==null && !closing,
                 AceMode()==CapriAvatarCommandMode.Face,AceFaceSafe());
@@ -67,6 +75,72 @@ public sealed partial class AvatarForm
         if(action is "teleport" or "perch-taskbar" or "lay-taskbar" or "perch-window" or "lay-window" && stayTeleport)return "TELEPORT_LOCK";
         return "";
     }
+    private bool RequiresBodyMode(string action)=>
+        CapriBodySequencePolicy.TryWire(action,out _) ||
+        (CapriAvatarCommandPolicy.TryId(action,out var command) && command.Mode==CapriAvatarCommandMode.Body);
+
+    // Only ACE avatar actions may request this transition. PC/window permissions remain independent.
+    private string BodyModeTransitionBlock(string action)
+    {
+        if(AceMode()!=CapriAvatarCommandMode.Face)return "MODE_NOT_FACE";
+        if(!MoodSessionActive || pendingCharacterSwitch!=null || closing)return "CAPRI_INACTIVE";
+        if(!aceEnabled)return "CONTROL_OFF";
+        if(aceModeActionPending.HasValue)return "MODE_TRANSITION_PENDING";
+        if(aceBodyPlan!=null || acePossessionPending.HasValue || acePossessionAttaching.HasValue || aceWindowOperation.HasValue)
+            return "AVATAR_ACTION_ACTIVE";
+        if(AceBusy())return "MODE_OR_ACTIVITY";
+        if(CapriBodySequencePolicy.TryWire(action,out _))return "";
+        if(!CapriAvatarCommandPolicy.TryId(action,out var command))return "INVALID";
+        return CapriAvatarCommandPolicy.Block(command,CapriAvatarCommandMode.Body,aceEnabled,true,false);
+    }
+
+    private string? TryQueueBodyModeAction(string action,string source)
+    {
+        if(AceMode()!=CapriAvatarCommandMode.Face || !RequiresBodyMode(action))return null;
+        string block=BodyModeTransitionBlock(action);
+        if(block.Length!=0)return "BLOCKED · "+block;
+        long now=Environment.TickCount64;
+        aceModeActionPending=(action,source,now+Math.Clamp(modeOptions.TotalMs+10000,15000,60000));
+        ClearAceFace("NEW_COMMAND");
+        mischief.Cancel(now,"avatar-mode-transition");
+        StopMischiefCue();
+        RequestBodyMode();
+        if(!exclusiveFace || !modeReturning)
+        {
+            aceModeActionPending=null;
+            return "NOT_STARTED · transisi ke Body tidak dapat dimulai.";
+        }
+        return "QUEUED · MODE_TRANSITION · Capri beralih ke Body; aksi dimulai setelah transisi selesai.";
+    }
+
+    private void TickAceModeAction()
+    {
+        if(aceModeActionPending is not { } pending)return;
+        long now=Environment.TickCount64;
+        string? cancel=null;
+        if(now>=pending.Deadline)cancel="TRANSITION_TIMEOUT";
+        else if(!MoodSessionActive || closing || pendingCharacterSwitch!=null || !aceEnabled)cancel="CONTEXT_CHANGED";
+        else if(AceMode()==CapriAvatarCommandMode.Face)
+        {
+            if(!modeReturning)cancel="TRANSITION_ABORTED";
+            else return;
+        }
+        else if(AceMode()!=CapriAvatarCommandMode.Body || exclusiveFace)cancel="MODE_CHANGED";
+        else if(AceBusy())cancel="ACTIVITY_CHANGED";
+        if(cancel!=null)
+        {
+            aceModeActionPending=null;
+            aceLastResult=pending.Action+" · "+pending.Source+" · CANCELLED · "+cancel;
+            if(!closing && MoodSessionActive)ShowSurfaceHint(aceLastResult);
+            return;
+        }
+        aceModeActionPending=null;
+        string result=RunAceLocalAction(pending.Action,pending.Source);
+        aceLastResult=pending.Action+" · "+pending.Source+" · "+result;
+        chatPanel?.ShowLocalAvatarVoiceResult("/avatar "+pending.Action,result);
+        ShowSurfaceHint(result);
+    }
+
     private string BeginAceLocalAction(string action,string source)
     {
         if(action=="stop")CancelAceSpeechAction("dihentikan pengguna");
@@ -272,6 +346,7 @@ public sealed partial class AvatarForm
         }
         if(command=="ace-disable")
         {
+            aceModeActionPending=null;
             if(!CapriAvatarControlPreferences.Save(FindProjectRoot(),false)) return "SAVE_FAILED · izin tidak berubah.";
             StopAceVisualActivity(Environment.TickCount64);
             aceChoiceOpen=false;aceVoiceWindowTarget=null;
@@ -309,8 +384,11 @@ public sealed partial class AvatarForm
         if(CapriAceFacePolicy.TryId(id,out var face)) return ExecuteAceFace(face,source);
         if(!CapriAvatarCommandPolicy.TryId(id,out var command)) return Finish("INVALID");
         if(aceBodyPlan!=null && source!="sequence" && id is not ("stop" or "status" or "help")) return Finish("BLOCKED · SEQUENCE_ACTIVE");
+        if(aceModeActionPending.HasValue && id is not ("stop" or "status" or "help")) return Finish("BLOCKED · MODE_TRANSITION_PENDING");
         var mode=AceMode();
         bool session=MoodSessionActive && pendingCharacterSwitch==null && !closing;
+        string? transition=TryQueueBodyModeAction(id,source);
+        if(transition!=null)return Finish(transition);
         string block=CapriAvatarCommandPolicy.Block(command,mode,aceEnabled,session,
             id is "help" or "status" or "stop" ? false : AceBusy());
         if(block.Length!=0) return Finish("BLOCKED · "+block);
@@ -323,6 +401,7 @@ public sealed partial class AvatarForm
             StopAceVisualActivity(Environment.TickCount64);
             aceLocalFeedback=null;aceChoiceOpen=false;aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;aceVoiceWindowTarget=null;
             CancelAceSpeechAction("dihentikan pengguna");
+            aceModeActionPending=null;
             ClearAceMonitorList();CancelAceWindowObservation("USER_STOP");AbortAcePossession("USER_STOP");ClearAceFace("USER_STOP");CancelAcePlan("USER_STOP",true);aceVoicePending=null;acePriorityUntil=-1;
             mischief.Cancel(Environment.TickCount64,"avatar-command-stop");StopMischiefCue();
             possessionBodyReturnPending=false;
@@ -394,7 +473,8 @@ public sealed partial class AvatarForm
     private void TickAceVoice()
     {
         TickAceSpeechAction();
-        if(!MoodSessionActive) {ClearAceVisual();aceChoiceOpen=false;aceVoiceWindowTarget=null;ClearAceMonitorList();CancelAceWindowObservation("SESSION_INACTIVE");CancelAcePossession("SESSION_INACTIVE");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_INACTIVE");CancelAcePlan("SESSION_INACTIVE",false);aceVoicePending=null;aceLocalFeedback=null;acePriorityUntil=-1;return;}
+        TickAceModeAction();
+        if(!MoodSessionActive) {aceModeActionPending=null;ClearAceVisual();aceChoiceOpen=false;aceVoiceWindowTarget=null;ClearAceMonitorList();CancelAceWindowObservation("SESSION_INACTIVE");CancelAcePossession("SESSION_INACTIVE");aceWindowList=Array.Empty<CapriAceWindow>();aceWindowListAt=-1;ClearAceFace("SESSION_INACTIVE");CancelAcePlan("SESSION_INACTIVE",false);aceVoicePending=null;aceLocalFeedback=null;acePriorityUntil=-1;return;}
         if(!aceVoicePending.HasValue) {TickAceLocalFeedback();return;}
         var p=aceVoicePending.Value;
         if(!MoodSessionActive || pendingCharacterSwitch!=null || closing)
@@ -436,6 +516,8 @@ public sealed partial class AvatarForm
     }
     private string StartAcePlan(CapriBodyStep[] steps,string source)
     {
+        string? transition=TryQueueBodyModeAction(CapriBodySequencePolicy.Wire(steps),source);
+        if(transition!=null)return transition;
         if(aceBodyPlan!=null || acePossessionPending.HasValue || acePossessionAttaching.HasValue) return "BLOCKED · AVATAR_ACTION_ACTIVE";
         if(!AcePlanSafe() || AceBusy()) return "BLOCKED · MODE_OR_ACTIVITY";
         if(steps.Length<1 || steps.Length>CapriBodySequencePolicy.MaxSteps ||
