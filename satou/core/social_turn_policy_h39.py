@@ -53,6 +53,29 @@ _CAPRI_REVIEW_END = re.compile(
     r"menurutmu\s+(?:gimana|bagaimana))[?!. ]*$",
     re.I,
 )
+# Explicit overconfidence / release-readiness claims deserve a reasoned check,
+# even when the user does not preface them with "menurutku".
+_ASSERTIVE_CLAIM = re.compile(
+    r"\\b(?:satu|one)\\s+(?:kali\\s+)?(?:manual\\s+)?"
+    r"(?:tes|test|pengujian)\\b.{0,100}\\b"
+    r"(?:cukup|membuktikan|menjamin|proves?|means?)\\b"
+    r"|\\b(?:sekali\\s+buka|dibuka\\s+sekali)\\b.{0,70}\\b"
+    r"(?:siap\\s+(?:untuk\\s+)?rilis|berarti\\s+siap|sudah\\s+siap)\\b"
+    r"|\\b(?:sudah\\s+aman\\s+untuk\\s+rilis|siap\\s+(?:untuk\\s+)?rilis|"
+    r"pasti\\s+berhasil|tidak\\s+mungkin\\s+gagal|all\\s+tests\\s+pass)\\b",
+    re.I,
+)
+CAPRI_CLAIM_HINT = (
+    "Jangan menganggap klaim benar hanya karena terdengar yakin. "
+    "Uji bukti dan asumsi, sebut risiko atau verifikasi yang masih kurang; "
+    "jika bukti cukup, akui tanpa mencari-cari kesalahan."
+)
+_REPEATABLE_OPENING = re.compile(
+    r"^\\s*(?:wah|nah|oke|hmm|heh|hah|menarik|aku\\s+paham|aku\\s+ngerti|"
+    r"betul|benar|setuju|sip|yah|waduh)\\b", re.I,
+)
+
+
 CAPRI_REVIEW_HINT = (
     "Sebut posisi dulu. Pakai 'bener' hanya jika setuju. "
     "Tanggapi klaim yang sama. Beri alasan konkret dan satu saran."
@@ -125,6 +148,8 @@ def capri_review_hint(text: str) -> str:
         return ""
     if _CAPRI_REVIEW_START.match(text) or _CAPRI_REVIEW_END.search(text):
         return CAPRI_REVIEW_HINT
+    if _ASSERTIVE_CLAIM.search(text) and "?" not in text:
+        return CAPRI_CLAIM_HINT
     if social_turn_type(text, character_id="capri") == "opinion":
         from satou.core.capri_conversation_pacing_h39ne1f4 import conversation_mode
         if conversation_mode(text) != "evaluate_target":
@@ -217,6 +242,14 @@ def public_turn_hint(text: str, *, character_id: str,
     return hint
 
 
+def capri_reply_variation_hint(previous_assistant: str) -> str:
+    """A fixed cue to vary the next opening without quoting prior dialogue."""
+    if (type(previous_assistant) is str and 1 <= len(previous_assistant) <= 550
+            and _REPEATABLE_OPENING.match(previous_assistant)):
+        return "Jangan ulang pembuka balasan terakhir; langsung tanggapi detail baru."
+    return ""
+
+
 def social_reply_review(text: str, reply: str, *,
                         character_id: str) -> tuple[str, ...]:
     """Offline diagnostic flags only; never edit or block a model response."""
@@ -242,7 +275,9 @@ def social_reply_review(text: str, reply: str, *,
         flags.append("invented_self_activity")
     if kind == "idle_chat" and "?" in reply:
         flags.append("idle_followup_question")
-    if kind == "opinion" and _UNREASONED_AGREEMENT.fullmatch(reply):
+    if (character_id == "capri"
+            and capri_review_hint(text)
+            and _UNREASONED_AGREEMENT.fullmatch(reply)):
         flags.append("unreasoned_agreement")
     if kind == "wrong_greeting" and character_id.lower() not in reply.lower():
         flags.append("missing_name_correction")
