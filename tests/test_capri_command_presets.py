@@ -142,7 +142,7 @@ class CapriCommandPresetsTests(unittest.TestCase):
 
     def test_preferences_support_multiple_named_layouts_and_preserve_legacy_slots(self):
         self.assertIn("internal const int MaxLayouts = 20;", PREFERENCES)
-        self.assertIn("internal string ActiveLayoutId", PREFERENCES)
+        self.assertIn("string ActiveLayoutId = \"\"", PREFERENCES)
         self.assertIn("CapriCommandPresetLayout[]? Layouts", PREFERENCES)
         self.assertIn("internal CapriCommandPresetSlot[] ActiveSlots", PREFERENCES)
         self.assertIn("WithActiveSlots", PREFERENCES)
