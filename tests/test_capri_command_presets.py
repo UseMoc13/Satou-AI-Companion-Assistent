@@ -7,6 +7,7 @@ PRESETS = (ROOT / "apps/satou-desktop/CapriCommandPresets.cs").read_text(encodin
 PREFERENCES = (ROOT / "apps/satou-desktop/CapriCommandPresetPreferences.cs").read_text(encoding="utf-8")
 SMOKE_PROJECT = (ROOT / "apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj").read_text(encoding="utf-8")
 ASSETS = (ROOT / "apps/satou-desktop/CapriCommandPresetAssets.cs").read_text(encoding="utf-8")
+LAYOUT_DIALOG = (ROOT / "apps/satou-desktop/CapriCommandPresetLayoutNameDialog.cs").read_text(encoding="utf-8")
 DOCK = (ROOT / "apps/satou-desktop/CompanionDock.cs").read_text(encoding="utf-8")
 MODULES = (ROOT / "apps/satou-desktop/AvatarForm.CapriDockModules.cs").read_text(encoding="utf-8")
 INTEGRATION = (ROOT / "apps/satou-desktop/AvatarForm.CapriCommandPresets.cs").read_text(encoding="utf-8")
@@ -138,6 +139,48 @@ class CapriCommandPresetsTests(unittest.TestCase):
         self.assertIn("TrySubmitDockQuick", (ROOT / "apps/satou-desktop/ChatPanel.cs").read_text(encoding="utf-8"))
         self.assertNotIn("Process.Start", PRESETS)
         self.assertNotIn("SendToolRequest(", PRESETS)
+
+    def test_preferences_support_multiple_named_layouts_and_preserve_legacy_slots(self):
+        self.assertIn("internal const int MaxLayouts = 20;", PREFERENCES)
+        self.assertIn("internal string ActiveLayoutId", PREFERENCES)
+        self.assertIn("CapriCommandPresetLayout[]? Layouts", PREFERENCES)
+        self.assertIn("internal CapriCommandPresetSlot[] ActiveSlots", PREFERENCES)
+        self.assertIn("WithActiveSlots", PREFERENCES)
+        self.assertIn("if (value.Layouts == null)", PREFERENCES)
+        self.assertIn("legacySlots.ToArray()", PREFERENCES)
+        self.assertIn("Layouts.Select(layout => layout.Name)", PREFERENCES)
+
+    def test_layout_navigation_is_centered_between_previous_and_next_buttons(self):
+        self.assertIn('previousLayoutButton = NavigationButton("‹")', PRESETS)
+        self.assertIn('nextLayoutButton = NavigationButton("›")', PRESETS)
+        self.assertIn("layoutNameButton.Click += (_, _) => ShowLayoutMenu();", PRESETS)
+        self.assertIn("UpdateLayoutNavigation()", PRESETS)
+        self.assertIn("previousLayoutButton.Enabled = index > 0", PRESETS)
+        self.assertIn("nextLayoutButton.Enabled = index >= 0 && index < count - 1", PRESETS)
+        self.assertIn('shell.Controls.Add(navigation, 0, 2)', PRESETS)
+
+    def test_layout_menu_can_add_rename_delete_and_select_pages(self):
+        self.assertIn("Tambah layout…", PRESETS)
+        self.assertIn("Ganti nama layout…", PRESETS)
+        self.assertIn("Hapus layout…", PRESETS)
+        self.assertIn("private void AddLayout()", PRESETS)
+        self.assertIn("private void RenameLayout()", PRESETS)
+        self.assertIn("private void DeleteLayout()", PRESETS)
+        self.assertIn("private void QueueLayoutAction(Action action)", PRESETS)
+        self.assertIn("Enabled = preferences.Layouts.Length > 1", PRESETS)
+        self.assertIn("MaxLayouts", PRESETS)
+
+    def test_layout_name_dialog_validates_and_limits_names(self):
+        self.assertIn("MaxLength = 32", LAYOUT_DIALOG)
+        self.assertIn("Func<string, string?> validate", LAYOUT_DIALOG)
+        self.assertIn("dialog.DialogResult = DialogResult.OK", LAYOUT_DIALOG)
+        self.assertIn("StartPosition = FormStartPosition.CenterScreen", LAYOUT_DIALOG)
+
+    def test_preset_editor_and_icon_cleanup_keep_each_layout_independent(self):
+        self.assertIn("slots = original.ActiveSlots.ToArray()", PRESETS)
+        self.assertIn("original.WithActiveSlots(slots.ToArray())", PRESETS)
+        self.assertIn("preferences.Layouts!.SelectMany(layout => layout.Slots!)", ASSETS)
+        self.assertIn("CleanupUnreferenced(projectRoot, preferences)", PRESETS)
 
 
 if __name__ == "__main__":
