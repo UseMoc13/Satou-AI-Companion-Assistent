@@ -13,7 +13,7 @@ from satou.voice.dialogue_bank import phrase
 TTL_SECONDS = 90
 ACCEPT = frozenset(("ya", "iya", "boleh", "oke", "ok", "ayo", "mau",
                     "boleh tentang apa", "tentang apa", "ngobrol apa",
-                    "bahas apa", "ayo ngobrol", "iya boleh", "boleh dong",
+                    "bahas apa", "ayo ngobrol", "iya boleh", "boleh dong", "yuk", "gas", "ayo dong", "gas ngobrol", "cerita dong",
                     "yuk ngobrol", "boleh ngobrol", "aku mau ngobrol"))
 DECLINE = frozenset(("tidak", "nggak", "enggak", "nanti", "nanti saja",
                      "lain kali", "lagi sibuk", "aku sibuk", "tidak dulu",
