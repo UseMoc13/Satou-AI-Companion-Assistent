@@ -66,6 +66,30 @@ class LivingConversationTests(unittest.TestCase):
             clear.assert_called_once_with(e.assistant)
         self.assertIsNone(e._living_invitation)
 
+    def test_acceptance_then_followup_is_left_to_normal_chat(self):
+        e=SimpleNamespace(settings=SimpleNamespace(character_id="capri"),assistant=object(),
+                          _living_invitation=completed_invitation(
+                              ID,"living-talk-odd-idea",False,"completed",10),
+                          _publish_guided_options=lambda:None)
+        with patch("satou.core.groq_chat_gateway_h39.clear_history_after_external_answer"):
+            self.assertIn("desktop", consume(e,"Gas ngobrol!",11).lower())
+            # The local invitation is one-shot. A real answer to Capri's
+            # follow-up question proceeds through the ordinary chat route.
+            self.assertIsNone(consume(e,"Aku mau tombol mute buat notifikasi.",12))
+        self.assertIsNone(e._living_invitation)
+
+    def test_living_control_policy_is_connected_to_settings_and_desktop(self):
+        root = __import__("pathlib").Path(__file__).resolve().parents[1]
+        policy = (root / "apps/satou-desktop/CapriLivingControlPolicy.cs").read_text(encoding="utf-8")
+        runtime = (root / "apps/satou-desktop/AvatarForm.CapriLiving.cs").read_text(encoding="utf-8")
+        settings = (root / "apps/satou-desktop/SettingsForm.CapriLiving.cs").read_text(encoding="utf-8")
+        self.assertIn("living-pause", policy)
+        self.assertIn("living-delay", policy)
+        self.assertIn("living-resume", policy)
+        self.assertIn("livingPauseUntil", runtime)
+        self.assertIn("3–8 menit", settings)
+        self.assertIn("tetap menjawab chat", settings)
+
     def test_unrelated_consumes_context(self):
         e=SimpleNamespace(settings=SimpleNamespace(character_id="capri"),
                           _living_invitation=completed_invitation(ID,"living-talk-a",False,"completed",10))
