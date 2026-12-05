@@ -6203,7 +6203,7 @@ public sealed partial class AvatarForm : Form
                     if(!root.TryGetProperty("request_id",out var commandId) || commandId.ValueKind!=JsonValueKind.String ||
                        !payload.TryGetProperty("action",out var commandAction) || commandAction.ValueKind!=JsonValueKind.String) continue;
                     string reviewedId=commandId.GetString() ?? "", reviewedAction=commandAction.GetString() ?? "";
-                    if(!CapriAvatarCommandPolicy.VoiceId(reviewedId) || !(CapriAvatarCommandPolicy.TryId(reviewedAction,out _) || CapriAceFacePolicy.TryId(reviewedAction,out _) || CapriAcePossessionPolicy.TryWire(reviewedAction) || CapriAceWindowControlPolicy.TryWire(reviewedAction,out _,out _) || CapriBodySequencePolicy.TryWire(reviewedAction,out _))) continue;
+                    if(!CapriAvatarCommandPolicy.VoiceId(reviewedId) || !(CapriAvatarCommandPolicy.TryId(reviewedAction,out _) || CapriAceFacePolicy.TryId(reviewedAction,out _) || CapriAcePossessionPolicy.TryWire(reviewedAction) || CapriAceWindowControlPolicy.TryWire(reviewedAction,out _,out _) || CapriBodySequencePolicy.TryWire(reviewedAction,out _) || CapriLivingControlPolicy.ValidWire(reviewedAction))) continue;
                     if(!closing && !IsDisposed && IsHandleCreated)
                         BeginInvoke((Action)(()=>QueueAceVoice(reviewedId,reviewedAction)));
                     continue;
