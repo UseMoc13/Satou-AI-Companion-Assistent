@@ -262,7 +262,6 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         BackColor = palette.ButtonFill,
         ForeColor = palette.Text,
         Font = navigationFont,
-        AutoEllipsis = true,
         Margin = new Padding(1),
         Cursor = Cursors.Hand,
         TabStop = false
