@@ -23,19 +23,83 @@ internal sealed record CapriCommandPresetSlot(
         !value.Any(char.IsControl);
 }
 
-internal sealed record CapriCommandPresetPreferences(
-    bool Expanded = false,
+internal sealed record CapriCommandPresetLayout(
+    string Id = "",
+    string Name = "",
     CapriCommandPresetSlot[]? Slots = null)
 {
+    internal bool Valid =>
+        Guid.TryParseExact(Id, "N", out _) &&
+        !string.IsNullOrWhiteSpace(Name) &&
+        Name.Trim().Length == Name.Length &&
+        Safe(Name, 32) &&
+        Slots is { Length: CapriCommandPresetPreferences.SlotCount } &&
+        Slots.All(slot => slot != null && slot.Valid);
+
+    internal static CapriCommandPresetLayout Create(string name) =>
+        new(Guid.NewGuid().ToString("N"), name,
+            CapriCommandPresetPreferences.EmptySlots());
+
+    private static bool Safe(string? value, int maximum) =>
+        value != null && value.Length <= maximum &&
+        !value.Any(char.IsControl);
+}
+
+internal sealed record CapriCommandPresetPreferences(
+    bool Expanded = false,
+    CapriCommandPresetSlot[]? Slots = null,
+    CapriCommandPresetLayout[]? Layouts = null,
+    string ActiveLayoutId = "")
+{
     internal const int SlotCount = 12;
+    internal const int MaxLayouts = 20;
+    private const string DefaultLayoutId = "00000000000000000000000000000001";
 
     internal static CapriCommandPresetPreferences Default =>
-        new(false, Enumerable.Range(0, SlotCount)
-            .Select(_ => new CapriCommandPresetSlot()).ToArray());
+        new(false, null, new[] {
+            new CapriCommandPresetLayout(DefaultLayoutId, "Main", EmptySlots())
+        }, DefaultLayoutId);
+
+    internal static CapriCommandPresetSlot[] EmptySlots() =>
+        Enumerable.Range(0, SlotCount)
+            .Select(_ => new CapriCommandPresetSlot()).ToArray();
+
+    internal CapriCommandPresetLayout ActiveLayout =>
+        Layouts?.FirstOrDefault(layout =>
+            string.Equals(layout.Id, ActiveLayoutId, StringComparison.Ordinal)) ??
+        Layouts?.FirstOrDefault() ??
+        new CapriCommandPresetLayout(DefaultLayoutId, "Main", EmptySlots());
+
+    internal CapriCommandPresetSlot[] ActiveSlots =>
+        ActiveLayout.Slots ?? EmptySlots();
 
     internal bool Valid =>
-        Slots is { Length: SlotCount } &&
-        Slots.All(slot => slot != null && slot.Valid);
+        Slots == null &&
+        Layouts is { Length: > 0 } &&
+        Layouts.Length <= MaxLayouts &&
+        Layouts.All(layout => layout != null && layout.Valid) &&
+        Layouts.Select(layout => layout.Id)
+            .Distinct(StringComparer.Ordinal).Count() == Layouts.Length &&
+        Layouts.Select(layout => layout.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Count() == Layouts.Length &&
+        Layouts.Any(layout => string.Equals(
+            layout.Id, ActiveLayoutId, StringComparison.Ordinal));
+
+    internal CapriCommandPresetPreferences WithActiveSlots(
+        CapriCommandPresetSlot[] slots)
+    {
+        if (!Valid || slots is not { Length: SlotCount } ||
+            !slots.All(slot => slot != null && slot.Valid))
+            return this;
+
+        return this with {
+            Slots = null,
+            Layouts = Layouts!.Select(layout =>
+                string.Equals(layout.Id, ActiveLayoutId, StringComparison.Ordinal)
+                    ? layout with { Slots = slots.ToArray() }
+                    : layout).ToArray()
+        };
+    }
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "capri-command-presets.json");
@@ -46,12 +110,12 @@ internal sealed record CapriCommandPresetPreferences(
         try
         {
             string file = PathFor(root);
-            if (!File.Exists(file) || new FileInfo(file).Length > 16 * 1024 ||
+            if (!File.Exists(file) || new FileInfo(file).Length > 256 * 1024 ||
                 IsReparsePoint(file)) return Default;
 
             string json = File.ReadAllText(file);
             using var document = JsonDocument.Parse(json,
-                new JsonDocumentOptions { MaxDepth = 8 });
+                new JsonDocumentOptions { MaxDepth = 12 });
             if (document.RootElement.ValueKind != JsonValueKind.Object)
                 return Default;
 
@@ -61,7 +125,28 @@ internal sealed record CapriCommandPresetPreferences(
                 if (!fields.Add(field.Name)) return Default;
 
             var value = JsonSerializer.Deserialize<CapriCommandPresetPreferences>(json);
-            return value?.Valid == true ? value : Default;
+            if (value == null) return Default;
+
+            // Migrate the original one-page file without changing any of its
+            // twelve slots. The new format stores every page independently.
+            if (value.Layouts == null)
+            {
+                if (value.Slots is { Length: SlotCount } legacySlots &&
+                    legacySlots.All(slot => slot != null && slot.Valid))
+                {
+                    return new CapriCommandPresetPreferences(
+                        value.Expanded,
+                        null,
+                        new[] {
+                            new CapriCommandPresetLayout(
+                                DefaultLayoutId, "Main", legacySlots.ToArray())
+                        },
+                        DefaultLayoutId);
+                }
+                return Default;
+            }
+
+            return value.Valid ? value : Default;
         }
         catch (Exception exception) when (exception is IOException or
             UnauthorizedAccessException or JsonException or ArgumentException)
