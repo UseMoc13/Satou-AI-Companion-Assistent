@@ -23,7 +23,7 @@ internal static class CapriCommandPresetLayoutNameDialog
             ClientSize = new Size(360, 148),
             BackColor = palette.ShellBase,
             ForeColor = palette.Text,
-            Font = new Font("Segoe UI", 9f)
+            Font = SystemFonts.MessageBoxFont
         };
 
         var heading = new Label {
