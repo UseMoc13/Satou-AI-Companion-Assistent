@@ -59,9 +59,11 @@ public sealed partial class AvatarForm
     }
     private string? dockToolsTheme;
     private bool openingDockTools;
-    private bool DockToolsOwnsSurface => openingDockTools ||
+    private bool DockToolsOwnsSurface =>
+        openingDockTools ||
         dockTools is {Visible:true,IsDisposed:false} ||
-        capriCommandPresets is {Visible:true,IsDisposed:false};
+        (capriCommandPresets is {IsDisposed:false} presets &&
+            (presets.Visible || presets.EditorOpen));
     private long lastNativeCaptureSeen=-1;
     private bool ScreenCaptureOwnsSurface
     {
@@ -129,8 +131,7 @@ public sealed partial class AvatarForm
                 capriCommandPresets.ApplyPalette(dockPrefs.Theme);
                 capriCommandPresetsTheme=dockPrefs.Theme;
             }
-            if(!capriCommandPresets.PlaceAboveDock(
-                dock,dock.SettingsButtonScreenBounds,HoverVisualBounds()))
+            if(!capriCommandPresets.PlaceAboveDock(dock,TopMost))
                 capriCommandPresets.Hide();
         }
         dockMusic?.Tick(dockTools?.Visible==true||capriCommandPresets?.Visible==true);
