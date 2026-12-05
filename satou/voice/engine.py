@@ -2576,7 +2576,7 @@ class VoiceEngine:
         action = data["action"]
         try:
             if action == "bank-list":
-                respond(True, "Daftar cache lokal.", bank.list_entries(self.settings, data["offset"]))
+                respond(True, "Daftar cache lokal.", bank.list_entries(self.settings, data["offset"], query=data.get("query", ""), kind=data.get("kind", "all")))
                 return
             if action == "bank-delete":
                 bank.delete_entry(data["entry"])
@@ -2596,6 +2596,8 @@ class VoiceEngine:
                         self.events.put(("speaking", None))
                 if action == "bank-play":
                     ok = bank.play_entry(data["entry"], cancel, ready)
+                elif action == "bank-generate":
+                    ok = bank.generate_cue(data["cue"], settings, cancel, ready)
                 else:
                     ok = bank.regenerate_entry(data["entry"], settings, cancel, ready)
                 respond(ok, "Audio selesai." if ok else
