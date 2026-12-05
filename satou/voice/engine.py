@@ -2565,7 +2565,7 @@ class VoiceEngine:
                 or getattr(self.settings, "character_id", "") != "capri"
                 or getattr(self.settings, "tts_backend", "") != "supertonic"
                 or self._gesture_mic_adapter.owner is not None
-                or self._pc_session.state != "off"
+                or (pc_state != "off" and not pc_result_voice)
                 or any(getattr(self, key, None) is not None for key in (
                     "_avatar_tool", "_pc_action_preparing", "_pc_action_pending",
                     "_pc_action_running", "_planner_gui_review", "_planner_gui_running",
@@ -3054,11 +3054,25 @@ class VoiceEngine:
             else ("blocked", ""))
 
     def _start_ace_action_voice(self, payload, *, living_preview=None) -> None:
-        from satou.voice.ace_action_audio import PHRASES, valid_id, speak_action_feedback
+        from satou.voice.ace_action_audio import (
+            PHRASES, PC_RESULT_CUES, pc_result_voice_allowed, valid_id,
+            speak_action_feedback)
         if type(payload) is not tuple or len(payload) != 4:
             return
         ident, cue, stamp, feed = payload
         now = time.monotonic()
+        pc_state = self._pc_session.state
+        pc_action_idle = all(getattr(self, key, None) is None for key in (
+            "_pc_action_preparing", "_pc_action_pending", "_pc_action_running"))
+        pc_connected = (feed is self._visual_feed and feed is not None
+                        and getattr(feed, "_closed", True) is False
+                        and getattr(feed, "_process", None) is not None
+                        and feed._process.poll() is None)
+        pc_lease_valid = (self._pc_session.lease(now=now, connected=pc_connected)
+                          is not None) if pc_state == "read_only" else False
+        pc_result_voice = (cue in PC_RESULT_CUES and pc_result_voice_allowed(
+            cue, session_state=pc_state, lease_valid=pc_lease_valid,
+            action_idle=pc_action_idle))
         if (feed is None or feed is not self._visual_feed or getattr(feed, "_closed", True)
                 or not valid_id(ident) or type(cue) is not str or cue not in PHRASES
                 or type(stamp) not in (float, int) or not 0 <= now-stamp <= 2.0
