@@ -262,6 +262,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         BackColor = palette.ButtonFill,
         ForeColor = palette.Text,
         Font = navigationFont,
+        AutoEllipsis = true,
         Margin = new Padding(1),
         Cursor = Cursors.Hand,
         TabStop = false
@@ -387,25 +388,33 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
             bool active = string.Equals(layout.Id, preferences.ActiveLayoutId,
                 StringComparison.Ordinal);
             var item = new ToolStripMenuItem((active ? "✓  " : "　 ") + layout.Name);
-            item.Click += (_, _) => SelectLayout(layout.Id);
+            item.Click += (_, _) => QueueLayoutAction(() => SelectLayout(layout.Id));
             layoutMenu.Items.Add(item);
         }
         layoutMenu.Items.Add(new ToolStripSeparator());
         var add = new ToolStripMenuItem("＋  Tambah layout…") {
             Enabled = preferences.Layouts.Length < CapriCommandPresetPreferences.MaxLayouts
         };
-        add.Click += (_, _) => AddLayout();
+        add.Click += (_, _) => QueueLayoutAction(AddLayout);
         layoutMenu.Items.Add(add);
         var rename = new ToolStripMenuItem("✎  Ganti nama layout…");
-        rename.Click += (_, _) => RenameLayout();
+        rename.Click += (_, _) => QueueLayoutAction(RenameLayout);
         layoutMenu.Items.Add(rename);
         var remove = new ToolStripMenuItem("−  Hapus layout…") {
             Enabled = preferences.Layouts.Length > 1
         };
-        remove.Click += (_, _) => DeleteLayout();
+        remove.Click += (_, _) => QueueLayoutAction(DeleteLayout);
         layoutMenu.Items.Add(remove);
         layoutMenu.Show(layoutNameButton,
             new Point(0, -layoutMenu.GetPreferredSize(Size.Empty).Height));
+    }
+
+    private void QueueLayoutAction(Action action)
+    {
+        if (IsDisposed || !IsHandleCreated) return;
+        BeginInvoke((Action)(() => {
+            if (!IsDisposed) action();
+        }));
     }
 
     private void SelectLayout(string id)
