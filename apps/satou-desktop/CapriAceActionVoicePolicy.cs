@@ -5,7 +5,7 @@ namespace Satou.Desktop;
 internal static class CapriAceActionVoicePolicy
 {
     internal static readonly string[] Cues={"attached","already-attached","choose","missing","permission","mismatch","busy","no-target","changed","cancelled","unverified","close-unverified","maximize","minimize","restore","close","already","foreground","transfer-blocked","geometry","action-received","avatar-info","bulk-complete","bulk-partial","avatar-stop","avatar-dance-a","avatar-dance-b","avatar-hop-a","avatar-hop-b","avatar-face-a","avatar-face-b","avatar-motion-a","avatar-motion-b","avatar-body-a","avatar-body-b","avatar-floating-a","avatar-floating-b","avatar-sequence-a","avatar-sequence-b","avatar-mode-already","avatar-control-off","avatar-mode-blocked","avatar-locked","avatar-failed","avatar-release-a","avatar-release-b","avatar-reset","avatar-busy","avatar-dance-c","avatar-hop-c","avatar-face-c","avatar-motion-c","avatar-dance-cheerful","avatar-hop-cheerful","avatar-face-cheerful","avatar-motion-cheerful","avatar-dance-focused","avatar-hop-focused","avatar-face-focused","avatar-motion-focused","avatar-dance-sleepy","avatar-hop-sleepy","avatar-face-sleepy","avatar-motion-sleepy","window-focus","living-start-a","living-start-b","living-start-c","living-talk-a","living-talk-b","living-talk-c","living-talk-d","living-talk-e","living-talk-playful","living-talk-sleepy",
-        "living-talk-small-win","living-talk-soundtrack","living-talk-odd-idea","living-talk-plot-twist","living-talk-breather","living-talk-curiosity",
+        "living-talk-small-win","living-talk-soundtrack","living-talk-odd-idea","living-talk-plot-twist","living-talk-breather","living-talk-curiosity","living-chatter-tease","living-chatter-observe","living-chatter-prank","living-chatter-smirk","living-chatter-snack","living-chatter-bored","living-chatter-yawn","living-chatter-quiet",
         "living-start-morning","living-start-afternoon","living-start-evening","living-start-night"};
     internal static bool Valid(string cue)=>Array.IndexOf(Cues,cue)>=0;
     // Finite text/voice pairs, mirrored exactly by the Python bank.
@@ -93,6 +93,14 @@ internal static class CapriAceActionVoicePolicy
         "living-talk-plot-twist"=>"Hari ini ada kejadian yang bikin kamu bilang, lah kok bisa? Mau cerita?",
         "living-talk-breather"=>"Kalau lagi pengin ngobrol pelan-pelan, kita bisa bahas momen paling adem hari ini.",
         "living-talk-curiosity"=>"Ada hal yang bikin kamu penasaran belakangan ini? Boleh kita obrolin.",
+        "living-chatter-tease"=>"Heh, kamu dari tadi serius banget. Santai sedikit, dong.",
+        "living-chatter-observe"=>"Aku cuma duduk di sini, tapi suasananya tetap sibuk.",
+        "living-chatter-prank"=>"Kalau aku pura-pura tidur, kamu bakal sadar nggak?",
+        "living-chatter-smirk"=>"Hmm. Aku punya komentar, tapi nanti kamu protes.",
+        "living-chatter-snack"=>"Ngomong-ngomong, ngemil sekarang kedengarannya ide bagus.",
+        "living-chatter-bored"=>"Hadeh, sepi banget. Bahkan kipas laptop lebih ekspresif.",
+        "living-chatter-yawn"=>"Huaaah... aku cuma ikut menguap, bukan ngantuk.",
+        "living-chatter-quiet"=>"Aku di sini, kok. Nggak harus selalu ada topik.",
         "living-start-morning"=>"Pagi, choom. Sudah siap menghadapi hari ini?",
         "living-start-afternoon"=>"Hei, siang. Gimana, masih waras menghadapi hari ini?",
         "living-start-evening"=>"Sore. Akhirnya ada jeda juga, ya?",
