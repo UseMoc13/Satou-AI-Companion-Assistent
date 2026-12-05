@@ -166,16 +166,15 @@ def start_guided_speech(settings, answer: str, *, now: float,
             not _MIN_ANSWER_CHARS <= len(answer) <= _MAX_ANSWER_CHARS or
             type(now) not in (int, float) or now < 0):
         return None
-    # A repeated short sentence is not a genuinely long answer. Keep this
-    # guard local to context-free offers so intentional long-form creative
-    # replies with a supplied user turn remain eligible.
-    if user_text is None:
+    # Reject a short duplicated filler answer without excluding substantial
+    # multi-paragraph technical replies or long cached answers.
+    if user_text is None and len(answer) < 1000:
         sentences = [
             _WHITESPACE.sub(" ", part.strip().casefold())
-            for part in re.split(r"(?<=[.!?])\s+", answer)
+            for part in re.split(r"(?<=[.!?])\\s+", answer)
             if len(part.strip()) >= 12
         ]
-        if len(sentences) >= 4 and max(sentences.count(item) for item in set(sentences)) >= 4:
+        if len(sentences) >= 8 and max(sentences.count(item) for item in set(sentences)) >= 8:
             return None
     # Direct explanations are normally spoken directly. A structured,
     # genuinely long technical answer may still offer local Guided choices.
@@ -295,6 +294,11 @@ def resolve_guided_speech(settings, session, text: str, *, now: float):
         )
     if choice == "preview":
         message = _guided_preview(session.answer)
+        structured = ("\n" in session.answer or bool(
+            re.search(r"(?m)^\s*(?:#{1,6}\s|[-*]\s|\d+[.)]\s|\\|)", session.answer)
+        ))
+        if not structured:
+            return GuidedSpeechResolution(message, message, None, choice)
         spoken = message + "\n\n" + FOLLOW_UP if message else FOLLOW_UP
         next_session = GuidedSpeechSession(
             session.answer, "full_offer", session.expires_at,
