@@ -190,11 +190,11 @@ internal static class CapriCommandPresetPlacement
         Rectangle avoid, Size wanted, Rectangle work, int gap = 6)
     {
         if (dock.IsEmpty || work.IsEmpty || wanted.Width < 280 ||
-            wanted.Height < 60 || work.Width < 280 || gap < 0)
+            wanted.Height < 144 || work.Width < 280 || gap < 0)
             return Rectangle.Empty;
 
         int availableHeight = dock.Top - work.Top - gap;
-        if (availableHeight < 60) return Rectangle.Empty;
+        if (availableHeight < 144) return Rectangle.Empty;
 
         int width = Math.Min(wanted.Width, work.Width);
         int height = Math.Min(wanted.Height, availableHeight);
