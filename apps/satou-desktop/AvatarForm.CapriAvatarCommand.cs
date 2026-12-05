@@ -86,6 +86,21 @@ public sealed partial class AvatarForm
         if(!MoodSessionActive || pendingCharacterSwitch!=null || closing)return "CAPRI_INACTIVE";
         if(!aceEnabled)return "CONTROL_OFF";
         if(aceModeActionPending.HasValue)return "MODE_TRANSITION_PENDING";
+        if(CapriBodySequencePolicy.TryWire(action,out var steps))
+        {
+            foreach(var step in steps)
+            {
+                if(step.Id=="hop" && !CanPlayCapriEmote())return "HOP_UNAVAILABLE";
+                if(step.Id is "up" or "down" && (stayWalking || !behaviorPreferences.WalkEnabled))return "WALK_LOCK";
+                if(step.Id is "teleport" or "perch-taskbar" or "lay-taskbar" or "perch-window" or "lay-window" && stayTeleport)return "TELEPORT_LOCK";
+            }
+        }
+        else
+        {
+            if(action=="hop" && !CanPlayCapriEmote())return "HOP_UNAVAILABLE";
+            if(action is "up" or "down" && (stayWalking || !behaviorPreferences.WalkEnabled))return "WALK_LOCK";
+            if(action is "teleport" or "perch-taskbar" or "lay-taskbar" or "perch-window" or "lay-window" && stayTeleport)return "TELEPORT_LOCK";
+        }
         if(aceBodyPlan!=null || acePossessionPending.HasValue || acePossessionAttaching.HasValue || aceWindowOperation.HasValue)
             return "AVATAR_ACTION_ACTIVE";
         if(AceBusy())return "MODE_OR_ACTIVITY";
@@ -346,8 +361,8 @@ public sealed partial class AvatarForm
         }
         if(command=="ace-disable")
         {
-            aceModeActionPending=null;
             if(!CapriAvatarControlPreferences.Save(FindProjectRoot(),false)) return "SAVE_FAILED · izin tidak berubah.";
+            aceModeActionPending=null;
             StopAceVisualActivity(Environment.TickCount64);
             aceChoiceOpen=false;aceVoiceWindowTarget=null;
             CancelAceSpeechAction("izin dicabut");
