@@ -226,15 +226,15 @@ def plan_capri_web_search(
         return WebPolicyDecision(mode, "local", "no_web_needed")
     if mode == "manual" and not explicit:
         return WebPolicyDecision(mode, "local", "manual_only")
-    # A direct typed command is explicit per-request consent in every enabled
-    # mode. F9 reaches this path only after the transcript has been confirmed;
-    # the voice owner remains responsible for enforcing that gate.
+    # Policy preflight never converts an explicit phrase into a dispatch
+    # token. The caller may treat a typed command or F8-confirmed transcript
+    # as per-request consent after this pure decision, but policy stays ask.
     if not capability_ready:
         return WebPolicyDecision(mode, "staged", "retrieval_not_connected")
     if explicit:
         return WebPolicyDecision(
-            mode, "execute_when_ready", "explicit_public_request",
-            query, provider, False,
+            mode, "ask", "consent_required",
+            query, provider, True,
         )
     # Automatic may dispatch reviewed public freshness/weather queries.
     # Ask First requires a separate one-shot approval; Manual stays local.
