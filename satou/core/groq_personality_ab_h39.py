@@ -56,7 +56,8 @@ def persona_for(variant: str, character_id: str, *,
             previous_user=previous_user,
             dialogue_tone=dialogue_tone,
         )
-    base = (f"Kamu Capri, companion Indonesia. {CAPRI_VOICE} Jaga akurasi. "
+    base = ("Kamu Capri, companion Indonesia: jahil, lugas, hangat, "
+            "sedikit nakal; tetap akurat dan jangan asal setuju. "
             if character_id == "capri" else _SATOU_BASE)
     text = base + public_tone_policy(dialogue_tone)
     pacing = ""
