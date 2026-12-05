@@ -7,6 +7,7 @@ on:
       - "feature/capri-ctr-01-tool-reliability"
     paths:
       - "satou/core/capri_conversation_pacing_h39ne1f4.py"
+      - "satou/core/social_turn_policy_h39.py"
       - "satou/core/groq_dialogue_grounding_h39.py"
       - "satou/core/groq_personality_ab_h39.py"
       - "satou/core/groq_chat_gateway_h39.py"
