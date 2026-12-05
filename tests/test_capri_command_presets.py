@@ -159,6 +159,15 @@ class CapriCommandPresetsTests(unittest.TestCase):
         self.assertIn("nextLayoutButton.Enabled = index >= 0 && index < count - 1", PRESETS)
         self.assertIn('shell.Controls.Add(navigation, 0, 3)', PRESETS)
 
+    def test_layout_menu_disposes_snapshot_after_clearing_live_collection(self):
+        menu = PRESETS.split("private void ShowLayoutMenu()", 1)[1].split(
+            "private void QueueLayoutAction", 1
+        )[0]
+        self.assertIn("layoutMenu.Items.Cast<ToolStripItem>().ToArray()", menu)
+        self.assertIn("layoutMenu.Items.Clear();", menu)
+        self.assertIn("foreach (ToolStripItem item in previousItems)", menu)
+        self.assertNotIn("foreach (ToolStripItem item in layoutMenu.Items)", menu)
+
     def test_layout_menu_can_add_rename_delete_and_select_pages(self):
         self.assertIn("Tambah layout…", PRESETS)
         self.assertIn("Ganti nama layout…", PRESETS)
