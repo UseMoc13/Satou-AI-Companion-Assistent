@@ -2246,7 +2246,7 @@ try
         new Rectangle(600,100,390,56),Rectangle.Empty,Rectangle.Empty,
         new Size(390,280),modularMusicWorkArea);
     Verify(!compactPreset.IsEmpty && compactPreset.Height==94 &&
-        compactPreset.Top==6 && compactPreset.Bottom<=94,
+        compactPreset.Top==0 && compactPreset.Bottom==94,
         "expanded command presets compact and scroll instead of exceeding top work area");
     Verify(CapriCommandPresetPlacement.Above(
         new Rectangle(600,50,390,56),Rectangle.Empty,Rectangle.Empty,
