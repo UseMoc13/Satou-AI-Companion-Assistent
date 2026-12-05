@@ -100,7 +100,7 @@ class ModularDockTests(unittest.TestCase):
         avatar=read("AvatarForm.cs").split("private void OpenDockChat()",1)[1].split("private void RefreshDock()",1)[0]
         self.assertIn("chatPanel.ToggleNear(dock",avatar)
         self.assertNotIn('case "name-chat-',m)
-        menu=s.split("menu.MouseUp+=",1)[1].split("menu.KeyDown+=",1)[0]
+        menu=s.split("menu.MouseUp +=",1)[1].split("menu.KeyDown +=",1)[0]
         self.assertIn("if (e.Button != MouseButtons.Right) return;",menu)
         self.assertIn('if (Modular) moduleAction?.Invoke("command-presets");',menu)
         self.assertIn("else chat();",menu)
