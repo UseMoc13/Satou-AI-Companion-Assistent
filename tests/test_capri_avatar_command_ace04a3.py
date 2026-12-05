@@ -54,6 +54,8 @@ class ActionVoiceTests(unittest.TestCase):
         self.assertFalse(pc_result_voice_allowed(
             "window-focus", session_state="read_only",
             lease_valid=True, action_idle=True))
+        self.assertFalse(pc_result_voice_allowed(
+            [], session_state="read_only", lease_valid=True, action_idle=True))
 
     def test_no_arbitrary_cache(self):
         self.assertIsNone(cache_path("user transcript", object()))
