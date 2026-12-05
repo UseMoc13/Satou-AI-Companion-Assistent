@@ -88,6 +88,31 @@ class CapriNe1f1CalibrationTests(unittest.TestCase):
         self.assertIn("Jangan ulang pembuka", varied)
         self.assertNotIn("PRIVATE-CHAT-MARKER", varied)
 
+    def test_claim_review_flags_unreasoned_agreement_but_not_reasoned_stance(self):
+        from satou.core.social_turn_policy_h39 import social_reply_review
+        claim = "Satu manual test sudah cukup untuk release."
+        self.assertIn("unreasoned_agreement", social_reply_review(
+            claim, "Iya, benar sekali!", character_id="capri"))
+        self.assertNotIn("unreasoned_agreement", social_reply_review(
+            claim, "Belum tentu. Satu tes belum mencakup regresi dan kondisi gagal.",
+            character_id="capri"))
+
+    def test_ab_variants_receive_claim_and_non_repetition_guidance(self):
+        history = [
+            {"role": "user", "content": "Halo"},
+            {"role": "assistant", "content": "Oke, aku paham. Ini jawaban sebelumnya."},
+        ]
+        claim = "Satu manual test sudah cukup untuk release."
+        for variant in (CHARACTER_FIRST, CONTEXT_AWARE):
+            with self.subTest(variant=variant):
+                messages = compose_cloud_messages(
+                    variant, "capri", claim, history)
+                prompt = messages[0]["content"]
+                self.assertIn("Uji bukti dan asumsi", prompt)
+                self.assertIn("Pilih pembuka berbeda", prompt)
+                self.assertNotIn("Ini jawaban sebelumnya", prompt)
+                self.assertLessEqual(len(prompt), 550)
+
     def test_presence_does_not_invent_personal_lifestyle(self):
         hint = public_turn_hint("sedang apa?", character_id="capri")
         self.assertIn("merespons di chat", hint)
