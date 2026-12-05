@@ -28,6 +28,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
     private bool editorOpen;
     private bool layoutDirty = true;
     private int renderedSlotCount;
+    private int renderedWidth;
     private Form? placementDock;
     private bool lastAvatarTopMost;
 
@@ -235,7 +236,8 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         expandButton.Text = preferences.Expanded ? "6 SLOT" : "12 SLOT";
         grid.AutoScroll = true;
 
-        if (!layoutDirty && renderedSlotCount == visibleCount) return;
+        if (!layoutDirty && renderedSlotCount == visibleCount &&
+            renderedWidth == width) return;
         grid.SuspendLayout();
         foreach (Control control in grid.Controls.Cast<Control>().ToArray())
             control.Dispose();
@@ -278,6 +280,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         }
         grid.ResumeLayout(true);
         renderedSlotCount = visibleCount;
+        renderedWidth = width;
         layoutDirty = false;
         status.Text = preferences.Expanded
             ? "12 slot · gulir jika ruang layar terbatas · klik kanan edit"
