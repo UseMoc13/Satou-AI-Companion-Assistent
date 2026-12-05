@@ -25,6 +25,14 @@ internal sealed partial class SettingsForm
         panel.Controls.Add(SettingRow("Jeda minimum (menit)","Countdown dimulai setelah kondisi idle.",min,90));
         panel.Controls.Add(SettingRow("Jeda maksimum (menit)","Interval diacak; aktivitas mereset countdown.",max,90));
         var status=TextLine("Simpan untuk menerapkan; preview tidak mengubah izin.",150);panel.Controls.Add(status);
+        var pauseMinutes=Number(1,1440,5);
+        panel.Controls.Add(SettingRow("Jeda inisiatif spontan","Hanya menghentikan dialog dan ekspresi acak; chat langsung tetap aktif. Maksimum 24 jam.",pauseMinutes,88));
+        panel.Controls.Add(MakeButton("DIAMKAN CAPRI SEMENTARA",(_,_)=>{
+            status.Text=aieProbeCommand?.Invoke("living-pause:"+((int)pauseMinutes.Value*60).ToString())??"UNAVAILABLE";
+        }));
+        panel.Controls.Add(MakeButton("IZINKAN CAPRI BERBICARA LAGI",(_,_)=>{
+            status.Text=aieProbeCommand?.Invoke("living-resume")??"UNAVAILABLE";
+        }));
         panel.Controls.Add(MakeButton("SIMPAN LIVING COMPANION",(_,_)=>{
             var next=new CapriLivingPreferences(start.Checked,talk.Checked,expression.Checked,(int)min.Value,(int)max.Value);
             status.Text=!next.Valid?"INVALID · maksimum harus >= minimum":aieProbeCommand?.Invoke("living-save:"+next.Format())??"UNAVAILABLE";
