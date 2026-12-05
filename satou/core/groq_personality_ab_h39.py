@@ -89,9 +89,10 @@ def persona_for(variant: str, character_id: str, *,
     else:
         variation = ""
     if variant == CONTEXT_AWARE:
-        # A shortened public continuity rule leaves enough budget for a
-        # more relevant one-turn Capri cue. No history text enters this rule.
-        text += (" Ingat alur chat sebelumnya." if pacing else _CONTINUITY)
+        # Pacing already signals continuity for this turn; avoid spending
+        # prompt budget on a duplicate generic continuity sentence.
+        if not pacing:
+            text += _CONTINUITY
     if pacing:
         text += " " + pacing
     if variation and len(text) + len(variation) + 1 <= 550:
