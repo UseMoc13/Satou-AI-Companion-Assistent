@@ -62,7 +62,18 @@ internal static class CapriDialogueBank
         {
             var custom=Read(UserPath(root));
             if(custom.Keys.Any(k=>!baseline.ContainsKey(k)))throw new FormatException("ID tidak dikenal.");
-            foreach(var pair in custom)baseline[pair.Key]=pair.Value;
+            Dictionary<string,string> previous;
+            try{previous=Read(Path.Combine(root,"config","capri-dialogue.migration-v1.json"));}
+            catch(FileNotFoundException){previous=new Dictionary<string,string>(StringComparer.Ordinal);}
+            catch(DirectoryNotFoundException){previous=new Dictionary<string,string>(StringComparer.Ordinal);}
+            foreach(var pair in custom)
+            {
+                // Ignore only an untouched phrase copied from the old defaults.
+                // Any owner-edited value remains an explicit override.
+                if(previous.TryGetValue(pair.Key,out var oldValue) && oldValue==pair.Value &&
+                    baseline.TryGetValue(pair.Key,out var newValue) && newValue!=pair.Value)continue;
+                baseline[pair.Key]=pair.Value;
+            }
         }
         catch(FileNotFoundException){}
         catch(DirectoryNotFoundException){}
