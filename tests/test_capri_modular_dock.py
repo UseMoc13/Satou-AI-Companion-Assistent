@@ -208,7 +208,7 @@ class ModularDockTests(unittest.TestCase):
     def test_music_pose_restores_immediately_when_surface_hides(self):
         m=read("AvatarForm.CapriDockModules.cs")
         self.assertIn("dockMusic=new CapriMusicPanel",m)
-        callback=m.split("dockMusic=new CapriMusicPanel",1)[1].split(");",1)[0]
+        callback=m.split("dockMusic=new CapriMusicPanel",1)[1].split("});",1)[0]
         self.assertIn("TickMusicEnjoyment();",callback)
         self.assertIn("dockMusic?.IsExpandedSurfaceVisible==true&&dockMusic.IsPlaying",m)
         panel=read("CapriMusicPanel.cs")
