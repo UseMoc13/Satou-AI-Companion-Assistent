@@ -110,7 +110,7 @@ internal sealed record CapriCommandPresetPreferences(
         try
         {
             string file = PathFor(root);
-            if (!File.Exists(file) || new FileInfo(file).Length > 256 * 1024 ||
+            if (!File.Exists(file) || new FileInfo(file).Length > 2 * 1024 * 1024 ||
                 IsReparsePoint(file)) return Default;
 
             string json = File.ReadAllText(file);
