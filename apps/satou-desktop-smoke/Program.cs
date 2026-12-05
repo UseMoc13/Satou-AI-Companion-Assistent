@@ -2235,33 +2235,31 @@ try
     Verify(negativeWork.Contains(CapriDockPanelPlacement.Above(negativeAnchor,new Size(450,132),negativeWork)),
         "upper panel clamps to negative-coordinate monitor");
     var presetDock = new Rectangle(600,970,390,56);
-    var presetAnchor = new Rectangle(940,978,42,40);
     var seatedCapri = new Rectangle(735,820,132,150);
-    var presetBounds = CapriCommandPresetPlacement.Above(presetDock,presetAnchor,
-        seatedCapri,new Size(390,280),modularMusicWorkArea);
+    var presetBounds = CapriCommandPresetPlacement.Above(
+        presetDock,new Size(presetDock.Width,280),modularMusicWorkArea);
     Verify(!presetBounds.IsEmpty && modularMusicWorkArea.Contains(presetBounds) &&
-        presetBounds.Bottom <= presetDock.Top-6 && !presetBounds.IntersectsWith(seatedCapri),
-        "12-slot command presets stay above dock, inside work area and clear of seated Capri");
+        presetBounds.Bottom <= presetDock.Top-6 &&
+        presetBounds.Left + presetBounds.Width/2 == presetDock.Left + presetDock.Width/2 &&
+        presetBounds.IntersectsWith(seatedCapri),
+        "12-slot command presets stay centered and dock-aligned even when covering seated Capri");
     var compactPreset = CapriCommandPresetPlacement.Above(
-        new Rectangle(600,160,390,56),Rectangle.Empty,Rectangle.Empty,
-        new Size(390,280),modularMusicWorkArea);
+        new Rectangle(600,160,390,56),new Size(390,280),modularMusicWorkArea);
     Verify(!compactPreset.IsEmpty && compactPreset.Height==154 &&
         compactPreset.Top==0 && compactPreset.Bottom==154,
         "expanded command presets compact and scroll instead of exceeding top work area");
     Verify(CapriCommandPresetPlacement.Above(
-        new Rectangle(600,50,390,56),Rectangle.Empty,Rectangle.Empty,
-        new Size(390,280),modularMusicWorkArea).IsEmpty,
+        new Rectangle(600,50,390,56),new Size(390,280),modularMusicWorkArea).IsEmpty,
         "command preset placement rejects physically insufficient space above dock");
     var negativePresetWork = new Rectangle(-1280,0,1280,720);
     var negativePresetDock = new Rectangle(-600,650,390,56);
-    var negativePresetAvoid = new Rectangle(-470,500,120,150);
     var negativePreset = CapriCommandPresetPlacement.Above(
-        negativePresetDock,new Rectangle(-250,650,40,40),negativePresetAvoid,
-        new Size(390,270),negativePresetWork);
+        negativePresetDock,new Size(negativePresetDock.Width,270),negativePresetWork);
     Verify(!negativePreset.IsEmpty && negativePresetWork.Contains(negativePreset) &&
-        !negativePreset.IntersectsWith(negativePresetAvoid) &&
+        negativePreset.Left + negativePreset.Width/2 ==
+            negativePresetDock.Left + negativePresetDock.Width/2 &&
         negativePreset.Bottom <= negativePresetDock.Top-6,
-        "command preset panel respects negative-coordinate monitor and seated-avatar clearance");
+        "command preset panel remains centered on a negative-coordinate monitor");
     Verify(CapriCommandPresetPreferences.Default.Valid &&
         CapriCommandPresetIconCatalog.BuiltIn.Length>=20,
         "command presets start with twelve valid slots and a built-in icon catalog");
