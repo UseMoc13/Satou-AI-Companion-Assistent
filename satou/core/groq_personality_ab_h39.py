@@ -69,14 +69,16 @@ def persona_for(variant: str, character_id: str, *,
                                       dialogue_tone=dialogue_tone)
                   or capri_review_hint(latest_text))
         variation = capri_reply_variation_hint(previous_assistant)
-        if variation and len(text) + len(pacing) + len(variation) + 2 <= 550:
-            text += " " + variation
+    else:
+        variation = ""
     if variant == CONTEXT_AWARE:
         # A shortened public continuity rule leaves enough budget for a
         # more relevant one-turn Capri cue. No history text enters this rule.
         text += (" Ingat alur chat sebelumnya." if pacing else _CONTINUITY)
     if pacing:
         text += " " + pacing
+    if variation and len(text) + len(variation) + 1 <= 550:
+        text += " " + variation
     if not 0 < len(text) <= 550:
         raise ValueError("Public Groq persona too long")
     return text
