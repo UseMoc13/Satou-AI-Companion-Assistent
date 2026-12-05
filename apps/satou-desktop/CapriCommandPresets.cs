@@ -198,7 +198,6 @@ internal sealed class CapriCommandPresetMenu : Form
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(8, 0, 4, 0),
             AutoEllipsis = true,
-            Font = Font,
             BackColor = palette.ShellShade,
             ForeColor = palette.Text,
             Text = "Klik slot untuk menjalankan · klik kanan untuk mengubah"
@@ -444,7 +443,6 @@ internal sealed class CapriCommandPresetEditor : Form
         ClientSize = new Size(650, 322);
         BackColor = palette.ShellBase;
         ForeColor = palette.Text;
-        Font = SystemFonts.MessageBoxFont;
 
         var layout = new TableLayoutPanel {
             Dock = DockStyle.Fill,
