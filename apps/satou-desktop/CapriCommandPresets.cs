@@ -290,7 +290,7 @@ internal sealed class CapriCommandPresetMenu : Form
         expandButton.Text = preferences.Expanded ? "6 SLOT" : "12 SLOT";
 
         grid.SuspendLayout();
-        foreach (Control control in grid.Controls)
+        foreach (Control control in grid.Controls.Cast<Control>().ToArray())
             control.Dispose();
         grid.Controls.Clear();
 
@@ -524,7 +524,9 @@ internal sealed class CapriCommandPresetEditor : Form
         CancelButton = cancel;
         selectedSlot = Math.Clamp(selectedIndex, 0,
             CapriCommandPresetPreferences.SlotCount - 1);
-        slotPicker.SelectedIndex = selectedSlot;
+        loading = true;
+        try { slotPicker.SelectedIndex = selectedSlot; }
+        finally { loading = false; }
         LoadSelected();
     }
 
