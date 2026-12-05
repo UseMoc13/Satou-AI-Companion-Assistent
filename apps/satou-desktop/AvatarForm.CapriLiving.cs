@@ -237,8 +237,9 @@ public sealed partial class AvatarForm
         var kind=livingSchedule.Tick(now,active,gate.Length==0,gate=="VOICE_BUSY",
             livingRandom.Next(Math.Max(1,(p.SpeechMaxMinutes-p.SpeechMinMinutes)*60000+1)),
             livingRandom.Next(Math.Max(1,(p.ExpressionMaxSeconds-p.ExpressionMinSeconds)*1000+1)),
-            CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),"living-talk-a") &&
-            CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),"living-chatter-tease"));
+            CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),"living-talk-a"),
+            CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),"living-chatter-tease"),
+            LivingExpressionAvailable());
         CapriMood? mood=EffectiveMischiefMood();
         if(startupPending && !livingSchedule.StartupPending && kind!=CapriLivingEvent.Startup)
             Program.LogDesktopLifecycle("living_startup_"+livingSchedule.StartupState);
@@ -254,10 +255,16 @@ public sealed partial class AvatarForm
         {
             // Keep the existing Face/Body reaction as a visual companion to
             // the new short spoken idle-chatter cue when the active mode allows it.
-            if(LivingExpressionAvailable())
+            bool visualAvailable=LivingExpressionAvailable();
+            if(visualAvailable)
                 livingStatus=PresentLivingExpression(now,false);
             string cue=CapriLivingSchedule.ChatterCue(mood,livingRandom.Next(),livingLastCue);
-            StartLivingVoice(cue,now);
+            if(CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),cue))
+                StartLivingVoice(cue,now);
+            else if(visualAvailable)
+                livingStatus += " · audio OFF";
+            else
+                livingStatus="Audio OFF · visual reaction tidak tersedia.";
         }
         else if(kind==CapriLivingEvent.Expression)
             livingStatus=PresentLivingExpression(now,false);
