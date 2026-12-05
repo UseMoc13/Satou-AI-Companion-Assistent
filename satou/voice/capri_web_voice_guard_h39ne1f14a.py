@@ -9,9 +9,9 @@ from __future__ import annotations
 import re
 
 _EXPLICIT_WEB_REQUEST = re.compile(
-    r"\\b(?:cari(?:kan)?\\s+(?:di\\s+)?(?:internet|web|google)|"
-    r"cek\\s+(?:di\\s+)?internet|search\\s+(?:the\\s+)?web|"
-    r"coba\\s+(?:search|browsing)|browsing)\\b", re.I,
+    r"\b(?:cari(?:kan)?\s+(?:di\s+)?(?:internet|web|google)|"
+    r"cek\s+(?:di\s+)?internet|search\s+(?:the\s+)?web|"
+    r"coba\s+(?:search|browsing)|browsing)\b", re.I,
 )
 
 
