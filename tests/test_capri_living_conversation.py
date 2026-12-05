@@ -97,7 +97,7 @@ class LivingConversationTests(unittest.TestCase):
         self.assertIn("Default 30 detik", settings)
         self.assertIn("Default 100 detik", settings)
         self.assertIn("PREVIEW RANDOM IDLE CHATTER", settings)
-        self.assertIn("tetap menjawab chat", settings)
+        self.assertIn("chat langsung tetap aktif", settings)
         self.assertIn("DIAMKAN CAPRI SEMENTARA", settings)
         self.assertIn("IZINKAN CAPRI BERBICARA LAGI", settings)
 
