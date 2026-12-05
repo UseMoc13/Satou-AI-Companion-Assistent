@@ -71,6 +71,11 @@ PHRASES = {
     "avatar-face-sleepy": "Hmm, lihat ekspresiku, ya.",
     "avatar-motion-sleepy": "Oke, aku coba bergerak sebentar.",
     "window-focus": "Sudah, jendelanya sekarang aktif.",
+    "pc-focus-success": "Nah, Notepad-nya sudah aktif.",
+    "pc-focus-missing": "Notepad belum terbuka. Buka dulu, lalu coba lagi.",
+    "pc-focus-choose": "Ada lebih dari satu jendela Notepad. Tentukan targetnya dulu.",
+    "pc-action-cancelled": "Oke, aksi PC dibatalkan. Tidak ada perubahan.",
+    "pc-action-failed": "Aku belum bisa memastikan aksi PC berhasil.",
     "living-start-a": "Hei, aku balik. Ada apa?",
     "living-start-b": "Hei, aku balik. Kalau ada yang seru, aku siap nyimak.",
     "living-start-c": "Aku nongol lagi. Santai, aku nggak bawa daftar tugas.",
@@ -101,6 +106,24 @@ PHRASES = {
     "living-start-night": "Malam. Belum mau menyerah sama hari ini?",
 }
 _ID = re.compile(r"acevoice-[a-f0-9]{32}")
+
+
+PC_RESULT_CUES = frozenset({
+    "pc-focus-success", "pc-focus-missing", "pc-focus-choose",
+    "pc-action-cancelled", "pc-action-failed",
+})
+
+
+def pc_result_voice_allowed(cue, *, session_state, lease_valid, action_idle):
+    """Allow only a finite PC result cue after its one-shot action has settled."""
+    if cue not in PC_RESULT_CUES or action_idle is not True:
+        return False
+    if session_state == "read_only":
+        return lease_valid is True
+    if session_state == "paused":
+        return cue == "pc-action-cancelled"
+    return False
+
 
 
 def valid_id(value):
