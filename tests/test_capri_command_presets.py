@@ -157,7 +157,7 @@ class CapriCommandPresetsTests(unittest.TestCase):
         self.assertIn("UpdateLayoutNavigation()", PRESETS)
         self.assertIn("previousLayoutButton.Enabled = index > 0", PRESETS)
         self.assertIn("nextLayoutButton.Enabled = index >= 0 && index < count - 1", PRESETS)
-        self.assertIn('shell.Controls.Add(navigation, 0, 2)', PRESETS)
+        self.assertIn('shell.Controls.Add(navigation, 0, 3)', PRESETS)
 
     def test_layout_menu_can_add_rename_delete_and_select_pages(self):
         self.assertIn("Tambah layout…", PRESETS)
