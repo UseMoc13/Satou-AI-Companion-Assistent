@@ -295,7 +295,7 @@ def resolve_guided_speech(settings, session, text: str, *, now: float):
     if choice == "preview":
         message = _guided_preview(session.answer)
         structured = ("\n" in session.answer or bool(
-            re.search(r"(?m)^\s*(?:#{1,6}\s|[-*]\s|\d+[.)]\s|\\|)", session.answer)
+            re.search(r"(?m)^\s*(?:#{1,6}\s|[-*]\s|\d+[.)]\s|\|)", session.answer)
         ))
         if not structured:
             return GuidedSpeechResolution(message, message, None, choice)
