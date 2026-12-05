@@ -17,11 +17,17 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
     private readonly FlowLayoutPanel grid;
     private readonly Label title;
     private readonly Label status;
+    private readonly TableLayoutPanel navigation;
+    private readonly Button previousLayoutButton;
+    private readonly Button layoutNameButton;
+    private readonly Button nextLayoutButton;
+    private readonly ContextMenuStrip layoutMenu;
     private readonly Button expandButton;
     private readonly Button editButton;
     private readonly Button closeButton;
     private readonly Font headerFont = new("Segoe UI", 8f, FontStyle.Bold);
     private readonly Font titleFont = new("Segoe UI", 9f, FontStyle.Bold);
+    private readonly Font navigationFont = new("Segoe UI", 12f, FontStyle.Bold);
     private readonly ToolTip tips = new();
     private CapriCommandPresetPreferences preferences;
     private DockVisualStyle palette;
@@ -56,7 +62,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         shell = new TableLayoutPanel {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 3,
+            RowCount = 4,
             Margin = Padding.Empty,
             Padding = Padding.Empty,
             BackColor = palette.ShellBase
@@ -64,7 +70,8 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
 
         header = new Panel { Dock = DockStyle.Fill, BackColor = palette.ShellShade };
         title = new Label {
@@ -108,9 +115,39 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
             Text = "Klik slot untuk menjalankan · klik kanan untuk mengubah"
         };
 
+        navigation = new TableLayoutPanel {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 1,
+            Margin = Padding.Empty,
+            Padding = new Padding(5, 1, 5, 1),
+            BackColor = palette.ShellShade
+        };
+        navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 36));
+        navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 36));
+        previousLayoutButton = NavigationButton("‹");
+        layoutNameButton = NavigationButton("Main");
+        layoutNameButton.Font = headerFont;
+        layoutNameButton.AccessibleName = "Pilih layout command presets";
+        nextLayoutButton = NavigationButton("›");
+        previousLayoutButton.Click += (_, _) => MoveLayout(-1);
+        nextLayoutButton.Click += (_, _) => MoveLayout(1);
+        layoutNameButton.Click += (_, _) => ShowLayoutMenu();
+        navigation.Controls.Add(previousLayoutButton, 0, 0);
+        navigation.Controls.Add(layoutNameButton, 1, 0);
+        navigation.Controls.Add(nextLayoutButton, 2, 0);
+        layoutMenu = new ContextMenuStrip {
+            ShowImageMargin = false,
+            BackColor = palette.ShellShade,
+            ForeColor = palette.Text,
+            Font = headerFont
+        };
+
         shell.Controls.Add(header, 0, 0);
         shell.Controls.Add(grid, 0, 1);
-        shell.Controls.Add(status, 0, 2);
+        shell.Controls.Add(navigation, 0, 2);
+        shell.Controls.Add(status, 0, 3);
         Controls.Add(shell);
 
         RefreshLayout();
@@ -127,9 +164,15 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         grid.BackColor = palette.ShellBase;
         status.BackColor = palette.ShellShade;
         status.ForeColor = palette.Text;
+        navigation.BackColor = palette.ShellShade;
+        layoutMenu.BackColor = palette.ShellShade;
+        layoutMenu.ForeColor = palette.Text;
         StyleHeaderButton(closeButton);
         StyleHeaderButton(editButton);
         StyleHeaderButton(expandButton);
+        StyleHeaderButton(previousLayoutButton);
+        StyleHeaderButton(layoutNameButton);
+        StyleHeaderButton(nextLayoutButton);
         layoutDirty = true;
         RefreshLayout();
         RepositionLast();
@@ -156,7 +199,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         int availableHeight = dock.Top - work.Top - 6;
         if (availableHeight < 144) return false;
 
-        int desiredHeight = 36 + (preferences.Expanded ? 3 : 2) * 70 + 26 + 4;
+        int desiredHeight = 36 + (preferences.Expanded ? 3 : 2) * 70 + 30 + 22 + 4;
         int desiredWidth = Math.Max(280, dock.Width);
         var preferred = CapriCommandPresetPlacement.Above(
             dock.Bounds, new Size(desiredWidth, desiredHeight), work);
@@ -211,9 +254,22 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         button.FlatAppearance.MouseOverBackColor = palette.ButtonHover;
     }
 
+    private Button NavigationButton(string text) => new() {
+        Text = text,
+        Dock = DockStyle.Fill,
+        FlatStyle = FlatStyle.Flat,
+        UseVisualStyleBackColor = false,
+        BackColor = palette.ButtonFill,
+        ForeColor = palette.Text,
+        Font = navigationFont,
+        Margin = new Padding(1),
+        Cursor = Cursors.Hand,
+        TabStop = false
+    };
+
     private int FirstEmptySlot()
     {
-        var slots = preferences.Slots ?? CapriCommandPresetPreferences.Default.Slots!;
+        var slots = preferences.ActiveSlots;
         for (int i = 0; i < slots.Length; i++)
             if (!slots[i].Configured) return i;
         return 0;
@@ -224,7 +280,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         if (IsDisposed) return;
         int visibleCount = preferences.Expanded ? 12 : 6;
         int rows = preferences.Expanded ? 3 : 2;
-        int desiredHeight = 36 + rows * 70 + 26 + 4;
+        int desiredHeight = 36 + rows * 70 + 30 + 22 + 4;
         int height = availableHeight.HasValue
             ? Math.Min(desiredHeight, availableHeight.Value)
             : desiredHeight;
@@ -234,6 +290,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         var wantedSize = new Size(width, height);
         if (ClientSize != wantedSize) ClientSize = wantedSize;
         expandButton.Text = preferences.Expanded ? "6 SLOT" : "12 SLOT";
+        UpdateLayoutNavigation();
         grid.AutoScroll = true;
 
         if (!layoutDirty && renderedSlotCount == visibleCount &&
@@ -243,7 +300,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
             control.Dispose();
         grid.Controls.Clear();
 
-        var slots = preferences.Slots ?? CapriCommandPresetPreferences.Default.Slots!;
+        var slots = preferences.ActiveSlots;
         int columns = preferences.Expanded ? 4 : 3;
         int minimumTileWidth = preferences.Expanded ? 56 : 72;
         int maximumTileWidth = preferences.Expanded ? 80 : 112;
@@ -287,6 +344,192 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
             : "6 slot · klik untuk menjalankan · klik kanan edit";
     }
 
+    private int ActiveLayoutIndex()
+    {
+        var layouts = preferences.Layouts ?? Array.Empty<CapriCommandPresetLayout>();
+        return Array.FindIndex(layouts, layout =>
+            string.Equals(layout.Id, preferences.ActiveLayoutId, StringComparison.Ordinal));
+    }
+
+    private void UpdateLayoutNavigation()
+    {
+        int index = ActiveLayoutIndex();
+        int count = preferences.Layouts?.Length ?? 0;
+        previousLayoutButton.Enabled = index > 0;
+        nextLayoutButton.Enabled = index >= 0 && index < count - 1;
+        layoutNameButton.Text = preferences.ActiveLayout.Name;
+        layoutNameButton.AccessibleDescription =
+            $"Layout {Math.Max(1, index + 1)} dari {count}. Klik untuk memilih atau mengelola layout.";
+        tips.SetToolTip(layoutNameButton, layoutNameButton.AccessibleDescription);
+    }
+
+    private void MoveLayout(int offset)
+    {
+        var layouts = preferences.Layouts;
+        int index = ActiveLayoutIndex();
+        int target = index + offset;
+        if (layouts == null || target < 0 || target >= layouts.Length) return;
+        if (!Persist(preferences with {
+            Slots = null,
+            ActiveLayoutId = layouts[target].Id
+        }))
+            status.Text = "Gagal berpindah layout.";
+        else
+            status.Text = "Layout aktif: " + preferences.ActiveLayout.Name;
+    }
+
+    private void ShowLayoutMenu()
+    {
+        if (IsDisposed || preferences.Layouts == null) return;
+        layoutMenu.Items.Clear();
+        foreach (var layout in preferences.Layouts)
+        {
+            bool active = string.Equals(layout.Id, preferences.ActiveLayoutId,
+                StringComparison.Ordinal);
+            var item = new ToolStripMenuItem((active ? "✓  " : "　 ") + layout.Name);
+            item.Click += (_, _) => SelectLayout(layout.Id);
+            layoutMenu.Items.Add(item);
+        }
+        layoutMenu.Items.Add(new ToolStripSeparator());
+        var add = new ToolStripMenuItem("＋  Tambah layout…") {
+            Enabled = preferences.Layouts.Length < CapriCommandPresetPreferences.MaxLayouts
+        };
+        add.Click += (_, _) => AddLayout();
+        layoutMenu.Items.Add(add);
+        var rename = new ToolStripMenuItem("✎  Ganti nama layout…");
+        rename.Click += (_, _) => RenameLayout();
+        layoutMenu.Items.Add(rename);
+        var remove = new ToolStripMenuItem("−  Hapus layout…") {
+            Enabled = preferences.Layouts.Length > 1
+        };
+        remove.Click += (_, _) => DeleteLayout();
+        layoutMenu.Items.Add(remove);
+        layoutMenu.Show(layoutNameButton,
+            new Point(0, -layoutMenu.GetPreferredSize(Size.Empty).Height));
+    }
+
+    private void SelectLayout(string id)
+    {
+        if (string.Equals(id, preferences.ActiveLayoutId, StringComparison.Ordinal))
+            return;
+        if (!Persist(preferences with { Slots = null, ActiveLayoutId = id }))
+            status.Text = "Gagal membuka layout.";
+        else
+            status.Text = "Layout aktif: " + preferences.ActiveLayout.Name;
+    }
+
+    private void AddLayout()
+    {
+        if (preferences.Layouts == null ||
+            preferences.Layouts.Length >= CapriCommandPresetPreferences.MaxLayouts)
+        {
+            status.Text = "Batas maksimal 20 layout sudah tercapai.";
+            return;
+        }
+
+        string? name = PromptLayoutName("Tambah layout", NextLayoutName(), null);
+        if (name == null) return;
+        var added = CapriCommandPresetLayout.Create(name);
+        var next = preferences with {
+            Slots = null,
+            Layouts = preferences.Layouts.Append(added).ToArray(),
+            ActiveLayoutId = added.Id
+        };
+        if (!Persist(next))
+            status.Text = "Layout baru gagal disimpan.";
+        else
+            status.Text = "Layout ditambahkan: " + name;
+    }
+
+    private string NextLayoutName()
+    {
+        for (int index = 1; index <= CapriCommandPresetPreferences.MaxLayouts; index++)
+        {
+            string candidate = "Layout " + index.ToString();
+            if (IsLayoutNameAvailable(candidate, null)) return candidate;
+        }
+        return "Layout Baru";
+    }
+
+    private bool IsLayoutNameAvailable(string name, string? exceptId)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 32 ||
+            name.Trim().Length != name.Length || name.Any(char.IsControl))
+            return false;
+        return preferences.Layouts?.All(layout =>
+            string.Equals(layout.Id, exceptId, StringComparison.Ordinal) ||
+            !string.Equals(layout.Name, name, StringComparison.OrdinalIgnoreCase)) == true;
+    }
+
+    private string? PromptLayoutName(string caption, string initial, string? exceptId)
+    {
+        if (editorOpen || IsDisposed) return null;
+        editorOpen = true;
+        bool restoreMenu = Visible;
+        if (restoreMenu) Hide();
+        try
+        {
+            return CapriCommandPresetLayoutNameDialog.Prompt(
+                caption, initial, palette,
+                value => IsLayoutNameAvailable(value, exceptId)
+                    ? null : "Nama wajib unik, tidak kosong, dan maksimal 32 karakter.");
+        }
+        finally
+        {
+            editorOpen = false;
+            if (!IsDisposed && restoreMenu &&
+                placementDock is { IsDisposed: false, Visible: true } &&
+                canKeepSurface())
+                ShowAboveDock(placementDock, lastAvatarTopMost);
+        }
+    }
+
+    private void RenameLayout()
+    {
+        var active = preferences.ActiveLayout;
+        string? name = PromptLayoutName(
+            "Ganti nama layout", active.Name, active.Id);
+        if (name == null || string.Equals(name, active.Name, StringComparison.Ordinal))
+            return;
+        var next = preferences with {
+            Slots = null,
+            Layouts = preferences.Layouts!.Select(layout =>
+                string.Equals(layout.Id, active.Id, StringComparison.Ordinal)
+                    ? layout with { Name = name }
+                    : layout).ToArray()
+        };
+        if (!Persist(next))
+            status.Text = "Nama layout gagal disimpan.";
+        else
+            status.Text = "Layout diubah menjadi: " + name;
+    }
+
+    private void DeleteLayout()
+    {
+        var layouts = preferences.Layouts;
+        if (layouts == null || layouts.Length <= 1) return;
+        var active = preferences.ActiveLayout;
+        if (MessageBox.Show(this,
+            $"Hapus layout \"{active.Name}\" beserta 12 preset di dalamnya?",
+            "Hapus layout Capri", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            return;
+
+        int index = ActiveLayoutIndex();
+        var remaining = layouts.Where(layout =>
+            !string.Equals(layout.Id, active.Id, StringComparison.Ordinal)).ToArray();
+        var nextActive = remaining[Math.Clamp(index, 0, remaining.Length - 1)];
+        var next = preferences with {
+            Slots = null,
+            Layouts = remaining,
+            ActiveLayoutId = nextActive.Id
+        };
+        if (!Persist(next))
+            status.Text = "Layout gagal dihapus.";
+        else
+            status.Text = "Layout dihapus. Beralih ke " + nextActive.Name + ".";
+    }
+
     private void ToggleExpanded()
     {
         var next = preferences with { Expanded = !preferences.Expanded };
@@ -306,7 +549,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
 
     private void ActivateSlot(int index)
     {
-        var slots = preferences.Slots ?? CapriCommandPresetPreferences.Default.Slots!;
+        var slots = preferences.ActiveSlots;
         if (index < 0 || index >= slots.Length) return;
         var slot = slots[index];
         if (!slot.Configured)
@@ -377,8 +620,10 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         if (disposing)
         {
             tips.Dispose();
+            layoutMenu.Dispose();
             headerFont.Dispose();
             titleFont.Dispose();
+            navigationFont.Dispose();
             status.Font.Dispose();
         }
         base.Dispose(disposing);
@@ -416,7 +661,7 @@ internal sealed class CapriCommandPresetEditor : Form
         string? root)
     {
         original = initial.Valid ? initial : CapriCommandPresetPreferences.Default;
-        slots = original.Slots!.ToArray();
+        slots = original.ActiveSlots.ToArray();
         Result = original;
         palette = style;
         projectRoot = root;
@@ -925,7 +1170,7 @@ internal sealed class CapriCommandPresetEditor : Form
     private void SaveAndClose()
     {
         CaptureSelected();
-        var next = original with { Slots = slots.ToArray() };
+        var next = original.WithActiveSlots(slots.ToArray());
         if (!next.Valid)
         {
             MessageBox.Show(this,
