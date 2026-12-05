@@ -491,8 +491,23 @@ class VoiceEngine:
             # action; this path does not use a model, tools, or Groq.
             if (getattr(self.settings, "character_id", "") == "capri"
                     and self._visual_feed is not None):
-                from satou.voice.capri_avatar_command_ace01 import resolve_avatar_intent
+                from satou.voice.capri_avatar_command_ace01 import (
+                    resolve_avatar_intent, recognize_living_control,
+                )
                 reviewed = confirmed_text if confirmed_text is not None else transcript
+                living_control = recognize_living_control(reviewed)
+                if living_control is not None:
+                    if confirmed_text is None:
+                        if getattr(self.settings, "voice_confirmation", True):
+                            self.events.put(("confirm_required", transcript))
+                        else:
+                            print("[LIVING] Aktifkan review transkrip F8; tidak ada perubahan timer.")
+                        return
+                    if not cancel.is_set():
+                        self._visual("publish_reviewed_avatar_command",
+                                     "ace-" + uuid.uuid4().hex, living_control)
+                        print("[LIVING] Kontrol jeda diteruskan ke UI lokal; timer belum diverifikasi.")
+                    return
                 avatar_action = resolve_avatar_intent(reviewed)
                 if avatar_action is not None:
                     if confirmed_text is None:
