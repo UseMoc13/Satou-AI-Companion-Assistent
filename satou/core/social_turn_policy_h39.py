@@ -56,13 +56,13 @@ _CAPRI_REVIEW_END = re.compile(
 # Explicit overconfidence / release-readiness claims deserve a reasoned check,
 # even when the user does not preface them with "menurutku".
 _ASSERTIVE_CLAIM = re.compile(
-    r"\\b(?:satu|one)\\s+(?:kali\\s+)?(?:manual\\s+)?"
-    r"(?:tes|test|pengujian)\\b.{0,100}\\b"
-    r"(?:cukup|membuktikan|menjamin|proves?|means?)\\b"
-    r"|\\b(?:sekali\\s+buka|dibuka\\s+sekali)\\b.{0,70}\\b"
-    r"(?:siap\\s+(?:untuk\\s+)?rilis|berarti\\s+siap|sudah\\s+siap)\\b"
-    r"|\\b(?:sudah\\s+aman\\s+untuk\\s+rilis|siap\\s+(?:untuk\\s+)?rilis|"
-    r"pasti\\s+berhasil|tidak\\s+mungkin\\s+gagal|all\\s+tests\\s+pass)\\b",
+    r"\b(?:satu|one)\s+(?:kali\s+)?(?:manual\s+)?"
+    r"(?:tes|test|pengujian)\b.{0,100}\b"
+    r"(?:cukup|membuktikan|menjamin|proves?|means?)\b"
+    r"|\b(?:sekali\s+buka|dibuka\s+sekali)\b.{0,70}\b"
+    r"(?:siap\s+(?:untuk\s+)?rilis|berarti\s+siap|sudah\s+siap)\b"
+    r"|\b(?:sudah\s+aman\s+untuk\s+rilis|siap\s+(?:untuk\s+)?rilis|"
+    r"pasti\s+berhasil|tidak\s+mungkin\s+gagal|all\s+tests\s+pass)\b",
     re.I,
 )
 CAPRI_CLAIM_HINT = (
@@ -71,8 +71,8 @@ CAPRI_CLAIM_HINT = (
     "jika bukti cukup, akui tanpa mencari-cari kesalahan."
 )
 _REPEATABLE_OPENING = re.compile(
-    r"^\\s*(?:wah|nah|oke|hmm|heh|hah|menarik|aku\\s+paham|aku\\s+ngerti|"
-    r"betul|benar|setuju|sip|yah|waduh)\\b", re.I,
+    r"^\s*(?:wah|nah|oke|hmm|heh|hah|menarik|aku\s+paham|aku\s+ngerti|"
+    r"betul|benar|setuju|sip|yah|waduh)\b", re.I,
 )
 
 
