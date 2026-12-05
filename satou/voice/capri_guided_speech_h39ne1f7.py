@@ -314,7 +314,7 @@ def resolve_guided_speech(settings, session, text: str, *, now: float):
         excerpt = _guided_preview(session.answer)
         message = (
             "Aku belum menulis kesimpulan khusus. Ini cuplikan dari jawaban tadi, "
-            "bukan kesimpulan baru: " + excerpt + "\\n\\n" + FOLLOW_UP
+            "bukan kesimpulan baru: " + excerpt + "\n\n" + FOLLOW_UP
         )
         next_session = GuidedSpeechSession(
             session.answer, "full_offer", session.expires_at,
