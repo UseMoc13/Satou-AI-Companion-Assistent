@@ -23,6 +23,21 @@ internal sealed partial class SettingsForm
         DarkNative(search);DarkNative(cueChoice);DarkNative(phraseEdit);
         string? loadedFile=null;
         bool loadedOk=false;
+        string? pendingAudioBank=null;
+        prepareDialogueBankCue = cue => { search.Text = cue; RefreshChoices(); };
+        receiveAudioBank += (id, payload) =>
+        {
+            if (id != pendingAudioBank || page.IsDisposed) return;
+            pendingAudioBank = null;
+            try
+            {
+                status.Text = payload.GetProperty("message").GetString() ?? "Audio selesai.";
+                if (!payload.GetProperty("ok").GetBoolean())
+                    status.Text = "Sintesis audio gagal: " + status.Text;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException or FormatException)
+            { status.Text = "Respons sintesis audio tidak valid."; }
+        };
         void RefreshChoices()
         {
             try
@@ -94,6 +109,17 @@ internal sealed partial class SettingsForm
             {status.Text="JSON draft belum valid.";}
         }));
         panel.Controls.Add(MakeButton("REFRESH PILIHAN DARI DRAFT JSON",(_,_)=>RefreshChoices()));
+        panel.Controls.Add(MakeButton("SINTESIS ULANG & DENGARKAN CUE TERPILIH",(_,_)=>{
+            if(requestStudio==null || cueChoice.SelectedItem is not string id ||
+                !id.StartsWith("ace.",StringComparison.Ordinal))
+            {status.Text="Pilih cue ACE/Living terlebih dahulu.";return;}
+            if(pendingAudioBank!=null){status.Text="Sintesis audio masih berjalan.";return;}
+            string cue=id["ace.".Length..];
+            pendingAudioBank=requestStudio(new System.Collections.Generic.Dictionary<string,object>{
+                ["action"]="bank-generate",["character"]="capri",["cue"]=cue
+            });
+            status.Text=pendingAudioBank==null?"Runtime sibuk atau belum siap.":"Membuat audio lokal untuk "+cue+"…";
+        }));
         panel.Controls.Add(TextLine("BULK EDIT · JSON",35,true));
         panel.Controls.Add(editor);
         panel.Controls.Add(MakeButton("SIMPAN PERUBAHAN UCAPAN",(_,_)=>{
