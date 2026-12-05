@@ -47,9 +47,9 @@ class CapriCommandPresetsTests(unittest.TestCase):
         self.assertIn("MaxLength = 500", PRESETS)
         self.assertIn("OpenEditor(slotIndex)", PRESETS)
 
-    def test_menu_uses_passive_desktop_tool_surface_and_does_not_hide_on_deactivate(self):
+    def test_menu_uses_activating_surface_for_native_dropdown_controls(self):
         self.assertIn("CapriCommandPresetMenu : CapriDockModuleForm", PRESETS)
-        self.assertIn(") : base(true)", PRESETS)
+        self.assertIn(") : base(false)", PRESETS)
         menu = PRESETS.split("internal sealed class CapriCommandPresetMenu", 1)[1].split(
             "internal sealed class CapriCommandPresetEditor", 1
         )[0]
@@ -57,21 +57,58 @@ class CapriCommandPresetsTests(unittest.TestCase):
         self.assertIn("Show(dock)", menu)
         self.assertIn("BringToFront()", menu)
 
-    def test_expanded_menu_stays_above_dock_and_avoids_seated_capri(self):
+    def test_menu_is_centered_on_dock_and_can_layer_over_seated_capri(self):
         self.assertIn("CapriCommandPresetPlacement.Above", PRESETS)
         self.assertIn("work.Contains(bounds)", ASSETS)
-        self.assertIn("bounds.Bottom > dock.Top - gap", ASSETS)
-        self.assertIn("bounds.IntersectsWith(avoid)", ASSETS)
-        self.assertIn("HoverVisualBounds()", INTEGRATION)
-        self.assertIn("PlaceAboveDock(", MODULES)
+        self.assertIn("bounds.Bottom <= dock.Top - gap", ASSETS)
+        self.assertIn("dock.Left + (dock.Width - width) / 2", ASSETS)
+        placement = ASSETS.split("internal static class CapriCommandPresetPlacement", 1)[1].split(
+            "internal sealed class CapriCommandPresetTile", 1
+        )[0]
+        self.assertNotIn("avoid", placement)
+        self.assertIn("TopMost = dock.TopMost || avatarTopMost", PRESETS)
+        self.assertIn("PlaceAboveDock(dock,TopMost)", MODULES)
+        self.assertNotIn("HoverVisualBounds()", INTEGRATION)
         self.assertIn("CanKeepCommandPresets()", MODULES)
 
-    def test_menu_is_repositioned_and_kept_when_avatar_is_dragged_or_hovered(self):
+    def test_menu_reposition_does_not_reissue_same_bounds_and_editor_keeps_surface(self):
         self.assertIn("CanUseDockModules(false, allowAvatarDrag: true)", INTEGRATION)
         self.assertIn("capriCommandPresets is {Visible:true}", MODULES)
         self.assertIn("capriCommandPresets.PlaceAboveDock", MODULES)
-        self.assertIn("capriCommandPresets is {Visible:true,IsDisposed:false}", MODULES)
+        self.assertIn("if (Bounds != placement) Bounds = placement", PRESETS)
+        self.assertIn("if (TopMost != targetTopMost) TopMost = targetTopMost", PRESETS)
         self.assertIn("ReassertCapriOverlay(capriCommandPresets)", AVATAR)
+        self.assertIn("presets.Visible || presets.EditorOpen", MODULES)
+
+    def test_editor_is_topmost_modal_and_restores_menu_after_edit(self):
+        self.assertIn("internal bool EditorOpen => editorOpen;", PRESETS)
+        self.assertIn("bool restoreMenu = Visible;", PRESETS)
+        self.assertIn("if (restoreMenu) Hide();", PRESETS)
+        self.assertIn("TopMost = true", PRESETS)
+        self.assertIn("editor.ShowDialog()", PRESETS)
+        self.assertNotIn("editor.ShowDialog(this)", PRESETS)
+        self.assertIn("canKeepSurface()", PRESETS)
+        self.assertIn("ShowAboveDock(placementDock, lastAvatarTopMost)", PRESETS)
+
+    def test_slot_picker_uses_committed_selection_and_remains_native(self):
+        self.assertIn("slotPicker.SelectionChangeCommitted", PRESETS)
+        self.assertIn("DropDownHeight = 300", PRESETS)
+        self.assertIn("MaxDropDownItems = 12", PRESETS)
+
+    def test_icon_gallery_selection_is_reversible_and_has_larger_targets(self):
+        self.assertIn("Dictionary<string, Button> iconButtons", PRESETS)
+        self.assertIn("Size = new Size(42, 38)", PRESETS)
+        self.assertIn("UpdateIconGallerySelection()", PRESETS)
+        self.assertIn("pair.Value.FlatAppearance.BorderSize = selected ? 2 : 1", PRESETS)
+        self.assertIn("customIconFile = \"\"", PRESETS)
+        self.assertIn("SelectBuiltInIcon(item.Glyph)", PRESETS)
+
+    def test_editor_actions_have_explicit_handlers_and_clear_refreshes_preview(self):
+        self.assertIn("save.Click += (_, _) => SaveAndClose();", PRESETS)
+        self.assertIn("cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };", PRESETS)
+        self.assertIn("clear.Click += (_, _) => {", PRESETS)
+        self.assertIn("RefreshCommandSuggestions();", PRESETS)
+        self.assertIn("private void SaveAndClose()", PRESETS)
 
     def test_editor_uses_local_command_discovery_for_live_recommendations(self):
         self.assertIn("CapriCommandDiscovery.Search(DiscoveryQuery(), projectRoot)", PRESETS)
