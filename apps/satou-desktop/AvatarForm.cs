@@ -103,6 +103,7 @@ public sealed partial class AvatarForm : Form
                 ReassertCapriOverlay(patBubble);
                 ReassertCapriOverlay(capriGuidedChoices);
                 ReassertCapriOverlay(capriHoverBar);
+                ReassertCapriOverlay(capriCommandPresets);
                 // Mic transcript confirmation must sit ABOVE other Capri
                 // surfaces in the Windows topmost band (never behind Guided).
                 ReassertCapriOverlay(capriVoiceConfirmation);
@@ -832,7 +833,8 @@ public sealed partial class AvatarForm : Form
             sceneTeleportStartedAt >= 0, transit.Active, dockExit.Active,
             chatPanel?.Visible == true, settingsPanel?.Visible == true,
             radialMenu?.Visible == true || cascadeMenu?.Visible == true,
-            categoryMenu?.Visible == true || emoteMenu?.Visible == true);
+            categoryMenu?.Visible == true || emoteMenu?.Visible == true ||
+                capriCommandPresets?.Visible == true);
 
     private bool CanKeepCapriQuickInput() =>
         !exclusiveFace && !DockToolsOwnsSurface && CapriUiOverlayPolicy.CanKeepQuickInput(
@@ -840,7 +842,8 @@ public sealed partial class AvatarForm : Form
             sceneTeleportStartedAt >= 0, transit.Active, dockExit.Active,
             chatPanel?.Visible == true, settingsPanel?.Visible == true,
             radialMenu?.Visible == true || cascadeMenu?.Visible == true,
-            categoryMenu?.Visible == true || emoteMenu?.Visible == true);
+            categoryMenu?.Visible == true || emoteMenu?.Visible == true ||
+                capriCommandPresets?.Visible == true);
 
     private void FollowCapriVoiceConfirmation()
     {
