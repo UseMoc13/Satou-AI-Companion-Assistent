@@ -40,6 +40,7 @@ internal sealed partial class SettingsForm
             if (delete != null) delete.Enabled = idle && selected;
             if (regenerate != null) regenerate.Enabled = idle && selected && items[choice.SelectedIndex].Current;
             if (editDialogue != null) editDialogue.Enabled = idle && selected &&
+                items[choice.SelectedIndex].Id.StartsWith("ace:", StringComparison.Ordinal) &&
                 items[choice.SelectedIndex].Current && items[choice.SelectedIndex].Cue.Length > 0;
         }
         void Submit(string action, int requestedOffset = 0)
