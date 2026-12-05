@@ -67,6 +67,7 @@ _YES = frozenset({
     "iya boleh", "oke", "ok", "silakan",
     "ya boleh", "iya lanjutkan", "iya jelaskan lengkap",
 })
+FOLLOW_UP = "Mau aku bacakan penjelasan lengkapnya?"
 # Fail closed if the user references an explanation after its bounded
 # Guided session has expired/not been created. Never let an ungrounded
 # "jelaskan secara lengkap" be answered from unrelated cloud/persona history.
@@ -158,10 +159,13 @@ def start_guided_speech(settings, answer: str, *, now: float,
             not _MIN_ANSWER_CHARS <= len(answer) <= _MAX_ANSWER_CHARS or
             type(now) not in (int, float) or now < 0):
         return None
-    # When the user already asked to EXPLAIN something, explain it instead
-    # of asking how to narrate it. Only optional long-answer choices remain.
+    # Ordinary direct explanations should be answered directly. Long
+    # technical replies that need a deterministic prose pass still benefit
+    # from Guided speech choices after the complete answer is visible.
     if type(user_text) is str and _DIRECT_EXPLANATION.search(user_text):
-        return None
+        from satou.core.capri_technical_prose_h39ne1f12 import technical_prose_required
+        if not technical_prose_required(settings, user_text):
+            return None
     if not _guided_preview(answer):
         return None
     return PROMPT, GuidedSpeechSession(answer, "choose", float(now) + _TTL_SECONDS)
@@ -271,6 +275,12 @@ def resolve_guided_speech(settings, session, text: str, *, now: float):
         )
     if choice == "preview":
         message = _guided_preview(session.answer)
-    else:
-        message = extract_companion_conclusion(session.answer)
+        spoken = message + "\n\n" + FOLLOW_UP if message else FOLLOW_UP
+        next_session = GuidedSpeechSession(
+            session.answer, "full_offer", session.expires_at,
+        )
+        return GuidedSpeechResolution(
+            spoken, spoken, next_session, choice,
+        )
+    message = extract_companion_conclusion(session.answer)
     return GuidedSpeechResolution(message, message, None, choice)
