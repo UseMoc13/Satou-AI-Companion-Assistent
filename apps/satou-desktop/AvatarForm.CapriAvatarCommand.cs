@@ -17,7 +17,7 @@ public sealed partial class AvatarForm
         exclusiveFace ? (possessionTarget!=IntPtr.Zero ? CapriAvatarCommandMode.Possessed :
             liveFace is {Visible:true,IsDisposed:false} ? CapriAvatarCommandMode.Face : CapriAvatarCommandMode.Hidden) :
         Visible && !restVisualSuppressed ? CapriAvatarCommandMode.Body : CapriAvatarCommandMode.Hidden;
-    private bool AcePriority(long now)=>AceBulkActive || possessionBodyReturnPending || aceSpeechAction!=null || aceBodyPlan!=null || acePossessionPending.HasValue || acePossessionAttaching.HasValue || now<acePriorityUntil;
+    private bool AcePriority(long now)=>AceBulkActive || possessionBodyReturnPending || aceModeActionPending.HasValue || aceSpeechAction!=null || aceBodyPlan!=null || acePossessionPending.HasValue || acePossessionAttaching.HasValue || now<acePriorityUntil;
     private string AceStatus()=>$"Avatar Control={(aceEnabled?"ON":"OFF")} · Mode={AceMode()} · Pose={scenePose}\r\n"+
         $"Voice pending={(aceVoicePending.HasValue?"YES":"NO")} · Mode transition pending={(aceModeActionPending.HasValue?"YES":"NO")} · Manual priority={(AcePriority(Environment.TickCount64)?"ON":"OFF")}\r\n"+
         $"Sequence: {acePlanStatus}\r\nPossession: {acePossessionStatus}\r\n"+
