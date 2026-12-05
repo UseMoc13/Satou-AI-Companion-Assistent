@@ -4948,6 +4948,8 @@ public sealed partial class AvatarForm : Form
     {
         pcActionMessage = message;
         ShowSurfaceHint(message);
+        if (voiceReady && voicePhase == "idle")
+            SpeakAceAction("pc-action-failed");
         return message;
     }
 
@@ -5040,6 +5042,15 @@ public sealed partial class AvatarForm : Form
     private void ApplyPcActionResult(string id, bool ok, string reason)
     {
         if (pcActionRequestId != id || closing || IsDisposed) return;
+        string cue = ok && reason == "focus_verified" ? "pc-focus-success" :
+            reason switch {
+                "notepad_missing" => "pc-focus-missing",
+                "ambiguous_notepad" => "pc-focus-choose",
+                "denied" or "session_revoked" or "session_revoked_during_action" or
+                "session_changed" or "pc_session_unavailable" or "cancelled" =>
+                    "pc-action-cancelled",
+                _ => "pc-action-failed"
+            };
         InvalidatePcAction(ok && reason == "focus_verified"
             ? "Notepad: fokus terverifikasi."
             : reason switch {
@@ -5053,6 +5064,8 @@ public sealed partial class AvatarForm : Form
                 _ => "Notepad: gagal atau belum terverifikasi (" + reason + ")."
             });
         ShowSurfaceHint(pcActionMessage);
+        if (voiceReady && voicePhase == "idle")
+            SpeakAceAction(cue);
     }
 
     private string RequestCharacterSwitch(string target)
