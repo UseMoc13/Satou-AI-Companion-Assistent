@@ -98,6 +98,8 @@ internal sealed partial class SettingsForm : Form
     public void ApplyMemoryResult(string id, JsonElement payload) => receiveMemory?.Invoke(id, payload);
     public void ApplyPersonalityResult(string id, JsonElement payload) => receivePersonality?.Invoke(id, payload);
     private Action<string, JsonElement>? receiveAudioBank;
+    private Action<string>? prepareDialogueBankCue;
+    private Action? selectDialogueBankPage;
     public void ApplyStudioResult(string id, JsonElement payload)
     {
         receiveStudio?.Invoke(id, payload);
@@ -676,7 +678,12 @@ internal sealed partial class SettingsForm : Form
             }));
         if (requestStudio != null) AddPage(BuildVoiceStudio());
         if (theme.IsCapri && requestStudio != null) AddPage(BuildAudioBank());
-        if (theme.IsCapri) AddPage(BuildCapriDialogueBank());
+        if (theme.IsCapri)
+        {
+            int dialogueIndex = pages.Count;
+            AddPage(BuildCapriDialogueBank());
+            selectDialogueBankPage = () => SelectPage(dialogueIndex);
+        }
         AddPage(BuildFields("Voice",
             "Speech & TTS",
             "Pengaturan STT dan TTS lokal. F7/F8/F9 tetap berlaku.",
