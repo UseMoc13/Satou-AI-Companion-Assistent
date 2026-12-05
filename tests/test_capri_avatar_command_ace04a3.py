@@ -2,7 +2,9 @@ import json
 import re
 import unittest
 from pathlib import Path
-from satou.voice.ace_action_audio import PHRASES, validate_packet, cache_path
+from satou.voice.ace_action_audio import (
+    PHRASES, PC_RESULT_CUES, pc_result_voice_allowed, validate_packet, cache_path
+)
 
 
 class ActionVoiceTests(unittest.TestCase):
@@ -11,7 +13,7 @@ class ActionVoiceTests(unittest.TestCase):
                 "request_id": "acevoice-" + "a"*32, "payload": {"cue": cue}}
 
     def test_all_cues(self):
-        self.assertEqual(len(PHRASES), 93)
+        self.assertEqual(len(PHRASES), 98)
         for cue in PHRASES:
             self.assertEqual(validate_packet(json.dumps(self.packet(cue))),
                              ("acevoice-"+"a"*32, cue))
@@ -30,6 +32,28 @@ class ActionVoiceTests(unittest.TestCase):
         self.assertEqual(set(re.findall(r'"([^"]+)"', bank)), set(PHRASES))
         pairs = dict(re.findall(r'"([^"]+)"=>"([^"]+)"', source))
         self.assertEqual({key: pairs[key] for key in PHRASES}, PHRASES)
+
+    def test_pc_result_voice_is_scoped_to_settled_pc_session(self):
+        self.assertEqual(len(PC_RESULT_CUES), 5)
+        for cue in PC_RESULT_CUES:
+            self.assertTrue(pc_result_voice_allowed(
+                cue, session_state="read_only", lease_valid=True, action_idle=True))
+            self.assertFalse(pc_result_voice_allowed(
+                cue, session_state="read_only", lease_valid=False, action_idle=True))
+            self.assertFalse(pc_result_voice_allowed(
+                cue, session_state="read_only", lease_valid=True, action_idle=False))
+        self.assertTrue(pc_result_voice_allowed(
+            "pc-action-cancelled", session_state="paused",
+            lease_valid=False, action_idle=True))
+        self.assertFalse(pc_result_voice_allowed(
+            "pc-focus-success", session_state="paused",
+            lease_valid=False, action_idle=True))
+        self.assertFalse(pc_result_voice_allowed(
+            "pc-focus-success", session_state="off",
+            lease_valid=False, action_idle=True))
+        self.assertFalse(pc_result_voice_allowed(
+            "window-focus", session_state="read_only",
+            lease_valid=True, action_idle=True))
 
     def test_no_arbitrary_cache(self):
         self.assertIsNone(cache_path("user transcript", object()))
