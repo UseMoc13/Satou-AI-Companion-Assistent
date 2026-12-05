@@ -59,6 +59,58 @@ ALIASES = {
 ACTIONS = frozenset(ALIASES.values())
 
 
+def recognize_living_control(text: str) -> str | None:
+    """Recognize only addressed, bounded Living Companion timer controls."""
+    import re
+    if not isinstance(text, str) or not text.strip() or len(text) > 160:
+        return None
+    if any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in text):
+        return None
+    value = text.strip().casefold()
+    if value.startswith("capri,"):
+        value = value[6:].strip()
+    elif value.startswith("capri "):
+        value = value[6:].strip()
+    else:
+        return None
+    value = value.rstrip(".!? ").strip()
+    if value in {
+        "kamu bisa berbicara sekarang", "kamu boleh berbicara sekarang",
+        "boleh berbicara sekarang", "bisa berbicara sekarang",
+        "kamu bisa bicara sekarang", "boleh bicara sekarang",
+        "bicara sekarang", "mulai bicara sekarang", "lanjut bicara sekarang",
+    }:
+        return "living-resume"
+
+    def duration(raw: str, unit: str) -> int | None:
+        amount = int(raw)
+        factor = {"detik": 1, "menit": 60, "jam": 3600}.get(unit)
+        total = amount * factor if factor else 0
+        return total if 1 <= total <= 86400 else None
+
+    match = re.fullmatch(
+        r"(?:tolong\\s+)?(?:diam|jangan\\s+(?:bicara|berbicara|ngomong))"
+        r"(?:\\s+(?:selama\\s+)?([0-9]{1,5})\\s*(detik|menit|jam))", value)
+    if match:
+        seconds = duration(*match.groups())
+        return f"living-pause:{seconds}" if seconds is not None else None
+    match = re.fullmatch(
+        r"(?:(?:kamu\\s+)?(?:bisa|boleh)\\s+)?"
+        r"(?:bicara|berbicara|ngomong)\\s+(?:lagi\\s+)?"
+        r"(?:dalam|setelah)\\s+([0-9]{1,5})\\s*(detik|menit|jam)(?:\\s+lagi)?", value)
+    if match:
+        seconds = duration(*match.groups())
+        return f"living-delay:{seconds}" if seconds is not None else None
+    return None
+
+
+def valid_living_control(action: str) -> bool:
+    if action in {"living-resume", "living-status"}:
+        return True
+    match = re.fullmatch(r"living-(?:pause|delay):([0-9]{1,5})", action or "")
+    return bool(match and 1 <= int(match.group(1)) <= 86400)
+
+
 def recognize(text: str) -> str | None:
     if not isinstance(text, str) or not text.strip() or len(text) > 160:
         return None
@@ -84,7 +136,7 @@ _COUNTS = {"satu": 1, "dua": 2, "tiga": 3, "empat": 4, "lima": 5}
 def valid_action(action: str) -> bool:
     if not isinstance(action, str):
         return False
-    if action in ACTIONS or action in FACE_ACTIONS or valid_possession(action) or valid_window_action(action):
+    if action in ACTIONS or action in FACE_ACTIONS or valid_possession(action) or valid_window_action(action) or valid_living_control(action):
         return True
     if not action.startswith("plan:") or len(action) > 256:
         return False
