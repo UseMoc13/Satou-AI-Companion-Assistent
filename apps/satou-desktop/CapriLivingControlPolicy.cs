@@ -10,14 +10,18 @@ internal static class CapriLivingControlPolicy
         @"^(?:tolong\s+)?(?:diam|jangan\s+(?:bicara|berbicara|ngomong))(?:\s+(?:selama\s+)?([0-9]{1,5})\s*(detik|menit|jam))$",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
     private static readonly Regex Delay = new(
-        @"^(?:(?:kamu\s+)?(?:bisa|boleh)\s+)?(?:bicara|berbicara|ngomong)\s+(?:lagi\s+)?(?:dalam|setelah)\s+([0-9]{1,5})\s*(detik|menit|jam)(?:\s+lagi)?$",
+        @"^(?:(?:kamu\s+)?(?:bisa|boleh)\s+)?(?:bicara|berbicara|ngomong)\s+(?:(?:lagi\s+(?:dalam|setelah)|dalam|setelah|lagi)\s+)([0-9]{1,5})\s*(detik|menit|jam)(?:\s+lagi)?$",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex DelaySuffix = new(
+        @"^(?:(?:kamu\s+)?(?:bisa|boleh)\s+)?(?:bicara|berbicara|ngomong)\s+([0-9]{1,5})\s*(detik|menit|jam)\s+lagi$",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
     private static readonly string[] ResumePhrases =
     {
         "kamu bisa berbicara sekarang", "kamu boleh berbicara sekarang",
         "boleh berbicara sekarang", "bisa berbicara sekarang",
         "kamu bisa bicara sekarang", "boleh bicara sekarang",
-        "bicara sekarang", "mulai bicara sekarang", "lanjut bicara sekarang"
+        "kamu bisa berbicara lagi sekarang", "boleh berbicara lagi sekarang",
+        "kamu bisa bicara lagi sekarang", "bicara sekarang", "mulai bicara sekarang", "lanjut bicara sekarang"
     };
 
     private static bool Duration(string raw, string unit, out int seconds)
@@ -57,6 +61,7 @@ internal static class CapriLivingControlPolicy
         if (pause.Success && Duration(pause.Groups[1].Value, pause.Groups[2].Value, out int pauseSeconds))
         { wire = "living-pause:" + pauseSeconds.ToString(CultureInfo.InvariantCulture); return true; }
         var delay = Delay.Match(value);
+        if (!delay.Success) delay = DelaySuffix.Match(value);
         if (delay.Success && Duration(delay.Groups[1].Value, delay.Groups[2].Value, out int delaySeconds))
         { wire = "living-delay:" + delaySeconds.ToString(CultureInfo.InvariantCulture); return true; }
         return false;
