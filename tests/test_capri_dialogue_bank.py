@@ -24,6 +24,7 @@ class DialogueTests(unittest.TestCase):
         self.root=Path(self.tmp.name)
         (self.root/"config").mkdir()
         (self.root/"config"/"capri-dialogue.defaults.json").write_bytes((ROOT/"config"/"capri-dialogue.defaults.json").read_bytes())
+        (self.root/"config"/"capri-dialogue.migration-v1.json").write_bytes((ROOT/"config"/"capri-dialogue.migration-v1.json").read_bytes())
         self.file=self.root/"workspace"/"avatar"/"capri-dialogue.json"
         self.file.parent.mkdir(parents=True)
         self.settings=SimpleNamespace(character_id="capri",tts_backend="supertonic",supertonic_steps=7)
@@ -61,6 +62,16 @@ class DialogueTests(unittest.TestCase):
                     "ciae.window.maximize.1", "ciae.link.1"):
             self.assertNotIn("permintaan", base[key].lower())
             self.assertNotIn("dengan senang hati", base[key].lower())
+
+    def test_stale_saved_defaults_migrate_but_owner_edits_survive(self):
+        previous = bank.read(ROOT / "config" / "capri-dialogue.migration-v1.json")
+        base, _ = bank.snapshot()
+        self.write({
+            "ace.choose": previous["ace.choose"],
+            "ace.missing": "Jendelanya hilang lagi. Buka dulu, ya.",
+        })
+        self.assertEqual(ace.phrase_for("choose"), base["ace.choose"])
+        self.assertEqual(ace.phrase_for("missing"), "Jendelanya hilang lagi. Buka dulu, ya.")
 
     def test_coverage(self):
         base,_=bank.snapshot()
