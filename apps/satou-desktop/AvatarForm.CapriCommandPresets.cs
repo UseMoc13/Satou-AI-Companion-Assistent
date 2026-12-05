@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Windows.Forms;
 
 namespace Satou.Desktop;
@@ -6,6 +7,10 @@ namespace Satou.Desktop;
 public sealed partial class AvatarForm
 {
     private CapriCommandPresetMenu? capriCommandPresets;
+    private string? capriCommandPresetsTheme;
+
+    private bool CanKeepCommandPresets() =>
+        CanUseDockModules(false, allowAvatarDrag: true);
 
     private void ToggleCapriCommandPresets()
     {
@@ -20,30 +25,46 @@ public sealed partial class AvatarForm
 
         if (capriCommandPresets == null || capriCommandPresets.IsDisposed)
         {
-            var preferences = CapriCommandPresetPreferences.Load(FindProjectRoot());
+            string? root = FindProjectRoot();
+            var preferences = CapriCommandPresetPreferences.Load(root);
             capriCommandPresets = new CapriCommandPresetMenu(
                 preferences,
                 dockPrefs.Theme,
+                root,
                 ExecuteCapriCommandPreset,
                 SaveCapriCommandPresetPreferences);
-            capriCommandPresets.VisibleChanged += (_, _) =>
-                EnsureTopmost(force: true);
+            capriCommandPresetsTheme = dockPrefs.Theme;
+            capriCommandPresets.VisibleChanged += (_, _) => {
+                if (capriCommandPresets is { Visible: true })
+                    EnsureTopmost(force: true);
+            };
         }
 
         capriHoverBar?.Hide();
         capriComposer?.Hide();
         capriAnswerBox?.Hide();
+        dockMusic?.HideTemporarily();
         capriCommandPresets.ApplyPalette(dockPrefs.Theme);
-        capriCommandPresets.ShowNear(dock.SettingsButtonScreenBounds, dock);
+        if (!capriCommandPresets.ShowAboveDock(
+            dock,
+            dock.SettingsButtonScreenBounds,
+            HoverVisualBounds()))
+            ShowSurfaceHint("Menu preset membutuhkan ruang di atas dock pada area kerja monitor.");
     }
 
     private bool SaveCapriCommandPresetPreferences(
-        CapriCommandPresetPreferences preferences) =>
-        CapriCommandPresetPreferences.Save(FindProjectRoot(), preferences);
+        CapriCommandPresetPreferences preferences)
+    {
+        string? root = FindProjectRoot();
+        bool saved = CapriCommandPresetPreferences.Save(root, preferences);
+        if (saved)
+            CapriCommandPresetIconCatalog.CleanupUnreferenced(root, preferences);
+        return saved;
+    }
 
     private bool ExecuteCapriCommandPreset(string command)
     {
-        if (!CanShowDockModules() ||
+        if (!CanKeepCommandPresets() ||
             chatPanel is not { IsDisposed: false, CanSwitchCharacter: true })
             return false;
 
