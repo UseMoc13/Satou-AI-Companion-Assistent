@@ -226,18 +226,18 @@ def plan_capri_web_search(
         return WebPolicyDecision(mode, "local", "no_web_needed")
     if mode == "manual" and not explicit:
         return WebPolicyDecision(mode, "local", "manual_only")
-    # Policy preflight never converts an explicit phrase into a dispatch
-    # token. The caller may treat a typed command or F8-confirmed transcript
-    # as per-request consent after this pure decision, but policy stays ask.
     if not capability_ready:
         return WebPolicyDecision(mode, "staged", "retrieval_not_connected")
-    if explicit:
+    # A direct, explicit user command is itself per-request consent in
+    # Manual and Automatic modes. Ask First deliberately retains its
+    # separate one-shot approval, even when the user asks explicitly.
+    if explicit and mode in {"manual", "automatic"}:
         return WebPolicyDecision(
-            mode, "ask", "consent_required",
-            query, provider, True,
+            mode, "execute_when_ready", "explicit_user_request",
+            query, provider, False,
         )
-    # Automatic may dispatch reviewed public freshness/weather queries.
-    # Ask First requires a separate one-shot approval; Manual stays local.
+    # Automatic may dispatch reviewed public freshness/weather queries
+    # without a separate offer. Manual never auto-dispatches implicit asks.
     if mode == "automatic":
         return WebPolicyDecision(
             mode, "execute_when_ready", "safe_public_auto",
