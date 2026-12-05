@@ -91,6 +91,8 @@ class LivingConversationTests(unittest.TestCase):
         self.assertIn("livingPauseUntil", runtime)
         self.assertIn("3–8 menit", settings)
         self.assertIn("tetap menjawab chat", settings)
+        self.assertIn("DIAMKAN CAPRI SEMENTARA", settings)
+        self.assertIn("IZINKAN CAPRI BERBICARA LAGI", settings)
 
     def test_unrelated_consumes_context(self):
         e=SimpleNamespace(settings=SimpleNamespace(character_id="capri"),
