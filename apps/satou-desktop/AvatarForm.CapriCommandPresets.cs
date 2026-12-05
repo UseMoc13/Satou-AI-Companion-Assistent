@@ -3,7 +3,7 @@ using System.Windows.Forms;
 
 namespace Satou.Desktop;
 
-internal sealed partial class AvatarForm
+public sealed partial class AvatarForm
 {
     private CapriCommandPresetMenu? capriCommandPresets;
 
