@@ -77,6 +77,8 @@ class CapriCommandPresetsTests(unittest.TestCase):
         self.assertIn("capriCommandPresets.PlaceAboveDock", MODULES)
         self.assertIn("if (Bounds != placement) Bounds = placement", PRESETS)
         self.assertIn("if (TopMost != targetTopMost) TopMost = targetTopMost", PRESETS)
+        self.assertIn("renderedWidth == width", PRESETS)
+        self.assertIn("renderedWidth = width", PRESETS)
         self.assertIn("ReassertCapriOverlay(capriCommandPresets)", AVATAR)
         self.assertIn("presets.Visible || presets.EditorOpen", MODULES)
 
