@@ -205,7 +205,7 @@ class AudioBankSearchTests(unittest.TestCase):
         base = {"action": "bank-list", "character": "capri", "offset": 0}
         self.assertTrue(audio_bank.valid_payload({**base, "query": "idle chatter", "kind": "ace"}))
         self.assertTrue(audio_bank.valid_payload(base))
-        for extra in ({"query": "x" * 121}, {"query": "bad\\nquery"},
+        for extra in ({"query": "x" * 121}, {"query": "bad\nquery"},
                       {"kind": "../ace"}, {"query": []}):
             self.assertFalse(audio_bank.valid_payload({**base, **extra}))
 
