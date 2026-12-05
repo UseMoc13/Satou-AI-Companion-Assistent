@@ -2243,10 +2243,10 @@ try
         presetBounds.Bottom <= presetDock.Top-6 && !presetBounds.IntersectsWith(seatedCapri),
         "12-slot command presets stay above dock, inside work area and clear of seated Capri");
     var compactPreset = CapriCommandPresetPlacement.Above(
-        new Rectangle(600,100,390,56),Rectangle.Empty,Rectangle.Empty,
+        new Rectangle(600,160,390,56),Rectangle.Empty,Rectangle.Empty,
         new Size(390,280),modularMusicWorkArea);
-    Verify(!compactPreset.IsEmpty && compactPreset.Height==94 &&
-        compactPreset.Top==0 && compactPreset.Bottom==94,
+    Verify(!compactPreset.IsEmpty && compactPreset.Height==154 &&
+        compactPreset.Top==0 && compactPreset.Bottom==154,
         "expanded command presets compact and scroll instead of exceeding top work area");
     Verify(CapriCommandPresetPlacement.Above(
         new Rectangle(600,50,390,56),Rectangle.Empty,Rectangle.Empty,
