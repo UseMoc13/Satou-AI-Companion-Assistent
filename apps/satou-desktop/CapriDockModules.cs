@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 namespace Satou.Desktop;
 
-internal sealed class CapriDockModuleForm:Form
+internal class CapriDockModuleForm:Form
 {
     private readonly bool passive;
     private bool musicChrome;
