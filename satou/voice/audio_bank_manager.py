@@ -10,7 +10,7 @@ from satou.voice.audio_cache_store import valid_wav
 
 PAGE_SIZE = 12
 ENTRY_ID = re.compile(r"(ace|ciae):([a-f0-9]{64})")
-ACTIONS = frozenset(("bank-list", "bank-play", "bank-delete", "bank-regenerate"))
+ACTIONS = frozenset(("bank-list", "bank-play", "bank-delete", "bank-regenerate", "bank-generate"))
 
 
 def valid_payload(p):
@@ -20,8 +20,17 @@ def valid_payload(p):
     if type(action) is not str or action not in ACTIONS:
         return False
     if action == "bank-list":
-        return (set(p) == {"action", "character", "offset"}
-                and type(p["offset"]) is int and 0 <= p["offset"] <= 100000)
+        keys = set(p)
+        return ({"action", "character", "offset"} <= keys
+                and keys <= {"action", "character", "offset", "query", "kind"}
+                and type(p["offset"]) is int and 0 <= p["offset"] <= 100000
+                and type(p.get("query", "")) is str and len(p.get("query", "")) <= 120
+                and not any(ord(ch) < 32 for ch in p.get("query", ""))
+                and p.get("kind", "all") in ("all", "ace", "ciae"))
+    if action == "bank-generate":
+        from satou.voice.ace_action_audio import PHRASES
+        return (set(p) == {"action", "character", "cue"}
+                and type(p["cue"]) is str and p["cue"] in PHRASES)
     return (set(p) == {"action", "character", "entry"}
             and type(p["entry"]) is str and ENTRY_ID.fullmatch(p["entry"]) is not None)
 
@@ -95,7 +104,7 @@ def wav_duration(path):
         return None
 
 
-def list_entries(settings, offset, root=None):
+def list_entries(settings, offset, root=None, query="", kind="all"):
     known = current_entries(settings, root)
     entries = []
     for bank, folder in roots(root).items():
@@ -106,8 +115,19 @@ def list_entries(settings, offset, root=None):
             if p.suffix == ".wav" and ENTRY_ID.fullmatch(entry) and safe_path(p) and p.is_file():
                 entries.append(entry)
     entries.sort()
+    needle = query.casefold().strip()
+    filtered = []
+    for entry in entries:
+        bank_name = entry.split(":", 1)[0]
+        if kind != "all" and bank_name != kind:
+            continue
+        cue, phrase = known.get(entry, ("", ""))
+        haystack = " ".join((entry, cue, phrase, bank_name)).casefold()
+        if needle and needle not in haystack:
+            continue
+        filtered.append(entry)
     rows = []
-    for entry in entries[offset:offset + PAGE_SIZE]:
+    for entry in filtered[offset:offset + PAGE_SIZE]:
         try:
             p = locate(entry, root)
             size = p.stat().st_size
@@ -117,7 +137,7 @@ def list_entries(settings, offset, root=None):
         cue, phrase = known.get(entry, ("", ""))
         rows.append({"id": entry, "cue": cue, "text": phrase, "bytes": size,
                      "duration_ms": duration, "current": entry in known})
-    return {"entries": rows, "offset": offset, "total": len(entries)}
+    return {"entries": rows, "offset": offset, "total": len(filtered), "query": query[:120], "kind": kind}
 
 
 def delete_entry(entry, root=None):
@@ -144,4 +164,23 @@ def regenerate_entry(entry, settings, cancel, on_speaking, root=None):
     if cancel.is_set():
         return False
     speak(known[entry][1], settings, cancel, on_speaking=on_speaking, cache_path=path)
+    return not cancel.is_set() and wav_duration(path) is not None
+
+
+def generate_cue(cue, settings, cancel, on_speaking, root=None):
+    """Synthesize and play the current owner-edited phrase for one finite ACE cue."""
+    from satou.voice.ace_action_audio import PHRASES, cache_path, phrase_for
+    from satou.voice.tts import speak
+    if type(cue) is not str or cue not in PHRASES or cancel.is_set():
+        return False
+    spoken = phrase_for(cue)
+    folders = roots(root)
+    path = cache_path(cue, settings, root=folders["ace"], spoken=spoken)
+    if path is None or not safe_path(path):
+        return False
+    if path.exists():
+        path.unlink()
+    if cancel.is_set():
+        return False
+    speak(spoken, settings, cancel, on_speaking=on_speaking, cache_path=path)
     return not cancel.is_set() and wav_duration(path) is not None
