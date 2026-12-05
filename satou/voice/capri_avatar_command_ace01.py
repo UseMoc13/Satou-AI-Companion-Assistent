@@ -78,7 +78,8 @@ def recognize_living_control(text: str) -> str | None:
         "kamu bisa berbicara sekarang", "kamu boleh berbicara sekarang",
         "boleh berbicara sekarang", "bisa berbicara sekarang",
         "kamu bisa bicara sekarang", "boleh bicara sekarang",
-        "bicara sekarang", "mulai bicara sekarang", "lanjut bicara sekarang",
+        "kamu bisa berbicara lagi sekarang", "boleh berbicara lagi sekarang",
+        "kamu bisa bicara lagi sekarang", "bicara sekarang", "mulai bicara sekarang", "lanjut bicara sekarang",
     }:
         return "living-resume"
 
@@ -96,8 +97,14 @@ def recognize_living_control(text: str) -> str | None:
         return f"living-pause:{seconds}" if seconds is not None else None
     match = re.fullmatch(
         r"(?:(?:kamu\s+)?(?:bisa|boleh)\s+)?"
-        r"(?:bicara|berbicara|ngomong)\s+(?:lagi\s+)?"
-        r"(?:dalam|setelah)\s+([0-9]{1,5})\s*(detik|menit|jam)(?:\s+lagi)?", value)
+        r"(?:bicara|berbicara|ngomong)\s+"
+        r"(?:(?:lagi\s+(?:dalam|setelah)|dalam|setelah|lagi)\s+)"
+        r"([0-9]{1,5})\s*(detik|menit|jam)(?:\s+lagi)?", value)
+    if match is None:
+        match = re.fullmatch(
+            r"(?:(?:kamu\s+)?(?:bisa|boleh)\s+)?"
+            r"(?:bicara|berbicara|ngomong)\s+"
+            r"([0-9]{1,5})\s*(detik|menit|jam)\s+lagi", value)
     if match:
         seconds = duration(*match.groups())
         return f"living-delay:{seconds}" if seconds is not None else None
