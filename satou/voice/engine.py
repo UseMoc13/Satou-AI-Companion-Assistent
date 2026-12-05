@@ -3070,7 +3070,7 @@ class VoiceEngine:
                         and feed._process.poll() is None)
         pc_lease_valid = (self._pc_session.lease(now=now, connected=pc_connected)
                           is not None) if pc_state == "read_only" else False
-        pc_result_voice = (cue in PC_RESULT_CUES and pc_result_voice_allowed(
+        pc_result_voice = (type(cue) is str and cue in PC_RESULT_CUES and pc_result_voice_allowed(
             cue, session_state=pc_state, lease_valid=pc_lease_valid,
             action_idle=pc_action_idle))
         if (feed is None or feed is not self._visual_feed or getattr(feed, "_closed", True)
