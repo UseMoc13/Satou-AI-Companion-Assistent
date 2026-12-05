@@ -171,7 +171,7 @@ def start_guided_speech(settings, answer: str, *, now: float,
     if user_text is None and len(answer) < 1000:
         sentences = [
             _WHITESPACE.sub(" ", part.strip().casefold())
-            for part in re.split(r"(?<=[.!?])\\s+", answer)
+            for part in re.split(r"(?<=[.!?])\s+", answer)
             if len(part.strip()) >= 12
         ]
         if len(sentences) >= 8 and max(sentences.count(item) for item in set(sentences)) >= 8:
