@@ -31,6 +31,7 @@ public sealed partial class AvatarForm
                 preferences,
                 dockPrefs.Theme,
                 root,
+                CanKeepCommandPresets,
                 ExecuteCapriCommandPreset,
                 SaveCapriCommandPresetPreferences);
             capriCommandPresetsTheme = dockPrefs.Theme;
@@ -45,10 +46,7 @@ public sealed partial class AvatarForm
         capriAnswerBox?.Hide();
         dockMusic?.HideTemporarily();
         capriCommandPresets.ApplyPalette(dockPrefs.Theme);
-        if (!capriCommandPresets.ShowAboveDock(
-            dock,
-            dock.SettingsButtonScreenBounds,
-            HoverVisualBounds()))
+        if (!capriCommandPresets.ShowAboveDock(dock, TopMost))
             ShowSurfaceHint("Menu preset membutuhkan ruang di atas dock pada area kerja monitor.");
     }
 
