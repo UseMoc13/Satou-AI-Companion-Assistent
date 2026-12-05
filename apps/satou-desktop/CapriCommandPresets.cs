@@ -263,7 +263,12 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         int availableHeight = dock.Top - work.Top - 6;
         if (availableHeight < 60) return false;
 
-        RefreshLayout(availableHeight);
+        int desiredHeight = 36 + (preferences.Expanded ? 3 : 2) * 70 + 26 + 4;
+        var preferred = CapriCommandPresetPlacement.Above(
+            dock.Bounds, anchor, avoid, new Size(390, desiredHeight), work);
+        if (preferred.IsEmpty) return false;
+
+        RefreshLayout(availableHeight, preferred.Width);
         var placement = CapriCommandPresetPlacement.Above(
             dock.Bounds, anchor, avoid, Size, work);
         if (placement.IsEmpty) return false;
@@ -315,7 +320,7 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         return 0;
     }
 
-    private void RefreshLayout(int? availableHeight = null)
+    private void RefreshLayout(int? availableHeight = null, int? availableWidth = null)
     {
         if (IsDisposed) return;
         int visibleCount = preferences.Expanded ? 12 : 6;
@@ -324,9 +329,10 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         int height = availableHeight.HasValue
             ? Math.Min(desiredHeight, availableHeight.Value)
             : desiredHeight;
+        int width = Math.Clamp(availableWidth ?? 390, 280, 390);
         if (height < 60) return;
 
-        var wantedSize = new Size(390, height);
+        var wantedSize = new Size(width, height);
         if (ClientSize != wantedSize) ClientSize = wantedSize;
         expandButton.Text = preferences.Expanded ? "6 SLOT" : "12 SLOT";
         grid.AutoScroll = true;
