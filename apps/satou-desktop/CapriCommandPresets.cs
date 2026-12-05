@@ -12,10 +12,13 @@ internal sealed record CapriCommandPresetSlot(
     string Icon = "",
     string Command = "")
 {
+    public string IconFile { get; init; } = "";
+
     internal bool Configured => !string.IsNullOrWhiteSpace(Command);
 
     internal bool Valid =>
-        Safe(Name, 32) && Safe(Icon, 8) && Safe(Command, 500);
+        Safe(Name, 32) && Safe(Icon, 8) && Safe(Command, 500) &&
+        CapriCommandPresetIconCatalog.ValidAssetPath(IconFile);
 
     private static bool Safe(string? value, int maximum) =>
         value != null && value.Length <= maximum &&
@@ -110,10 +113,11 @@ internal sealed record CapriCommandPresetPreferences(
         (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
 }
 
-internal sealed class CapriCommandPresetMenu : Form
+internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
 {
     private readonly Func<string, bool> submitCommand;
     private readonly Func<CapriCommandPresetPreferences, bool> savePreferences;
+    private readonly string? projectRoot;
     private readonly TableLayoutPanel shell;
     private readonly Panel header;
     private readonly FlowLayoutPanel grid;
@@ -122,31 +126,35 @@ internal sealed class CapriCommandPresetMenu : Form
     private readonly Button expandButton;
     private readonly Button editButton;
     private readonly Button closeButton;
-    private readonly Font slotFont = new("Segoe UI Emoji", 9.5f, FontStyle.Bold);
     private readonly Font headerFont = new("Segoe UI", 8f, FontStyle.Bold);
     private readonly Font titleFont = new("Segoe UI", 9f, FontStyle.Bold);
+    private readonly ToolTip tips = new();
     private CapriCommandPresetPreferences preferences;
     private DockVisualStyle palette;
     private bool editorOpen;
+    private bool layoutDirty = true;
+    private int renderedSlotCount;
+    private Form? placementDock;
+    private Rectangle lastAnchor;
+    private Rectangle lastAvoid;
 
     internal CapriCommandPresetMenu(
         CapriCommandPresetPreferences initial,
         string theme,
+        string? root,
         Func<string, bool> submit,
-        Func<CapriCommandPresetPreferences, bool> save)
+        Func<CapriCommandPresetPreferences, bool> save) : base(true)
     {
         preferences = initial.Valid ? initial : CapriCommandPresetPreferences.Default;
+        projectRoot = root;
         submitCommand = submit;
         savePreferences = save;
         palette = DockVisualStyle.ForTheme(theme);
 
         Text = "Capri Command Presets";
-        FormBorderStyle = FormBorderStyle.None;
-        StartPosition = FormStartPosition.Manual;
-        ShowInTaskbar = false;
-        AutoScaleMode = AutoScaleMode.None;
         TopMost = true;
-        BackColor = palette.ShellBase;
+        Padding = new Padding(2);
+        BackColor = palette.RailPrimary;
         ForeColor = palette.Text;
 
         shell = new TableLayoutPanel {
@@ -154,19 +162,19 @@ internal sealed class CapriCommandPresetMenu : Form
             ColumnCount = 1,
             RowCount = 3,
             Margin = Padding.Empty,
-            Padding = new Padding(1),
+            Padding = Padding.Empty,
             BackColor = palette.ShellBase
         };
         shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
+        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
 
         header = new Panel { Dock = DockStyle.Fill, BackColor = palette.ShellShade };
         title = new Label {
             Text = "CAPRI  /  COMMAND PRESETS",
             Dock = DockStyle.Left,
-            Width = 176,
+            Width = 178,
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(10, 0, 0, 0),
             Font = titleFont,
@@ -177,7 +185,7 @@ internal sealed class CapriCommandPresetMenu : Form
         editButton = HeaderButton("EDIT", 54);
         expandButton = HeaderButton("12 SLOT", 76);
         closeButton.Click += (_, _) => Hide();
-        editButton.Click += (_, _) => OpenEditor(0);
+        editButton.Click += (_, _) => OpenEditor(FirstEmptySlot());
         expandButton.Click += (_, _) => ToggleExpanded();
         header.Controls.Add(title);
         header.Controls.Add(closeButton);
@@ -188,7 +196,7 @@ internal sealed class CapriCommandPresetMenu : Form
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = true,
-            AutoScroll = false,
+            AutoScroll = true,
             Padding = new Padding(5),
             Margin = Padding.Empty,
             BackColor = palette.ShellBase
@@ -198,6 +206,7 @@ internal sealed class CapriCommandPresetMenu : Form
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(8, 0, 4, 0),
             AutoEllipsis = true,
+            Font = new Font("Segoe UI", 8f),
             BackColor = palette.ShellShade,
             ForeColor = palette.Text,
             Text = "Klik slot untuk menjalankan · klik kanan untuk mengubah"
@@ -208,17 +217,13 @@ internal sealed class CapriCommandPresetMenu : Form
         shell.Controls.Add(status, 0, 2);
         Controls.Add(shell);
 
-        Deactivate += (_, _) => {
-            if (!editorOpen) Hide();
-        };
         RefreshLayout();
     }
 
     internal void ApplyPalette(string theme)
     {
         palette = DockVisualStyle.ForTheme(theme);
-        BackColor = palette.ShellBase;
-        ForeColor = palette.Text;
+        base.ApplyPalette(palette);
         shell.BackColor = palette.ShellBase;
         header.BackColor = palette.ShellShade;
         title.BackColor = palette.ShellShade;
@@ -229,28 +234,47 @@ internal sealed class CapriCommandPresetMenu : Form
         StyleHeaderButton(closeButton);
         StyleHeaderButton(editButton);
         StyleHeaderButton(expandButton);
+        layoutDirty = true;
         RefreshLayout();
+        RepositionLast();
     }
 
-    internal void ShowNear(Rectangle anchor, Form owner)
+    internal bool ShowAboveDock(Form dock, Rectangle anchor, Rectangle avoid)
     {
-        if (IsDisposed || owner.IsDisposed) return;
-        if (anchor.IsEmpty) anchor = owner.Bounds;
-        TopMost = owner.TopMost;
-        RefreshLayout();
-
-        Rectangle work = Screen.FromRectangle(anchor).WorkingArea;
-        int x = anchor.Right - Width;
-        int y = anchor.Bottom + 6;
-        if (y + Height > work.Bottom)
-            y = anchor.Top - Height - 6;
-        x = Math.Clamp(x, work.Left, Math.Max(work.Left, work.Right - Width));
-        y = Math.Clamp(y, work.Top, Math.Max(work.Top, work.Bottom - Height));
-        Location = new Point(x, y);
-
-        if (!Visible) Show(owner);
-        else Activate();
+        if (IsDisposed || dock.IsDisposed || !dock.Visible) return false;
+        placementDock = dock;
+        lastAnchor = anchor;
+        lastAvoid = avoid;
+        if (!PlaceAboveDock(dock, anchor, avoid)) return false;
+        if (!Visible) Show(dock);
         BringToFront();
+        return true;
+    }
+
+    internal bool PlaceAboveDock(Form dock, Rectangle anchor, Rectangle avoid)
+    {
+        if (IsDisposed || dock.IsDisposed || !dock.Visible) return false;
+        placementDock = dock;
+        lastAnchor = anchor;
+        lastAvoid = avoid;
+
+        Rectangle work = Screen.FromRectangle(dock.Bounds).WorkingArea;
+        int availableHeight = dock.Top - work.Top - 6;
+        if (availableHeight < 60) return false;
+
+        RefreshLayout(availableHeight);
+        var placement = CapriCommandPresetPlacement.Above(
+            dock.Bounds, anchor, avoid, Size, work);
+        if (placement.IsEmpty) return false;
+        Bounds = placement;
+        TopMost = dock.TopMost;
+        return true;
+    }
+
+    private void RepositionLast()
+    {
+        if (Visible && placementDock is { IsDisposed: false, Visible: true })
+            PlaceAboveDock(placementDock, lastAnchor, lastAvoid);
     }
 
     private Button HeaderButton(string text, int width)
@@ -266,7 +290,7 @@ internal sealed class CapriCommandPresetMenu : Form
             Font = headerFont,
             Margin = Padding.Empty,
             Cursor = Cursors.Hand,
-            TabStop = true
+            TabStop = false
         };
         button.FlatAppearance.BorderSize = 1;
         button.FlatAppearance.BorderColor = palette.ButtonBorder;
@@ -282,20 +306,38 @@ internal sealed class CapriCommandPresetMenu : Form
         button.FlatAppearance.MouseOverBackColor = palette.ButtonHover;
     }
 
-    private void RefreshLayout()
+    private int FirstEmptySlot()
+    {
+        var slots = preferences.Slots ?? CapriCommandPresetPreferences.Default.Slots!;
+        for (int i = 0; i < slots.Length; i++)
+            if (!slots[i].Configured) return i;
+        return 0;
+    }
+
+    private void RefreshLayout(int? availableHeight = null)
     {
         if (IsDisposed) return;
         int visibleCount = preferences.Expanded ? 12 : 6;
-        int rows = visibleCount / 3;
-        ClientSize = new Size(380, 38 + rows * 76 + 27 + 2);
-        expandButton.Text = preferences.Expanded ? "6 SLOT" : "12 SLOT";
+        int rows = preferences.Expanded ? 3 : 2;
+        int desiredHeight = 36 + rows * 70 + 26 + 4;
+        int height = availableHeight.HasValue
+            ? Math.Min(desiredHeight, availableHeight.Value)
+            : desiredHeight;
+        if (height < 60) return;
 
+        var wantedSize = new Size(390, height);
+        if (ClientSize != wantedSize) ClientSize = wantedSize;
+        expandButton.Text = preferences.Expanded ? "6 SLOT" : "12 SLOT";
+        grid.AutoScroll = true;
+
+        if (!layoutDirty && renderedSlotCount == visibleCount) return;
         grid.SuspendLayout();
         foreach (Control control in grid.Controls.Cast<Control>().ToArray())
             control.Dispose();
         grid.Controls.Clear();
 
         var slots = preferences.Slots ?? CapriCommandPresetPreferences.Default.Slots!;
+        int tileWidth = preferences.Expanded ? 80 : 112;
         for (int index = 0; index < visibleCount; index++)
         {
             int slotIndex = index;
@@ -304,34 +346,33 @@ internal sealed class CapriCommandPresetMenu : Form
                 ? "Slot " + (slotIndex + 1).ToString("00")
                 : slot.Name;
             string icon = string.IsNullOrWhiteSpace(slot.Icon) ? "＋" : slot.Icon;
-            string text = icon + Environment.NewLine + label;
-            var button = new Button {
-                Size = new Size(110, 66),
-                Margin = new Padding(4),
-                Text = text,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Font = slotFont,
-                FlatStyle = FlatStyle.Flat,
-                UseVisualStyleBackColor = false,
-                BackColor = slot.Configured ? palette.ButtonFill : palette.NamePlate,
-                ForeColor = palette.Text,
-                Cursor = Cursors.Hand,
+            var customImage = CapriCommandPresetIconCatalog.Load(projectRoot, slot.IconFile);
+            var button = new CapriCommandPresetTile(
+                label, icon, customImage, slot.Configured, palette)
+            {
+                Size = new Size(tileWidth, 64),
+                Margin = new Padding(2),
                 AccessibleName = slot.Configured
                     ? "Jalankan preset " + label
                     : "Atur preset slot " + (slotIndex + 1).ToString(),
                 AccessibleDescription = slot.Command
             };
-            button.FlatAppearance.BorderSize = 1;
-            button.FlatAppearance.BorderColor = palette.ButtonBorder;
-            button.FlatAppearance.MouseOverBackColor = palette.ButtonHover;
             button.Click += (_, _) => ActivateSlot(slotIndex);
             button.MouseUp += (_, e) => {
                 if (e.Button == MouseButtons.Right)
                     OpenEditor(slotIndex);
             };
+            tips.SetToolTip(button, slot.Configured
+                ? label + " · " + slot.Command
+                : "Atur perintah untuk " + label);
             grid.Controls.Add(button);
         }
         grid.ResumeLayout(true);
+        renderedSlotCount = visibleCount;
+        layoutDirty = false;
+        status.Text = preferences.Expanded
+            ? "12 slot · gulir jika ruang layar terbatas · klik kanan edit"
+            : "6 slot · klik untuk menjalankan · klik kanan edit";
     }
 
     private void ToggleExpanded()
@@ -345,7 +386,9 @@ internal sealed class CapriCommandPresetMenu : Form
     {
         if (!next.Valid || !savePreferences(next)) return false;
         preferences = next;
+        layoutDirty = true;
         RefreshLayout();
+        RepositionLast();
         return true;
     }
 
@@ -375,38 +418,39 @@ internal sealed class CapriCommandPresetMenu : Form
         try
         {
             using var editor = new CapriCommandPresetEditor(
-                preferences, palette, selectedSlot);
+                preferences, palette, selectedSlot, projectRoot);
             if (editor.ShowDialog(this) == DialogResult.OK)
             {
                 if (Persist(editor.Result))
                     status.Text = "Preset tersimpan.";
                 else
+                {
+                    CapriCommandPresetIconCatalog.CleanupUnreferenced(projectRoot, preferences);
                     MessageBox.Show(this,
                         "Preset tidak dapat disimpan. Periksa akses folder workspace/avatar.",
                         "Capri Command Presets", MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
+                }
             }
         }
         finally
         {
             editorOpen = false;
             if (!IsDisposed && Visible)
-            {
-                Activate();
                 BringToFront();
-            }
         }
     }
 
     protected override void Dispose(bool disposing)
     {
-        base.Dispose(disposing);
         if (disposing)
         {
-            slotFont.Dispose();
+            tips.Dispose();
             headerFont.Dispose();
             titleFont.Dispose();
+            status.Font.Dispose();
         }
+        base.Dispose(disposing);
     }
 }
 
@@ -415,10 +459,17 @@ internal sealed class CapriCommandPresetEditor : Form
     private readonly CapriCommandPresetSlot[] slots;
     private readonly CapriCommandPresetPreferences original;
     private readonly DockVisualStyle palette;
+    private readonly string? projectRoot;
     private readonly ComboBox slotPicker;
     private readonly TextBox nameEditor;
     private readonly TextBox iconEditor;
-    private readonly TextBox commandEditor;
+    private readonly CapriCommandPreviewTextBox commandEditor;
+    private readonly ListBox commandSuggestions;
+    private readonly FlowLayoutPanel iconGallery;
+    private readonly PictureBox iconPreview;
+    private readonly Label iconGlyphPreview;
+    private readonly HashSet<string> importedIcons = new(StringComparer.Ordinal);
+    private string customIconFile = "";
     private int selectedSlot;
     private bool loading;
 
@@ -427,39 +478,61 @@ internal sealed class CapriCommandPresetEditor : Form
     internal CapriCommandPresetEditor(
         CapriCommandPresetPreferences initial,
         DockVisualStyle style,
-        int selectedIndex)
+        int selectedIndex,
+        string? root)
     {
         original = initial.Valid ? initial : CapriCommandPresetPreferences.Default;
         slots = original.Slots!.ToArray();
         Result = original;
         palette = style;
+        projectRoot = root;
 
-        Text = "Edit Capri Command Presets";
+        Text = "Capri Command Preset";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
         MinimizeBox = false;
         MaximizeBox = false;
-        ClientSize = new Size(650, 322);
+        ClientSize = new Size(760, 500);
         BackColor = palette.ShellBase;
         ForeColor = palette.Text;
+        Font = new Font("Segoe UI", 9f);
 
         var layout = new TableLayoutPanel {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 6,
-            Padding = new Padding(16),
+            RowCount = 8,
+            Padding = new Padding(14),
             BackColor = palette.ShellBase
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 142));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 132));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
 
+        var header = new TableLayoutPanel {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = palette.ShellShade,
+            Padding = new Padding(8, 3, 8, 3)
+        };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
+        var heading = new Label {
+            Text = "COMMAND PRESET  /  EDITOR",
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+            BackColor = palette.ShellShade,
+            ForeColor = palette.Text
+        };
         slotPicker = new ComboBox {
             Dock = DockStyle.Fill,
             DropDownStyle = ComboBoxStyle.DropDownList,
@@ -475,30 +548,170 @@ internal sealed class CapriCommandPresetEditor : Form
             selectedSlot = slotPicker.SelectedIndex;
             LoadSelected();
         };
+        header.Controls.Add(heading, 0, 0);
+        header.Controls.Add(slotPicker, 1, 0);
+        layout.Controls.Add(header, 0, 0);
+        layout.SetColumnSpan(header, 2);
 
         nameEditor = EditorBox(32);
-        iconEditor = EditorBox(8);
-        commandEditor = EditorBox(500);
-
-        layout.Controls.Add(FieldLabel("Slot"), 0, 0);
-        layout.Controls.Add(slotPicker, 1, 0);
-        layout.Controls.Add(FieldLabel("Nama"), 0, 1);
+        layout.Controls.Add(FieldLabel("Nama preset"), 0, 1);
         layout.Controls.Add(nameEditor, 1, 1);
-        layout.Controls.Add(FieldLabel("Ikon / logo"), 0, 2);
-        layout.Controls.Add(iconEditor, 1, 2);
-        layout.Controls.Add(FieldLabel("Perintah Capri"), 0, 3);
-        layout.Controls.Add(commandEditor, 1, 3);
 
-        var help = new Label {
+        iconEditor = EditorBox(8);
+        iconPreview = new PictureBox {
+            Size = new Size(38, 38),
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BackColor = palette.NamePlate,
+            Visible = false,
+            Margin = new Padding(2)
+        };
+        iconGlyphPreview = new Label {
+            Size = new Size(38, 38),
+            Text = "＋",
+            TextAlign = ContentAlignment.MiddleCenter,
+            Font = new Font("Segoe UI Emoji", 19f),
+            BackColor = palette.NamePlate,
+            ForeColor = palette.Text,
+            Margin = new Padding(2)
+        };
+        var iconSettings = new FlowLayoutPanel {
             Dock = DockStyle.Fill,
-            Text = "Contoh: capri buka firefox. Ikon dapat berupa emoji atau simbol. Nama dan ikon boleh dikosongkan; slot tanpa perintah akan dianggap belum diatur.",
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            BackColor = palette.ShellBase,
+            Margin = Padding.Empty
+        };
+        iconSettings.Controls.Add(iconPreview);
+        iconSettings.Controls.Add(iconGlyphPreview);
+        iconEditor.Width = 150;
+        iconEditor.Margin = new Padding(4, 8, 4, 4);
+        iconSettings.Controls.Add(iconEditor);
+        var browseImage = ActionButton("Pilih logo…", false, 96);
+        var clearImage = ActionButton("Reset ikon", false, 86);
+        browseImage.Click += (_, _) => BrowseCustomIcon();
+        clearImage.Click += (_, _) => {
+            customIconFile = "";
+            iconEditor.Clear();
+            UpdateIconPreview();
+        };
+        iconSettings.Controls.Add(browseImage);
+        iconSettings.Controls.Add(clearImage);
+        layout.Controls.Add(FieldLabel("Ikon / logo"), 0, 2);
+        layout.Controls.Add(iconSettings, 1, 2);
+
+        iconGallery = new FlowLayoutPanel {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = true,
+            AutoScroll = true,
+            BackColor = palette.ShellBase,
+            Padding = new Padding(2),
+            Margin = Padding.Empty
+        };
+        foreach (var item in CapriCommandPresetIconCatalog.BuiltIn)
+        {
+            var iconButton = new Button {
+                Text = item.Glyph,
+                Size = new Size(34, 30),
+                Margin = new Padding(2),
+                FlatStyle = FlatStyle.Flat,
+                UseVisualStyleBackColor = false,
+                BackColor = palette.ButtonFill,
+                ForeColor = palette.Text,
+                Font = new Font("Segoe UI Emoji", 14f),
+                Cursor = Cursors.Hand,
+                AccessibleName = "Ikon " + item.Name
+            };
+            iconButton.FlatAppearance.BorderSize = 1;
+            iconButton.FlatAppearance.BorderColor = palette.ButtonBorder;
+            iconButton.FlatAppearance.MouseOverBackColor = palette.ButtonHover;
+            iconButton.Click += (_, _) => SelectBuiltInIcon(item.Glyph);
+            iconGallery.Controls.Add(iconButton);
+        }
+        var galleryPanel = new TableLayoutPanel {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            BackColor = palette.ShellBase,
+            Margin = Padding.Empty
+        };
+        galleryPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
+        galleryPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var galleryTitle = new Label {
+            Text = "Pilih ikon bawaan atau gunakan logo gambar milikmu",
+            Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
             ForeColor = palette.Text,
-            BackColor = palette.ShellBase,
-            AutoEllipsis = true
+            BackColor = palette.ShellBase
         };
-        layout.Controls.Add(help, 0, 4);
-        layout.SetColumnSpan(help, 2);
+        galleryPanel.Controls.Add(galleryTitle, 0, 0);
+        galleryPanel.Controls.Add(iconGallery, 0, 1);
+        layout.Controls.Add(galleryPanel, 0, 3);
+        layout.SetColumnSpan(galleryPanel, 2);
+
+        layout.Controls.Add(FieldLabel("Perintah Capri"), 0, 4);
+        commandEditor = new CapriCommandPreviewTextBox {
+            Dock = DockStyle.Fill,
+            BorderStyle = BorderStyle.FixedSingle,
+            BackColor = palette.NamePlate,
+            ForeColor = palette.Text,
+            Font = new Font("Segoe UI", 9f),
+            MaxLength = 500,
+            Margin = new Padding(2, 4, 2, 4),
+            PlaceholderText = "Contoh: capri buka firefox",
+            AccessibleName = "Perintah yang dijalankan oleh preset"
+        };
+        layout.Controls.Add(commandEditor, 1, 4);
+        var commandHint = new Label {
+            Text = "Rekomendasi lokal · pilih untuk mengisi draft, tidak langsung menjalankan",
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            ForeColor = palette.Text,
+            BackColor = palette.ShellBase
+        };
+        layout.Controls.Add(commandHint, 0, 5);
+        layout.SetColumnSpan(commandHint, 2);
+
+        commandSuggestions = new ListBox {
+            Dock = DockStyle.Fill,
+            Visible = false,
+            IntegralHeight = false,
+            DrawMode = DrawMode.OwnerDrawFixed,
+            ItemHeight = 34,
+            BorderStyle = BorderStyle.FixedSingle,
+            BackColor = palette.ShellShade,
+            ForeColor = palette.Text,
+            Font = new Font("Segoe UI", 8.5f),
+            AccessibleName = "Rekomendasi perintah Capri"
+        };
+        commandSuggestions.DrawItem += (_, e) => {
+            if (e.Index < 0 || e.Index >= commandSuggestions.Items.Count ||
+                commandSuggestions.Items[e.Index] is not CapriSlashCatalog.Entry entry)
+                return;
+            e.DrawBackground();
+            bool selected = (e.State & DrawItemState.Selected) != 0;
+            Color headingColor = selected ? palette.RailPrimary : palette.Text;
+            TextRenderer.DrawText(e.Graphics, entry.Label, Font,
+                new Rectangle(e.Bounds.X + 8, e.Bounds.Y + 2,
+                    e.Bounds.Width - 16, 16),
+                headingColor, TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(e.Graphics, entry.Description, commandSuggestions.Font,
+                new Rectangle(e.Bounds.X + 8, e.Bounds.Y + 17,
+                    e.Bounds.Width - 16, 15),
+                palette.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            e.DrawFocusRectangle();
+        };
+        commandSuggestions.SelectedIndexChanged += (_, _) => UpdateCommandPreview();
+        commandSuggestions.MouseClick += (_, e) => {
+            int index = commandSuggestions.IndexFromPoint(e.Location);
+            if (index < 0 || index >= commandSuggestions.Items.Count) return;
+            commandSuggestions.SelectedIndex = index;
+            AcceptSelectedSuggestion();
+        };
+        layout.Controls.Add(commandSuggestions, 0, 6);
+        layout.SetColumnSpan(commandSuggestions, 2);
 
         var actions = new FlowLayoutPanel {
             Dock = DockStyle.Fill,
@@ -507,22 +720,48 @@ internal sealed class CapriCommandPresetEditor : Form
             BackColor = palette.ShellBase,
             Margin = Padding.Empty
         };
-        var save = ActionButton("Simpan", true);
-        var cancel = ActionButton("Batal", false);
-        var clear = ActionButton("Kosongkan slot", false);
+        var save = ActionButton("Simpan", true, 96);
+        var cancel = ActionButton("Batal", false, 88);
+        var clear = ActionButton("Kosongkan slot", false, 126);
         save.Click += (_, _) => SaveAndClose();
         cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
         clear.Click += (_, _) => {
             nameEditor.Clear();
             iconEditor.Clear();
             commandEditor.Clear();
+            customIconFile = "";
+            UpdateIconPreview();
         };
         actions.Controls.Add(save);
         actions.Controls.Add(cancel);
         actions.Controls.Add(clear);
-        layout.Controls.Add(actions, 0, 5);
+        layout.Controls.Add(actions, 0, 7);
         layout.SetColumnSpan(actions, 2);
         Controls.Add(layout);
+
+        iconEditor.TextChanged += (_, _) => {
+            if (loading) return;
+            customIconFile = "";
+            UpdateIconPreview();
+        };
+        commandEditor.TextChanged += (_, _) => RefreshCommandSuggestions();
+        commandEditor.KeyDown += (_, e) => {
+            if (e.KeyCode is Keys.Down or Keys.Up && commandSuggestions.Visible &&
+                commandSuggestions.Items.Count > 0)
+            {
+                e.SuppressKeyPress = true;
+                int delta = e.KeyCode == Keys.Down ? 1 : -1;
+                commandSuggestions.SelectedIndex = Math.Clamp(
+                    commandSuggestions.SelectedIndex + delta, 0,
+                    commandSuggestions.Items.Count - 1);
+            }
+            else if (e.KeyCode == Keys.Enter && commandSuggestions.Visible &&
+                commandSuggestions.SelectedItem is CapriSlashCatalog.Entry)
+            {
+                e.SuppressKeyPress = true;
+                AcceptSelectedSuggestion();
+            }
+        };
 
         AcceptButton = save;
         CancelButton = cancel;
@@ -551,11 +790,11 @@ internal sealed class CapriCommandPresetEditor : Form
         Margin = new Padding(2, 5, 2, 5)
     };
 
-    private Button ActionButton(string text, bool primary)
+    private Button ActionButton(string text, bool primary, int width)
     {
         var button = new Button {
             Text = text,
-            Width = primary ? 92 : 112,
+            Width = width,
             Height = 32,
             FlatStyle = FlatStyle.Flat,
             UseVisualStyleBackColor = false,
@@ -570,6 +809,122 @@ internal sealed class CapriCommandPresetEditor : Form
         return button;
     }
 
+    private void SelectBuiltInIcon(string glyph)
+    {
+        loading = true;
+        try
+        {
+            customIconFile = "";
+            iconEditor.Text = glyph;
+        }
+        finally { loading = false; }
+        UpdateIconPreview();
+    }
+
+    private void BrowseCustomIcon()
+    {
+        using var dialog = new OpenFileDialog {
+            Title = "Pilih logo untuk preset Capri",
+            Filter = "Gambar|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.ico|Semua file|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        string? imported = CapriCommandPresetIconCatalog.Import(projectRoot, dialog.FileName);
+        if (string.IsNullOrEmpty(imported))
+        {
+            MessageBox.Show(this,
+                "Logo tidak dapat digunakan. Gunakan PNG/JPG/BMP/GIF/ICO maksimal 4 MB.",
+                "Logo preset", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        importedIcons.Add(imported);
+        loading = true;
+        try
+        {
+            customIconFile = imported;
+            iconEditor.Clear();
+        }
+        finally { loading = false; }
+        UpdateIconPreview();
+    }
+
+    private void UpdateIconPreview()
+    {
+        iconPreview.Image?.Dispose();
+        iconPreview.Image = CapriCommandPresetIconCatalog.Load(projectRoot, customIconFile);
+        iconPreview.Visible = iconPreview.Image != null;
+        iconGlyphPreview.Visible = !iconPreview.Visible;
+        iconGlyphPreview.Text = string.IsNullOrWhiteSpace(iconEditor.Text)
+            ? "＋" : iconEditor.Text;
+    }
+
+    private string DiscoveryQuery()
+    {
+        string value = commandEditor.Text.Trim();
+        if (value.Length == 0) return "Capri, ";
+        return CapriCommandSuggestionPolicy.TryQuery(value, out _)
+            ? value : "Capri, " + value;
+    }
+
+    private void RefreshCommandSuggestions()
+    {
+        if (loading || commandEditor == null || commandSuggestions == null) return;
+        var rows = CapriCommandDiscovery.Search(DiscoveryQuery(), projectRoot)
+            .Where(row => row.Kind == "command").Take(12).ToArray();
+        commandSuggestions.BeginUpdate();
+        commandSuggestions.Items.Clear();
+        foreach (var row in rows) commandSuggestions.Items.Add(row);
+        commandSuggestions.EndUpdate();
+        commandSuggestions.Visible = rows.Length > 0;
+        if (rows.Length > 0)
+        {
+            commandSuggestions.SelectedIndex = 0;
+            UpdateCommandPreview();
+        }
+        else commandEditor.SetPreview(null);
+    }
+
+    private void UpdateCommandPreview()
+    {
+        if (commandEditor == null) return;
+        bool addressed = CapriCommandSuggestionPolicy.TryQuery(
+            commandEditor.Text, out _);
+        commandEditor.SetPreview(addressed &&
+            commandSuggestions.SelectedItem is CapriSlashCatalog.Entry entry
+                ? entry : null);
+    }
+
+    private void AcceptSelectedSuggestion()
+    {
+        if (commandSuggestions.SelectedItem is not CapriSlashCatalog.Entry entry)
+            return;
+        if (CapriCommandDiscovery.TrySelect(
+            DiscoveryQuery(), entry, projectRoot, out string draft))
+        {
+            commandEditor.Text = draft;
+            commandEditor.SelectionStart = commandEditor.TextLength;
+            commandEditor.SelectionLength = 0;
+            commandSuggestions.Visible = false;
+            commandSuggestions.Items.Clear();
+            commandEditor.SetPreview(null);
+            commandEditor.Focus();
+        }
+        else RefreshCommandSuggestions();
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.Tab && commandEditor.Focused &&
+            commandSuggestions.Visible &&
+            commandSuggestions.SelectedItem is CapriSlashCatalog.Entry)
+        {
+            AcceptSelectedSuggestion();
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
     private void LoadSelected()
     {
         if (selectedSlot < 0 || selectedSlot >= slots.Length) return;
@@ -579,9 +934,12 @@ internal sealed class CapriCommandPresetEditor : Form
             var slot = slots[selectedSlot];
             nameEditor.Text = slot.Name;
             iconEditor.Text = slot.Icon;
+            customIconFile = slot.IconFile;
             commandEditor.Text = slot.Command;
         }
         finally { loading = false; }
+        UpdateIconPreview();
+        RefreshCommandSuggestions();
     }
 
     private void CaptureSelected()
@@ -589,7 +947,10 @@ internal sealed class CapriCommandPresetEditor : Form
         if (loading || selectedSlot < 0 || selectedSlot >= slots.Length) return;
         slots[selectedSlot] = new CapriCommandPresetSlot(
             nameEditor.Text.Trim(), iconEditor.Text.Trim(),
-            commandEditor.Text.Trim());
+            commandEditor.Text.Trim())
+        {
+            IconFile = customIconFile
+        };
     }
 
     private void SaveAndClose()
@@ -599,7 +960,7 @@ internal sealed class CapriCommandPresetEditor : Form
         if (!next.Valid)
         {
             MessageBox.Show(this,
-                "Nama maksimal 32 karakter, ikon maksimal 8 karakter, dan perintah maksimal 500 karakter. Baris baru tidak diperbolehkan.",
+                "Nama maksimal 32 karakter, ikon maksimal 8 karakter, dan perintah maksimal 500 karakter. Logo harus berasal dari pustaka preset Capri.",
                 "Preset tidak valid", MessageBoxButtons.OK,
                 MessageBoxIcon.Warning);
             return;
@@ -607,5 +968,23 @@ internal sealed class CapriCommandPresetEditor : Form
         Result = next;
         DialogResult = DialogResult.OK;
         Close();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            iconPreview.Image?.Dispose();
+            if (DialogResult != DialogResult.OK)
+                foreach (string asset in importedIcons)
+                    CapriCommandPresetIconCatalog.Delete(projectRoot, asset);
+            foreach (Control control in iconGallery.Controls)
+                if (control is Button button) button.Font.Dispose();
+            commandEditor.Font.Dispose();
+            commandSuggestions.Font.Dispose();
+            iconGlyphPreview.Font.Dispose();
+            Font.Dispose();
+        }
+        base.Dispose(disposing);
     }
 }
