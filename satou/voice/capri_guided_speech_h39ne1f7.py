@@ -67,7 +67,7 @@ _YES = frozenset({
     "iya boleh", "oke", "ok", "silakan",
     "ya boleh", "iya lanjutkan", "iya jelaskan lengkap",
 })
-FOLLOW_UP = "Mau aku bacakan penjelasan lengkapnya?"
+FOLLOW_UP = "Mau aku lanjutkan penjelasan lengkapnya?"
 # Fail closed if the user references an explanation after its bounded
 # Guided session has expired/not been created. Never let an ungrounded
 # "jelaskan secara lengkap" be answered from unrelated cloud/persona history.
@@ -139,7 +139,10 @@ def _guided_preview(answer: str) -> str:
         return ""
     original = _spoken_preview(answer)
     if original:
-        return original
+        if len(original) <= 260:
+            return original
+        clipped = original[:259].rsplit(" ", 1)[0].rstrip(" ,;:.")
+        return clipped + "." if clipped else ""
     if ("\n" in answer or "http://" in answer.lower()
             or "https://" in answer.lower()
             or "`" in answer or "|" in answer):
@@ -149,7 +152,11 @@ def _guided_preview(answer: str) -> str:
                                     ">>>", "$ ", "{", "[")):
         return ""
     candidate = lead[:600].rsplit(" ", 1)[0].strip()
-    return _spoken_preview(candidate) if candidate else ""
+    spoken = _spoken_preview(candidate) if candidate else ""
+    if len(spoken) <= 260:
+        return spoken
+    clipped = spoken[:259].rsplit(" ", 1)[0].rstrip(" ,;:.")
+    return clipped + "." if clipped else ""
 
 
 def start_guided_speech(settings, answer: str, *, now: float,
@@ -159,12 +166,25 @@ def start_guided_speech(settings, answer: str, *, now: float,
             not _MIN_ANSWER_CHARS <= len(answer) <= _MAX_ANSWER_CHARS or
             type(now) not in (int, float) or now < 0):
         return None
-    # Ordinary direct explanations should be answered directly. Long
-    # technical replies that need a deterministic prose pass still benefit
-    # from Guided speech choices after the complete answer is visible.
+    # A repeated short sentence is not a genuinely long answer. Keep this
+    # guard local to context-free offers so intentional long-form creative
+    # replies with a supplied user turn remain eligible.
+    if user_text is None:
+        sentences = [
+            _WHITESPACE.sub(" ", part.strip().casefold())
+            for part in re.split(r"(?<=[.!?])\\s+", answer)
+            if len(part.strip()) >= 12
+        ]
+        if len(sentences) >= 4 and max(sentences.count(item) for item in set(sentences)) >= 4:
+            return None
+    # Direct explanations are normally spoken directly. A structured,
+    # genuinely long technical answer may still offer local Guided choices.
     if type(user_text) is str and _DIRECT_EXPLANATION.search(user_text):
         from satou.core.capri_technical_prose_h39ne1f12 import technical_prose_required
-        if not technical_prose_required(settings, user_text):
+        structured = bool(re.search(
+            r"(?m)^\\s*(?:#{1,6}\\s|[-*]\\s|\\d+[.)]\\s)", answer
+        ))
+        if not technical_prose_required(settings, user_text) or not structured:
             return None
     if not _guided_preview(answer):
         return None
@@ -282,5 +302,23 @@ def resolve_guided_speech(settings, session, text: str, *, now: float):
         return GuidedSpeechResolution(
             spoken, spoken, next_session, choice,
         )
+    explicit = _conclusion_from_answer(session.answer)
+    if explicit:
+        message = explicit + "\\n\\n" + FOLLOW_UP
+        next_session = GuidedSpeechSession(
+            session.answer, "full_offer", session.expires_at,
+        )
+        return GuidedSpeechResolution(message, message, next_session, choice)
+    if re.search(r"(?i)\\b(?:postgresql|postgres|sql|query\\s+plan|indeks)\\b",
+                 session.answer):
+        excerpt = _guided_preview(session.answer)
+        message = (
+            "Aku belum menulis kesimpulan khusus. Ini cuplikan dari jawaban tadi, "
+            "bukan kesimpulan baru: " + excerpt + "\\n\\n" + FOLLOW_UP
+        )
+        next_session = GuidedSpeechSession(
+            session.answer, "full_offer", session.expires_at,
+        )
+        return GuidedSpeechResolution(message, message, next_session, choice)
     message = extract_companion_conclusion(session.answer)
     return GuidedSpeechResolution(message, message, None, choice)
