@@ -143,13 +143,17 @@ public sealed partial class AvatarForm
     private string LivingSnapshot(long now)
     {
         var p=livingSchedule.Preferences;
-        bool speechAllowed=CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),"living-talk-a");
+        bool conversationAudio=CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),"living-talk-a");
+        bool chatterAudio=CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),"living-chatter-tease");
         string block=LivingBlock(now,false,livingSchedule.StartupPending);
-        string countdown=livingSchedule.DueAt<0?"not scheduled":
-            Math.Max(0,(livingSchedule.DueAt-now+999)/1000).ToString()+"s";
+        string conversationCountdown=livingSchedule.ConversationDueAt<0?"not scheduled":
+            Math.Max(0,(livingSchedule.ConversationDueAt-now+999)/1000).ToString()+"s";
+        string chatterCountdown=livingSchedule.ChatterDueAt<0?"not scheduled":
+            Math.Max(0,(livingSchedule.ChatterDueAt-now+999)/1000).ToString()+"s";
         string pause=livingPauseUntil<0?"OFF":Math.Max(0,(livingPauseUntil-now+999)/1000).ToString()+"s remaining";
-        return $"Startup={(p.Startup?"ON":"OFF")} ({livingSchedule.StartupState}) · Random={(p.Speech?"ON":"OFF")} · Expression={(p.Expression?"ON":"OFF")}\r\n"+
-            $"Audio={(speechAllowed?"ON":"OFF")} · Gate={(block.Length==0?"READY":block)} · Countdown={countdown} · Pause={pause}\r\n"+
+        return $"Startup={(p.Startup?"ON":"OFF")} ({livingSchedule.StartupState}) · Random Conversation={(p.Speech?"ON":"OFF")} · Idle Chatter={(p.Expression?"ON":"OFF")}\r\n"+
+            $"Audio Conversation={(conversationAudio?"ON":"OFF")} · Audio Chatter={(chatterAudio?"ON":"OFF")} · Gate={(block.Length==0?"READY":block)}\r\n"+
+            $"Conversation countdown={conversationCountdown} · Chatter countdown={chatterCountdown} · Pause={pause}\r\n"+
             $"Startup last gate={livingStartupGate} · Result={livingStartupResult}\r\n"+livingStatus;
     }
     private bool StartLivingVoice(string cue,long now,bool preview=false)
@@ -230,10 +234,11 @@ public sealed partial class AvatarForm
                 Program.LogDesktopLifecycle("living_startup_gate_"+nextGate);
             }
         }
-        var kind=livingSchedule.Tick(now,active,gate.Length==0,
-            LivingExpressionAvailable(),
-            livingRandom.Next(Math.Max(1,(p.MaxMinutes-p.MinMinutes)*60000+1)),livingRandom.Next(),
-            CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),"living-talk-a"));
+        var kind=livingSchedule.Tick(now,active,gate.Length==0,gate=="VOICE_BUSY",
+            livingRandom.Next(Math.Max(1,(p.SpeechMaxMinutes-p.SpeechMinMinutes)*60000+1)),
+            livingRandom.Next(Math.Max(1,(p.ExpressionMaxSeconds-p.ExpressionMinSeconds)*1000+1)),
+            CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),"living-talk-a") &&
+            CapriAceActionVoicePolicy.AllowsCue(AceResponseMode(),"living-chatter-tease"));
         CapriMood? mood=EffectiveMischiefMood();
         if(startupPending && !livingSchedule.StartupPending && kind!=CapriLivingEvent.Startup)
             Program.LogDesktopLifecycle("living_startup_"+livingSchedule.StartupState);
@@ -245,6 +250,11 @@ public sealed partial class AvatarForm
         }
         else if(kind==CapriLivingEvent.Speech)
             StartLivingVoice(CapriLivingSchedule.Cue(kind,mood,livingRandom.Next(),livingLastCue),now);
+        else if(kind==CapriLivingEvent.Chatter)
+        {
+            string cue=CapriLivingSchedule.ChatterCue(mood,livingRandom.Next(),livingLastCue);
+            StartLivingVoice(cue,now);
+        }
         else if(kind==CapriLivingEvent.Expression)
             livingStatus=PresentLivingExpression(now,false);
     }
@@ -288,6 +298,12 @@ public sealed partial class AvatarForm
         }
         if(command=="living-preview-expression")
             return livingStatus=PresentLivingExpression(Environment.TickCount64,true);
+        if(command=="living-preview-chatter")
+        {
+            if(!LivingEligible(now,true))return "BLOCKED · aktivitas atau audio belum siap";
+            string cue=CapriLivingSchedule.ChatterCue(EffectiveMischiefMood(),livingRandom.Next(),livingLastCue);
+            return StartLivingVoice(cue,now,preview:true)?livingStatus:"BLOCKED · "+livingStatus;
+        }
         if(command is "living-preview-start" or "living-preview-talk")
         {
             if(!LivingEligible(now,true))return "BLOCKED · aktivitas atau audio belum siap";
