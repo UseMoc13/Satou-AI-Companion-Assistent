@@ -6,9 +6,9 @@ namespace Satou.Desktop;
 
 internal readonly record struct CapriLivingPreferences(bool Startup,bool Speech,bool Expression,int MinMinutes,int MaxMinutes)
 {
-    internal static CapriLivingPreferences Default=>new(true,false,false,10,30);
+    internal static CapriLivingPreferences Default=>new(true,true,true,3,8);
     internal static CapriLivingPreferences SafeOff=>new(false,false,false,10,30);
-    internal bool Valid=>MinMinutes is >=3 and <=60 && MaxMinutes>=MinMinutes && MaxMinutes<=120;
+    internal bool Valid=>MinMinutes is >=1 and <=60 && MaxMinutes>=MinMinutes && MaxMinutes<=180;
     internal string Format()=>FormattableString.Invariant($"{(Startup?1:0)},{(Speech?1:0)},{(Expression?1:0)},{MinMinutes},{MaxMinutes}");
     internal static bool TryParse(string? value,out CapriLivingPreferences p)
     {
