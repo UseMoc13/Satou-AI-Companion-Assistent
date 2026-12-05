@@ -30,6 +30,9 @@ internal sealed partial class AvatarForm
                 EnsureTopmost(force: true);
         }
 
+        capriHoverBar?.Hide();
+        capriComposer?.Hide();
+        capriAnswerBox?.Hide();
         capriCommandPresets.ApplyPalette(dockPrefs.Theme);
         capriCommandPresets.ShowNear(dock.SettingsButtonScreenBounds, dock);
     }
