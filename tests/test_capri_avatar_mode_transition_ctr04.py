@@ -34,6 +34,34 @@ class CapriAutomaticModeTransitionTests(unittest.TestCase):
         self.assertIn("AceMode()!=p.Mode", speech)
         self.assertIn("string actual=RunAceLocalAction(p.Action,p.Source);", speech)
 
+    def test_face_actions_are_queued_from_body_and_wait_for_verified_face(self):
+        text = self.source("AvatarForm.CapriAvatarCommand.cs")
+        self.assertIn("private string? TryQueueFaceModeAction(string action,string source)", text)
+        self.assertIn("CapriAvatarCommandMode.Face,", text)
+        self.assertIn("ShowLiveFace(CapriFacePreferences.Load(FindProjectRoot()).Payload)", text)
+        tick = text.split("private void TickAceModeAction()", 1)[1].split("private string BeginAceLocalAction", 1)[0]
+        self.assertIn("pending.Target==CapriAvatarCommandMode.Body", tick)
+        self.assertIn("!modeBodyCleared || !liveFace.Visible", tick)
+        self.assertIn("AceMode()!=CapriAvatarCommandMode.Face", tick)
+        self.assertIn("now-modeStartedAt<modeOptions.TotalMs", tick)
+
+    def test_face_speech_first_preflights_without_switching_before_audio(self):
+        text = self.source("AvatarForm.CapriAvatarCommand.cs")
+        block = text.split("private string SpeechActionBlock", 1)[1].split("private bool RequiresBodyMode", 1)[0]
+        self.assertIn("FaceModeTransitionBlock(action)", block)
+        face_block = text.split("private string FaceModeTransitionBlock", 1)[1].split("private string? TryQueueFaceModeAction", 1)[0]
+        self.assertIn("AceMode()!=CapriAvatarCommandMode.Body", face_block)
+        self.assertIn("CanShowLiveFace()", face_block)
+        speech = text.split("private void TickAceSpeechAction()", 1)[1].split("private int aceResponsePreviewVariant", 1)[0]
+        self.assertIn("AceMode()!=p.Mode", speech)
+        self.assertIn("RunAceLocalAction(p.Action,p.Source)", speech)
+
+    def test_possessed_mode_does_not_bypass_explicit_release_flow(self):
+        text = self.source("AvatarForm.CapriAvatarCommand.cs")
+        face = text.split("private string? TryQueueFaceModeAction", 1)[1].split("private string? TryQueueBodyModeAction", 1)[0]
+        self.assertIn("if(AceMode()!=CapriAvatarCommandMode.Body)return \"BLOCKED · MODE_NOT_BODY\";", face)
+        self.assertIn("CapriAvatarCommandMode.Possessed", text)
+
     def test_stop_and_permission_guards_remain_independent(self):
         text = self.source("AvatarForm.CapriAvatarCommand.cs")
         self.assertIn("aceModeActionPending=null;", text)
