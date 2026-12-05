@@ -327,7 +327,7 @@ internal sealed class CapriCommandPresetTile : Button
         graphics.FillPath(brush, path);
         graphics.DrawPath(edge, path);
 
-        int iconSize = Math.Min(34, Math.Min(Width - 10, Height / 2));
+        int iconSize = Math.Min(28, Math.Min(Width - 10, Height / 2 - 4));
         var iconBounds = new Rectangle((Width - iconSize) / 2, 5,
             Math.Max(1, iconSize), Math.Max(1, iconSize));
         if (image != null)
