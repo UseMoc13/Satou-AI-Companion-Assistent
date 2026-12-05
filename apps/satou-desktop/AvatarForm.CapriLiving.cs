@@ -7,7 +7,7 @@ public sealed partial class AvatarForm
     private readonly CapriLivingSchedule livingSchedule=new();
     private readonly Random livingRandom=new();
     private string? livingVoiceId;
-    private long livingVoiceDeadline=-1,livingNextSample=-1;
+    private long livingVoiceDeadline=-1,livingNextSample=-1,livingPauseUntil=-1;
     private string livingLastCue="",livingLastExpression="",livingStatus="Menunggu VoiceEngine.";
     private bool livingReadySeen,livingPreview,livingCancelSent;
     private long livingStartupReadyAt=-1;
@@ -76,6 +76,7 @@ public sealed partial class AvatarForm
         var c=AieLocalContext();
         if(closing || !MoodSessionActive || managedPack!="capri-desktop" || pendingCharacterSwitch!=null)
             return "SESSION";
+        if(livingPauseUntil>=0 && Environment.TickCount64<livingPauseUntil)return "USER_PAUSE";
         if(c.GestureActive || c.DesktopTaskActive) return "GESTURE_OR_TASK";
         if(c.Dragging || c.Falling || c.Transitioning || c.FocusMode) return "MOTION_OR_FOCUS";
         if(pendingMicRequestId!=null || guiMicCaptureActive || gestureMicListening) return "MIC";
@@ -116,6 +117,9 @@ public sealed partial class AvatarForm
     {
         if(closing || managedPack!="capri-desktop" || !MoodSessionActive || pendingCharacterSwitch!=null)
             return "CAPRI_INACTIVE";
+        if(livingPauseUntil>=0 && now<livingPauseUntil)return "USER_PAUSE";
+        if(livingPauseUntil>=0 && now>=livingPauseUntil)
+        {livingPauseUntil=-1;livingStatus="Jeda spontan selesai; inisiatif aktif lagi.";}
         if(!voiceReady) return "VOICE_NOT_READY";
         if(voicePhase!="idle" || livingVoiceId!=null) return "VOICE_BUSY";
         if(AceBusy() || AcePriority(now) || aceFaceCache!=null || aceLocalFeedback.HasValue ||
@@ -143,8 +147,9 @@ public sealed partial class AvatarForm
         string block=LivingBlock(now,false,livingSchedule.StartupPending);
         string countdown=livingSchedule.DueAt<0?"not scheduled":
             Math.Max(0,(livingSchedule.DueAt-now+999)/1000).ToString()+"s";
+        string pause=livingPauseUntil<0?"OFF":Math.Max(0,(livingPauseUntil-now+999)/1000).ToString()+"s remaining";
         return $"Startup={(p.Startup?"ON":"OFF")} ({livingSchedule.StartupState}) · Random={(p.Speech?"ON":"OFF")} · Expression={(p.Expression?"ON":"OFF")}\r\n"+
-            $"Audio={(speechAllowed?"ON":"OFF")} · Gate={(block.Length==0?"READY":block)} · Countdown={countdown}\r\n"+
+            $"Audio={(speechAllowed?"ON":"OFF")} · Gate={(block.Length==0?"READY":block)} · Countdown={countdown} · Pause={pause}\r\n"+
             $"Startup last gate={livingStartupGate} · Result={livingStartupResult}\r\n"+livingStatus;
     }
     private bool StartLivingVoice(string cue,long now,bool preview=false)
@@ -245,8 +250,29 @@ public sealed partial class AvatarForm
     }
     private string LivingCommand(string command)
     {
+        long now=Environment.TickCount64;
+        if(CapriLivingControlPolicy.ValidWire(command))
+        {
+            if(command=="living-status")return LivingSnapshot(now);
+            if(command=="living-resume")
+            {
+                livingPauseUntil=-1;
+                livingStatus="Inisiatif spontan diizinkan lagi; Capri tetap menunggu interval acak berikutnya.";
+                return "RESUMED · "+livingStatus;
+            }
+            var parts=command.Split(':');
+            if(parts.Length!=2 || !int.TryParse(parts[1],out int seconds) || seconds is <1 or >86400)
+                return "INVALID";
+            livingPauseUntil=now+(long)seconds*1000;
+            CancelLivingVoice("jeda spontan diminta pengguna");
+            DismissLivingInvitation();
+            ClearLivingExpression();
+            livingStatus=(parts[0]=="living-delay"?"Jadwal bicara ditunda":"Inisiatif spontan dijeda")+
+                " selama "+seconds+" detik.";
+            return "PAUSED · "+livingStatus;
+        }
         if(command=="living-get")return livingSchedule.Preferences.Format();
-        if(command=="living-status")return LivingSnapshot(Environment.TickCount64);
+        if(command=="living-status")return LivingSnapshot(now);
         if(command.StartsWith("living-save:",StringComparison.Ordinal))
         {
             if(!CapriLivingPreferences.TryParse(command["living-save:".Length..],out var p))return "INVALID";
