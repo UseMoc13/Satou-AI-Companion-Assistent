@@ -3,7 +3,9 @@ import re
 import unittest
 from pathlib import Path
 
-from satou.voice.capri_avatar_command_ace01 import (\n    ACTIONS, ALIASES, recognize, recognize_living_control, valid_action,\n)
+from satou.voice.capri_avatar_command_ace01 import (
+    ACTIONS, ALIASES, recognize, recognize_living_control, valid_action,
+)
 
 
 class CapriAvatarCommandTests(unittest.TestCase):
