@@ -83,6 +83,8 @@ class LivingConversationTests(unittest.TestCase):
         policy = (root / "apps/satou-desktop/CapriLivingControlPolicy.cs").read_text(encoding="utf-8")
         runtime = (root / "apps/satou-desktop/AvatarForm.CapriLiving.cs").read_text(encoding="utf-8")
         settings = (root / "apps/satou-desktop/SettingsForm.CapriLiving.cs").read_text(encoding="utf-8")
+        schedule = (root / "apps/satou-desktop/CapriLivingSchedule.cs").read_text(encoding="utf-8")
+        self.assertIn("new(true,true,true,3,8)", schedule)
         self.assertIn("living-pause", policy)
         self.assertIn("living-delay", policy)
         self.assertIn("living-resume", policy)
