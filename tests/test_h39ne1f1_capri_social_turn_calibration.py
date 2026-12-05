@@ -60,6 +60,16 @@ class CapriNe1f1CalibrationTests(unittest.TestCase):
                 self.assertIn("verifikasi yang masih kurang", hint)
         self.assertEqual(capri_review_hint("Jelaskan cara menjalankan satu manual test."), "")
 
+    def test_claim_review_survives_all_six_dialogue_tones(self):
+        from satou.core.dialogue_tone_h39ne1c import TONES
+        claim = "Satu manual test sudah cukup untuk release."
+        for tone in TONES:
+            with self.subTest(tone=tone):
+                prompt = public_chat_persona(
+                    "capri", latest_text=claim, dialogue_tone=tone)
+                self.assertLessEqual(len(prompt), 550)
+                self.assertIn("Uji bukti dan asumsi", prompt)
+
     def test_claim_review_does_not_force_disagreement(self):
         from satou.core.social_turn_policy_h39 import capri_review_hint
         hint = capri_review_hint("Aplikasi ini sudah aman untuk rilis.")
