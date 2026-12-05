@@ -86,5 +86,7 @@
     <Compile Include="../satou-desktop/CapriGestureStartupDoctor.cs" Link="CapriGestureStartupDoctor.cs" />
     <Compile Include="../satou-desktop/CapriPreviewIdentityPolicy.cs" Link="CapriPreviewIdentityPolicy.cs" />
     <Compile Include="../satou-desktop/CapriUnifiedSessionPolicy.cs" Link="CapriUnifiedSessionPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriCommandPresetPreferences.cs" Link="CapriCommandPresetPreferences.cs" />
+    <Compile Include="../satou-desktop/CapriCommandPresetAssets.cs" Link="CapriCommandPresetAssets.cs" />
   </ItemGroup>
 </Project>
