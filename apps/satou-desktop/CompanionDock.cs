@@ -47,6 +47,9 @@ internal sealed class CompanionDock : Form
             ? "Input Dock · kiri: tanpa awalan · kanan: capri, "
             : "Chatbox · kiri: tanpa awalan · kanan: capri, ";
         menu.AccessibleName=Modular?"Settings · klik kanan preset perintah Capri":"Menu: klik kiri settings; klik kanan chat";
+        tips.SetToolTip(menu, Modular
+            ? "Klik kiri: Settings · klik kanan: preset perintah Capri"
+            : "Klik kiri: Settings · klik kanan: Chat");
     }
     private string inputDraft="";
     private Func<string,bool>? submitDockInput;
