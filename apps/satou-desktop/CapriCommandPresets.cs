@@ -381,9 +381,13 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
     private void ShowLayoutMenu()
     {
         if (IsDisposed || preferences.Layouts == null) return;
-        foreach (ToolStripItem item in layoutMenu.Items)
-            item.Dispose();
+        // Dispose a snapshot, not the live ToolStripItemCollection.
+        // Disposing an item removes it from the collection and invalidates
+        // an active enumerator.
+        var previousItems = layoutMenu.Items.Cast<ToolStripItem>().ToArray();
         layoutMenu.Items.Clear();
+        foreach (ToolStripItem item in previousItems)
+            item.Dispose();
         foreach (var layout in preferences.Layouts)
         {
             bool active = string.Equals(layout.Id, preferences.ActiveLayoutId,
