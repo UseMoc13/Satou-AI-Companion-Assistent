@@ -7,10 +7,10 @@ namespace Satou.Desktop;
 internal static class CapriLivingControlPolicy
 {
     private static readonly Regex Pause = new(
-        @"^(?:tolong\\s+)?(?:diam|jangan\\s+(?:bicara|berbicara|ngomong))(?:\\s+(?:selama\\s+)?([0-9]{1,5})\\s*(detik|menit|jam))$",
+        @"^(?:tolong\s+)?(?:diam|jangan\s+(?:bicara|berbicara|ngomong))(?:\s+(?:selama\s+)?([0-9]{1,5})\s*(detik|menit|jam))$",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
     private static readonly Regex Delay = new(
-        @"^(?:(?:kamu\\s+)?(?:bisa|boleh)\\s+)?(?:bicara|berbicara|ngomong)\\s+(?:lagi\\s+)?(?:dalam|setelah)\\s+([0-9]{1,5})\\s*(detik|menit|jam)(?:\\s+lagi)?$",
+        @"^(?:(?:kamu\s+)?(?:bisa|boleh)\s+)?(?:bicara|berbicara|ngomong)\s+(?:lagi\s+)?(?:dalam|setelah)\s+([0-9]{1,5})\s*(detik|menit|jam)(?:\s+lagi)?$",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
     private static readonly string[] ResumePhrases =
     {
@@ -37,7 +37,7 @@ internal static class CapriLivingControlPolicy
         if (wire == "living-resume" || wire == "living-status") return true;
         if (wire == null) return false;
         var parts = wire.Split(':');
-        return parts.Length == 2 && parts[0] is "living-pause" or "living-delay" &&
+        return parts.Length == 2 && (parts[0] is "living-pause" or "living-delay") &&
             int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int seconds) &&
             seconds is >= 1 and <= 86400;
     }
