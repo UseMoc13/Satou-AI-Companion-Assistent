@@ -70,8 +70,8 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
         shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
 
         header = new Panel { Dock = DockStyle.Fill, BackColor = palette.ShellShade };
         title = new Label {
@@ -146,8 +146,8 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
 
         shell.Controls.Add(header, 0, 0);
         shell.Controls.Add(grid, 0, 1);
-        shell.Controls.Add(navigation, 0, 2);
-        shell.Controls.Add(status, 0, 3);
+        shell.Controls.Add(status, 0, 2);
+        shell.Controls.Add(navigation, 0, 3);
         Controls.Add(shell);
 
         RefreshLayout();
@@ -382,6 +382,8 @@ internal sealed class CapriCommandPresetMenu : CapriDockModuleForm
     private void ShowLayoutMenu()
     {
         if (IsDisposed || preferences.Layouts == null) return;
+        foreach (ToolStripItem item in layoutMenu.Items)
+            item.Dispose();
         layoutMenu.Items.Clear();
         foreach (var layout in preferences.Layouts)
         {
