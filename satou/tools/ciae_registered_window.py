@@ -27,6 +27,8 @@ def parse(text):
     if not m:
         return None
     name=launch_target("Buka "+m[2])
+    # Common Windows apps are allowed only when separately owner-registered
+    # in the validated Generic Launch list; protected system targets remain denied.
     if name is None or name in RESERVED:
         return None
     return OPS[m[1].casefold()],name
