@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Media;
 using System.Collections.Generic;
+using System.Threading;
 namespace Satou.Desktop;
 
 // Separate WinForms process / private PCM stream. Never touch Python mixer or TTS cancel token.
@@ -14,6 +15,7 @@ internal sealed class CapriSfxPlayer:IDisposable
     private string previous="",activeEvent="",activeId="";
     private CapriSfxEvent? activeSettings;
     private int activeMaster;
+    private Thread? playbackThread;
     internal bool StillAllowed(CapriSfxPreferences p)
     {
         if(!Active)return true;
@@ -26,8 +28,13 @@ internal sealed class CapriSfxPlayer:IDisposable
     internal string Status{get;private set;}="Idle";
     internal void Stop()
     {
-        try{player?.Stop();}catch(Exception){}
-        player?.Dispose();buffer?.Dispose();player=null;buffer=null;until=-1;activeEvent=activeId="";activeSettings=null;Status="Stopped";
+        var current=player;
+        player=null;buffer=null;playbackThread=null;until=-1;
+        activeEvent=activeId="";activeSettings=null;
+        try{current?.Stop();}catch(Exception){}
+        // PlaySync runs on a dedicated background thread. Stop interrupts it;
+        // the worker owns disposal so its stream cannot be freed mid-playback.
+        Status="Stopped";
     }
     internal void Tick(long now,bool blocked)
     {
@@ -77,13 +84,39 @@ internal sealed class CapriSfxPlayer:IDisposable
                 short scaled=(short)Math.Round(sample*gain);
                 raw[i]=(byte)scaled;raw[i+1]=(byte)(scaled>>8);
             }
-            buffer=new MemoryStream(raw,false);player=new SoundPlayer(buffer);
-            player.Load();player.Play();
-            until=Environment.TickCount64+(long)Math.Ceiling(count/88.2)+100;
+            buffer=new MemoryStream(raw,false);
+            var playback=new SoundPlayer(buffer);
+            playback.Load();
+            player=playback;
+            until=Environment.TickCount64+(long)Math.Ceiling(count/88.2)+250;
             if(!preview)last[id]=now;
             activeEvent=preview?"preview":id;
             activeId=id;activeSettings=e;activeMaster=p.Volume;
-            previous=cue;return Status="Requested · "+cue;
+            previous=cue;
+            // PlaySync runs on a private worker: the UI stays responsive, the
+            // PCM stream remains alive, and completion/device errors are observable.
+            playbackThread=new Thread(()=>
+            {
+                try
+                {
+                    playback.PlaySync();
+                    if(ReferenceEquals(player,playback))Status="Finished · "+cue;
+                }
+                catch(Exception ex)
+                {
+                    if(ReferenceEquals(player,playback))Status="Playback failed · "+ex.GetType().Name;
+                }
+                finally
+                {
+                    try{playback.Dispose();}catch(Exception){}
+                    if(ReferenceEquals(player,playback))
+                    {
+                        player=null;buffer=null;playbackThread=null;until=-1;
+                    }
+                }
+            }){IsBackground=true,Name="Capri-SFX-"+id};
+            playbackThread.Start();
+            return Status="Playing · "+cue;
         }
         catch(Exception){Stop();return Status="Unavailable · import WAV / audio device";}
     }
