@@ -1306,6 +1306,11 @@ def main():
                             ("gui_pc_action", (event, feed))
                         )
                     )
+                    feed.bind_command_approval_decision_callback(
+                        lambda decision: engine.events.put(
+                            ("gui_command_approval_decision", (decision, feed))
+                        )
+                    )
                     feed.bind_gesture_mic_signal_callback(
                         lambda signal: engine.events.put(
                             ("gui_gesture_mic_signal", (signal, feed))
