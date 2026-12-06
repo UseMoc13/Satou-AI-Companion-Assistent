@@ -29,14 +29,10 @@ def begin_chat_launch(engine, request_id: str, text: str, feed) -> bool:
     except (AttributeError, ValueError, OSError):
         _reply(feed, request_id, "Audit izin lokal gagal. Tidak ada aplikasi yang dibuka.", error=True)
         return True
-    engine._capri_command_launch_begin_request = request_id
-    try:
-        approval_id = engine._begin_capri_command_approval(
-            request_id=request_id, tool_id="agent_desktop_launch",
-            scope=command.scope, ttl_seconds=30,
-        )
-    finally:
-        engine._capri_command_launch_begin_request = None
+    approval_id = engine._begin_capri_command_approval(
+        request_id=request_id, tool_id="agent_desktop_launch",
+        scope=command.scope, ttl_seconds=30,
+    )
     if approval_id is None:
         _reply(feed, request_id, "Dialog persetujuan tidak dapat dibuka. Tidak ada aplikasi yang dijalankan.", error=True)
         return True
