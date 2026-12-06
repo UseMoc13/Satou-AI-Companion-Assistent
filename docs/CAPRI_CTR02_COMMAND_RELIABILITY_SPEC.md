@@ -118,6 +118,15 @@ The family list is a roadmap, not a statement that all actions already exist.
 - This increment is metadata-only: it does not persist grants, show approval UI, or alter runtime dispatch. `check_source()` is not an authorization decision.
 - CTR-02C2 must combine this metadata with existing live consent, command-specific grants, validated scope and revocation before any execution path is wired.
 
+#### CTR-02C2 — scoped permission evaluator
+
+- Added `satou/tools/capri_command_permission_ctr02.py` as a fail-closed evaluator layered above the CTR-02C1 catalog.
+- Requires an allowed input source, valid request identity, live existing consent, existing legacy grant, separate command-grant evidence, validated local target scope and (for one-shot/plan/fresh actions) request-bound unexpired approval evidence.
+- Approval evidence is matched to request ID, canonical tool ID, scope key, policy version and approval mode. Scope categories must match policy and scope keys are bounded.
+- Added `tests/test_capri_command_permission_ctr02.py` and `docs/CAPRI_CTR02C2_SCOPED_PERMISSION.md`.
+- This increment does not mint approvals, persist grants, show UI or alter dispatch. Existing local consent remains authoritative; no parallel consent store was introduced.
+- Runtime adapters must supply scope only after local target validation and must re-evaluate immediately before dispatch and each workflow step. CTR-02C3 owns local approval issuance/consumption; CTR-02D owns envelope propagation and enforcement.
+
 
 ### CTR-02D — adapter integration
 - Connect voice, text, gesture and dock to the common envelope.
