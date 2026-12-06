@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hmac
+import math
 import re
 import secrets
 import time
@@ -54,11 +55,13 @@ class CapriCommandApprovalBridge:
         self._wall_time = wall_time
         self._pending: dict[str, _Pending] = {}
         self._handles: dict[str, ApprovalHandle] = {}
+        self._handle_expiry: dict[str, float] = {}
 
     def begin(self, *, request_id: str, tool_id: str, scope: ValidatedScope,
               ttl_seconds: int = 30) -> str | None:
         """Ask the trusted local UI to approve one exact canonical command scope."""
-        if (not self._available() or type(request_id) is not str
+        self._expire_pending()
+        if (not self._is_available() or type(request_id) is not str
                 or _REQUEST_ID.fullmatch(request_id) is None
                 or type(tool_id) is not str):
             return None
@@ -68,7 +71,7 @@ class CapriCommandApprovalBridge:
                 or scope.validated is not True or scope.kind != policy.scope_kind
                 or type(scope.key) is not str or type(ttl_seconds) is not int
                 or not 1 <= ttl_seconds <= 120
-                or len(self._pending) >= _MAX_PENDING
+                or len(self._pending) + len(self._handles) >= _MAX_PENDING
                 or request_id in self._handles
                 or any(item.request_id == request_id for item in self._pending.values())):
             return None
@@ -88,9 +91,13 @@ class CapriCommandApprovalBridge:
         publish = getattr(self._feed, "publish_command_approval_prompt", None)
         if not callable(publish) or publish(prompt) is not True:
             return None
+        issued_at = self._monotonic()
+        if not isinstance(issued_at, (int, float)) or not math.isfinite(float(issued_at)):
+            self._publish_result(approval_id, "unavailable")
+            return None
         self._pending[approval_id] = _Pending(
             approval_id, token, request_id, tool_id, scope,
-            self._monotonic() + float(ttl_seconds),
+            float(issued_at) + float(ttl_seconds),
         )
         return approval_id
 
@@ -102,8 +109,9 @@ class CapriCommandApprovalBridge:
         if pending is None or not hmac.compare_digest(pending.token, decision.token):
             return "unavailable"
         self._pending.pop(decision.approval_id, None)
-        if (not self._available()
-                or self._monotonic() >= pending.expires_at):
+        if not self._is_available():
+            status = "unavailable"
+        elif self._monotonic() >= pending.expires_at:
             status = "expired"
         elif decision.accepted is not True:
             status = "denied"
@@ -124,6 +132,7 @@ class CapriCommandApprovalBridge:
                     status = "unavailable"
                 else:
                     self._handles[pending.request_id] = handle
+                    self._handle_expiry[pending.request_id] = pending.expires_at
                     status = "recorded"
         self._publish_result(pending.approval_id, status)
         return status
@@ -132,7 +141,17 @@ class CapriCommandApprovalBridge:
         """Transfer the opaque handle once to the owner runtime for pre-dispatch consume."""
         if type(request_id) is not str or _REQUEST_ID.fullmatch(request_id) is None:
             return None
-        return self._handles.pop(request_id, None)
+        handle = self._handles.pop(request_id, None)
+        expiry = self._handle_expiry.pop(request_id, None)
+        if handle is None:
+            return None
+        if expiry is not None and self._monotonic() >= expiry:
+            try:
+                revoke_approval(handle, root=self._root)
+            except (ApprovalStoreError, OSError, ValueError):
+                pass
+            return None
+        return handle
 
     def cancel(self, request_id: str) -> bool:
         """Cancel pending UI and revoke any minted-but-not-consumed handle."""
@@ -145,6 +164,7 @@ class CapriCommandApprovalBridge:
                 self._publish_result(approval_id, "cancelled")
                 removed = True
         handle = self._handles.pop(request_id, None)
+        self._handle_expiry.pop(request_id, None)
         if handle is not None:
             try:
                 removed = revoke_approval(handle, root=self._root) or removed
@@ -156,6 +176,21 @@ class CapriCommandApprovalBridge:
     def clear(self) -> None:
         for request_id in {item.request_id for item in self._pending.values()} | set(self._handles):
             self.cancel(request_id)
+
+    def _is_available(self) -> bool:
+        try:
+            return self._available() is True
+        except Exception:
+            return False
+
+    def _expire_pending(self) -> None:
+        now = self._monotonic()
+        if not isinstance(now, (int, float)) or not math.isfinite(float(now)):
+            return
+        for approval_id, pending in tuple(self._pending.items()):
+            if float(now) >= pending.expires_at:
+                self._pending.pop(approval_id, None)
+                self._publish_result(approval_id, "expired")
 
     def _publish_result(self, approval_id: str, status: str) -> None:
         publish = getattr(self._feed, "publish_command_approval_result", None)
