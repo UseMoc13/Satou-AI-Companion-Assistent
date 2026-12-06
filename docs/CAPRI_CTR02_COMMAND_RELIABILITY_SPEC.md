@@ -107,6 +107,18 @@ The family list is a roadmap, not a statement that all actions already exist.
 - Introduce per-command risk/source/parameter metadata and revocation checks.
 - Settings UI and persisted versioned receipts follow after backend tests.
 
+#### CTR-02C1 — per-command policy metadata foundation
+
+- Added `satou/tools/capri_command_policy_ctr02.py`, an immutable catalog covering every registered suite tool plus legacy local read tools.
+- Each record declares risk tier, allowed input sources, the existing consent group prerequisite, a deterministic command-grant key/version, parameter-scope category and approval mode.
+- App launch and close-app receive explicit one-shot/sensitive metadata instead of inheriting the broad reversible-window classification.
+- Capture, clipboard, content/UI observation, notifications, physical interaction and browser navigation are marked one-shot; bounded workflows are marked plan-approval.
+- Unknown future groups default to sensitive/fresh. Gesture remains rejected until a fixed gesture registry is connected.
+- Added `tests/test_capri_command_policy_ctr02.py` and `docs/CAPRI_CTR02C1_POLICY_CATALOG.md`.
+- This increment is metadata-only: it does not persist grants, show approval UI, or alter runtime dispatch. `check_source()` is not an authorization decision.
+- CTR-02C2 must combine this metadata with existing live consent, command-specific grants, validated scope and revocation before any execution path is wired.
+
+
 ### CTR-02D — adapter integration
 - Connect voice, text, gesture and dock to the common envelope.
 - Preserve current behavior for non-command chat and existing gestures.
