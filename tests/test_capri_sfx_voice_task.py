@@ -24,7 +24,7 @@ class VoiceTaskSfxTests(unittest.TestCase):
             base["enabled"]=True
             p=root/"workspace/avatar/capri-sfx.json"
             p.write_text(json.dumps(base))
-            self.assertEqual(sfx.load_event(self.settings,"before-speech",root)[1],"random-blip")
+            self.assertEqual(sfx.load_event(self.settings,"before-speech",root)[1],"capri_blip_2")
             base["groups"]["Voice"]=False
             p.write_text(json.dumps(base))
             self.assertIsNone(sfx.load_event(self.settings,"before-speech",root))
@@ -33,6 +33,33 @@ class VoiceTaskSfxTests(unittest.TestCase):
             base["events"]["before-speech"]["sound"]="../bad"
             p.write_text(json.dumps(base))
             self.assertIsNone(sfx.load_event(self.settings,"before-speech",root))
+
+    def test_default_sfx_has_distinct_group_signatures(self):
+        defaults=json.loads((ROOT/"config/capri-sfx.defaults.json").read_text())
+        events=defaults["events"]
+        group_events={
+            "Transformation":[k for k in events if k in {
+                "avatar-appear","avatar-vanish","teleport-appear","teleport-vanish",
+                "mode-appear","mode-vanish","possession-appear","possession-vanish"}],
+            "Body":["sit","lay","landing","hop","dance","sleep","wake","drag","drop"],
+            "Floating Face":[k for k in events if k.startswith("face-")],
+            "Interaction":["headpat-start","headpat-accept","headpat-reject","avatar-click","menu-open","menu-hover","chat-open","recommendation"],
+            "Mischief":["glitch","clone-appear","clone-vanish","fake-cursor-appear","fake-cursor-vanish","peek","cursor-chase","explore"],
+            "Voice":["before-speech","startup-speech","random-speech","mic-start","mic-end","confirmation"],
+            "Task":["task-prepare","task-execute","task-step","task-complete","task-read","task-screenshot","task-ocr","task-find","gesture-start"],
+        }
+        signatures={}
+        for group,ids in group_events.items():
+            cues={events[event]["sound"] for event in ids}
+            self.assertTrue(cues,group)
+            if group=="Transformation":
+                self.assertEqual(cues,{"capri_appear","capri_vanish"})
+            else:
+                self.assertEqual(len(cues),1,group)
+                signatures[group]=next(iter(cues))
+        self.assertEqual(len(set(signatures.values())),len(signatures))
+        self.assertNotIn("random-blip",{event["sound"] for event in events.values()})
+
     def test_one_preroll_before_first_chunk(self):
         seen=[]
         def player(path,cancel,on_speaking):
@@ -85,9 +112,10 @@ class VoiceTaskSfxTests(unittest.TestCase):
         feed=Mock()
         engine=SimpleNamespace(_cancel=self.cancel,settings=self.settings,
                                _confirmation_worker=None,events=Mock())
+        engine._speak_gui_answer=lambda *a,**k:seen.append("spoken start")
         def execute(*a,**k):
             seen.append("dispatch")
-            self.assertEqual(seen,["task-prepare","dispatch"])
+            self.assertEqual(seen,["task-prepare","spoken start","dispatch"])
             seen.append("window verified")
             return {"ok":True,"reason":"verified","message":"opened"}
         with patch.object(routing,"execute",side_effect=execute), \
@@ -95,7 +123,7 @@ class VoiceTaskSfxTests(unittest.TestCase):
              patch.object(routing,"granted",return_value=True), \
              patch.object(sfx,"play_effect",side_effect=lambda settings,event,*a,**k:seen.append(event)):
             routing._worker(engine,"chat-x","agent_desktop_launch",self.cancel,feed,self.settings)
-        self.assertEqual(seen,["task-prepare","dispatch","window verified","task-execute","task-complete"])
+        self.assertEqual(seen,["task-prepare","spoken start","dispatch","window verified","task-execute","task-complete"])
     def test_read_success_and_unverified_browser(self):
         engine=SimpleNamespace(_cancel=self.cancel,settings=self.settings,_confirmation_worker=None)
         with patch.object(sfx,"play_effect",return_value=True) as play:

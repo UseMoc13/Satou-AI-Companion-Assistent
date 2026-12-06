@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Media;
 using System.Collections.Generic;
+using System.Threading;
 namespace Satou.Desktop;
 
 // Separate WinForms process / private PCM stream. Never touch Python mixer or TTS cancel token.
@@ -9,11 +10,12 @@ internal sealed class CapriSfxPlayer:IDisposable
 {
     private SoundPlayer? player;
     private MemoryStream? buffer;
-    private long until=-1;
     private readonly Dictionary<string,long> last=new();
     private string previous="",activeEvent="",activeId="";
     private CapriSfxEvent? activeSettings;
     private int activeMaster;
+    private Thread? playbackThread;
+    private (string root,CapriSfxPreferences prefs,string id,long queuedAt)? pendingArrival;
     internal bool StillAllowed(CapriSfxPreferences p)
     {
         if(!Active)return true;
@@ -26,12 +28,33 @@ internal sealed class CapriSfxPlayer:IDisposable
     internal string Status{get;private set;}="Idle";
     internal void Stop()
     {
-        try{player?.Stop();}catch(Exception){}
-        player?.Dispose();buffer?.Dispose();player=null;buffer=null;until=-1;activeEvent=activeId="";activeSettings=null;Status="Stopped";
+        var current=player;
+        player=null;buffer=null;playbackThread=null;
+        activeEvent=activeId="";activeSettings=null;pendingArrival=null;
+        try{current?.Stop();}catch(Exception){}
+        // PlaySync runs on a dedicated background thread. Stop interrupts it;
+        // the worker owns disposal so its stream cannot be freed mid-playback.
+        Status="Stopped";
     }
     internal void Tick(long now,bool blocked)
     {
-        if(Active&&(blocked||now>=until)){Stop();Status=blocked?"Stopped · priority":"Finished (estimated)";}
+        // Playback completion is owned by the PlaySync worker. Never stop from
+        // a duration estimate: scheduler/device latency can otherwise truncate
+        // short cues or cut off the tail before the device finishes rendering.
+        if(blocked)
+        {
+            if(Active){Stop();Status="Stopped · priority";}
+            pendingArrival=null;
+            return;
+        }
+        // Keep departure and arrival cues in order. A short teleport must not
+        // cut off vanish merely because appear was requested before its tail.
+        if(!Active && pendingArrival is { } pending)
+        {
+            pendingArrival=null;
+            Program.LogDesktopLifecycle("sfx_queue_release_"+pending.id);
+            Status=Play(pending.root,pending.prefs,pending.id,now);
+        }
     }
     internal string Play(string root,CapriSfxPreferences p,string id,long now,bool preview=false)
     {
@@ -47,7 +70,12 @@ internal sealed class CapriSfxPlayer:IDisposable
         // preview, other effect or speech. Fast teleport may shorten vanish.
         if(Active&&preview&&activeEvent=="preview")Stop();
         if(Active&&!preview&&id is ("avatar-appear" or "teleport-appear" or "mode-appear" or "possession-appear") &&
-            activeEvent==id.Replace("-appear","-vanish",StringComparison.Ordinal))Stop();
+            activeEvent==id.Replace("-appear","-vanish",StringComparison.Ordinal))
+        {
+            pendingArrival=(root,p,id,now);
+            Program.LogDesktopLifecycle("sfx_queued_"+id+"_after_"+activeId);
+            return "QUEUED · after departure";
+        }
         if(Active)return "BUSY";
         string cue=e.Sound;
         if(cue=="random-blip")
@@ -77,13 +105,42 @@ internal sealed class CapriSfxPlayer:IDisposable
                 short scaled=(short)Math.Round(sample*gain);
                 raw[i]=(byte)scaled;raw[i+1]=(byte)(scaled>>8);
             }
-            buffer=new MemoryStream(raw,false);player=new SoundPlayer(buffer);
-            player.Load();player.Play();
-            until=Environment.TickCount64+(long)Math.Ceiling(count/88.2)+100;
+            buffer=new MemoryStream(raw,false);
+            var playback=new SoundPlayer(buffer);
+            playback.Load();
+            player=playback;
+            Program.LogDesktopLifecycle("sfx_loaded_"+id+"_cue_"+cue);
             if(!preview)last[id]=now;
             activeEvent=preview?"preview":id;
             activeId=id;activeSettings=e;activeMaster=p.Volume;
-            previous=cue;return Status="Requested · "+cue;
+            previous=cue;
+            // PlaySync runs on a private worker: the UI stays responsive, the
+            // PCM stream remains alive, and completion/device errors are observable.
+            playbackThread=new Thread(()=>
+            {
+                try
+                {
+                    Program.LogDesktopLifecycle("sfx_play_begin_"+id+"_cue_"+cue);
+                    playback.PlaySync();
+                    Program.LogDesktopLifecycle("sfx_play_end_"+id+"_cue_"+cue);
+                    if(ReferenceEquals(player,playback))Status="Finished · "+cue;
+                }
+                catch(Exception ex)
+                {
+                    Program.LogDesktopLifecycle("sfx_play_fail_"+id+"_"+ex.GetType().Name);
+                    if(ReferenceEquals(player,playback))Status="Playback failed · "+ex.GetType().Name;
+                }
+                finally
+                {
+                    try{playback.Dispose();}catch(Exception){}
+                    if(ReferenceEquals(player,playback))
+                    {
+                        player=null;buffer=null;playbackThread=null;
+                    }
+                }
+            }){IsBackground=true,Name="Capri-SFX-"+id};
+            playbackThread.Start();
+            return Status="Playing · "+cue;
         }
         catch(Exception){Stop();return Status="Unavailable · import WAV / audio device";}
     }

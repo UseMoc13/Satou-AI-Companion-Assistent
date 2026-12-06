@@ -62,175 +62,175 @@
     },
     "sit": {
       "enabled": true,
-      "sound": "random-blip",
+      "sound": "capri_blip_1",
       "volume": 50,
       "cooldown": 500
     },
     "lay": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_blip_1",
       "volume": 50,
       "cooldown": 500
     },
     "landing": {
       "enabled": true,
-      "sound": "random-blip",
+      "sound": "capri_blip_1",
       "volume": 50,
       "cooldown": 500
     },
     "hop": {
       "enabled": true,
-      "sound": "random-blip",
+      "sound": "capri_blip_1",
       "volume": 50,
       "cooldown": 500
     },
     "dance": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_blip_1",
       "volume": 50,
       "cooldown": 500
     },
     "sleep": {
       "enabled": false,
-      "sound": "ui_hover",
+      "sound": "capri_blip_1",
       "volume": 50,
       "cooldown": 500
     },
     "wake": {
       "enabled": false,
-      "sound": "ui_hover",
+      "sound": "capri_blip_1",
       "volume": 50,
       "cooldown": 500
     },
     "drag": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_blip_1",
       "volume": 50,
       "cooldown": 500
     },
     "drop": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_blip_1",
       "volume": 50,
       "cooldown": 500
     },
     "face-smile": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-angry": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-laugh": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-sad": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-smug": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-surprised": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-confused": {
       "enabled": false,
-      "sound": "ui_hover",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-sleepy": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-excited": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-scared": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-heart": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-tongue": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-pout": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-look-left": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-look-right": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-look-up": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-look-down": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-blink": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-wink": {
       "enabled": false,
-      "sound": "ui_hover",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-expand": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
@@ -248,55 +248,55 @@
     },
     "face-fragment": {
       "enabled": false,
-      "sound": "capri_storm",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-dissolve": {
       "enabled": false,
-      "sound": "capri_vanish",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-echo": {
       "enabled": false,
-      "sound": "capri_appear",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-morph": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-reset": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "face-ambient": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_hack",
       "volume": 35,
       "cooldown": 1500
     },
     "headpat-start": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "ui_hover",
       "volume": 50,
       "cooldown": 500
     },
     "headpat-accept": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "ui_hover",
       "volume": 50,
       "cooldown": 500
     },
     "headpat-reject": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "ui_hover",
       "volume": 50,
       "cooldown": 500
     },
@@ -326,7 +326,7 @@
     },
     "recommendation": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "ui_hover",
       "volume": 50,
       "cooldown": 500
     },
@@ -338,85 +338,85 @@
     },
     "clone-appear": {
       "enabled": false,
-      "sound": "capri_appear",
+      "sound": "capri_storm",
       "volume": 70,
       "cooldown": 500
     },
     "clone-vanish": {
       "enabled": false,
-      "sound": "capri_vanish",
+      "sound": "capri_storm",
       "volume": 70,
       "cooldown": 500
     },
     "fake-cursor-appear": {
       "enabled": false,
-      "sound": "capri_appear",
+      "sound": "capri_storm",
       "volume": 70,
       "cooldown": 500
     },
     "fake-cursor-vanish": {
       "enabled": false,
-      "sound": "capri_vanish",
+      "sound": "capri_storm",
       "volume": 70,
       "cooldown": 500
     },
     "peek": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_storm",
       "volume": 50,
       "cooldown": 500
     },
     "cursor-chase": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_storm",
       "volume": 50,
       "cooldown": 500
     },
     "explore": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_storm",
       "volume": 50,
       "cooldown": 500
     },
     "before-speech": {
       "enabled": true,
-      "sound": "random-blip",
+      "sound": "capri_blip_2",
       "volume": 50,
       "cooldown": 500
     },
     "startup-speech": {
       "enabled": true,
-      "sound": "random-blip",
+      "sound": "capri_blip_2",
       "volume": 50,
       "cooldown": 500
     },
     "random-speech": {
       "enabled": true,
-      "sound": "random-blip",
+      "sound": "capri_blip_2",
       "volume": 50,
       "cooldown": 500
     },
     "mic-start": {
       "enabled": false,
-      "sound": "ui_hover",
+      "sound": "capri_blip_2",
       "volume": 50,
       "cooldown": 500
     },
     "mic-end": {
       "enabled": false,
-      "sound": "random-blip",
+      "sound": "capri_blip_2",
       "volume": 50,
       "cooldown": 500
     },
     "confirmation": {
       "enabled": false,
-      "sound": "ui_hover",
+      "sound": "capri_blip_2",
       "volume": 50,
       "cooldown": 500
     },
     "task-prepare": {
       "enabled": true,
-      "sound": "capri_hack",
+      "sound": "capri_bolt",
       "volume": 60,
       "cooldown": 800
     },
@@ -433,14 +433,14 @@
       "cooldown": 800
     },
     "task-complete": {
-      "enabled": false,
-      "sound": "random-blip",
+      "enabled": true,
+      "sound": "capri_bolt",
       "volume": 50,
       "cooldown": 800
     },
     "task-read": {
       "enabled": false,
-      "sound": "capri_hack",
+      "sound": "capri_bolt",
       "volume": 60,
       "cooldown": 800
     },
@@ -452,19 +452,19 @@
     },
     "task-ocr": {
       "enabled": false,
-      "sound": "capri_hack",
+      "sound": "capri_bolt",
       "volume": 60,
       "cooldown": 800
     },
     "task-find": {
       "enabled": false,
-      "sound": "capri_hack",
+      "sound": "capri_bolt",
       "volume": 60,
       "cooldown": 800
     },
     "gesture-start": {
       "enabled": false,
-      "sound": "capri_hack",
+      "sound": "capri_bolt",
       "volume": 60,
       "cooldown": 800
     }

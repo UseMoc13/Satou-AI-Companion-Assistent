@@ -8,7 +8,9 @@ public sealed partial class AvatarForm
         var c=AieLocalContext();
         if(closing||!MoodSessionActive||managedPack!="capri-desktop"||pendingCharacterSwitch!=null)return "SESSION";
         if(!voiceReady)return "VOICE_NOT_READY";
-        if(c.VoiceBusy||livingVoiceId!=null)return "VOICE_BUSY";
+        // Desktop SFX use their own local SoundPlayer stream. Do not suppress
+        // physical/transform feedback just because Capri is speaking or a
+        // living dialogue is playing; these cues must remain independent of TTS.
         if(c.GestureActive||c.DesktopTaskActive)return "TASK_OR_GESTURE";
         if(c.FocusMode)return "FOCUS_MODE";
         if(CompanionWindowSurfaces.ForegroundIsFullscreen())return "FULLSCREEN";
@@ -26,9 +28,8 @@ public sealed partial class AvatarForm
     }
     private void TickCapriSfx()
     {
-        if(!capriSfx.Active)return;
         long now=Environment.TickCount64;
-        capriSfx.Tick(now,SfxBlock(sfxPreview).Length!=0);
+        capriSfx.Tick(now,capriSfx.Active&&SfxBlock(sfxPreview).Length!=0);
         if(!capriSfx.Active || now<sfxNextConfigCheck)return;
         sfxNextConfigCheck=now+250;
         try
@@ -51,7 +52,7 @@ public sealed partial class AvatarForm
             var root=FindProjectRoot();if(string.IsNullOrWhiteSpace(root))return ReportSfx(id,preview,"ROOT_UNAVAILABLE");
             var p=CapriSfxPreferences.Load(root);
             string result=capriSfx.Play(root,p,id,Environment.TickCount64,preview);
-            if(result.StartsWith("Requested · ",StringComparison.Ordinal))
+            if(result.StartsWith("Playing · ",StringComparison.Ordinal))
             {sfxPreview=preview;sfxNextConfigCheck=Environment.TickCount64+250;}
             return ReportSfx(id,preview,result);
         }

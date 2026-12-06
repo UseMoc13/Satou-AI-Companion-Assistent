@@ -349,6 +349,20 @@ def _worker(engine, ident, tool, cancel, feed, settings, intent=None, adaptive=F
             def still_owned():
                 return (_available(engine,feed,idle=False) and granted(settings,tool))
             task_cue(engine,settings,"task-prepare",cancel,still_owned)
+            # Give the user an audible start acknowledgement before the
+            # blocking executor begins. This uses the existing VoiceEngine
+            # owner and fixed local text; audio failure never blocks a task.
+            speak_start = getattr(engine, "_speak_gui_answer", None)
+            if (callable(speak_start) and not cancel.is_set()
+                    and engine._cancel is cancel and engine.settings is settings
+                    and getattr(settings, "companion_enabled", False) is True
+                    and _available(engine, feed, idle=False) and still_owned()):
+                try:
+                    speak_start(ident, "Oke, aku kerjakan. Tunggu sebentar, ya.",
+                                cancel, feed, force_full=True)
+                except Exception as exc:
+                    print("[CAPRI-TASK-AUDIO] start acknowledgement unavailable: "
+                          + type(exc).__name__)
             appearance=None
             if tool=="agent_desktop_launch":
                 appearance=LaunchAppearanceCue(engine,settings,cancel,still_owned)
