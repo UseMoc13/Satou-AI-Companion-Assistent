@@ -1,0 +1,134 @@
+"""CTR-02B: deterministic Capri command aliases over existing local intents.
+
+Alias resolution is pure and side-effect-free. It never grants permission,
+chooses arbitrary targets, or dispatches an OS action. Unknown/ambiguous,
+negated, conditional and question-form input abstains.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import re
+
+from satou.tools.capri_command_envelope_ctr02 import CommandEnvelope
+
+
+@dataclass(frozen=True)
+class IntentResolution:
+    status: str
+    intent: object | None = None
+    canonical_text: str | None = None
+    reason: str | None = None
+
+
+# Explicitly bounded aliases. Every rewrite must preserve the user's target
+# and map to an existing canonical parser; no fuzzy matching is performed.
+_ALIASES = (
+    (re.compile(r"^(?:daftar|tampilkan|perlihatkan) aplikasi(?: yang)? (?:sedang )?terbuka$", re.I),
+     "aplikasi apa saja yang sedang terbuka"),
+    (re.compile(r"^(?:tampilkan|perlihatkan) (?:daftar )?jendela(?: yang)? (?:sedang )?terbuka$", re.I),
+     "tampilkan daftar jendela"),
+    (re.compile(r"^(?:jendela|window) apa yang (?:sedang )?aktif$", re.I),
+     "jendela apa yang sedang aktif"),
+    (re.compile(r"^(?:cek|periksa) jumlah monitor$", re.I),
+     "berapa monitor yang terdeteksi"),
+    (re.compile(r"^(?:buka|jalankan) aplikasi (.+)$", re.I),
+     None),
+    (re.compile(r"^(?:kecilkan|perkecil) jendela (.+)$", re.I),
+     None),
+    (re.compile(r"^(?:besarkan|perbesar) jendela (.+)$", re.I),
+     None),
+    (re.compile(r"^(?:fokuskan|alihkan fokus) ke (?:jendela )?(.+)$", re.I),
+     None),
+    (re.compile(r"^(?:pulihkan|kembalikan) jendela (.+)$", re.I),
+     None),
+    (re.compile(r"^tutup aplikasi (.+)$", re.I),
+     None),
+    (re.compile(r"^(?:ambil )?screenshot (?:jendela )?(.+)$", re.I),
+     None),
+    (re.compile(r"^(?:baca|lihat|periksa) (?:o texto |teks |tulisan )?(?:di )?(.+)$", re.I),
+     None),
+)
+
+
+def _rewrite(text: str) -> str:
+    for pattern, replacement in _ALIASES:
+        match = pattern.fullmatch(text)
+        if match is None:
+            continue
+        if replacement is not None:
+            return replacement
+        target = match.group(1).strip()
+        if not target or len(target) > 100:
+            return text
+        if pattern.pattern.startswith("^buka|"):  # reserved; kept explicit below
+            return "buka " + target
+        if "aplikasi (.+)" in pattern.pattern and pattern.pattern.startswith("^(?:buka"):
+            return "buka " + target
+        if "kecilkan" in pattern.pattern or "perkecil" in pattern.pattern:
+            return "kecilkan " + target
+        if "besarkan" in pattern.pattern or "perbesar" in pattern.pattern:
+            return "besarkan " + target
+        if "fokuskan" in pattern.pattern or "alihkan fokus" in pattern.pattern:
+            return "fokus ke " + target
+        if "pulihkan" in pattern.pattern or "kembalikan" in pattern.pattern:
+            return "restore " + target
+        if pattern.pattern.startswith("^tutup aplikasi"):
+            return "tutup " + target
+        if "screenshot" in pattern.pattern:
+            return "screenshot " + target
+        # Generic read wording is intentionally NOT mapped to OCR: reading
+        # text from a window requires an explicit supported OCR command.
+        return text
+    # Additional narrowly scoped OCR aliases.
+    match = re.fullmatch(r"(?:baca|lihat|kenali) tulisan (?:di|pada) (.+)", text, re.I)
+    if match:
+        return "ocr " + match.group(1).strip()
+    match = re.fullmatch(r"(?:lakukan )?ocr (?:pada|untuk) (.+)", text, re.I)
+    if match:
+        return "ocr " + match.group(1).strip()
+    return text
+
+
+def resolve_text(text: object) -> IntentResolution:
+    """Resolve explicit command body into an existing canonical local intent."""
+    if type(text) is not str or not 1 <= len(text) <= 640:
+        return IntentResolution("abstained", reason="invalid_text")
+    candidate = " ".join(text.split())
+    if not candidate or any(ord(ch) < 32 or ord(ch) == 127 for ch in candidate):
+        return IntentResolution("abstained", reason="invalid_text")
+    if candidate.endswith("?"):
+        return IntentResolution("abstained", reason="question_not_command")
+    if re.search(r"\b(jangan|jgn|batal|batalkan|tidak usah|nggak usah|kalau|jika|apabila|seandainya|mungkin)\b", candidate, re.I):
+        return IntentResolution("abstained", reason="negated_or_conditional")
+    if re.search(r"\b(setelah itu|lalu|kemudian)\b", candidate, re.I):
+        # Compound instructions must be compiled by the existing bounded
+        # task planner; do not split or partially execute them here.
+        from satou.tools.ciae_task_plan import classify_plan
+        intent = classify_plan(candidate)
+        if intent is None:
+            return IntentResolution("abstained", reason="unsupported_or_ambiguous_sequence")
+        return IntentResolution("resolved", intent, candidate, "bounded_task_plan")
+
+    canonical = _rewrite(candidate)
+    try:
+        from satou.tools.agent_desktop_suite_catalog_h36 import (
+            classify, classify_browser, classify_registered, classify_registered_window,
+        )
+        intent = (classify(canonical) or classify_browser(canonical)
+                  or classify_registered(canonical) or classify_registered_window(canonical))
+    except (ValueError, TypeError, AttributeError):
+        intent = None
+    if intent is None:
+        return IntentResolution("abstained", reason="no_registered_intent")
+    return IntentResolution("resolved", intent, canonical, "deterministic_alias_or_exact")
+
+
+def resolve_envelope(envelope: object) -> IntentResolution:
+    """Resolve text envelopes only; gesture IDs require a separate fixed map."""
+    if not isinstance(envelope, CommandEnvelope):
+        return IntentResolution("abstained", reason="invalid_envelope")
+    if envelope.source == "gesture":
+        return IntentResolution("abstained", reason="gesture_map_not_connected")
+    if envelope.source not in {"voice", "text", "dock"} or envelope.command_text is None:
+        return IntentResolution("abstained", reason="invalid_envelope")
+    return resolve_text(envelope.command_text)
