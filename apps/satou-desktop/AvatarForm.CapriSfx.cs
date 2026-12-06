@@ -8,7 +8,9 @@ public sealed partial class AvatarForm
         var c=AieLocalContext();
         if(closing||!MoodSessionActive||managedPack!="capri-desktop"||pendingCharacterSwitch!=null)return "SESSION";
         if(!voiceReady)return "VOICE_NOT_READY";
-        if(c.VoiceBusy||livingVoiceId!=null)return "VOICE_BUSY";
+        // Desktop SFX use their own local SoundPlayer stream. Do not suppress
+        // physical/transform feedback just because Capri is speaking or a
+        // living dialogue is playing; these cues must remain independent of TTS.
         if(c.GestureActive||c.DesktopTaskActive)return "TASK_OR_GESTURE";
         if(c.FocusMode)return "FOCUS_MODE";
         if(CompanionWindowSurfaces.ForegroundIsFullscreen())return "FULLSCREEN";
