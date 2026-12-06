@@ -15,6 +15,7 @@ internal sealed class CapriSfxPlayer:IDisposable
     private CapriSfxEvent? activeSettings;
     private int activeMaster;
     private Thread? playbackThread;
+    private (string root,CapriSfxPreferences prefs,string id,long queuedAt)? pendingArrival;
     internal bool StillAllowed(CapriSfxPreferences p)
     {
         if(!Active)return true;
@@ -40,7 +41,19 @@ internal sealed class CapriSfxPlayer:IDisposable
         // Playback completion is owned by the PlaySync worker. Never stop from
         // a duration estimate: scheduler/device latency can otherwise truncate
         // short cues or cut off the tail before the device finishes rendering.
-        if(Active&&blocked){Stop();Status="Stopped · priority";}
+        if(blocked)
+        {
+            if(Active){Stop();Status="Stopped · priority";}
+            pendingArrival=null;
+            return;
+        }
+        // Keep departure and arrival cues in order. A short teleport must not
+        // cut off vanish merely because appear was requested before its tail.
+        if(!Active && pendingArrival is { } pending)
+        {
+            pendingArrival=null;
+            Status=Play(pending.root,pending.prefs,pending.id,now);
+        }
     }
     internal string Play(string root,CapriSfxPreferences p,string id,long now,bool preview=false)
     {
@@ -56,7 +69,11 @@ internal sealed class CapriSfxPlayer:IDisposable
         // preview, other effect or speech. Fast teleport may shorten vanish.
         if(Active&&preview&&activeEvent=="preview")Stop();
         if(Active&&!preview&&id is ("avatar-appear" or "teleport-appear" or "mode-appear" or "possession-appear") &&
-            activeEvent==id.Replace("-appear","-vanish",StringComparison.Ordinal))Stop();
+            activeEvent==id.Replace("-appear","-vanish",StringComparison.Ordinal))
+        {
+            pendingArrival=(root,p,id,now);
+            return "QUEUED · after departure";
+        }
         if(Active)return "BUSY";
         string cue=e.Sound;
         if(cue=="random-blip")
