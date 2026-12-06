@@ -14,8 +14,8 @@ Status: evaluator and regression tests added; not connected to desktop dispatch.
    the same request ID, tool ID, scope key, policy version, approval mode and
    an unexpired deadline.
 
-All unknown, missing, mismatched, revoked, stale, expired, malformed or
-non-literal-true evidence fails closed.
+All unknown, missing, mismatched, revoked, stale, expired, malformed,
+non-finite-clock or non-literal-true evidence fails closed.
 
 ## Trust boundaries
 
