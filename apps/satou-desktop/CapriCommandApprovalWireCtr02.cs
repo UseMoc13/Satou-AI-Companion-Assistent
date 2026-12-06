@@ -8,6 +8,7 @@ namespace Satou.Desktop;
 
 internal sealed record CapriCommandApprovalPrompt(
     string ApprovalId,
+    string Token,
     string CommandRequestId,
     string ToolId,
     string ScopeKind,
@@ -36,7 +37,8 @@ internal static class CapriCommandApprovalWireCtr02
         if (root.ValueKind != JsonValueKind.Object ||
             !HasExactProperties(root, "version", "type", "request_id", "payload") ||
             !root.TryGetProperty("version", out var version) ||
-            version.ValueKind != JsonValueKind.Number || version.GetInt32() != 1 ||
+            version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int versionNumber) ||
+            versionNumber != 1 ||
             !root.TryGetProperty("type", out var type) ||
             type.ValueKind != JsonValueKind.String ||
             type.GetString() != "capri.command.approval.prompt" ||
@@ -45,17 +47,18 @@ internal static class CapriCommandApprovalWireCtr02
             !ApprovalId.IsMatch(approvalId.GetString() ?? "") ||
             !root.TryGetProperty("payload", out var payload) ||
             payload.ValueKind != JsonValueKind.Object ||
-            !HasExactProperties(payload, "command_request_id", "tool_id", "scope_kind",
+            !HasExactProperties(payload, "token", "command_request_id", "tool_id", "scope_kind",
                 "scope_key", "approval_mode", "expires_in", "character"))
             return false;
 
+        string token = ReadString(payload, "token");
         string request = ReadString(payload, "command_request_id");
         string tool = ReadString(payload, "tool_id");
         string scopeKind = ReadString(payload, "scope_kind");
         string scopeKey = ReadString(payload, "scope_key");
         string mode = ReadString(payload, "approval_mode");
         string character = ReadString(payload, "character");
-        if (!RequestId.IsMatch(request) || !ToolId.IsMatch(tool) ||
+        if (!Token.IsMatch(token) || !RequestId.IsMatch(request) || !ToolId.IsMatch(tool) ||
             !ScopeKind.IsMatch(scopeKind) || !ScopeKey.IsMatch(scopeKey) ||
             scopeKey.Contains("..", StringComparison.Ordinal) ||
             scopeKey.Contains("//", StringComparison.Ordinal) ||
@@ -66,7 +69,7 @@ internal static class CapriCommandApprovalWireCtr02
             return false;
 
         prompt = new CapriCommandApprovalPrompt(
-            approvalId.GetString()!, request, tool, scopeKind, scopeKey, mode, seconds);
+            approvalId.GetString()!, token, request, tool, scopeKind, scopeKey, mode, seconds);
         return true;
     }
 
