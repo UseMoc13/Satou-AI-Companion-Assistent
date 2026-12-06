@@ -240,7 +240,7 @@ public sealed partial class AvatarForm : Form
         Environment.GetEnvironmentVariable("SATOU_CAPRI_COMMAND_APPROVAL_NONCE");
     private string? pendingCommandApprovalId;
     private string? pendingCommandApprovalToken;
-    private string? lastCommandApprovalId;
+    private readonly HashSet<string> pendingCommandApprovalResults = new(StringComparer.Ordinal);
     private bool commandApprovalDialogOpen;
     private string? pcSessionId;
     private long pcWireSequence;
@@ -4995,7 +4995,7 @@ public sealed partial class AvatarForm : Form
     private void ApplyCapriCommandApprovalPrompt(CapriCommandApprovalPrompt prompt)
     {
         if (prompt is null || commandApprovalNonce is null ||
-            pendingCommandApprovalId != null || lastCommandApprovalId != null ||
+            pendingCommandApprovalId != null || pendingCommandApprovalResults.Count >= 8 ||
             commandApprovalDialogOpen || closing || IsDisposed ||
             !voiceReady || voicePhase != "idle" ||
             managedPack != "capri-desktop" || characterName != "Capri" ||
@@ -5035,7 +5035,7 @@ public sealed partial class AvatarForm : Form
             ShowSurfaceHint("Keputusan izin lokal tidak terkirim. Tidak ada tindakan dijalankan.");
             return;
         }
-        lastCommandApprovalId = prompt.ApprovalId;
+        pendingCommandApprovalResults.Add(prompt.ApprovalId);
         ShowSurfaceHint(accepted
             ? "Persetujuan lokal dikirim; menunggu pencatatan. Belum ada tindakan dijalankan."
             : "Permintaan tindakan dibatalkan.");
@@ -5043,8 +5043,7 @@ public sealed partial class AvatarForm : Form
 
     private void ApplyCapriCommandApprovalResult(string approvalId, string status)
     {
-        if (lastCommandApprovalId != approvalId || closing || IsDisposed) return;
-        lastCommandApprovalId = null;
+        if (!pendingCommandApprovalResults.Remove(approvalId) || closing || IsDisposed) return;
         ShowSurfaceHint(status switch {
             "recorded" => "Izin satu kali tercatat. Belum menjalankan tindakan; runtime masih harus memeriksa izin.",
             "denied" => "Izin ditolak. Tidak ada tindakan dijalankan.",
