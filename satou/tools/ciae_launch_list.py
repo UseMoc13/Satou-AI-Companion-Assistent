@@ -16,7 +16,11 @@ from satou.tools.ciae_browser_delivery_h41 import Delivery, _allowed
 FILENAME="capri-launch-list.json"
 LIMIT=128
 MAX_BYTES=256*1024
-RESERVED=_EXCLUDED | {"youtube","yotube","google","browser","notepad","calculator","paint","mspaint","file explorer","action center","start menu"}
+# These ordinary Windows desktop apps are eligible for explicit owner registration.
+# Their executable path and SHA-256 identity are still validated and consent-bound.
+# Keep shell surfaces and system-management tools reserved.
+COMMON_WINDOWS_APPS=frozenset({"notepad","calculator","paint","mspaint"})
+RESERVED=(_EXCLUDED | {"youtube","yotube","google","browser","file explorer","action center","start menu"}) - COMMON_WINDOWS_APPS
 
 
 @dataclass(frozen=True)
