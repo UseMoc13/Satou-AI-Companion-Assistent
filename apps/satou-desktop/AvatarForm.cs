@@ -4995,8 +4995,9 @@ public sealed partial class AvatarForm : Form
     private void ApplyCapriCommandApprovalPrompt(CapriCommandApprovalPrompt prompt)
     {
         if (prompt is null || commandApprovalNonce is null ||
-            pendingCommandApprovalId != null || commandApprovalDialogOpen ||
-            closing || IsDisposed || !voiceReady || voicePhase != "idle" ||
+            pendingCommandApprovalId != null || lastCommandApprovalId != null ||
+            commandApprovalDialogOpen || closing || IsDisposed ||
+            !voiceReady || voicePhase != "idle" ||
             managedPack != "capri-desktop" || characterName != "Capri" ||
             !assistantEnabled || pendingCharacterSwitch != null ||
             pendingStudioRequest != null)
