@@ -82,8 +82,11 @@ public sealed partial class AvatarForm
         if(pendingGroqRequestId!=null || pendingPlannerRequestId!=null ||
             pendingStudioRequest!=null || cuiScreenId!=null) return "CONTROL";
         if(headPatPulse.Active || patEscape || patVoiceOwned) return "HEADPAT";
+        // The answer bubble is an output surface owned by this living playback.
+        // Treating it as interactive local UI cancels the startup/random audio
+        // immediately after StartLivingVoice displays the matching dialogue.
         if(chatPanel?.Visible==true || capriComposer?.Visible==true ||
-            capriAnswerBox?.Visible==true || radialMenu?.Visible==true) return "LOCAL_UI";
+            radialMenu?.Visible==true) return "LOCAL_UI";
         if(CurrentMischiefMode()!=livingMode || livingMode==CapriMischiefMode.None) return "MODE";
         if(CompanionWindowSurfaces.ForegroundIsFullscreen()) return "FULLSCREEN";
         if(livingPreview) return settingsPanel?.Visible==true?"":"PREVIEW_CLOSED";
