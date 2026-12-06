@@ -52,7 +52,7 @@ public sealed partial class AvatarForm
             var root=FindProjectRoot();if(string.IsNullOrWhiteSpace(root))return ReportSfx(id,preview,"ROOT_UNAVAILABLE");
             var p=CapriSfxPreferences.Load(root);
             string result=capriSfx.Play(root,p,id,Environment.TickCount64,preview);
-            if(result.StartsWith("Playing · ",StringComparison.Ordinal))
+            if(result.StartsWith("Playing · ",StringComparison.Ordinal) || result.StartsWith("PREPARING · ",StringComparison.Ordinal))
             {sfxPreview=preview;sfxNextConfigCheck=Environment.TickCount64+250;}
             return ReportSfx(id,preview,result);
         }
