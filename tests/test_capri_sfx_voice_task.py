@@ -85,9 +85,10 @@ class VoiceTaskSfxTests(unittest.TestCase):
         feed=Mock()
         engine=SimpleNamespace(_cancel=self.cancel,settings=self.settings,
                                _confirmation_worker=None,events=Mock())
+        engine._speak_gui_answer=lambda *a,**k:seen.append("spoken start")
         def execute(*a,**k):
             seen.append("dispatch")
-            self.assertEqual(seen,["task-prepare","dispatch"])
+            self.assertEqual(seen,["task-prepare","spoken start","dispatch"])
             seen.append("window verified")
             return {"ok":True,"reason":"verified","message":"opened"}
         with patch.object(routing,"execute",side_effect=execute), \
@@ -95,7 +96,7 @@ class VoiceTaskSfxTests(unittest.TestCase):
              patch.object(routing,"granted",return_value=True), \
              patch.object(sfx,"play_effect",side_effect=lambda settings,event,*a,**k:seen.append(event)):
             routing._worker(engine,"chat-x","agent_desktop_launch",self.cancel,feed,self.settings)
-        self.assertEqual(seen,["task-prepare","dispatch","window verified","task-execute","task-complete"])
+        self.assertEqual(seen,["task-prepare","spoken start","dispatch","window verified","task-execute","task-complete"])
     def test_read_success_and_unverified_browser(self):
         engine=SimpleNamespace(_cancel=self.cancel,settings=self.settings,_confirmation_worker=None)
         with patch.object(sfx,"play_effect",return_value=True) as play:
