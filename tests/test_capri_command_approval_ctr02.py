@@ -114,7 +114,8 @@ class CapriCommandApprovalCtr02Tests(unittest.TestCase):
             store.symlink_to(other)
         except (OSError, NotImplementedError):
             self.skipTest("symlink creation unavailable on this Windows account")
-        self.assertIsNone(self.issue())
+        with self.assertRaises(ApprovalStoreError):
+            self.issue()
 
     def test_plan_approval_mode_is_stored_exactly(self):
         plan = request("agent_desktop_task_plan",
