@@ -88,12 +88,11 @@ class CapriCommandApprovalBridge:
             tool_id=tool_id, scope_kind=scope.kind, scope_key=scope.key,
             approval_mode=policy.approval_mode, expires_in=ttl_seconds,
         )
-        publish = getattr(self._feed, "publish_command_approval_prompt", None)
-        if not callable(publish) or publish(prompt) is not True:
-            return None
         issued_at = self._monotonic()
         if not isinstance(issued_at, (int, float)) or not math.isfinite(float(issued_at)):
-            self._publish_result(approval_id, "unavailable")
+            return None
+        publish = getattr(self._feed, "publish_command_approval_prompt", None)
+        if not callable(publish) or publish(prompt) is not True:
             return None
         self._pending[approval_id] = _Pending(
             approval_id, token, request_id, tool_id, scope,
@@ -191,6 +190,15 @@ class CapriCommandApprovalBridge:
             if float(now) >= pending.expires_at:
                 self._pending.pop(approval_id, None)
                 self._publish_result(approval_id, "expired")
+        for request_id, expiry in tuple(self._handle_expiry.items()):
+            if float(now) >= expiry:
+                handle = self._handles.pop(request_id, None)
+                self._handle_expiry.pop(request_id, None)
+                if handle is not None:
+                    try:
+                        revoke_approval(handle, root=self._root)
+                    except (ApprovalStoreError, OSError, ValueError):
+                        pass
 
     def _publish_result(self, approval_id: str, status: str) -> None:
         publish = getattr(self._feed, "publish_command_approval_result", None)
