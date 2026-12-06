@@ -144,6 +144,15 @@ internal static class SafeEnvSettings
             ["SATOU_TTS_CHUNK_CHARS"] = "145",
         };
 
+    static SafeEnvSettings()
+    {
+        if (Defaults is Dictionary<string, string> defaults)
+        {
+            foreach (var item in CapriCommandGrantCatalog.Items)
+                defaults[item.Key] = "off";
+        }
+    }
+
     private static readonly Regex ModelName = new(
         @"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,95}$",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
@@ -166,6 +175,8 @@ internal static class SafeEnvSettings
     {
         if (key == CapriCudaPythonKey)
             return value == "" || IsCapriCudaPythonPath(value);
+        if (key.StartsWith("SATOU_CAPRI_COMMAND_", StringComparison.Ordinal))
+            return value is "off" or CapriCommandGrantCatalog.Version;
         if (!Defaults.ContainsKey(key) || value is null || value.Length > (key.StartsWith("SATOU_CAPRI_APP_SLOT_", StringComparison.Ordinal) ? 160 : 96))
             return false;
         if (value.Length == 0)
