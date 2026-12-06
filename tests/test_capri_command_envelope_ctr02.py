@@ -53,6 +53,8 @@ class CapriCommandEnvelopeCtr02Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_command_envelope("Capri, buka Notepad", source="assistant")
         with self.assertRaises(ValueError):
+            parse_command_envelope("Capri, buka Notepad", source=[])
+        with self.assertRaises(ValueError):
             parse_command_envelope("Capri, buka Notepad", source="text", request_id="bad id")
 
     def test_gesture_envelope_never_contains_free_form_text(self):
