@@ -5522,7 +5522,10 @@ internal sealed partial class SettingsForm : Form
                 saved && initialValues.TryGetValue(item.Key, out var commandValue) &&
                 commandValue == CapriCommandGrantCatalog.Version);
         panel.Controls.Add(commandGrantList);
-        panel.Controls.Add(MakeButton("PILIH SEMUA IZIN PERINTAH", (_, _) => {
+        var saveAllCommandGrantsButton = MakeButton(
+            "PILIH & SIMPAN SEMUA IZIN PERINTAH", (_, _) => { });
+        panel.Controls.Add(saveAllCommandGrantsButton);
+        panel.Controls.Add(MakeButton("PILIH SEMUA IZIN PERINTAH (BELUM DISIMPAN)", (_, _) => {
             for (int i = 0; i < commandGrantList.Items.Count; i++)
                 commandGrantList.SetItemChecked(i, true);
         }));
@@ -5883,6 +5886,42 @@ internal sealed partial class SettingsForm : Form
         var status = TextLine(saved ? "Izin tersimpan; dapat dicabut kapan saja." : "Belum ada izin berulang.", 60);
         status.ForeColor = Accent;
         panel.Controls.Add(status);
+
+        saveAllCommandGrantsButton.Click += (_, _) => {
+            if (CapriCommandGrantCatalog.Items.Count == 0) {
+                status.Text = "Katalog izin perintah kosong; tidak ada yang disimpan.";
+                return;
+            }
+            if (MessageBox.Show(this,
+                "Simpan grant individual untuk SEMUA perintah yang terdaftar?\\n\\n" +
+                "Grant ini TIDAK mengaktifkan Mode Tool Calling atau izin kategori. " +
+                "Izin kategori dan persetujuan target tetap wajib. Perintah sensitif " +
+                "tetap meminta popup IZINKAN SEKALI. Workflow belum dapat dieksekusi " +
+                "tanpa executor per-langkah.\\n\\nLanjutkan?",
+                "Capri · Simpan Semua Grant Individual",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+
+            var commandValues = new Dictionary<string, string>(StringComparer.Ordinal) {
+                [terms] = version,
+            };
+            foreach (var item in CapriCommandGrantCatalog.Items)
+                commandValues[item.Key] = CapriCommandGrantCatalog.Version;
+
+            if (!SafeEnvSettings.TrySave(projectRoot, commandValues, out string response)) {
+                status.Text = "Gagal menyimpan grant individual: " + response;
+                return;
+            }
+
+            for (int i = 0; i < commandGrantList.Items.Count; i++)
+                commandGrantList.SetItemChecked(i, true);
+            foreach (var pair in commandValues)
+                initialValues[pair.Key] = pair.Value;
+            accepted.Checked = true;
+            status.Text = "Semua grant individual tersimpan. Mode dan izin kategori tetap mengikuti pilihan terpisah.";
+        };
+
         panel.Controls.Add(MakeButton("SIMPAN MODE & IZIN TOOL LOKAL · restart Capri", (_, _) => {
             string selectedMode = modeChoice.SelectedIndex == 2 ? "auto" :
                                   modeChoice.SelectedIndex == 1 ? "suggest" : "off";
