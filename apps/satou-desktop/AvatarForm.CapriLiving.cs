@@ -157,6 +157,10 @@ public sealed partial class AvatarForm
                 version=1,type="living.voice.control",request_id=id,
                 payload=new {action="play",cue,preview}
             }),512)){livingStatus="Audio request belum terverifikasi · bridge.";return false;}
+        // Show the same fixed local dialogue in Capri's bubble while its
+        // managed audio owner starts playback. Preview remains settings-only.
+        if(!preview)
+            OnCapriAnswerChanged(CapriAceActionVoicePolicy.Phrase(cue),false,false);
         DismissLivingInvitation();
         livingVoiceId=id;livingVoiceDeadline=now+125000;livingLastCue=cue;
         livingPreview=preview;livingCancelSent=false;livingMode=CurrentMischiefMode();
@@ -165,6 +169,13 @@ public sealed partial class AvatarForm
     private void ReceiveLivingVoiceOutcome(string id,string outcome)
     {
         if(id!=livingVoiceId)return;
+        if(!livingPreview)
+        {
+            if(outcome=="completed")
+                OnCapriAnswerChanged(CapriAceActionVoicePolicy.Phrase(livingLastCue),true,false);
+            else
+                capriAnswerBox?.Hide();
+        }
         if(outcome=="completed" && !livingPreview && !livingCancelSent &&
             livingLastCue.StartsWith("living-talk-",StringComparison.Ordinal))
             livingInvitationId=id;
