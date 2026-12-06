@@ -40,12 +40,25 @@ class ApprovalEvidence:
 
 
 @dataclass(frozen=True)
+class LegacyGrantEvidence:
+    granted: bool
+    group: str
+
+
+@dataclass(frozen=True)
+class CommandGrantEvidence:
+    granted: bool
+    key: str
+    version: str
+
+
+@dataclass(frozen=True)
 class PermissionContext:
     source: str
     request_id: str
     live: bool
-    legacy_consent: bool
-    command_grant: bool
+    legacy_consent: LegacyGrantEvidence
+    command_grant: CommandGrantEvidence
     scope: ValidatedScope | None = None
     approval: ApprovalEvidence | None = None
 
@@ -59,6 +72,15 @@ class PermissionDecision:
 
 def _strict_true(value: object) -> bool:
     return value is True
+
+
+def _finite_number(value: object) -> bool:
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except (OverflowError, TypeError, ValueError):
+        return False
 
 
 def _scope_check(policy, scope: object) -> tuple[bool, str, str]:
@@ -93,7 +115,7 @@ def _approval_check(policy, approval: object, request_id: str,
         return False, "approval_policy_stale"
     if approval.approval_mode != policy.approval_mode:
         return False, "approval_mode_mismatch"
-    if type(approval.expires_at) not in (int, float) or not math.isfinite(approval.expires_at):
+    if not _finite_number(approval.expires_at):
         return False, "approval_expiry_invalid"
     if approval.expires_at <= now:
         return False, "approval_expired"
@@ -120,14 +142,21 @@ def evaluate_permission(intent: object, context: object, *, now: float) -> Permi
         return PermissionDecision(False, source_result.reason, policy)
     if not _strict_true(context.live):
         return PermissionDecision(False, "consent_revoked_or_not_live", policy)
-    if not _strict_true(context.legacy_consent):
-        return PermissionDecision(False, "legacy_consent_missing", policy)
-    if not _strict_true(context.command_grant):
-        return PermissionDecision(False, "command_grant_missing", policy)
+    legacy = context.legacy_consent
+    if (not isinstance(legacy, LegacyGrantEvidence)
+            or legacy.granted is not True
+            or legacy.group != policy.legacy_grant_group):
+        return PermissionDecision(False, "legacy_consent_missing_or_mismatched", policy)
+    command = context.command_grant
+    if (not isinstance(command, CommandGrantEvidence)
+            or command.granted is not True
+            or command.key != policy.command_grant_key
+            or command.version != policy.command_grant_version):
+        return PermissionDecision(False, "command_grant_missing_or_mismatched", policy)
     scope_ok, scope_reason, scope_key = _scope_check(policy, context.scope)
     if not scope_ok:
         return PermissionDecision(False, scope_reason, policy)
-    if type(now) not in (int, float) or not math.isfinite(now):
+    if not _finite_number(now):
         return PermissionDecision(False, "invalid_clock", policy)
     approval_ok, approval_reason = _approval_check(
         policy, context.approval, context.request_id, scope_key, float(now)
