@@ -114,7 +114,7 @@ class CapriCommandGrantCtr02Tests(unittest.TestCase):
 
             required[policy_key] = "true"
             env.write_text(
-                "".join(f"{key}={value}\\n" for key, value in required.items()),
+                "".join(f"{key}={value}\n" for key, value in required.items()),
                 encoding="utf-8",
             )
             self.assertIsNone(live_preferences(Path(folder)))
