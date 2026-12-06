@@ -129,7 +129,7 @@ internal sealed class CapriSfxPlayer:IDisposable
                     try{playback.Dispose();}catch(Exception){}
                     if(ReferenceEquals(player,playback))
                     {
-                        player=null;buffer=null;playbackThread=null;until=-1;
+                        player=null;buffer=null;playbackThread=null;
                     }
                 }
             }){IsBackground=true,Name="Capri-SFX-"+id};
