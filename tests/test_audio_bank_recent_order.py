@@ -11,11 +11,10 @@ class AudioBankRecentOrderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             ace = root / "ace-v1"
-            ciae = root / "ciae"
             ace.mkdir()
-            ciae.mkdir()
             older = ace / ("a" * 64 + ".wav")
-            newer = ciae / ("b" * 64 + ".wav")
+            # CIAE action WAVs live directly in the shared Capri action-cache root.
+            newer = root / ("b" * 64 + ".wav")
             older.write_bytes(b"wav")
             newer.write_bytes(b"wav")
             import os
