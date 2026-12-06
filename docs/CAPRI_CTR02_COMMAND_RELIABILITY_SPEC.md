@@ -151,6 +151,13 @@ The family list is a roadmap, not a statement that all actions already exist.
 - Gesture identifiers remain unmapped until the existing gesture registry is audited and connected to a fixed command allowlist.
 - Added `tests/test_capri_command_intent_ctr02.py`; repository execution remains pending owner validation.
 
+### Common Windows app registration
+
+- The owner-managed Generic Launch list may register the ordinary Windows desktop apps Notepad, Calculator and Paint (including the `mspaint` executable alias).
+- Registration remains explicit and local: the executable must use an absolute Windows path, pass the existing executable/path checks, and carry the expected SHA-256 identity. Window observation may use a separately approved `windowTarget` and `windowDigest` bound to the same executable basename.
+- These names are no longer blocked solely by the generic reserved-name list. Shell surfaces, file explorer, action center, start menu and system-management executables remain protected.
+- This does not grant a blanket permission: launch and registered-window control still require their existing command-specific consent and fresh identity checks. No arbitrary executable, path, arguments or process name is inferred from model output.
+
 #### CTR-02B corrective pass
 
 - Route focus/minimize/maximize/restore aliases through the registered-window parser first, preserving the dedicated registered-app approval boundary instead of falling through to legacy H36 window intents.
