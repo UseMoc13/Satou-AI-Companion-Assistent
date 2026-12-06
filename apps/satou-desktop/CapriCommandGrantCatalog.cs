@@ -85,7 +85,7 @@ internal static class CapriCommandGrantCatalog
         "agent_desktop_collapse", "agent_desktop_scroll", "agent_desktop_scroll_to",
         "agent_desktop_select", "agent_desktop_clipboard_get",
         "agent_desktop_clipboard_set", "agent_desktop_clipboard_clear",
-        "agent_desktop_dismiss_notification", "agent_desktop_screenshot",
+        "agent_desktop_list_notifications", "agent_desktop_dismiss_notification", "agent_desktop_screenshot",
         "agent_desktop_ocr", "agent_desktop_close_app",
         "agent_desktop_open_system_surface", "agent_desktop_double_click",
         "agent_desktop_triple_click", "agent_desktop_right_click",
