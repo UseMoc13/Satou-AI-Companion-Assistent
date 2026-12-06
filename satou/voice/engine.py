@@ -125,6 +125,9 @@ class VoiceEngine:
         self._terminal_editing = False
         self._avatar_tool = None
         self._capri_command_approval_bridge = None
+        self._capri_command_launch_pending = None
+        self._capri_command_launch_decision_pending = None
+        self._capri_command_launch_begin_request = None
         approval_root = getattr(visual_feed, "project_root", None)
         if visual_feed is not None and isinstance(approval_root, (str, os.PathLike)):
             from satou.tools.capri_command_approval_bridge_ctr02 import (
@@ -139,8 +142,17 @@ class VoiceEngine:
                     and self.settings is approval_settings
                     and getattr(self.settings, "character_id", "") == "capri"
                     and getattr(self.settings, "assistant_enabled", False) is True
-                    and self.phase == VoicePhase.IDLE
-                    and (self._worker is None or not self._worker.is_alive())
+                    and (
+                        (self.phase == VoicePhase.IDLE
+                         and (self._worker is None or not self._worker.is_alive()))
+                        or (
+                            type(getattr(self, "_capri_command_launch_begin_request", None)) is str
+                            and self._capri_command_launch_begin_request.startswith("chat-")
+                            and self.phase == VoicePhase.PROCESSING
+                            and self._worker is not None
+                            and self._worker.is_alive()
+                        )
+                    )
                     and not self._cancel.is_set()
                 )
 
@@ -3852,9 +3864,9 @@ class VoiceEngine:
         if action == "gui_command_approval_decision":
             if type(payload) is tuple and len(payload) == 2:
                 decision, feed = payload
-                bridge = getattr(self, "_capri_command_approval_bridge", None)
-                if bridge is not None and feed is getattr(self, "_visual_feed", None):
-                    bridge.decide(decision, feed=feed)
+                if feed is getattr(self, "_visual_feed", None):
+                    from satou.voice.capri_command_launch_chat_ctr02 import handle_approval_decision
+                    handle_approval_decision(self, decision, feed)
             return True
         if action == "facts_request":
             self._handle_facts(payload)
@@ -4343,6 +4355,8 @@ class VoiceEngine:
                 self._visual("publish_capri_voice_tool",
                              "vtool-" + uuid.uuid4().hex,
                              "off" if stage == "cancel" else stage, target)
+            from satou.voice.capri_command_launch_chat_ctr02 import finish_deferred_decision
+            finish_deferred_decision(self)
             print("[Satou] Siap. F9 untuk bicara.")
         return True
 
