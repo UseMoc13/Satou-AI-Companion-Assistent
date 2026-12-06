@@ -240,7 +240,7 @@ public sealed partial class AvatarForm : Form
         Environment.GetEnvironmentVariable("SATOU_CAPRI_COMMAND_APPROVAL_NONCE");
     private string? pendingCommandApprovalId;
     private string? pendingCommandApprovalToken;
-    private readonly HashSet<string> pendingCommandApprovalResults = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> pendingCommandApprovalResults = new(StringComparer.Ordinal);
     private bool commandApprovalDialogOpen;
     private string? pcSessionId;
     private long pcWireSequence;
@@ -4994,6 +4994,11 @@ public sealed partial class AvatarForm : Form
 
     private void ApplyCapriCommandApprovalPrompt(CapriCommandApprovalPrompt prompt)
     {
+        long now = Environment.TickCount64;
+        foreach (string stale in pendingCommandApprovalResults
+            .Where(pair => now - pair.Value > 120_000)
+            .Select(pair => pair.Key).ToArray())
+            pendingCommandApprovalResults.Remove(stale);
         if (prompt is null || commandApprovalNonce is null ||
             pendingCommandApprovalId != null || pendingCommandApprovalResults.Count >= 8 ||
             commandApprovalDialogOpen || closing || IsDisposed ||
@@ -5035,7 +5040,7 @@ public sealed partial class AvatarForm : Form
             ShowSurfaceHint("Keputusan izin lokal tidak terkirim. Tidak ada tindakan dijalankan.");
             return;
         }
-        pendingCommandApprovalResults.Add(prompt.ApprovalId);
+        pendingCommandApprovalResults[prompt.ApprovalId] = Environment.TickCount64;
         ShowSurfaceHint(accepted
             ? "Persetujuan lokal dikirim; menunggu pencatatan. Belum ada tindakan dijalankan."
             : "Permintaan tindakan dibatalkan.");
