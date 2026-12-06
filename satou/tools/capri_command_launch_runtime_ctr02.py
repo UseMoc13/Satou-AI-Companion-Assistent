@@ -105,8 +105,14 @@ def dispatch_registered_launch(
             "denied", "invalid_launch_command", request_id,
         )
     policy = policy_for(TOOL_ID)
-    if policy is None or command.scope.kind != policy.scope_kind:
-        return LaunchCommandOutcome("denied", "launch_policy_mismatch", request_id)
+    args = getattr(command.intent, "args", None)
+    if (policy is None or policy.approval_mode != "standing_grant"
+            or command.scope.kind != policy.scope_kind
+            or command.app_name not in _ALLOWED_APPS
+            or command.scope.key != "app:" + command.app_name
+            or getattr(command.intent, "tool_id", None) != TOOL_ID
+            or type(args) is not tuple or args != (command.app_name,)):
+        return LaunchCommandOutcome("denied", "launch_policy_or_scope_mismatch", request_id)
 
     def current_settings():
         try:
