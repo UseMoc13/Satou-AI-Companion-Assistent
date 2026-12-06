@@ -11,7 +11,7 @@ namespace Satou.Desktop;
 internal sealed class CapriCommandApprovalDialogCtr02 : Form
 {
     private readonly Label countdown;
-    private readonly Timer expiryTimer = new() { Interval = 1000 };
+    private readonly System.Windows.Forms.Timer expiryTimer = new() { Interval = 1000 };
     private int remaining;
 
     private CapriCommandApprovalDialogCtr02(CapriCommandApprovalPrompt prompt)
