@@ -95,7 +95,7 @@ def _build_catalog() -> dict[str, CommandPolicy]:
     # These overrides prevent a broad "windows" grant from treating close or
     # app launch as equivalent to reversible window presentation controls.
     overrides = {
-        "agent_desktop_launch": ("sensitive", "registered_app", "one_shot"),
+        "agent_desktop_launch": ("reversible", "registered_app", "standing_grant"),
         "agent_desktop_close_app": ("sensitive", "registered_app", "one_shot"),
         "agent_desktop_open_system_surface": ("reversible", "system_surface", "one_shot"),
         "agent_desktop_read_notepad": ("sensitive", "registered_app_content", "one_shot"),
