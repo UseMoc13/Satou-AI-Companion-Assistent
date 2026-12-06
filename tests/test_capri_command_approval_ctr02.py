@@ -1,6 +1,7 @@
 """CTR-02C3 durable one-time approval ledger tests."""
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from satou.tools.agent_desktop_suite_catalog_h36 import request
@@ -127,6 +128,15 @@ class CapriCommandApprovalCtr02Tests(unittest.TestCase):
             request_id="plan-123", scope=scope, root=self.root, now=NOW + 1)
         self.assertEqual(evidence.approval_mode, "plan")
         self.assertEqual(evidence.policy_version, POLICY_VERSION)
+
+    def test_concurrent_consumers_cannot_replay_the_same_handle(self):
+        handle = self.issue()
+        def consume():
+            return consume_approval(handle, tool_id=self.intent.tool_id,
+                request_id="req-123", scope=self.scope, root=self.root, now=NOW + 1)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: consume(), range(2)))
+        self.assertEqual(sum(item is not None for item in results), 1)
 
     def test_invalid_handle_is_rejected(self):
         self.assertIsNone(consume_approval(ApprovalHandle("short"),
