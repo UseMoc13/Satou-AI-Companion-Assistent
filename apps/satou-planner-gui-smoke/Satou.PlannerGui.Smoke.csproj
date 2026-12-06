@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="../satou-desktop/CapriPlannerGuiContract.cs" Link="CapriPlannerGuiContract.cs" />
     <Compile Include="../satou-desktop/SafeEnvSettings.cs" Link="SafeEnvSettings.cs" />
+    <Compile Include="../satou-desktop/CapriCommandGrantCatalog.cs" Link="CapriCommandGrantCatalog.cs" />
     <EmbeddedResource Include="../satou-desktop/SettingsForm.cs" LogicalName="SettingsForm.source" />
     <EmbeddedResource Include="../satou-desktop/ChatMarkdownRenderer.cs" LogicalName="ChatMarkdownRenderer.source" />
   </ItemGroup>
