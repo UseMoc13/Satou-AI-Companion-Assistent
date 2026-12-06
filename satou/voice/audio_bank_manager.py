@@ -101,23 +101,38 @@ def list_entries(settings, offset, root=None):
     for bank, folder in roots(root).items():
         if not safe_path(folder) or not folder.is_dir():
             continue
-        for p in folder.iterdir():
+        try:
+            candidates = tuple(folder.iterdir())
+        except OSError:
+            continue
+        for p in candidates:
             entry = bank + ":" + p.stem
-            if p.suffix == ".wav" and ENTRY_ID.fullmatch(entry) and safe_path(p) and p.is_file():
-                entries.append(entry)
-    entries.sort()
+            if p.suffix != ".wav" or ENTRY_ID.fullmatch(entry) is None:
+                continue
+            if not safe_path(p) or not p.is_file():
+                continue
+            try:
+                modified_ns = p.stat().st_mtime_ns
+            except OSError:
+                continue
+            entries.append((modified_ns, entry))
+    # Most recently generated/replayed cache is shown first. The ID is a
+    # deterministic tie-breaker, so paging never jumps between refreshes.
+    entries.sort(key=lambda item: (item[0], item[1]), reverse=True)
     rows = []
-    for entry in entries[offset:offset + PAGE_SIZE]:
+    for modified_ns, entry in entries[offset:offset + PAGE_SIZE]:
         try:
             p = locate(entry, root)
-            size = p.stat().st_size
+            info = p.stat()
             duration = wav_duration(p)
         except (ValueError, OSError):
             continue
         cue, phrase = known.get(entry, ("", ""))
-        rows.append({"id": entry, "cue": cue, "text": phrase, "bytes": size,
-                     "duration_ms": duration, "current": entry in known})
-    return {"entries": rows, "offset": offset, "total": len(entries)}
+        rows.append({"id": entry, "cue": cue, "text": phrase, "bytes": info.st_size,
+                     "duration_ms": duration, "current": entry in known,
+                     "modified_ms": info.st_mtime_ns // 1_000_000})
+    return {"entries": rows, "offset": offset, "total": len(entries),
+            "sort": "recent"}
 
 
 def delete_entry(entry, root=None):
