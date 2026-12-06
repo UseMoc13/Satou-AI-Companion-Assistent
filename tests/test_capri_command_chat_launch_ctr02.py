@@ -64,7 +64,7 @@ class Engine:
         self._capri_command_launch_decision_pending = None
         self._capri_command_launch_begin_request = None
         self._worker = None
-        self._phase = types.SimpleNamespace(name="PROCESSING")
+        self._phase = types.SimpleNamespace(name="IDLE")
         self.assistant = types.SimpleNamespace(memory=Memory())
 
     @property
