@@ -35,6 +35,7 @@ class CapriCommandApprovalWireCtr02Tests(unittest.TestCase):
         packet = json.loads(build_prompt_packet(prompt))
         self.assertEqual(packet["type"], "capri.command.approval.prompt")
         self.assertEqual(packet["request_id"], APPROVAL_ID)
+        self.assertEqual(packet["payload"]["token"], TOKEN)
         self.assertEqual(packet["payload"]["command_request_id"], "cmd-123")
         self.assertEqual(packet["payload"]["scope_key"], "app:calculator")
         self.assertEqual(packet["payload"]["character"], "capri")
