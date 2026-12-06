@@ -175,10 +175,10 @@ internal static class SafeEnvSettings
     {
         if (key == CapriCudaPythonKey)
             return value == "" || IsCapriCudaPythonPath(value);
-        if (key.StartsWith("SATOU_CAPRI_COMMAND_", StringComparison.Ordinal))
-            return value is "off" or CapriCommandGrantCatalog.Version;
         if (!Defaults.ContainsKey(key) || value is null || value.Length > (key.StartsWith("SATOU_CAPRI_APP_SLOT_", StringComparison.Ordinal) ? 160 : 96))
             return false;
+        if (key.StartsWith("SATOU_CAPRI_COMMAND_", StringComparison.Ordinal))
+            return value is "off" or CapriCommandGrantCatalog.Version;
         if (value.Length == 0)
             return key is "SATOU_MODEL_CHAT_SATOU" or "SATOU_MODEL_CHAT_CAPRI";
         return key switch {
