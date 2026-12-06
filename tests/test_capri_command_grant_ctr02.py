@@ -105,7 +105,7 @@ class CapriCommandGrantCtr02Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             env = Path(folder) / ".env"
             env.write_text(
-                "".join(f"{key}={value}\\n" for key, value in required.items()),
+                "".join(f"{key}={value}\n" for key, value in required.items()),
                 encoding="utf-8",
             )
             parsed = live_preferences(Path(folder))
@@ -126,7 +126,7 @@ class CapriCommandGrantCtr02Tests(unittest.TestCase):
         source = Path("apps/satou-desktop/CapriCommandGrantCatalog.cs").read_text(
             encoding="utf-8",
         )
-        block = re.search(r"ToolIds =\\s*\\{(.*?)\\};", source, re.S)
+        block = re.search(r"ToolIds =\s*\{(.*?)\};", source, re.S)
         self.assertIsNotNone(block)
         ui_ids = re.findall(r'"([a-z0-9_]+)"', block.group(1))
         self.assertEqual(len(ui_ids), len(set(ui_ids)))
@@ -134,7 +134,7 @@ class CapriCommandGrantCtr02Tests(unittest.TestCase):
 
         for field, expected in (("OneShot", "one_shot"), ("Plan", "plan")):
             match = re.search(
-                rf"{field} = new\\(StringComparer.Ordinal\\)\\s*\\{{(.*?)\\}};",
+                rf"{field} = new\(StringComparer.Ordinal\)\s*\{{(.*?)\}};",
                 source, re.S,
             )
             self.assertIsNotNone(match)
