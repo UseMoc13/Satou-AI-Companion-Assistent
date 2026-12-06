@@ -93,6 +93,32 @@ def _rewrite(text: str) -> str:
     return text
 
 
+def _expand_in_plan_reference(text: str) -> str:
+    """Resolve only an explicit same-command 'jendelanya' reference.
+
+    The preceding application name is copied literally; no active-window or
+    conversation context is consulted.
+    """
+    match = re.fullmatch(
+        r"(?:buka|jalankan) ([A-Za-z0-9][A-Za-z0-9 _.-]{0,79}) "
+        r"(?:lalu|kemudian) (kecilkan|perkecil|besarkan|perbesar|minimize|maximize|"
+        r"restore|pulihkan|kembalikan|fokuskan|fokus) jendelanya",
+        text,
+        re.I,
+    )
+    if match is None:
+        return text
+    app = match.group(1).strip()
+    verb = match.group(2).casefold()
+    canonical_verb = {
+        "kecilkan": "minimize", "perkecil": "minimize",
+        "besarkan": "maximize", "perbesar": "maximize",
+        "pulihkan": "restore", "kembalikan": "restore",
+        "fokuskan": "fokus ke", "fokus": "fokus ke",
+    }.get(verb, verb)
+    return f"buka {app} lalu {canonical_verb} {app}"
+
+
 def resolve_text(text: object) -> IntentResolution:
     """Resolve explicit command body into an existing canonical local intent."""
     if type(text) is not str or not 1 <= len(text) <= 640:
@@ -108,7 +134,8 @@ def resolve_text(text: object) -> IntentResolution:
         # Compound instructions must be compiled by the existing bounded
         # task planner; do not split or partially execute them here.
         from satou.tools.ciae_task_plan import classify_plan
-        intent = classify_plan(candidate)
+        planned_text = _expand_in_plan_reference(candidate)
+        intent = classify_plan(planned_text)
         if intent is None:
             return IntentResolution("abstained", reason="unsupported_or_ambiguous_sequence")
         return IntentResolution("resolved", intent, candidate, "bounded_task_plan")
