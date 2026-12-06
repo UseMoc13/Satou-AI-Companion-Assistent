@@ -106,6 +106,9 @@ class CapriCommandPermissionCtr02Tests(unittest.TestCase):
             intent, context(intent, scope=scope, command_key="SATOU_CAPRI_COMMAND_AGENT_DESKTOP_CLOSE_APP"), now=NOW
         ).reason, "command_grant_missing_or_mismatched")
         self.assertEqual(evaluate_permission(
+            intent, context(intent, scope=scope, command_version="old-version"), now=NOW
+        ).reason, "command_grant_missing_or_mismatched")
+        self.assertEqual(evaluate_permission(
             intent, context(intent, scope=scope, legacy_group="clipboard"), now=NOW
         ).reason, "legacy_consent_missing_or_mismatched")
 
@@ -116,6 +119,7 @@ class CapriCommandPermissionCtr02Tests(unittest.TestCase):
             (ValidatedScope("registered_app", "app:notepad", False), "scope_not_validated"),
             (ValidatedScope("clipboard_text", "app:notepad", True), "scope_kind_mismatch"),
             (ValidatedScope("registered_app", "../notepad", True), "invalid_scope_key"),
+            (ValidatedScope("registered_app", "app:../notepad", True), "invalid_scope_key"),
         ):
             with self.subTest(reason=reason):
                 result = evaluate_permission(intent, context(intent, scope=scope), now=NOW)
