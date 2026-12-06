@@ -28,9 +28,8 @@ public sealed partial class AvatarForm
     }
     private void TickCapriSfx()
     {
-        if(!capriSfx.Active)return;
         long now=Environment.TickCount64;
-        capriSfx.Tick(now,SfxBlock(sfxPreview).Length!=0);
+        capriSfx.Tick(now,capriSfx.Active&&SfxBlock(sfxPreview).Length!=0);
         if(!capriSfx.Active || now<sfxNextConfigCheck)return;
         sfxNextConfigCheck=now+250;
         try
