@@ -235,6 +235,13 @@ public sealed partial class AvatarForm : Form
     // only through the existing private parent-to-child launch environment.
     private readonly string? pcPipeNonce =
         Environment.GetEnvironmentVariable("SATOU_PC_SESSION_PIPE_NONCE");
+    // CTR-02C3: one-launch challenge for the local command-approval dialog.
+    private readonly string? commandApprovalNonce =
+        Environment.GetEnvironmentVariable("SATOU_CAPRI_COMMAND_APPROVAL_NONCE");
+    private string? pendingCommandApprovalId;
+    private string? pendingCommandApprovalToken;
+    private string? lastCommandApprovalId;
+    private bool commandApprovalDialogOpen;
     private string? pcSessionId;
     private long pcWireSequence;
     private long pcLastHeartbeatMs;
@@ -4985,6 +4992,67 @@ public sealed partial class AvatarForm : Form
         return pcActionMessage;
     }
 
+    private void ApplyCapriCommandApprovalPrompt(CapriCommandApprovalPrompt prompt)
+    {
+        if (prompt is null || commandApprovalNonce is null ||
+            pendingCommandApprovalId != null || commandApprovalDialogOpen ||
+            closing || IsDisposed || !voiceReady || voicePhase != "idle" ||
+            managedPack != "capri-desktop" || characterName != "Capri" ||
+            !assistantEnabled || pendingCharacterSwitch != null ||
+            pendingStudioRequest != null)
+            return;
+
+        pendingCommandApprovalId = prompt.ApprovalId;
+        pendingCommandApprovalToken = prompt.Token;
+        bool accepted = false;
+        try
+        {
+            commandApprovalDialogOpen = true;
+            IWin32Window owner = settingsPanel is { IsDisposed: false, Visible: true }
+                ? settingsPanel : this;
+            accepted = CapriCommandApprovalDialogCtr02.Confirm(owner, prompt);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+        {
+            accepted = false;
+        }
+        finally
+        {
+            commandApprovalDialogOpen = false;
+        }
+
+        if (pendingCommandApprovalId != prompt.ApprovalId ||
+            pendingCommandApprovalToken != prompt.Token)
+            return;
+
+        pendingCommandApprovalId = null;
+        pendingCommandApprovalToken = null;
+        string? decision = CapriCommandApprovalWireCtr02.Decision(
+            commandApprovalNonce, prompt.ApprovalId, prompt.Token, accepted);
+        if (decision == null || !WriteGuiPacket(decision, 2048))
+        {
+            ShowSurfaceHint("Keputusan izin lokal tidak terkirim. Tidak ada tindakan dijalankan.");
+            return;
+        }
+        lastCommandApprovalId = prompt.ApprovalId;
+        ShowSurfaceHint(accepted
+            ? "Persetujuan lokal dikirim; menunggu pencatatan. Belum ada tindakan dijalankan."
+            : "Permintaan tindakan dibatalkan.");
+    }
+
+    private void ApplyCapriCommandApprovalResult(string approvalId, string status)
+    {
+        if (lastCommandApprovalId != approvalId || closing || IsDisposed) return;
+        lastCommandApprovalId = null;
+        ShowSurfaceHint(status switch {
+            "recorded" => "Izin satu kali tercatat. Belum menjalankan tindakan; runtime masih harus memeriksa izin.",
+            "denied" => "Izin ditolak. Tidak ada tindakan dijalankan.",
+            "expired" => "Permintaan izin kedaluwarsa. Tidak ada tindakan dijalankan.",
+            "cancelled" => "Permintaan izin dibatalkan.",
+            _ => "Approval bridge tidak tersedia. Tidak ada tindakan dijalankan."
+        });
+    }
+
     private void ApplyPcActionPreview(string id, string token)
     {
         if (pcActionRequestId != id || closing || IsDisposed)
@@ -5896,6 +5964,33 @@ public sealed partial class AvatarForm : Form
                     payload.ValueKind != JsonValueKind.Object)
                     continue;
                 var packetType = type.GetString();
+                if (packetType == "capri.command.approval.prompt")
+                {
+                    if (!CapriCommandApprovalWireCtr02.TryReadPrompt(root, out var prompt) ||
+                        prompt is null)
+                        continue;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => ApplyCapriCommandApprovalPrompt(prompt)));
+                    continue;
+                }
+                if (packetType == "capri.command.approval.result")
+                {
+                    if (!root.TryGetProperty("request_id", out var approvalId) ||
+                        approvalId.ValueKind != JsonValueKind.String ||
+                        !System.Text.RegularExpressions.Regex.IsMatch(
+                            approvalId.GetString() ?? "", "^capproval-[a-f0-9]{32}$") ||
+                        !payload.TryGetProperty("status", out var approvalStatus) ||
+                        approvalStatus.ValueKind != JsonValueKind.String ||
+                        approvalStatus.GetString() is not (
+                            "recorded" or "denied" or "expired" or "unavailable" or "cancelled"))
+                        continue;
+                    string approvalIdent = approvalId.GetString()!;
+                    string approvalState = approvalStatus.GetString()!;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() =>
+                            ApplyCapriCommandApprovalResult(approvalIdent, approvalState)));
+                    continue;
+                }
                 if (packetType is "pc.action.preview" or "pc.action.result")
                 {
                     if (!root.TryGetProperty("request_id", out var actionId) ||
