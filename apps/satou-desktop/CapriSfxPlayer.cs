@@ -52,6 +52,7 @@ internal sealed class CapriSfxPlayer:IDisposable
         if(!Active && pendingArrival is { } pending)
         {
             pendingArrival=null;
+            Program.LogDesktopLifecycle("sfx_queue_release_"+pending.id);
             Status=Play(pending.root,pending.prefs,pending.id,now);
         }
     }
@@ -72,6 +73,7 @@ internal sealed class CapriSfxPlayer:IDisposable
             activeEvent==id.Replace("-appear","-vanish",StringComparison.Ordinal))
         {
             pendingArrival=(root,p,id,now);
+            Program.LogDesktopLifecycle("sfx_queued_"+id+"_after_"+activeId);
             return "QUEUED · after departure";
         }
         if(Active)return "BUSY";
@@ -107,6 +109,7 @@ internal sealed class CapriSfxPlayer:IDisposable
             var playback=new SoundPlayer(buffer);
             playback.Load();
             player=playback;
+            Program.LogDesktopLifecycle("sfx_loaded_"+id+"_cue_"+cue);
             if(!preview)last[id]=now;
             activeEvent=preview?"preview":id;
             activeId=id;activeSettings=e;activeMaster=p.Volume;
@@ -117,11 +120,14 @@ internal sealed class CapriSfxPlayer:IDisposable
             {
                 try
                 {
+                    Program.LogDesktopLifecycle("sfx_play_begin_"+id+"_cue_"+cue);
                     playback.PlaySync();
+                    Program.LogDesktopLifecycle("sfx_play_end_"+id+"_cue_"+cue);
                     if(ReferenceEquals(player,playback))Status="Finished · "+cue;
                 }
                 catch(Exception ex)
                 {
+                    Program.LogDesktopLifecycle("sfx_play_fail_"+id+"_"+ex.GetType().Name);
                     if(ReferenceEquals(player,playback))Status="Playback failed · "+ex.GetType().Name;
                 }
                 finally
