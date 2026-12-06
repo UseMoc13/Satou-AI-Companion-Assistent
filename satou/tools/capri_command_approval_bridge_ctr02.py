@@ -26,7 +26,7 @@ from satou.tools.capri_command_approval_ctr02 import (
 from satou.tools.capri_command_permission_ctr02 import ValidatedScope
 from satou.tools.capri_command_policy_ctr02 import policy_for
 
-_REQUEST_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}\\Z")
+_REQUEST_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}\Z")
 _MAX_PENDING = 8
 
 
