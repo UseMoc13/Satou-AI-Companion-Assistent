@@ -2740,7 +2740,7 @@ class VoiceEngine:
     def _begin_capri_command_approval(self, *, request_id: str, tool_id: str,
                                       scope, ttl_seconds: int = 30) -> str | None:
         """Create a local approval prompt from owner-validated command data only."""
-        bridge = self._capri_command_approval_bridge
+        bridge = getattr(self, "_capri_command_approval_bridge", None)
         if bridge is None:
             return None
         return bridge.begin(
@@ -2750,15 +2750,15 @@ class VoiceEngine:
 
     def _take_capri_command_approval(self, request_id: str):
         """Transfer a minted opaque handle to a future pre-dispatch runtime."""
-        bridge = self._capri_command_approval_bridge
+        bridge = getattr(self, "_capri_command_approval_bridge", None)
         return None if bridge is None else bridge.take_handle(request_id)
 
     def _cancel_capri_command_approval(self, request_id: str) -> bool:
-        bridge = self._capri_command_approval_bridge
+        bridge = getattr(self, "_capri_command_approval_bridge", None)
         return False if bridge is None else bridge.cancel(request_id)
 
     def _revoke_capri_command_approvals(self) -> None:
-        bridge = self._capri_command_approval_bridge
+        bridge = getattr(self, "_capri_command_approval_bridge", None)
         if bridge is not None:
             bridge.clear()
 
@@ -3852,7 +3852,7 @@ class VoiceEngine:
         if action == "gui_command_approval_decision":
             if type(payload) is tuple and len(payload) == 2:
                 decision, feed = payload
-                bridge = self._capri_command_approval_bridge
+                bridge = getattr(self, "_capri_command_approval_bridge", None)
                 if bridge is not None and feed is self._visual_feed:
                     bridge.decide(decision, feed=feed)
             return True
