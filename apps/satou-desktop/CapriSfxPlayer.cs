@@ -2,147 +2,327 @@ using System;
 using System.IO;
 using System.Media;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
+
 namespace Satou.Desktop;
 
-// Separate WinForms process / private PCM stream. Never touch Python mixer or TTS cancel token.
-internal sealed class CapriSfxPlayer:IDisposable
+// Dedicated worker for SFX preparation and playback. Never touches Python mixer or TTS cancel token.
+internal sealed class CapriSfxPlayer : IDisposable
 {
+    private readonly object gate = new();
+    private readonly Dictionary<string, byte[]> pcmCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Queue<string> cacheOrder = new();
+    private const int CacheLimit = 24;
+
     private SoundPlayer? player;
     private MemoryStream? buffer;
-    private readonly Dictionary<string,long> last=new();
-    private string previous="",activeEvent="",activeId="";
+    private readonly Dictionary<string, long> last = new();
+    private string previous = "", activeEvent = "", activeId = "";
     private CapriSfxEvent? activeSettings;
     private int activeMaster;
     private Thread? playbackThread;
-    private (string root,CapriSfxPreferences prefs,string id,long queuedAt)? pendingArrival;
+    private int preparing;
+    private int generation;
+    private bool disposed;
+    private (string root, CapriSfxPreferences prefs, string id, long queuedAt)? pendingArrival;
+    private readonly Random rng = new();
+
+    internal bool Active
+    {
+        get { lock (gate) return player != null || preparing != 0; }
+    }
+
+    internal string Status { get; private set; } = "Idle";
+
     internal bool StillAllowed(CapriSfxPreferences p)
     {
-        if(!Active)return true;
-        return p.Volume==activeMaster && p.Events.TryGetValue(activeId,out var e) &&
-            e==activeSettings && p.Volume>0 && e.Volume>0 && e.Sound!="none" &&
-            (activeEvent=="preview" || p.Allows(activeId));
+        lock (gate)
+        {
+            if (player == null && preparing == 0) return true;
+            return p.Volume == activeMaster &&
+                p.Events.TryGetValue(activeId, out var e) &&
+                e == activeSettings && p.Volume > 0 && e.Volume > 0 &&
+                e.Sound != "none" &&
+                (activeEvent == "preview" || p.Allows(activeId));
+        }
     }
-    private readonly Random rng=new();
-    internal bool Active=>player!=null;
-    internal string Status{get;private set;}="Idle";
+
     internal void Stop()
     {
-        var current=player;
-        player=null;buffer=null;playbackThread=null;
-        activeEvent=activeId="";activeSettings=null;pendingArrival=null;
-        try{current?.Stop();}catch(Exception){}
-        // PlaySync runs on a dedicated background thread. Stop interrupts it;
-        // the worker owns disposal so its stream cannot be freed mid-playback.
-        Status="Stopped";
-    }
-    internal void Tick(long now,bool blocked)
-    {
-        // Playback completion is owned by the PlaySync worker. Never stop from
-        // a duration estimate: scheduler/device latency can otherwise truncate
-        // short cues or cut off the tail before the device finishes rendering.
-        if(blocked)
+        SoundPlayer? current;
+        lock (gate)
         {
-            if(Active){Stop();Status="Stopped · priority";}
-            pendingArrival=null;
+            generation++;
+            current = player;
+            player = null;
+            buffer = null;
+            playbackThread = null;
+            preparing = 0;
+            activeEvent = activeId = "";
+            activeSettings = null;
+            pendingArrival = null;
+            Status = "Stopped";
+        }
+        try { current?.Stop(); } catch (Exception) { }
+        // The worker owns stream/player disposal so Stop cannot free a stream mid-playback.
+    }
+
+    internal void Tick(long now, bool blocked)
+    {
+        if (blocked)
+        {
+            if (Active) { Stop(); Status = "Stopped · priority"; }
+            lock (gate) pendingArrival = null;
             return;
         }
-        // Keep departure and arrival cues in order. A short teleport must not
-        // cut off vanish merely because appear was requested before its tail.
-        if(!Active && pendingArrival is { } pending)
+
+        (string root, CapriSfxPreferences prefs, string id, long queuedAt)? pending = null;
+        lock (gate)
         {
-            pendingArrival=null;
-            Program.LogDesktopLifecycle("sfx_queue_release_"+pending.id);
-            Status=Play(pending.root,pending.prefs,pending.id,now);
+            if (player == null && preparing == 0 && pendingArrival is { } item)
+            {
+                pending = item;
+                pendingArrival = null;
+            }
+        }
+        if (pending is { } next)
+        {
+            Program.LogDesktopLifecycle("sfx_queue_release_" + next.id);
+            Status = Play(next.root, next.prefs, next.id, now);
         }
     }
-    internal string Play(string root,CapriSfxPreferences p,string id,long now,bool preview=false)
+
+    internal string Play(string root, CapriSfxPreferences p, string id, long now, bool preview = false)
     {
-        if(!CapriSfxPreferences.Catalog.ContainsKey(id))return "INVALID";
-        var e=p.Events[id];
-        if(!preview&&!p.Enabled)return "MASTER_OFF";
-        if(!preview&&!p.Groups[CapriSfxPreferences.Catalog[id]])return "CATEGORY_OFF";
-        if(!preview&&!e.Enabled)return "EVENT_OFF";
-        if(p.Volume==0||e.Volume==0||e.Sound=="none")return "SILENT";
-        Tick(now,false);
-        if(!preview&&last.TryGetValue(id,out var at)&&now-at<e.Cooldown)return "COOLDOWN";
-        // Arrival may replace only its own short departure cue, never a
-        // preview, other effect or speech. Fast teleport may shorten vanish.
-        if(Active&&preview&&activeEvent=="preview")Stop();
-        if(Active&&!preview&&id is ("avatar-appear" or "teleport-appear" or "mode-appear" or "possession-appear") &&
-            activeEvent==id.Replace("-appear","-vanish",StringComparison.Ordinal))
+        if (!CapriSfxPreferences.Catalog.ContainsKey(id)) return "INVALID";
+        var e = p.Events[id];
+        if (!preview && !p.Enabled) return "MASTER_OFF";
+        if (!preview && !p.Groups[CapriSfxPreferences.Catalog[id]]) return "CATEGORY_OFF";
+        if (!preview && !e.Enabled) return "EVENT_OFF";
+        if (p.Volume == 0 || e.Volume == 0 || e.Sound == "none") return "SILENT";
+
+        Tick(now, false);
+        string cue = e.Sound;
+        if (cue == "random-blip")
         {
-            pendingArrival=(root,p,id,now);
-            Program.LogDesktopLifecycle("sfx_queued_"+id+"_after_"+activeId);
-            return "QUEUED · after departure";
+            lock (gate)
+            {
+                do { cue = "capri_blip_" + rng.Next(1, 5); } while (cue == previous);
+            }
         }
-        if(Active)return "BUSY";
-        string cue=e.Sound;
-        if(cue=="random-blip")
+
+        int ticket;
+        lock (gate)
         {
-            do{cue="capri_blip_"+rng.Next(1,5);}while(cue==previous);
+            if (disposed) return "DISPOSED";
+            if (!preview && last.TryGetValue(id, out var at) && now - at < e.Cooldown)
+                return "COOLDOWN";
+
+            if (player != null || preparing != 0)
+            {
+                if (!preview &&
+                    id is ("avatar-appear" or "teleport-appear" or "mode-appear" or "possession-appear") &&
+                    activeEvent == id.Replace("-appear", "-vanish", StringComparison.Ordinal))
+                {
+                    pendingArrival = (root, p, id, now);
+                    Program.LogDesktopLifecycle("sfx_queued_" + id + "_after_" + activeId);
+                    return "QUEUED · after departure";
+                }
+                if (preview && activeEvent == "preview" && player != null)
+                {
+                    try { player.Stop(); } catch (Exception) { }
+                }
+                else return "BUSY";
+            }
+
+            generation++;
+            ticket = generation;
+            preparing = 1;
+            activeEvent = preview ? "preview" : id;
+            activeId = id;
+            activeSettings = e;
+            activeMaster = p.Volume;
+            Status = "Preparing · " + cue;
+            if (!preview) last[id] = now;
         }
+
+        var worker = new Thread(() => PrepareAndPlay(root, p, id, cue, preview, ticket))
+        {
+            IsBackground = true,
+            Name = "Capri-SFX-Prepare-" + id
+        };
+        lock (gate) playbackThread = worker;
+        worker.Start();
+        return "PREPARING · " + cue;
+    }
+
+    private void PrepareAndPlay(string root, CapriSfxPreferences prefs, string id,
+        string cue, bool preview, int ticket)
+    {
+        var total = Stopwatch.StartNew();
+        SoundPlayer? playback = null;
+        MemoryStream? stream = null;
         try
         {
-            string path=CapriSfxPreferences.AssetPath(root,cue);
-            if(!CapriHeadPatPreferences.SafePath(path))return "UNSAFE";
-            if(!File.Exists(path))return "MISSING_WAV · "+cue;
-            using var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
-            if(f.Length is <46 or >441044)return "INVALID WAV";
-            using var r=new BinaryReader(f);
-            // Only canonical 44-byte mono 44.1kHz PCM16 output of the import script.
-            if(r.ReadUInt32()!=0x46464952 || r.ReadUInt32()!=f.Length-8 || r.ReadUInt32()!=0x45564157 ||
-               r.ReadUInt32()!=0x20746d66 || r.ReadUInt32()!=16 || r.ReadUInt16()!=1 || r.ReadUInt16()!=1 ||
-               r.ReadUInt32()!=44100 || r.ReadUInt32()!=88200 || r.ReadUInt16()!=2 || r.ReadUInt16()!=16 ||
-               r.ReadUInt32()!=0x61746164)return "INVALID WAV";
-            uint count=r.ReadUInt32();
-            if(count!=f.Length-44||count%2!=0)return "INVALID WAV";
-            f.Position=0;byte[] raw=r.ReadBytes((int)f.Length);
-            double gain=p.Volume*e.Volume/10000.0;
-            for(int i=44;i<raw.Length;i+=2)
+            string path = CapriSfxPreferences.AssetPath(root, cue);
+            if (!CapriHeadPatPreferences.SafePath(path))
             {
-                short sample=unchecked((short)(raw[i]|raw[i+1]<<8));
-                short scaled=(short)Math.Round(sample*gain);
-                raw[i]=(byte)scaled;raw[i+1]=(byte)(scaled>>8);
+                FinishPreparation(ticket, "UNSAFE");
+                return;
             }
-            buffer=new MemoryStream(raw,false);
-            var playback=new SoundPlayer(buffer);
-            playback.Load();
-            player=playback;
-            Program.LogDesktopLifecycle("sfx_loaded_"+id+"_cue_"+cue);
-            if(!preview)last[id]=now;
-            activeEvent=preview?"preview":id;
-            activeId=id;activeSettings=e;activeMaster=p.Volume;
-            previous=cue;
-            // PlaySync runs on a private worker: the UI stays responsive, the
-            // PCM stream remains alive, and completion/device errors are observable.
-            playbackThread=new Thread(()=>
+            if (!File.Exists(path))
             {
-                try
+                FinishPreparation(ticket, "MISSING_WAV · " + cue);
+                return;
+            }
+
+            var fileInfo = new FileInfo(path);
+            string cacheKey = string.Join("|", path, fileInfo.Length,
+                fileInfo.LastWriteTimeUtc.Ticks, prefs.Volume * prefs.Events[id].Volume / 10000);
+            byte[] raw;
+            var cacheWatch = Stopwatch.StartNew();
+            lock (gate)
+            {
+                if (pcmCache.TryGetValue(cacheKey, out var cached))
+                    raw = cached;
+                else raw = Array.Empty<byte>();
+            }
+            long cacheLookupMs = cacheWatch.ElapsedMilliseconds;
+
+            if (raw.Length == 0)
+            {
+                var readWatch = Stopwatch.StartNew();
+                raw = ReadAndProcessWav(path, prefs.Volume * prefs.Events[id].Volume / 10000.0);
+                long readMs = readWatch.ElapsedMilliseconds;
+                if (raw == null)
                 {
-                    Program.LogDesktopLifecycle("sfx_play_begin_"+id+"_cue_"+cue);
-                    playback.PlaySync();
-                    Program.LogDesktopLifecycle("sfx_play_end_"+id+"_cue_"+cue);
-                    if(ReferenceEquals(player,playback))Status="Finished · "+cue;
+                    FinishPreparation(ticket, "INVALID WAV");
+                    return;
                 }
-                catch(Exception ex)
+                lock (gate)
                 {
-                    Program.LogDesktopLifecycle("sfx_play_fail_"+id+"_"+ex.GetType().Name);
-                    if(ReferenceEquals(player,playback))Status="Playback failed · "+ex.GetType().Name;
-                }
-                finally
-                {
-                    try{playback.Dispose();}catch(Exception){}
-                    if(ReferenceEquals(player,playback))
+                    if (!disposed && ticket == generation)
                     {
-                        player=null;buffer=null;playbackThread=null;
+                        pcmCache[cacheKey] = raw;
+                        cacheOrder.Enqueue(cacheKey);
+                        while (cacheOrder.Count > CacheLimit)
+                        {
+                            string oldest = cacheOrder.Dequeue();
+                            pcmCache.Remove(oldest);
+                        }
                     }
                 }
-            }){IsBackground=true,Name="Capri-SFX-"+id};
-            playbackThread.Start();
-            return Status="Playing · "+cue;
+                Program.LogDesktopLifecycle("sfx_prepare_read_ms_" + id + "_" + readMs);
+            }
+
+            stream = new MemoryStream(raw, false);
+            playback = new SoundPlayer(stream);
+            var loadWatch = Stopwatch.StartNew();
+            playback.Load();
+            long loadMs = loadWatch.ElapsedMilliseconds;
+            Program.LogDesktopLifecycle("sfx_prepare_cache_ms_" + id + "_" + cacheLookupMs);
+            Program.LogDesktopLifecycle("sfx_prepare_load_ms_" + id + "_" + loadMs);
+
+            lock (gate)
+            {
+                if (disposed || ticket != generation)
+                {
+                    playback.Dispose();
+                    stream.Dispose();
+                    return;
+                }
+                buffer = stream;
+                player = playback;
+                preparing = 0;
+                previous = cue;
+                Status = "Playing · " + cue;
+            }
+
+            Program.LogDesktopLifecycle("sfx_loaded_" + id + "_cue_" + cue);
+            Program.LogDesktopLifecycle("sfx_prepare_total_ms_" + id + "_" + total.ElapsedMilliseconds);
+            Program.LogDesktopLifecycle("sfx_play_begin_" + id + "_cue_" + cue);
+            playback.PlaySync();
+            Program.LogDesktopLifecycle("sfx_play_end_" + id + "_cue_" + cue);
+
+            lock (gate)
+            {
+                if (ticket == generation && ReferenceEquals(player, playback))
+                    Status = "Finished · " + cue;
+            }
         }
-        catch(Exception){Stop();return Status="Unavailable · import WAV / audio device";}
+        catch (Exception ex)
+        {
+            Program.LogDesktopLifecycle("sfx_play_fail_" + id + "_" + ex.GetType().Name);
+            lock (gate)
+            {
+                if (ticket == generation)
+                    Status = "Playback failed · " + ex.GetType().Name;
+            }
+        }
+        finally
+        {
+            try { playback?.Dispose(); } catch (Exception) { }
+            try { stream?.Dispose(); } catch (Exception) { }
+            lock (gate)
+            {
+                if (ticket == generation)
+                {
+                    player = null;
+                    buffer = null;
+                    playbackThread = null;
+                    preparing = 0;
+                    activeEvent = activeId = "";
+                    activeSettings = null;
+                }
+            }
+        }
     }
-    public void Dispose()=>Stop();
+
+    private static byte[]? ReadAndProcessWav(string path, double gain)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (file.Length is < 46 or > 441044) return null;
+        using var reader = new BinaryReader(file);
+        if (reader.ReadUInt32() != 0x46464952 || reader.ReadUInt32() != file.Length - 8 ||
+            reader.ReadUInt32() != 0x45564157 || reader.ReadUInt32() != 0x20746d66 ||
+            reader.ReadUInt32() != 16 || reader.ReadUInt16() != 1 || reader.ReadUInt16() != 1 ||
+            reader.ReadUInt32() != 44100 || reader.ReadUInt32() != 88200 ||
+            reader.ReadUInt16() != 2 || reader.ReadUInt16() != 16 ||
+            reader.ReadUInt32() != 0x61746164) return null;
+
+        uint count = reader.ReadUInt32();
+        if (count != file.Length - 44 || count % 2 != 0) return null;
+        file.Position = 0;
+        byte[] raw = reader.ReadBytes((int)file.Length);
+        for (int i = 44; i < raw.Length; i += 2)
+        {
+            short sample = unchecked((short)(raw[i] | raw[i + 1] << 8));
+            short scaled = (short)Math.Round(sample * gain);
+            raw[i] = (byte)scaled;
+            raw[i + 1] = (byte)(scaled >> 8);
+        }
+        return raw;
+    }
+
+    private void FinishPreparation(int ticket, string result)
+    {
+        lock (gate)
+        {
+            if (ticket != generation) return;
+            preparing = 0;
+            playbackThread = null;
+            activeEvent = activeId = "";
+            activeSettings = null;
+            Status = result;
+        }
+        Program.LogDesktopLifecycle("sfx_prepare_result_" + result.Replace(' ', '_'));
+    }
+
+    public void Dispose()
+    {
+        lock (gate) disposed = true;
+        Stop();
+        lock (gate) pcmCache.Clear();
+    }
 }
