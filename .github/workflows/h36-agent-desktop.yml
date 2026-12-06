@@ -3,7 +3,7 @@ name: H36 Capri Agent Desktop Read-Only Tools QA
 on:
   push:
     branches:
-      - "feature/capri-ctr-02d-*"
+      - "feature/capri-ctr-02d*"
       - "feature/h36-agent-desktop-*"
       - "feature/h36-b1-*"
       - "feature/h36-c1-*"
@@ -86,6 +86,11 @@ on:
       - "tests/test_capri_command_approval_bridge_ctr02.py"
       - "satou/tools/capri_command_runtime_ctr02.py satou/tools/capri_local_tool_consent_h36c7b.py"
       - "tests/test_capri_command_runtime_ctr02.py"
+      - "tests/test_capri_command_grant_ctr02.py"
+      - "apps/satou-desktop/CapriCommandGrantCatalog.cs"
+      - "apps/satou-desktop/SafeEnvSettings.cs"
+      - "apps/satou-desktop/SettingsForm.cs"
+      - "docs/CAPRI_CTR02D2_COMMAND_GRANTS.md"
       - ".github/workflows/h36-agent-desktop.yml"
   workflow_dispatch:
 
