@@ -2770,6 +2770,8 @@ class VoiceEngine:
         return False if bridge is None else bridge.cancel(request_id)
 
     def _revoke_capri_command_approvals(self) -> None:
+        from satou.voice.capri_command_launch_chat_ctr02 import revoke_chat_launch
+        revoke_chat_launch(self)
         bridge = getattr(self, "_capri_command_approval_bridge", None)
         if bridge is not None:
             bridge.clear()
