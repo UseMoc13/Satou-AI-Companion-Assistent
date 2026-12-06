@@ -299,37 +299,49 @@ def try_route(engine, ident, text, feed, *, research):
     # through the newer command envelope + per-command authorization gate.
     # Keep all other legacy tool routes unchanged in this slice.
     if tool == "system_status":
-        if (not _available(engine, feed, idle=True)
-                or getattr(engine, "_capri_local_tool_pending", None) is not None
-                or not reserve_budget(engine, intent)):
-            _reply(feed, ident, "Pemeriksaan status sedang tidak tersedia. Coba lagi setelah sesi lain selesai.", error=True)
-            return True
+        from satou.tools.capri_command_envelope_ctr02 import parse_command_envelope
         try:
-            from satou.settings import ROOT
-            from satou.tools.capri_command_status_runtime_ctr02 import dispatch_status_command
-            outcome = dispatch_status_command(
-                text,
-                source="text",
-                request_id=ident,
-                settings_provider=lambda: engine.settings,
-                root=ROOT,
+            status_envelope = parse_command_envelope(
+                text, source="text", request_id=ident,
             )
-        except Exception:
-            _reply(feed, ident, "Pemeriksaan status lokal gagal ditangani. Belum ada hasil yang dapat diverifikasi.", error=True)
-            return True
-        if outcome.status == "dispatched":
-            try:
-                message = natural_result(tool, outcome.data)
-            except (TypeError, ValueError, KeyError):
-                message = "Pemeriksaan status selesai dipanggil, tetapi hasilnya tidak dapat diverifikasi."
-                _reply(feed, ident, message, error=True)
+        except (TypeError, ValueError):
+            status_envelope = None
+        d3a_status_phrases = {
+            "cek status sistem", "periksa status sistem", "cek kondisi sistem",
+        }
+        if (status_envelope is not None
+                    and status_envelope.command_text in d3a_status_phrases):
+                if (not _available(engine, feed, idle=True)
+                    or getattr(engine, "_capri_local_tool_pending", None) is not None
+                    or not reserve_budget(engine, intent)):
+                _reply(feed, ident, "Pemeriksaan status sedang tidak tersedia. Coba lagi setelah sesi lain selesai.", error=True)
                 return True
-            _reply(feed, ident, message)
-        elif outcome.status == "abstained":
-            _reply(feed, ident, "Perintah status tidak cocok dengan format eksplisit Capri. Tidak ada pemeriksaan yang dijalankan.")
-        else:
-            _reply(feed, ident, "Izin pemeriksaan status tidak aktif atau tidak cocok. Tidak ada pemeriksaan yang dijalankan.")
-        return True
+            try:
+                from satou.settings import ROOT
+                from satou.tools.capri_command_status_runtime_ctr02 import dispatch_status_command
+                outcome = dispatch_status_command(
+                    text,
+                    source="text",
+                    request_id=ident,
+                    settings_provider=lambda: engine.settings,
+                    root=ROOT,
+                )
+            except Exception:
+                _reply(feed, ident, "Pemeriksaan status lokal gagal ditangani. Belum ada hasil yang dapat diverifikasi.", error=True)
+                return True
+            if outcome.status == "dispatched":
+                try:
+                    message = natural_result(tool, outcome.data)
+                except (TypeError, ValueError, KeyError):
+                    message = "Pemeriksaan status selesai dipanggil, tetapi hasilnya tidak dapat diverifikasi."
+                    _reply(feed, ident, message, error=True)
+                    return True
+                _reply(feed, ident, message)
+            elif outcome.status == "abstained":
+                _reply(feed, ident, "Perintah status tidak cocok dengan format eksplisit Capri. Tidak ada pemeriksaan yang dijalankan.")
+            else:
+                _reply(feed, ident, "Izin pemeriksaan status tidak aktif atau tidak cocok. Tidak ada pemeriksaan yang dijalankan.")
+            return True
 
     if (not _available(engine, feed, idle=True)
             or getattr(engine, "_capri_local_tool_pending", None) is not None
