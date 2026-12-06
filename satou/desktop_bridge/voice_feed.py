@@ -85,6 +85,10 @@ class _PlannerUiAck(str):
     """Retain consent review and typed suggestions over subtitle traffic."""
 
 
+class _CommandApprovalPrompt(str):
+    """Never evict a pending local command-approval prompt under visual traffic."""
+
+
 class _VisualQueue(queue.Queue):
     def put_latest(self, item):
         # Queue's mutex also protects the consumer's get(). Preserve FIFO
@@ -96,7 +100,7 @@ class _VisualQueue(queue.Queue):
                                  not isinstance(old, (_CharacterAck, _VoiceControlAck,
                                                       _VoiceConfirmationPrompt, _GroqControlAck,
                                                       _GuidedChoiceOptions, _VoiceToolChoice,
-                                                      _PlannerUiAck))), None)
+                                                      _PlannerUiAck, _CommandApprovalPrompt))), None)
                 if index is None:
                     return False
                 del self.queue[index]
@@ -299,11 +303,15 @@ def _avatar_tool_catalog(root: Path, *, character_id: str,
 class VisualVoiceFeed:
     """Best-effort phase + validated local UI requests. Voice stays authoritative."""
 
-    def __init__(self, process: subprocess.Popen, *, pc_session_nonce: str | None = None):
+    def __init__(self, process: subprocess.Popen, *, pc_session_nonce: str | None = None,
+                 command_approval_nonce: str | None = None,
+                 project_root: Path | None = None):
         self._process = process
-        # Only the managed child receives this per-launch nonce over its
-        # private environment. Never log, persist or put it in cloud prompts.
+        # Only the managed child receives these per-launch nonces over its
+        # private environment. Never log, persist or put them in cloud prompts.
         self._pc_session_nonce = pc_session_nonce
+        self._command_approval_nonce = command_approval_nonce
+        self.project_root = Path(project_root) if project_root is not None else None
         self._messages: queue.Queue[str | None] = _VisualQueue(maxsize=16)
         self._closed = False
         self._sequence = 0
@@ -319,6 +327,7 @@ class VisualVoiceFeed:
         self._on_gesture_session = None
         self._on_pc_session = None
         self._on_pc_action = None
+        self._on_command_approval_decision = None
         self._on_gesture_mic_signal = None
         self._on_voice_confirmation = None
         self._on_character = None
@@ -383,6 +392,14 @@ class VisualVoiceFeed:
             assistant_enabled=assistant_enabled,
             capri_agent_desktop_tools_enabled=capri_agent_desktop_tools_enabled,
         )
+        # Independent one-launch challenge for the CTR-02C3 local approval UI.
+        # It authenticates only this private child pipe; the owner still matches
+        # every decision to an exact pending command before minting a ledger handle.
+        env.pop("SATOU_CAPRI_COMMAND_APPROVAL_NONCE", None)
+        command_approval_nonce = None
+        if character_id == "capri" and assistant_enabled is True:
+            command_approval_nonce = secrets.token_hex(32)
+            env["SATOU_CAPRI_COMMAND_APPROVAL_NONCE"] = command_approval_nonce
         # Fresh per-managed-child PC lifecycle challenge. This is not an
         # Agent Desktop action grant; it authenticates only local UI packets.
         env.pop("SATOU_PC_SESSION_PIPE_NONCE", None)
@@ -409,7 +426,9 @@ class VisualVoiceFeed:
             process.terminate()
             return None
         print("[Satou] Avatar aktif (status + chat lokal; tanpa izin tool).")
-        return cls(process, pc_session_nonce=pc_session_nonce)
+        return cls(process, pc_session_nonce=pc_session_nonce,
+                   command_approval_nonce=command_approval_nonce,
+                   project_root=root)
 
     def bind_capri_screen_callback(self, callback) -> None:
         self._on_capri_screen = callback
@@ -465,6 +484,10 @@ class VisualVoiceFeed:
     def bind_pc_action_callback(self, callback) -> None:
         """C3B reader only queues trusted, nonce-checked local PC action packets."""
         self._on_pc_action = callback
+
+    def bind_command_approval_decision_callback(self, callback) -> None:
+        """Queue nonce-authenticated local command decisions to the owner loop."""
+        self._on_command_approval_decision = callback
 
     def bind_voice_confirmation_callback(self, callback) -> None:
         """Reader only queues; the owner VoiceEngine validates every action."""
@@ -829,6 +852,19 @@ class VisualVoiceFeed:
                         except Exception:
                             pass
                         continue
+                approval_callback = getattr(self, "_on_command_approval_decision", None)
+                if approval_callback is not None:
+                    from satou.desktop_bridge.capri_command_approval_wire_ctr02 import (
+                        validate_decision_packet,
+                    )
+                    decision = validate_decision_packet(
+                        line, expected_nonce=self._command_approval_nonce)
+                    if decision is not None:
+                        try:
+                            approval_callback(decision)
+                        except Exception:
+                            pass
+                        continue
                 gesture_callback = getattr(self, "_on_gesture_session", None)
                 if gesture_callback is not None:
                     from satou.desktop_bridge.gesture_session_g233i import (
@@ -1146,6 +1182,34 @@ class VisualVoiceFeed:
             "payload": {"ok": ok, "reason": reason},
         }, separators=(",", ":")))
         return self._messages.put_latest(packet) is True
+
+    def publish_command_approval_prompt(self, prompt) -> bool:
+        """Publish one bounded CTR-02C3 prompt to the managed local WinForms child."""
+        from satou.desktop_bridge.capri_command_approval_wire_ctr02 import (
+            ApprovalPrompt, build_prompt_packet,
+        )
+        if (self._closed or self._process.poll() is not None
+                or self._command_approval_nonce is None
+                or type(prompt) is not ApprovalPrompt):
+            return False
+        packet = build_prompt_packet(prompt)
+        if packet is None:
+            return False
+        return self._messages.put_latest(_CommandApprovalPrompt(packet)) is True
+
+    def publish_command_approval_result(self, approval_id: str, status: str) -> bool:
+        """Acknowledge a decision without exposing the ledger handle to the UI."""
+        from satou.desktop_bridge.capri_command_approval_wire_ctr02 import _APPROVAL_ID
+        allowed = {"recorded", "denied", "expired", "unavailable", "cancelled"}
+        if (self._closed or self._process.poll() is not None
+                or type(approval_id) is not str or not _APPROVAL_ID.fullmatch(approval_id)
+                or type(status) is not str or status not in allowed):
+            return False
+        packet = json.dumps({
+            "version": 1, "type": "capri.command.approval.result",
+            "request_id": approval_id, "payload": {"status": status},
+        }, separators=(",", ":"))
+        return self._messages.put_latest(_CommandApprovalPrompt(packet)) is True
 
     def publish_headpat_voice_state(self, request_id: str, state: str) -> None:
         from satou.voice.aie_headpat_audio import valid_id
