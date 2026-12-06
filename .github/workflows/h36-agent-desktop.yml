@@ -87,8 +87,10 @@ on:
       - "satou/tools/capri_command_runtime_ctr02.py satou/tools/capri_local_tool_consent_h36c7b.py"
       - "tests/test_capri_command_runtime_ctr02.py"
       - "tests/test_capri_command_grant_ctr02.py"
-      - "satou/tools/capri_command_status_runtime_ctr02.py"
+      - "satou/tools/capri_command_status_runtime_ctr02.py satou/voice/capri_local_tool_routing_h36c7b.py"
       - "tests/test_capri_command_status_runtime_ctr02.py"
+      - "tests/test_capri_command_chat_status_ctr02.py"
+      - "satou/voice/capri_local_tool_routing_h36c7b.py"
       - "apps/satou-desktop/CapriCommandGrantCatalog.cs"
       - "apps/satou-desktop/SafeEnvSettings.cs"
       - "apps/satou-desktop/SettingsForm.cs"
@@ -135,6 +137,8 @@ jobs:
         run: python -m unittest tests.test_capri_command_grant_ctr02 -v
       - name: CTR-02D3A bounded read-only status runtime adapter
         run: python -m unittest tests.test_capri_command_status_runtime_ctr02 -v
+      - name: CTR-02D3B trusted Capri chat integration for read-only status
+        run: python -m unittest tests.test_capri_command_chat_status_ctr02 -v
       - name: Agent Desktop opt-in and consent mocks
         run: python -m unittest discover -s tests -p "test_h36_agent_desktop_capri_tools.py" -v
       - name: H36-C1 Notepad focus strict per-action approval and verification
