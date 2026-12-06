@@ -102,20 +102,31 @@ class CapriCommandApprovalBridge:
 
     def decide(self, decision: ApprovalDecision, *, feed) -> str:
         """Accept only a matching decision from this live managed child."""
-        if type(decision) is not ApprovalDecision or feed is not self._feed:
+        if (type(decision) is not ApprovalDecision or feed is not self._feed
+                or type(decision.approval_id) is not str
+                or re.fullmatch(r"capproval-[a-f0-9]{32}", decision.approval_id) is None
+                or type(decision.token) is not str
+                or re.fullmatch(r"[a-f0-9]{32}", decision.token) is None
+                or type(decision.accepted) is not bool):
             return "unavailable"
         pending = self._pending.get(decision.approval_id)
         if pending is None or not hmac.compare_digest(pending.token, decision.token):
             return "unavailable"
         self._pending.pop(decision.approval_id, None)
+        try:
+            current = self._monotonic()
+        except Exception:
+            current = float("nan")
         if not self._is_available():
             status = "unavailable"
-        elif self._monotonic() >= pending.expires_at:
+        elif not isinstance(current, (int, float)) or not math.isfinite(float(current)):
+            status = "unavailable"
+        elif float(current) >= pending.expires_at:
             status = "expired"
         elif decision.accepted is not True:
             status = "denied"
         else:
-            remaining = int(pending.expires_at - self._monotonic())
+            remaining = int(pending.expires_at - float(current))
             if remaining < 1:
                 status = "expired"
             else:
@@ -144,7 +155,11 @@ class CapriCommandApprovalBridge:
         expiry = self._handle_expiry.pop(request_id, None)
         if handle is None:
             return None
-        if expiry is not None and self._monotonic() >= expiry:
+        try:
+            expired = expiry is not None and self._monotonic() >= expiry
+        except Exception:
+            expired = True
+        if expired:
             try:
                 revoke_approval(handle, root=self._root)
             except (ApprovalStoreError, OSError, ValueError):
@@ -183,7 +198,10 @@ class CapriCommandApprovalBridge:
             return False
 
     def _expire_pending(self) -> None:
-        now = self._monotonic()
+        try:
+            now = self._monotonic()
+        except Exception:
+            return
         if not isinstance(now, (int, float)) or not math.isfinite(float(now)):
             return
         for approval_id, pending in tuple(self._pending.items()):
