@@ -92,7 +92,8 @@ def _scope_check(policy, scope: object) -> tuple[bool, str, str]:
         return False, "scope_not_validated", ""
     if scope.kind != policy.scope_kind:
         return False, "scope_kind_mismatch", ""
-    if type(scope.key) is not str or not _SCOPE_KEY.fullmatch(scope.key):
+    if (type(scope.key) is not str or not _SCOPE_KEY.fullmatch(scope.key)
+            or ".." in scope.key or "//" in scope.key):
         return False, "invalid_scope_key", ""
     return True, "scope_ok", scope.key
 
