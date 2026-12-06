@@ -2565,11 +2565,12 @@ class VoiceEngine:
             except Exception:
                 pass
 
+        pc_state = self._pc_session.state
         if (not self._voice_ready or not self._workspace_idle()
                 or getattr(self.settings, "character_id", "") != "capri"
                 or getattr(self.settings, "tts_backend", "") != "supertonic"
                 or self._gesture_mic_adapter.owner is not None
-                or (pc_state != "off" and not pc_result_voice)
+                or pc_state != "off"
                 or any(getattr(self, key, None) is not None for key in (
                     "_avatar_tool", "_pc_action_preparing", "_pc_action_pending",
                     "_pc_action_running", "_planner_gui_review", "_planner_gui_running",
