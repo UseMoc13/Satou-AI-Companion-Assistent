@@ -3853,7 +3853,7 @@ class VoiceEngine:
             if type(payload) is tuple and len(payload) == 2:
                 decision, feed = payload
                 bridge = getattr(self, "_capri_command_approval_bridge", None)
-                if bridge is not None and feed is self._visual_feed:
+                if bridge is not None and feed is getattr(self, "_visual_feed", None):
                     bridge.decide(decision, feed=feed)
             return True
         if action == "facts_request":
