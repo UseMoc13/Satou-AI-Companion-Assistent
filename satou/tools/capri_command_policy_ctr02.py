@@ -60,10 +60,14 @@ def _build_catalog() -> dict[str, CommandPolicy]:
     catalog: dict[str, CommandPolicy] = {}
     for tool_id, spec in SPECS.items():
         group = spec.group
-        risk, scope, approval = "read_only", "none", "standing_grant"
+        risk, scope, approval = "sensitive", "unknown", "fresh"
 
-        if group in {"windows", "registered_window"}:
+        if group == "discovery":
+            risk, scope, approval = "read_only", "local_inventory", "standing_grant"
+        elif group == "windows":
             risk, scope, approval = "reversible", "registered_app", "standing_grant"
+        elif group == "registered_window":
+            risk, scope, approval = "reversible", "registered_app_window", "standing_grant"
         elif group == "app_launch":
             risk, scope, approval = "reversible", "registered_app", "one_shot"
         elif group == "interaction":
@@ -82,15 +86,28 @@ def _build_catalog() -> dict[str, CommandPolicy]:
             risk, scope, approval = "sensitive", "allowlisted_browser_destination", "one_shot"
         elif group in {"orchestration", "task_plan"}:
             risk, scope, approval = "sensitive", "bounded_workflow", "plan"
-        elif group == "discovery":
-            risk, scope, approval = "read_only", "local_inventory", "standing_grant"
-        else:
-            # Unknown future groups must not inherit a permissive default.
-            risk, scope, approval = "sensitive", "unknown", "fresh"
 
         catalog[tool_id] = _policy(
             tool_id, group, risk=risk, scope=scope, approval=approval
         )
+
+    # Group membership alone is not enough to infer the command's risk.
+    # These overrides prevent a broad "windows" grant from treating close or
+    # app launch as equivalent to reversible window presentation controls.
+    overrides = {
+        "agent_desktop_launch": ("sensitive", "registered_app", "one_shot"),
+        "agent_desktop_close_app": ("sensitive", "registered_app", "one_shot"),
+        "agent_desktop_open_system_surface": ("reversible", "system_surface", "one_shot"),
+        "agent_desktop_read_notepad": ("sensitive", "registered_app_content", "one_shot"),
+        "agent_desktop_get": ("sensitive", "registered_app_element_content", "one_shot"),
+        "agent_desktop_snapshot": ("sensitive", "registered_app_ui", "one_shot"),
+    }
+    for tool_id, (risk, scope, approval) in overrides.items():
+        if tool_id in catalog:
+            catalog[tool_id] = _policy(
+                tool_id, catalog[tool_id].legacy_grant_group,
+                risk=risk, scope=scope, approval=approval
+            )
 
     legacy = {
         "system_status": ("system_status", "read_only", "none", "standing_grant"),
