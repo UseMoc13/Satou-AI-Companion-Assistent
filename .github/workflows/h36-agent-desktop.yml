@@ -95,6 +95,7 @@ on:
       - "satou/voice/capri_command_launch_chat_ctr02.py"
       - "tests/test_capri_command_chat_launch_ctr02.py"
       - "docs/CAPRI_CTR02D3C_ONE_SHOT_LAUNCH.md"
+      - "docs/CAPRI_CTR02D3D_CHAT_LAUNCH_APPROVAL.md"
       - "satou/voice/capri_local_tool_routing_h36c7b.py"
       - "apps/satou-desktop/CapriCommandGrantCatalog.cs"
       - "apps/satou-desktop/SafeEnvSettings.cs"
