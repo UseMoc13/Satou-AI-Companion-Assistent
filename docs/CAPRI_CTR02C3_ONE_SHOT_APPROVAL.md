@@ -37,4 +37,4 @@ The local ledger stores only a SHA-256 hash of the random bearer handle plus bou
 
 py -3.12 -m unittest tests.test_capri_command_approval_ctr02 tests.test_capri_command_permission_ctr02 tests.test_capri_command_policy_ctr02 tests.test_capri_common_windows_registration_ctr02 tests.test_capri_command_envelope_ctr02 tests.test_capri_command_intent_ctr02 tests.test_capri_modular_dock tests.test_audio_bank_runtime_guard -v
 
-Expected test count: 91 (79 baseline + 12 new). This is a target until run on native Windows.
+Actual native Windows validation: 93 tests ran successfully (79 baseline + 14 ledger tests); one symlink-specific test was skipped because symlink creation was unavailable on that Windows account.
