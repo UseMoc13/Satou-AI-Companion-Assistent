@@ -342,6 +342,26 @@ def try_route(engine, ident, text, feed, *, research):
             else:
                 _reply(feed, ident, "Izin pemeriksaan status tidak aktif atau tidak cocok. Tidak ada pemeriksaan yang dijalankan.")
             return True
+    # CTR-02D3D: registered-app launches always require the existing local
+    # one-shot approval bridge; never fall through to legacy standing grants.
+    if tool == "agent_desktop_launch":
+        from satou.tools.capri_command_launch_runtime_ctr02 import prepare_registered_launch
+        command = prepare_registered_launch(text, source="text", request_id=ident)
+        if command is None:
+            _reply(feed, ident, "Aku hanya dapat membuka Notepad, Kalkulator, atau Paint melalui perintah Capri yang eksplisit. Tidak ada aplikasi yang dibuka.", error=True)
+            return True
+        from satou.tools.capri_local_tool_consent_h36c7b import command_granted
+        if not command_granted(settings, tool):
+            _reply(feed, ident, "Izin khusus untuk membuka aplikasi belum aktif di Settings > Assistant Tools > PC Control. Tidak ada aplikasi yang dibuka.", error=True)
+            return True
+        if (not _available(engine, feed, idle=True)
+                or getattr(engine, "_capri_command_launch_pending", None) is not None
+                or getattr(engine, "_capri_local_tool_pending", None) is not None
+                or not reserve_budget(engine, intent)):
+            _reply(feed, ident, "Peluncuran aplikasi sedang tidak tersedia. Selesaikan sesi lain lalu coba lagi.", error=True)
+            return True
+        from satou.voice.capri_command_launch_chat_ctr02 import begin_chat_launch
+        return begin_chat_launch(engine, ident, text, feed)
     if (not _available(engine, feed, idle=True)
             or getattr(engine, "_capri_local_tool_pending", None) is not None
             or not reserve_budget(engine, intent)):
