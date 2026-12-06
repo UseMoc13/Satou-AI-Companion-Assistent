@@ -14,8 +14,8 @@ class CapriCommandIntentCtr02Tests(unittest.TestCase):
             "tampilkan jendela yang sedang terbuka": "agent_desktop_list_windows",
             "jendela apa yang aktif": "agent_desktop_active_window",
             "cek jumlah monitor": "agent_desktop_list_displays",
-            "kecilkan jendela Notepad": "agent_desktop_minimize",
-            "besarkan jendela Notepad": "agent_desktop_maximize",
+            "kecilkan jendela Notepad": "agent_desktop_registered_window",
+            "besarkan jendela Notepad": "agent_desktop_registered_window",
             "fokuskan ke Notepad": "agent_desktop_focus_window",
             "pulihkan jendela Notepad": "agent_desktop_restore",
             "tutup aplikasi Notepad": "agent_desktop_close_app",
@@ -52,7 +52,7 @@ class CapriCommandIntentCtr02Tests(unittest.TestCase):
         self.assertEqual(resolve_text("buka Notepad?").reason, "question_not_command")
 
     def test_unknown_or_ambiguous_targets_abstain(self):
-        for phrase in ("buka aplikasi yang tadi", "screenshot", "baca tulisan di layar"):
+        for phrase in ("buka aplikasi yang tadi", "screenshot", "baca tulisan di layar", "baca tulisan di monitor", "ocr pada seluruh layar"):
             with self.subTest(phrase=phrase):
                 self.assertEqual(resolve_text(phrase).status, "abstained")
 
@@ -67,7 +67,20 @@ class CapriCommandIntentCtr02Tests(unittest.TestCase):
             resolve_envelope(parse_command_envelope(text, source=source))
             for source in ("voice", "text", "dock")
         ]
-        self.assertEqual({r.intent.tool_id for r in results}, {"agent_desktop_minimize"})
+        self.assertEqual({r.intent.tool_id for r in results}, {"agent_desktop_registered_window"})
+
+    def test_same_command_window_reference_is_expanded_explicitly(self):
+        result = resolve_text("buka kalkulator lalu besarkan jendelanya")
+        self.assertEqual(result.status, "resolved")
+        self.assertEqual(result.intent.tool_id, "agent_desktop_task_plan")
+
+    def test_ocr_requires_an_explicit_application_target(self):
+        for phrase in ("baca tulisan di layar", "baca tulisan di monitor", "ocr pada seluruh layar"):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(resolve_text(phrase).status, "abstained")
+        result = resolve_text("baca tulisan di Notepad")
+        self.assertEqual(result.status, "resolved")
+        self.assertEqual(result.intent.tool_id, "agent_desktop_ocr")
 
     def test_gesture_does_not_fall_through_to_free_text(self):
         result = resolve_envelope(gesture_command_envelope("open_palm"))
