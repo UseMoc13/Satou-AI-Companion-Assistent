@@ -5519,7 +5519,7 @@ internal sealed partial class SettingsForm : Form
         foreach (var item in CapriCommandGrantCatalog.Items)
             commandGrantList.Items.Add(
                 item.Display,
-                initialValues.TryGetValue(item.Key, out var commandValue) &&
+                saved && initialValues.TryGetValue(item.Key, out var commandValue) &&
                 commandValue == CapriCommandGrantCatalog.Version);
         panel.Controls.Add(commandGrantList);
         panel.Controls.Add(MakeButton("HAPUS PILIHAN IZIN PERINTAH", (_, _) => {
