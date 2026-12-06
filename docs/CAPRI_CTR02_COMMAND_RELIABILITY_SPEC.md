@@ -150,3 +150,11 @@ The family list is a roadmap, not a statement that all actions already exist.
 - Negated, conditional, question-form, unknown, ambiguous and unsupported requests abstain.
 - Gesture identifiers remain unmapped until the existing gesture registry is audited and connected to a fixed command allowlist.
 - Added `tests/test_capri_command_intent_ctr02.py`; repository execution remains pending owner validation.
+
+#### CTR-02B corrective pass
+
+- Route focus/minimize/maximize/restore aliases through the registered-window parser first, preserving the dedicated registered-app approval boundary instead of falling through to legacy H36 window intents.
+- Normalize Indonesian minimize/maximize phrases to the registered-window parser vocabulary.
+- Expand only the explicit same-command reference pattern `buka <app> lalu <window-action> jendelanya` by copying the literal preceding app target; never infer the foreground window or use prior conversation context.
+- OCR aliases reject generic display targets such as `layar`, `monitor`, `desktop` and `seluruh layar`; OCR requires a named application target.
+- Regression expectations updated to the registered-window canonical tool ID. Owner execution is still required before this corrective pass can be marked validated.
