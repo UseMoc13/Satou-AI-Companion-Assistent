@@ -5522,6 +5522,10 @@ internal sealed partial class SettingsForm : Form
                 saved && initialValues.TryGetValue(item.Key, out var commandValue) &&
                 commandValue == CapriCommandGrantCatalog.Version);
         panel.Controls.Add(commandGrantList);
+        panel.Controls.Add(MakeButton("PILIH SEMUA IZIN PERINTAH", (_, _) => {
+            for (int i = 0; i < commandGrantList.Items.Count; i++)
+                commandGrantList.SetItemChecked(i, true);
+        }));
         panel.Controls.Add(MakeButton("HAPUS PILIHAN IZIN PERINTAH", (_, _) => {
             for (int i = 0; i < commandGrantList.Items.Count; i++)
                 commandGrantList.SetItemChecked(i, false);
