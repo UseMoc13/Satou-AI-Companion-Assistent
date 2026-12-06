@@ -47,7 +47,7 @@ def parse_command_envelope(
     existing non-command route. The returned body is not yet a recognized
     intent and must pass the canonical resolver and permission policy.
     """
-    if source not in _TEXT_SOURCES:
+    if type(source) is not str or source not in _TEXT_SOURCES:
         raise ValueError("unsupported_text_source")
     request = _request_id(request_id)
     if type(text) is not str:
