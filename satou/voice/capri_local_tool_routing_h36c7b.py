@@ -310,8 +310,8 @@ def try_route(engine, ident, text, feed, *, research):
             "cek status sistem", "periksa status sistem", "cek kondisi sistem",
         }
         if (status_envelope is not None
-                    and status_envelope.command_text in d3a_status_phrases):
-                if (not _available(engine, feed, idle=True)
+                and status_envelope.command_text in d3a_status_phrases):
+            if (not _available(engine, feed, idle=True)
                     or getattr(engine, "_capri_local_tool_pending", None) is not None
                     or not reserve_budget(engine, intent)):
                 _reply(feed, ident, "Pemeriksaan status sedang tidak tersedia. Coba lagi setelah sesi lain selesai.", error=True)
@@ -342,7 +342,6 @@ def try_route(engine, ident, text, feed, *, research):
             else:
                 _reply(feed, ident, "Izin pemeriksaan status tidak aktif atau tidak cocok. Tidak ada pemeriksaan yang dijalankan.")
             return True
-
     if (not _available(engine, feed, idle=True)
             or getattr(engine, "_capri_local_tool_pending", None) is not None
             or not reserve_budget(engine, intent)):
