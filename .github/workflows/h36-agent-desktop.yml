@@ -3,7 +3,7 @@ name: H36 Capri Agent Desktop Read-Only Tools QA
 on:
   push:
     branches:
-      - "feature/capri-ctr-02d-*"
+      - "feature/capri-ctr-02d*"
       - "feature/h36-agent-desktop-*"
       - "feature/h36-b1-*"
       - "feature/h36-c1-*"
@@ -84,8 +84,13 @@ on:
       - "satou/tools/capri_command_policy_ctr02.py"
       - "tests/test_capri_command_approval_wire_ctr02.py"
       - "tests/test_capri_command_approval_bridge_ctr02.py"
-      - "satou/tools/capri_command_runtime_ctr02.py"
+      - "satou/tools/capri_command_runtime_ctr02.py satou/tools/capri_local_tool_consent_h36c7b.py"
       - "tests/test_capri_command_runtime_ctr02.py"
+      - "tests/test_capri_command_grant_ctr02.py"
+      - "apps/satou-desktop/CapriCommandGrantCatalog.cs"
+      - "apps/satou-desktop/SafeEnvSettings.cs"
+      - "apps/satou-desktop/SettingsForm.cs"
+      - "docs/CAPRI_CTR02D2_COMMAND_GRANTS.md"
       - ".github/workflows/h36-agent-desktop.yml"
   workflow_dispatch:
 
@@ -124,6 +129,8 @@ jobs:
         run: python -m unittest tests.test_capri_command_approval_wire_ctr02 tests.test_capri_command_approval_bridge_ctr02 tests.test_capri_command_approval_ctr02 tests.test_capri_command_permission_ctr02 tests.test_capri_command_policy_ctr02 -v
       - name: CTR-02D single-command pre-dispatch authorization gate
         run: python -m unittest tests.test_capri_command_runtime_ctr02 -v
+      - name: CTR-02D2 exact per-command grant settings and catalog parity
+        run: python -m unittest tests.test_capri_command_grant_ctr02 -v
       - name: Agent Desktop opt-in and consent mocks
         run: python -m unittest discover -s tests -p "test_h36_agent_desktop_capri_tools.py" -v
       - name: H36-C1 Notepad focus strict per-action approval and verification
