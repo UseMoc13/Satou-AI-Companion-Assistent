@@ -16,13 +16,13 @@ MAX_WIRE_BYTES = 2048
 MAX_TTL_SECONDS = 120
 _MIN_TTL_SECONDS = 1
 
-_NONCE = re.compile(r"[a-f0-9]{64}\\Z")
-_APPROVAL_ID = re.compile(r"capproval-[a-f0-9]{32}\\Z")
-_TOKEN = re.compile(r"[a-f0-9]{32}\\Z")
-_REQUEST_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}\\Z")
-_TOOL_ID = re.compile(r"[a-z][a-z0-9_]{1,79}\\Z")
-_SCOPE_KIND = re.compile(r"[a-z][a-z0-9_]{0,47}\\Z")
-_SCOPE_KEY = re.compile(r"[a-z0-9][a-z0-9:._/-]{0,159}\\Z")
+_NONCE = re.compile(r"[a-f0-9]{64}\Z")
+_APPROVAL_ID = re.compile(r"capproval-[a-f0-9]{32}\Z")
+_TOKEN = re.compile(r"[a-f0-9]{32}\Z")
+_REQUEST_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}\Z")
+_TOOL_ID = re.compile(r"[a-z][a-z0-9_]{1,79}\Z")
+_SCOPE_KIND = re.compile(r"[a-z][a-z0-9_]{0,47}\Z")
+_SCOPE_KEY = re.compile(r"[a-z0-9][a-z0-9:._/-]{0,159}\Z")
 _MODES = frozenset({"one_shot", "plan", "fresh"})
 
 
@@ -45,11 +45,6 @@ class ApprovalDecision:
     accepted: bool
 
 
-def _safe_text(value: object, limit: int) -> bool:
-    return (type(value) is str and 1 <= len(value) <= limit
-            and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value))
-
-
 def build_prompt_packet(prompt: ApprovalPrompt) -> str | None:
     """Serialize a bounded owner-created prompt for the trusted desktop child."""
     if type(prompt) is not ApprovalPrompt:
@@ -61,6 +56,7 @@ def build_prompt_packet(prompt: ApprovalPrompt) -> str | None:
             or _SCOPE_KIND.fullmatch(prompt.scope_kind) is None
             or _SCOPE_KEY.fullmatch(prompt.scope_key) is None
             or ".." in prompt.scope_key or "//" in prompt.scope_key
+            or type(prompt.approval_mode) is not str
             or prompt.approval_mode not in _MODES
             or type(prompt.expires_in) is not int
             or not _MIN_TTL_SECONDS <= prompt.expires_in <= MAX_TTL_SECONDS):
