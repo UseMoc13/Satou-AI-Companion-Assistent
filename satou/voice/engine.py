@@ -125,6 +125,8 @@ class VoiceEngine:
         self._terminal_editing = False
         self._avatar_tool = None
         self._capri_command_approval_bridge = None
+        self._capri_command_launch_pending = None
+        self._capri_command_launch_decision_pending = None
         approval_root = getattr(visual_feed, "project_root", None)
         if visual_feed is not None and isinstance(approval_root, (str, os.PathLike)):
             from satou.tools.capri_command_approval_bridge_ctr02 import (
@@ -2758,6 +2760,8 @@ class VoiceEngine:
         return False if bridge is None else bridge.cancel(request_id)
 
     def _revoke_capri_command_approvals(self) -> None:
+        from satou.voice.capri_command_launch_chat_ctr02 import revoke_chat_launch
+        revoke_chat_launch(self)
         bridge = getattr(self, "_capri_command_approval_bridge", None)
         if bridge is not None:
             bridge.clear()
@@ -3852,9 +3856,9 @@ class VoiceEngine:
         if action == "gui_command_approval_decision":
             if type(payload) is tuple and len(payload) == 2:
                 decision, feed = payload
-                bridge = getattr(self, "_capri_command_approval_bridge", None)
-                if bridge is not None and feed is getattr(self, "_visual_feed", None):
-                    bridge.decide(decision, feed=feed)
+                if feed is getattr(self, "_visual_feed", None):
+                    from satou.voice.capri_command_launch_chat_ctr02 import handle_approval_decision
+                    handle_approval_decision(self, decision, feed)
             return True
         if action == "facts_request":
             self._handle_facts(payload)
@@ -4343,6 +4347,8 @@ class VoiceEngine:
                 self._visual("publish_capri_voice_tool",
                              "vtool-" + uuid.uuid4().hex,
                              "off" if stage == "cancel" else stage, target)
+            from satou.voice.capri_command_launch_chat_ctr02 import finish_deferred_decision
+            finish_deferred_decision(self)
             print("[Satou] Siap. F9 untuk bicara.")
         return True
 
