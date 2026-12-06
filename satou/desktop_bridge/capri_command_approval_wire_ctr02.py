@@ -49,7 +49,10 @@ def build_prompt_packet(prompt: ApprovalPrompt) -> str | None:
     """Serialize a bounded owner-created prompt for the trusted desktop child."""
     if type(prompt) is not ApprovalPrompt:
         return None
-    if (_APPROVAL_ID.fullmatch(prompt.approval_id) is None
+    if (any(type(value) is not str for value in (
+                prompt.approval_id, prompt.token, prompt.request_id, prompt.tool_id,
+                prompt.scope_kind, prompt.scope_key))
+            or _APPROVAL_ID.fullmatch(prompt.approval_id) is None
             or _TOKEN.fullmatch(prompt.token) is None
             or _REQUEST_ID.fullmatch(prompt.request_id) is None
             or _TOOL_ID.fullmatch(prompt.tool_id) is None
