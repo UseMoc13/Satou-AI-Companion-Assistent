@@ -125,7 +125,8 @@ class VoiceEngine:
         self._terminal_editing = False
         self._avatar_tool = None
         self._capri_command_approval_bridge = None
-        if visual_feed is not None and getattr(visual_feed, "project_root", None) is not None:
+        approval_root = getattr(visual_feed, "project_root", None)
+        if visual_feed is not None and isinstance(approval_root, (str, os.PathLike)):
             from satou.tools.capri_command_approval_bridge_ctr02 import (
                 CapriCommandApprovalBridge,
             )
@@ -144,7 +145,7 @@ class VoiceEngine:
                 )
 
             self._capri_command_approval_bridge = CapriCommandApprovalBridge(
-                root=visual_feed.project_root, feed=visual_feed,
+                root=approval_root, feed=visual_feed,
                 available=approval_available,
             )
         self._confirmation_prompt_started: float | None = None
