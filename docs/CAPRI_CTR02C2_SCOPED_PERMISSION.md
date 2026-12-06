@@ -6,10 +6,11 @@ Status: evaluator and regression tests added; not connected to desktop dispatch.
 
 1. Resolve a known canonical tool ID from the immutable CTR-02C1 catalog.
 2. Require an allowed source and a syntactically valid request ID.
-3. Require literal-true live consent, existing legacy group consent, and the
-   separate command-specific grant.
+3. Require literal-true live consent, a legacy grant bound to the exact policy
+   group, and a command grant bound to the exact deterministic command key and
+   policy version. A grant for a neighboring command cannot be reused.
 4. Require a trusted `ValidatedScope` whose category matches policy and whose
-   key is bounded and normalized.
+   key is bounded, lowercase-normalized, and rejects traversal-like segments.
 5. For one-shot, plan, and fresh actions, require approval evidence bound to
    the same request ID, tool ID, scope key, policy version, approval mode and
    an unexpired deadline.
