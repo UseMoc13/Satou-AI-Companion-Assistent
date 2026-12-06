@@ -20,7 +20,7 @@ MAX_BYTES=256*1024
 # Their executable path and SHA-256 identity are still validated and consent-bound.
 # Keep shell surfaces and system-management tools reserved.
 COMMON_WINDOWS_APPS=frozenset({"notepad","calculator","paint","mspaint"})
-RESERVED=_EXCLUDED | {"youtube","yotube","google","browser","file explorer","action center","start menu"}
+RESERVED=(_EXCLUDED | {"youtube","yotube","google","browser","file explorer","action center","start menu"}) - COMMON_WINDOWS_APPS
 
 
 @dataclass(frozen=True)
