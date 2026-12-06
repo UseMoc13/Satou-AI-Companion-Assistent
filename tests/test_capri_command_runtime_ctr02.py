@@ -207,5 +207,40 @@ class CapriCommandRuntimeCtr02Tests(unittest.TestCase):
         self.assertEqual(calls, [])
 
 
+    def test_standing_grant_dispatches_without_one_shot_handle(self):
+        intent = SimpleNamespace(tool_id="system_status")
+        policy = policy_for(intent.tool_id)
+        context = PermissionContext(
+            source="text", request_id=self.request_id, live=True,
+            legacy_consent=LegacyGrantEvidence(True, policy.legacy_grant_group),
+            command_grant=CommandGrantEvidence(
+                True, policy.command_grant_key, policy.command_grant_version,
+            ),
+            scope=None,
+        )
+        calls = []
+        receipt = dispatch_authorized_command(
+            intent, request_id=self.request_id, source="text", scope=None,
+            context_provider=lambda: context,
+            dispatch=lambda item: calls.append(item.tool_id),
+            root=self.root, clock=lambda: self.now + 1,
+        )
+        self.assertEqual(receipt.status, "dispatched")
+        self.assertEqual(calls, ["system_status"])
+
+    def test_approval_expiry_is_rechecked_after_context_read(self):
+        handle = self.handle()
+        ticks = iter((self.now + 1, self.now + 31))
+        calls = []
+        receipt = dispatch_authorized_command(
+            self.intent, request_id=self.request_id, source="text",
+            scope=self.scope, context_provider=lambda: self.context(),
+            dispatch=lambda item: calls.append(item),
+            root=self.root, approval_handle=handle, clock=lambda: next(ticks),
+        )
+        self.assertEqual(receipt.reason, "permission_denied:approval_expired")
+        self.assertEqual(calls, [])
+
+
 if __name__ == "__main__":
     unittest.main()
