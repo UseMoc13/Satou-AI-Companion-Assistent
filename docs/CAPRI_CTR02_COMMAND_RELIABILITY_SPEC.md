@@ -139,3 +139,14 @@ The family list is a roadmap, not a statement that all actions already exist.
 - CTR-02A foundation added: pure command-envelope parser and unit tests.
 - Runtime adapters, command alias expansion, permission UI and new OS controls are intentionally not wired in this increment.
 - Test execution and Windows runtime acceptance remain pending until the owner pulls and runs the branch.
+
+
+### CTR-02B — deterministic alias resolver foundation
+
+- Added `satou/tools/capri_command_intent_ctr02.py`.
+- Added bounded aliases for app/window discovery, registered app launch, window focus/minimize/maximize/restore/close, screenshot, OCR, and browser search.
+- Alias output is passed only to the existing deterministic local parsers; no new OS executor or permission grant is introduced.
+- Compound commands are delegated to the existing bounded task planner (2–4 explicit steps), not split and partially dispatched.
+- Negated, conditional, question-form, unknown, ambiguous and unsupported requests abstain.
+- Gesture identifiers remain unmapped until the existing gesture registry is audited and connected to a fixed command allowlist.
+- Added `tests/test_capri_command_intent_ctr02.py`; repository execution remains pending owner validation.
