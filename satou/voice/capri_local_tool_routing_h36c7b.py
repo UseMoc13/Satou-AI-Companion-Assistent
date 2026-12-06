@@ -295,6 +295,42 @@ def try_route(engine, ident, text, feed, *, research):
                "Gunakan menu / untuk izin sekali pakai, atau Settings > Assistant Tools > "
                "PC Control > Izin Tool Lokal untuk penggunaan berulang.")
         return True
+    # CTR-02D3B: route only the fixed read-only system-status command
+    # through the newer command envelope + per-command authorization gate.
+    # Keep all other legacy tool routes unchanged in this slice.
+    if tool == "system_status":
+        if (not _available(engine, feed, idle=True)
+                or getattr(engine, "_capri_local_tool_pending", None) is not None
+                or not reserve_budget(engine, intent)):
+            _reply(feed, ident, "Pemeriksaan status sedang tidak tersedia. Coba lagi setelah sesi lain selesai.", error=True)
+            return True
+        try:
+            from satou.settings import ROOT
+            from satou.tools.capri_command_status_runtime_ctr02 import dispatch_status_command
+            outcome = dispatch_status_command(
+                text,
+                source="text",
+                request_id=ident,
+                settings_provider=lambda: engine.settings,
+                root=ROOT,
+            )
+        except Exception:
+            _reply(feed, ident, "Pemeriksaan status lokal gagal ditangani. Belum ada hasil yang dapat diverifikasi.", error=True)
+            return True
+        if outcome.status == "dispatched":
+            try:
+                message = natural_result(tool, outcome.data)
+            except (TypeError, ValueError, KeyError):
+                message = "Pemeriksaan status selesai dipanggil, tetapi hasilnya tidak dapat diverifikasi."
+                _reply(feed, ident, message, error=True)
+                return True
+            _reply(feed, ident, message)
+        elif outcome.status == "abstained":
+            _reply(feed, ident, "Perintah status tidak cocok dengan format eksplisit Capri. Tidak ada pemeriksaan yang dijalankan.")
+        else:
+            _reply(feed, ident, "Izin pemeriksaan status tidak aktif atau tidak cocok. Tidak ada pemeriksaan yang dijalankan.")
+        return True
+
     if (not _available(engine, feed, idle=True)
             or getattr(engine, "_capri_local_tool_pending", None) is not None
             or not reserve_budget(engine, intent)):
