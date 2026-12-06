@@ -41,6 +41,9 @@ def live_preferences(root: Path) -> dict[str, str] | None:
     from satou.tools.ciae_browser_receipt_h41 import KEYS as BROWSER_KEYS, valid_receipt
     browser_keys = {key for key, _ in BROWSER_KEYS.values()}
     allowed.update({key: None for key in browser_keys})
+    from satou.tools.capri_command_policy_ctr02 import CATALOG, POLICY_VERSION
+    allowed.update({policy.command_grant_key: {"off", POLICY_VERSION}
+                    for policy in CATALOG.values()})
     from satou.tools.ciae_registered_launch import SLOTS, valid_slot
     allowed.update({key: None for key in SLOTS})
     allowed[GRANT_KEY] = {"off", GRANT_VERSION}
@@ -147,6 +150,22 @@ def adaptive_granted(settings, intent, *, root: Path = ROOT):
         return False
     from satou.tools.ciae_adaptive_router_h40 import fast_scope
     return fast_scope(intent) and request_granted(settings, intent, root=root)
+
+
+
+def command_granted(settings, tool_id: str, *, root: Path = ROOT) -> bool:
+    """Check the exact CTR-02 command grant; this is not legacy consent or approval."""
+    from satou.tools.capri_command_policy_ctr02 import policy_for, POLICY_VERSION
+    policy = policy_for(tool_id)
+    if policy is None or mode(settings, root=root) != "auto":
+        return False
+    if getattr(settings, "capri_local_tool_terms", "") != VERSION:
+        return False
+    live = live_preferences(root)
+    return bool(
+        live and live.get(MODE) == "auto" and live.get(TERMS) == VERSION
+        and live.get(policy.command_grant_key) == POLICY_VERSION
+    )
 
 
 def registry_for(settings, tool_id: str, *, root: Path = ROOT):
