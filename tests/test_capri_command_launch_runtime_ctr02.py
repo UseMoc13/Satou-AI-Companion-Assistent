@@ -38,7 +38,6 @@ class CapriCommandLaunchRuntimeCtr02Tests(unittest.TestCase):
             scope=self.scope,
             confirmed=True,
             root=self.root,
-            now=self.now,
             ttl_seconds=30,
         )
 
@@ -103,7 +102,8 @@ class CapriCommandLaunchRuntimeCtr02Tests(unittest.TestCase):
         handle = self.handle()
         settings = SimpleNamespace()
         with patch("satou.tools.capri_local_tool_consent_h36c7b.live_preferences",
-                   return_value={}), patch(
+                   return_value={"SATOU_CAPRI_LOCAL_TOOL_MODE": "auto",
+                                 "SATOU_CAPRI_LOCAL_TOOL_TERMS": "h36-c7b-v1"}), patch(
             "satou.tools.capri_local_tool_consent_h36c7b.mode",
             return_value="auto",
         ), patch(
