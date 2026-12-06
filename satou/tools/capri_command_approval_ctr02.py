@@ -92,6 +92,7 @@ def _store_path(root: str | Path) -> Path:
 
 def _connect(root: str | Path, *, create: bool) -> sqlite3.Connection:
     path = _store_path(root)
+    connection: sqlite3.Connection | None = None
     try:
         if create:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -123,15 +124,19 @@ def _connect(root: str | Path, *, create: bool) -> sqlite3.Connection:
                 connection.execute("PRAGMA user_version=1")
                 connection.execute("COMMIT")
             except Exception:
-                connection.execute("ROLLBACK")
+                if connection.in_transaction:
+                    connection.execute("ROLLBACK")
                 raise
         elif version != STORE_SCHEMA_VERSION:
-            connection.close()
             raise ApprovalStoreError("approval_store_schema_unsupported")
         return connection
     except ApprovalStoreError:
+        if connection is not None:
+            connection.close()
         raise
     except (OSError, sqlite3.Error, ValueError) as exc:
+        if connection is not None:
+            connection.close()
         raise ApprovalStoreError("approval_store_unavailable") from exc
 
 
