@@ -29,7 +29,6 @@ internal static class CapriCommandGrantCatalog
         "agent_desktop_get",
         "agent_desktop_read_notepad",
         "agent_desktop_list_surfaces",
-        "agent_desktop_launch",
         "agent_desktop_focus_window",
         "agent_desktop_minimize",
         "agent_desktop_maximize",
