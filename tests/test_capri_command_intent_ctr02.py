@@ -75,7 +75,14 @@ class CapriCommandIntentCtr02Tests(unittest.TestCase):
         self.assertEqual(result.intent.tool_id, "agent_desktop_task_plan")
 
     def test_ocr_requires_an_explicit_application_target(self):
-        for phrase in ("baca tulisan di layar", "baca tulisan di monitor", "ocr pada seluruh layar"):
+        for phrase in (
+            "baca tulisan di layar",
+            "baca tulisan di monitor",
+            "baca tulisan di seluruh layar",
+            "ocr pada seluruh layar",
+            "ocr untuk desktop",
+            "ocr semua monitor",
+        ):
             with self.subTest(phrase=phrase):
                 self.assertEqual(resolve_text(phrase).status, "abstained")
         result = resolve_text("baca tulisan di Notepad")
