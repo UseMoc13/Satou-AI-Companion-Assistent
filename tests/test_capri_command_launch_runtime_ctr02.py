@@ -102,7 +102,7 @@ class CapriCommandLaunchRuntimeCtr02Tests(unittest.TestCase):
         )
         outcome, execute = self._dispatch_for_command(other)
         self.assertEqual(outcome.status, "denied")
-        self.assertEqual(outcome.reason, "dispatch_returned_unverified" if outcome.status == "dispatched" else outcome.reason)
+        self.assertEqual(outcome.reason, "launch_policy_or_scope_mismatch")
         execute.assert_not_called()
 
     def _dispatch_for_command(self, command):
