@@ -63,9 +63,9 @@ def _rewrite(text: str) -> str:
         if "aplikasi (.+)" in pattern.pattern and pattern.pattern.startswith("^(?:buka"):
             return "buka " + target
         if "kecilkan" in pattern.pattern or "perkecil" in pattern.pattern:
-            return "kecilkan " + target
+            return "minimize " + target
         if "besarkan" in pattern.pattern or "perbesar" in pattern.pattern:
-            return "besarkan " + target
+            return "maximize " + target
         if "fokuskan" in pattern.pattern or "alihkan fokus" in pattern.pattern:
             return "fokus ke " + target
         if "pulihkan" in pattern.pattern or "kembalikan" in pattern.pattern:
@@ -80,10 +80,16 @@ def _rewrite(text: str) -> str:
     # Additional narrowly scoped OCR aliases.
     match = re.fullmatch(r"(?:baca|lihat|kenali) tulisan (?:di|pada) (.+)", text, re.I)
     if match:
-        return "ocr " + match.group(1).strip()
+        target = match.group(1).strip()
+        if target.casefold() in {"layar", "screen", "monitor", "desktop", "tampilan", "seluruh layar", "semua layar"}:
+            return text
+        return "ocr " + target
     match = re.fullmatch(r"(?:lakukan )?ocr (?:pada|untuk) (.+)", text, re.I)
     if match:
-        return "ocr " + match.group(1).strip()
+        target = match.group(1).strip()
+        if target.casefold() in {"layar", "screen", "monitor", "desktop", "tampilan", "seluruh layar", "semua layar"}:
+            return text
+        return "ocr " + target
     return text
 
 
