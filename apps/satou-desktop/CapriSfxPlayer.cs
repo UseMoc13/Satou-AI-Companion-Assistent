@@ -30,7 +30,7 @@ internal sealed class CapriSfxPlayer:IDisposable
     {
         var current=player;
         player=null;buffer=null;playbackThread=null;
-        activeEvent=activeId="";activeSettings=null;
+        activeEvent=activeId="";activeSettings=null;pendingArrival=null;
         try{current?.Stop();}catch(Exception){}
         // PlaySync runs on a dedicated background thread. Stop interrupts it;
         // the worker owns disposal so its stream cannot be freed mid-playback.
