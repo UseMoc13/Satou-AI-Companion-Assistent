@@ -4,7 +4,8 @@ import unittest
 from satou.tools.agent_desktop_suite_catalog_h36 import request
 from satou.tools.capri_command_policy_ctr02 import policy_for
 from satou.tools.capri_command_permission_ctr02 import (
-    ApprovalEvidence, PermissionContext, ValidatedScope, evaluate_permission,
+    ApprovalEvidence, CommandGrantEvidence, LegacyGrantEvidence,
+    PermissionContext, ValidatedScope, evaluate_permission,
 )
 from satou.tools.capri_command_policy_ctr02 import POLICY_VERSION
 
@@ -13,10 +14,18 @@ NOW = 1000.0
 
 
 def context(intent, *, source="text", request_id="req-123", live=True,
-            legacy=True, command=True, scope=None, approval=None):
+            legacy=True, command=True, legacy_group=None, command_key=None,
+            command_version=None, scope=None, approval=None):
+    policy = policy_for(intent.tool_id)
     return PermissionContext(
         source=source, request_id=request_id, live=live,
-        legacy_consent=legacy, command_grant=command,
+        legacy_consent=LegacyGrantEvidence(
+            granted=legacy, group=legacy_group or policy.legacy_grant_group
+        ),
+        command_grant=CommandGrantEvidence(
+            granted=command, key=command_key or policy.command_grant_key,
+            version=command_version or policy.command_grant_version
+        ),
         scope=scope, approval=approval,
     )
 
@@ -74,6 +83,9 @@ class CapriCommandPermissionCtr02Tests(unittest.TestCase):
         stale = approved(intent, scope_key=scope.key, policy_version="old-policy")
         result = evaluate_permission(intent, context(intent, scope=scope, approval=stale), now=NOW)
         self.assertEqual(result.reason, "approval_policy_stale")
+        malformed = approved(intent, scope_key=scope.key, expires_at=10 ** 10000)
+        result = evaluate_permission(intent, context(intent, scope=scope, approval=malformed), now=NOW)
+        self.assertEqual(result.reason, "approval_expiry_invalid")
 
     def test_revocation_is_checked_before_approval(self):
         intent = request("agent_desktop_minimize", "notepad")
@@ -86,10 +98,16 @@ class CapriCommandPermissionCtr02Tests(unittest.TestCase):
         scope = ValidatedScope("registered_app", "app:notepad", True)
         self.assertEqual(evaluate_permission(
             intent, context(intent, scope=scope, legacy=False), now=NOW
-        ).reason, "legacy_consent_missing")
+        ).reason, "legacy_consent_missing_or_mismatched")
         self.assertEqual(evaluate_permission(
             intent, context(intent, scope=scope, command=False), now=NOW
-        ).reason, "command_grant_missing")
+        ).reason, "command_grant_missing_or_mismatched")
+        self.assertEqual(evaluate_permission(
+            intent, context(intent, scope=scope, command_key="SATOU_CAPRI_COMMAND_AGENT_DESKTOP_CLOSE_APP"), now=NOW
+        ).reason, "command_grant_missing_or_mismatched")
+        self.assertEqual(evaluate_permission(
+            intent, context(intent, scope=scope, legacy_group="clipboard"), now=NOW
+        ).reason, "legacy_consent_missing_or_mismatched")
 
     def test_scope_must_be_validated_and_match_policy(self):
         intent = request("agent_desktop_minimize", "notepad")
@@ -112,6 +130,9 @@ class CapriCommandPermissionCtr02Tests(unittest.TestCase):
         self.assertEqual(evaluate_permission(
             intent, context(intent, live=1, scope=scope), now=NOW
         ).reason, "consent_revoked_or_not_live")
+        self.assertEqual(evaluate_permission(
+            intent, context(intent, scope=scope), now=10 ** 10000
+        ).reason, "invalid_clock")
 
     def test_read_only_scope_can_be_evaluated_without_target_app(self):
         intent = request("agent_desktop_list_apps")
