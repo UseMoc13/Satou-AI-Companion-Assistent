@@ -433,7 +433,7 @@
       "cooldown": 800
     },
     "task-complete": {
-      "enabled": false,
+      "enabled": true,
       "sound": "random-blip",
       "volume": 50,
       "cooldown": 800
