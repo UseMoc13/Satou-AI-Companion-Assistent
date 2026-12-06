@@ -124,6 +124,29 @@ class VoiceEngine:
         self._confirmation_worker: threading.Thread | None = None
         self._terminal_editing = False
         self._avatar_tool = None
+        self._capri_command_approval_bridge = None
+        if visual_feed is not None and getattr(visual_feed, "project_root", None) is not None:
+            from satou.tools.capri_command_approval_bridge_ctr02 import (
+                CapriCommandApprovalBridge,
+            )
+            approval_settings = self.settings
+
+            def approval_available() -> bool:
+                return (
+                    self._visual_feed is visual_feed
+                    and getattr(visual_feed, "_closed", True) is False
+                    and self.settings is approval_settings
+                    and getattr(self.settings, "character_id", "") == "capri"
+                    and getattr(self.settings, "assistant_enabled", False) is True
+                    and self.phase == VoicePhase.IDLE
+                    and (self._worker is None or not self._worker.is_alive())
+                    and not self._cancel.is_set()
+                )
+
+            self._capri_command_approval_bridge = CapriCommandApprovalBridge(
+                root=visual_feed.project_root, feed=visual_feed,
+                available=approval_available,
+            )
         self._confirmation_prompt_started: float | None = None
 
     @property
@@ -2713,6 +2736,31 @@ class VoiceEngine:
             text = text[:MAX_GUI_RESULT_CHARS - len(note)] + note
         feed.publish_result(request_id, text)
 
+    def _begin_capri_command_approval(self, *, request_id: str, tool_id: str,
+                                      scope, ttl_seconds: int = 30) -> str | None:
+        """Create a local approval prompt from owner-validated command data only."""
+        bridge = self._capri_command_approval_bridge
+        if bridge is None:
+            return None
+        return bridge.begin(
+            request_id=request_id, tool_id=tool_id, scope=scope,
+            ttl_seconds=ttl_seconds,
+        )
+
+    def _take_capri_command_approval(self, request_id: str):
+        """Transfer a minted opaque handle to a future pre-dispatch runtime."""
+        bridge = self._capri_command_approval_bridge
+        return None if bridge is None else bridge.take_handle(request_id)
+
+    def _cancel_capri_command_approval(self, request_id: str) -> bool:
+        bridge = self._capri_command_approval_bridge
+        return False if bridge is None else bridge.cancel(request_id)
+
+    def _revoke_capri_command_approvals(self) -> None:
+        bridge = self._capri_command_approval_bridge
+        if bridge is not None:
+            bridge.clear()
+
     def _revoke_pc_action(self) -> None:
         """Owner STOP/PAUSE/disconnect/gesture/character change burns consent."""
         pending = getattr(self, "_pc_action_pending", None)
@@ -3193,6 +3241,15 @@ class VoiceEngine:
         if passive_reminder_event(action, payload, getattr(self, "_visual_feed", None)):
             self._handle_workspace_change(payload)
             return True
+        if action in {
+            "esc", "quit", "character_switch", "f9", "gui_chat",
+            "gui_voice_control", "gui_groq_control", "gui_gesture_session",
+            "gui_gesture_disconnect", "gui_pc_session", "gui_pc_action",
+            "gui_pc_disconnect", "gui_tool_prepare", "gui_tool_decision",
+            "gui_planner", "studio_request", "workspace_change",
+            "gui_capri_screen", "gui_research",
+        }:
+            self._revoke_capri_command_approvals()
         if action == "gui_living_voice":
             if type(payload) is tuple and len(payload) == 6:
                 ident, command, cue, preview, stamp, feed = payload
@@ -3790,6 +3847,13 @@ class VoiceEngine:
             return True
         if action == "gui_tool_decision":
             self._decide_gui_tool(payload)
+            return True
+        if action == "gui_command_approval_decision":
+            if type(payload) is tuple and len(payload) == 2:
+                decision, feed = payload
+                bridge = self._capri_command_approval_bridge
+                if bridge is not None and feed is self._visual_feed:
+                    bridge.decide(decision, feed=feed)
             return True
         if action == "facts_request":
             self._handle_facts(payload)
