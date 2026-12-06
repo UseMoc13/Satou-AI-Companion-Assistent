@@ -10,7 +10,6 @@ internal sealed class CapriSfxPlayer:IDisposable
 {
     private SoundPlayer? player;
     private MemoryStream? buffer;
-    private long until=-1;
     private readonly Dictionary<string,long> last=new();
     private string previous="",activeEvent="",activeId="";
     private CapriSfxEvent? activeSettings;
@@ -29,7 +28,7 @@ internal sealed class CapriSfxPlayer:IDisposable
     internal void Stop()
     {
         var current=player;
-        player=null;buffer=null;playbackThread=null;until=-1;
+        player=null;buffer=null;playbackThread=null;
         activeEvent=activeId="";activeSettings=null;
         try{current?.Stop();}catch(Exception){}
         // PlaySync runs on a dedicated background thread. Stop interrupts it;
@@ -38,7 +37,10 @@ internal sealed class CapriSfxPlayer:IDisposable
     }
     internal void Tick(long now,bool blocked)
     {
-        if(Active&&(blocked||now>=until)){Stop();Status=blocked?"Stopped · priority":"Finished (estimated)";}
+        // Playback completion is owned by the PlaySync worker. Never stop from
+        // a duration estimate: scheduler/device latency can otherwise truncate
+        // short cues or cut off the tail before the device finishes rendering.
+        if(Active&&blocked){Stop();Status="Stopped · priority";}
     }
     internal string Play(string root,CapriSfxPreferences p,string id,long now,bool preview=false)
     {
@@ -88,7 +90,6 @@ internal sealed class CapriSfxPlayer:IDisposable
             var playback=new SoundPlayer(buffer);
             playback.Load();
             player=playback;
-            until=Environment.TickCount64+(long)Math.Ceiling(count/88.2)+250;
             if(!preview)last[id]=now;
             activeEvent=preview?"preview":id;
             activeId=id;activeSettings=e;activeMaster=p.Volume;
