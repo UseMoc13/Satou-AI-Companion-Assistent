@@ -1,9 +1,9 @@
-"""CTR-02D3C: owner-side one-shot adapter for a tiny registered-app launch slice.
+"""CTR-02E: registered-app launch adapter authorized by an explicit persistent Settings grant.
 
 This module prepares a closed launch intent from explicit Capri chat text and
-dispatches it only with a C3 handle bound to the exact request, app scope and
-policy. It does not display UI or mint approval handles; the trusted owner
-bridge must do that before calling dispatch_registered_launch().
+dispatches it only when the exact per-command Settings grant, legacy consent,
+and live local-tool consent are all present. It never displays UI or accepts
+model-generated targets.
 """
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ def prepare_registered_launch(text: object, *, source: str,
     if app not in {value[0] for value in APP_ALIASES.values()}:
         return None
     policy = policy_for(TOOL_ID)
-    if (policy is None or policy.approval_mode != "one_shot"
+    if (policy is None or policy.approval_mode != "standing_grant"
             or policy.scope_kind != "registered_app"):
         return None
     scope = ValidatedScope(
@@ -90,7 +90,7 @@ def dispatch_registered_launch(
     *,
     request_id: str,
     source: str,
-    approval_handle: object,
+    approval_handle: object | None = None,
     settings_provider: Callable[[], object],
     root: str | Path,
 ) -> LaunchCommandOutcome:
@@ -175,7 +175,7 @@ def dispatch_registered_launch(
         context_provider=context_provider,
         dispatch=dispatch,
         root=Path(root),
-        approval_handle=approval_handle,
+        approval_handle=None,
     )
     return LaunchCommandOutcome(
         receipt.status, receipt.reason, receipt.request_id, receipt.result,
