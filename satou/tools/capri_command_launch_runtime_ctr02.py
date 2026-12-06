@@ -90,7 +90,6 @@ def dispatch_registered_launch(
     *,
     request_id: str,
     source: str,
-    approval_handle: object | None = None,
     settings_provider: Callable[[], object],
     root: str | Path,
 ) -> LaunchCommandOutcome:
@@ -175,7 +174,6 @@ def dispatch_registered_launch(
         context_provider=context_provider,
         dispatch=dispatch,
         root=Path(root),
-        approval_handle=None,
     )
     return LaunchCommandOutcome(
         receipt.status, receipt.reason, receipt.request_id, receipt.result,
