@@ -119,7 +119,7 @@ class CapriCommandApprovalBridgeCtr02Tests(unittest.TestCase):
         prompt = self.feed.prompts[-1]
         self.clock.mono += 2
         self.assertEqual(self.bridge.decide(
-            ApprovalDecision(approval_id, prompt.token, True), feed=self.feed), "unavailable")
+            ApprovalDecision(approval_id, prompt.token, True), feed=self.feed), "expired")
         self.assertIsNone(self.bridge.take_handle("cmd-123"))
 
     def test_live_availability_is_rechecked_at_decision(self):
@@ -127,7 +127,7 @@ class CapriCommandApprovalBridgeCtr02Tests(unittest.TestCase):
         prompt = self.feed.prompts[-1]
         self.available = False
         self.assertEqual(self.bridge.decide(
-            ApprovalDecision(approval_id, prompt.token, True), feed=self.feed), "expired")
+            ApprovalDecision(approval_id, prompt.token, True), feed=self.feed), "unavailable")
         self.assertIsNone(self.bridge.take_handle("cmd-123"))
 
     def test_standing_grant_tool_and_scope_mismatch_cannot_prompt(self):
