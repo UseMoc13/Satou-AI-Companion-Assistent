@@ -12,7 +12,7 @@ import sys
 from urllib.parse import urlencode
 
 _ALIAS = {
-    "kalkulator":"calculator","calc":"calculator","calculatorapp":"calculator",
+    "kalkulator":"calculator","calc":"calculator","calculatorapp":"calculator","mspaint":"paint",
     "mozilla firefox":"firefox","google chrome":"chrome","microsoft edge":"msedge",
     "edge":"msedge","file explorer":"explorer","windows explorer":"explorer",
 }
