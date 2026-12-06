@@ -66,6 +66,7 @@ def build_prompt_packet(prompt: ApprovalPrompt) -> str | None:
         "type": "capri.command.approval.prompt",
         "request_id": prompt.approval_id,
         "payload": {
+            "token": prompt.token,
             "command_request_id": prompt.request_id,
             "tool_id": prompt.tool_id,
             "scope_kind": prompt.scope_kind,
