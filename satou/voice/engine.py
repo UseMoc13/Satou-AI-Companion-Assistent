@@ -3236,11 +3236,6 @@ class VoiceEngine:
             action, payload = "quit", None
         from satou.voice.capri_living_conversation import (
             cancel_owned as cancel_living, passive_reminder_event)
-        # Timer polling / delivery receipts are not user interruptions.
-        # Reuse the existing owner handler (including its idle and opt-in checks).
-        if passive_reminder_event(action, payload, getattr(self, "_visual_feed", None)):
-            self._handle_workspace_change(payload)
-            return True
         if action in {
             "esc", "quit", "character_switch", "f9", "gui_chat",
             "gui_voice_control", "gui_groq_control", "gui_gesture_session",
@@ -3250,6 +3245,11 @@ class VoiceEngine:
             "gui_capri_screen", "gui_research",
         }:
             self._revoke_capri_command_approvals()
+        # Timer polling / delivery receipts are not user interruptions.
+        # Reuse the existing owner handler (including its idle and opt-in checks).
+        if passive_reminder_event(action, payload, getattr(self, "_visual_feed", None)):
+            self._handle_workspace_change(payload)
+            return True
         if action == "gui_living_voice":
             if type(payload) is tuple and len(payload) == 6:
                 ident, command, cue, preview, stamp, feed = payload
