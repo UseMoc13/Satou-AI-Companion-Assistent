@@ -45,8 +45,6 @@ _ALIASES = (
      None),
     (re.compile(r"^(?:ambil )?screenshot (?:jendela )?(.+)$", re.I),
      None),
-    (re.compile(r"^(?:baca|lihat|periksa) (?:o texto |teks |tulisan )?(?:di )?(.+)$", re.I),
-     None),
 )
 
 
