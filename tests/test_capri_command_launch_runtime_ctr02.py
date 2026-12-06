@@ -134,7 +134,7 @@ class CapriCommandLaunchRuntimeCtr02Tests(unittest.TestCase):
         policy = policy_for("agent_desktop_launch")
         with patch("satou.tools.capri_local_tool_consent_h36c7b.live_preferences",
                    return_value={"SATOU_CAPRI_LOCAL_TOOL_MODE": "auto",
-                                 "SATOU_CAPRI_LOCAL_TOOL_TERMS": "h36-c7b-local-v1"}), patch(
+                                 "SATOU_CAPRI_LOCAL_TOOL_TERMS": "h36-c7b-v1"}), patch(
             "satou.tools.capri_local_tool_consent_h36c7b.mode",
             return_value="auto",
         ), patch(
@@ -164,7 +164,7 @@ class CapriCommandLaunchRuntimeCtr02Tests(unittest.TestCase):
         handle = self.handle()
         settings = SimpleNamespace()
         live = {"SATOU_CAPRI_LOCAL_TOOL_MODE": "auto",
-                "SATOU_CAPRI_LOCAL_TOOL_TERMS": "h36-c7b-local-v1"}
+                "SATOU_CAPRI_LOCAL_TOOL_TERMS": "h36-c7b-v1"}
         common = patch.multiple(
             "satou.tools.capri_local_tool_consent_h36c7b",
             live_preferences=lambda root: live,
