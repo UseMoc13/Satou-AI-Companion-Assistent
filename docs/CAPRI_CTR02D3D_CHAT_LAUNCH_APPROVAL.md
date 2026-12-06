@@ -8,8 +8,8 @@ Connect the existing trusted Capri chat route to the CTR-02D3C registered-app la
 
 1. The existing deterministic suite parser prepares the exact launch command and registered-app scope.
 2. The chat route checks current local mode, legacy tool grant, and exact per-command grant before asking for approval.
-3. The existing C3 owner bridge publishes the local confirmation prompt. The prompt is bound to the original chat request, canonical `agent_desktop_launch` tool, and `app:<name>` scope.
-4. The chat worker returns. A decision arriving before the owner loop becomes idle is retained as a continuation and is not processed until the owner loop is idle.
+3. The trusted chat route runs on the VoiceEngine owner loop and publishes the local C3 confirmation prompt. It then returns immediately; the owner loop never waits for the modal decision. The prompt is bound to the original chat request, canonical `agent_desktop_launch` tool, and `app:<name>` scope.
+4. A decision is handled on the owner loop. If an unrelated busy phase is active, the decision is retained and processed only after the owner returns to idle.
 5. A denial, timeout, invalid binding, interruption, character/session change, or revoked approval does not dispatch.
 6. An accepted decision yields the one-time handle to CTR-02D3C. The adapter consumes it, re-reads live grants, and calls the existing local executor.
 7. The chat receives a result only after the executor returns a verifiable result.
