@@ -26,7 +26,6 @@ def begin_chat_launch(engine, request_id: str, text: str, feed) -> bool:
         return True
     try:
         engine.assistant.memory.audit_tool("agent_desktop_launch", "proposed")
-        engine.assistant.memory.audit_tool("agent_desktop_launch", "approval_requested")
     except (AttributeError, ValueError, OSError):
         _reply(feed, request_id, "Audit izin lokal gagal. Tidak ada aplikasi yang dibuka.", error=True)
         return True
@@ -104,16 +103,25 @@ def _finish_decision(engine, decision, feed) -> str:
         engine._capri_command_launch_pending = None
         _reply(feed, request_id, "Persetujuan tidak dapat digunakan lagi. Tidak ada aplikasi yang dibuka.", error=True)
         return "unavailable"
+    from satou.settings import ROOT
+    try:
+        engine.assistant.memory.audit_tool("agent_desktop_launch", "approved")
+    except Exception:
+        from satou.tools.capri_command_approval_ctr02 import revoke_approval
+        revoke_approval(handle, root=ROOT)
+        engine._capri_command_launch_pending = None
+        _reply(feed, request_id, "Audit persetujuan gagal. Tidak ada aplikasi yang dibuka.", error=True)
+        return "unavailable"
     if (engine.settings is not settings or getattr(settings, "character_id", "") != "capri"
             or getattr(settings, "assistant_enabled", False) is not True
             or engine.phase.name != "IDLE"
             or (engine._worker is not None and engine._worker.is_alive())):
-        bridge.cancel(request_id)
+        from satou.tools.capri_command_approval_ctr02 import revoke_approval
+        revoke_approval(handle, root=ROOT)
         engine._capri_command_launch_pending = None
         _reply(feed, request_id, "Sesi berubah sebelum peluncuran. Tidak ada aplikasi yang dibuka.", error=True)
         return "unavailable"
     try:
-        from satou.settings import ROOT
         outcome = dispatch_registered_launch(
             command, request_id=request_id, source="text",
             approval_handle=handle,
