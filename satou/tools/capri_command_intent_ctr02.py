@@ -141,6 +141,18 @@ def resolve_text(text: object) -> IntentResolution:
         return IntentResolution("resolved", intent, candidate, "bounded_task_plan")
 
     canonical = _rewrite(candidate)
+    # Never let the legacy OCR parser reinterpret screen-wide wording as an
+    # application target. OCR in CTR-02B is strictly window/app scoped.
+    screen_wide_ocr = re.fullmatch(
+        r"(?:ocr\s+(?:(?:pada|untuk|di)\s+)?|"
+        r"(?:baca|lihat|kenali) tulisan (?:di|pada) )"
+        r"(?:layar|screen|monitor|desktop|tampilan|seluruh layar|"
+        r"semua layar|seluruh monitor|semua monitor)",
+        canonical,
+        re.I,
+    )
+    if screen_wide_ocr:
+        return IntentResolution("abstained", reason="screen_wide_ocr_not_supported")
     try:
         from satou.tools.agent_desktop_suite_catalog_h36 import (
             classify, classify_browser, classify_registered, classify_registered_window,
