@@ -5500,6 +5500,32 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(MakeButton("HAPUS PILIHAN IZIN FITUR SUITE", (_, _) => {
             foreach (var choice in suiteChoices) choice.Checked = false;
         }));
+
+        panel.Controls.Add(TextLine("CTR-02 // IZIN PERINTAH INDIVIDUAL", 42, true));
+        panel.Controls.Add(TextLine(
+            "Pilih perintah secara terpisah dari izin kategori di atas. Grant ini hanya mengizinkan Capri mempertimbangkan tool tersebut; " +
+            "perintah sensitif tetap memerlukan popup IZINKAN SEKALI. Grant kategori dan persetujuan target tetap wajib. " +
+            "Workflow tetap nonaktif sampai executor per-langkah tersedia. Default semua OFF.",
+            132));
+        var commandGrantList = new CheckedListBox {
+            Width = 560, Height = 320, CheckOnClick = true,
+            IntegralHeight = false, HorizontalScrollbar = true,
+            BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle,
+            Font = new Font("Segoe UI", 8.5f),
+            Margin = new Padding(0, 0, 0, 8),
+            AccessibleName = "Izin perintah Capri satu per satu"
+        };
+        foreach (var item in CapriCommandGrantCatalog.Items)
+            commandGrantList.Items.Add(
+                item.Display,
+                initialValues.TryGetValue(item.Key, out var commandValue) &&
+                commandValue == CapriCommandGrantCatalog.Version);
+        panel.Controls.Add(commandGrantList);
+        panel.Controls.Add(MakeButton("HAPUS PILIHAN IZIN PERINTAH", (_, _) => {
+            for (int i = 0; i < commandGrantList.Items.Count; i++)
+                commandGrantList.SetItemChecked(i, false);
+        }));
         const string browserKey = "SATOU_CAPRI_SUITE_BROWSER";
         const string browserVersion = "h41-browser-v1";
         var browserChoice = new CheckBox {
@@ -5856,7 +5882,7 @@ internal sealed partial class SettingsForm : Form
         panel.Controls.Add(MakeButton("SIMPAN MODE & IZIN TOOL LOKAL · restart Capri", (_, _) => {
             string selectedMode = modeChoice.SelectedIndex == 2 ? "auto" :
                                   modeChoice.SelectedIndex == 1 ? "suggest" : "off";
-            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked || suiteChoices.Any(c => c.Checked) || browserChoice.Checked || adaptiveChoice.Checked || appLaunchChoice.Checked || contextChoice.Checked || windowChoice.Checked || planChoice.Checked || intentReviewChoice.Checked;
+            bool hasGrant = choices.Any(c => c.Checked) || inventoryChoice.Checked || suiteChoices.Any(c => c.Checked) || commandGrantList.CheckedItems.Count > 0 || browserChoice.Checked || adaptiveChoice.Checked || appLaunchChoice.Checked || contextChoice.Checked || windowChoice.Checked || planChoice.Checked || intentReviewChoice.Checked;
             if (hasGrant && !accepted.Checked) {
                 status.Text = "Centang persetujuan syarat atau hapus pilihan tool.";
                 return;
@@ -5878,6 +5904,12 @@ internal sealed partial class SettingsForm : Form
             values[planKey] = planChoice.Checked ? planVersion : "off";
             values[reviewKey] = intentReviewChoice.Checked ? reviewVersion : "off";
             for (int i = 0; i < suiteKeys.Length; i++) values[suiteKeys[i]] = suiteChoices[i].Checked ? suiteVersion : "off";
+            for (int i = 0; i < CapriCommandGrantCatalog.Items.Count; i++)
+            {
+                var item = CapriCommandGrantCatalog.Items[i];
+                values[item.Key] = commandGrantList.GetItemChecked(i)
+                    ? CapriCommandGrantCatalog.Version : "off";
+            }
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
                 status.Text = "Mode dan izin tersimpan. Restart Capri untuk grant baru.";
@@ -5899,6 +5931,8 @@ internal sealed partial class SettingsForm : Form
             values[reviewKey] = "off";
             foreach (string key in appSlotKeys) values[key] = "off";
             foreach (string key in suiteKeys) values[key] = "off";
+            foreach (var item in CapriCommandGrantCatalog.Items)
+                values[item.Key] = "off";
             if (SafeEnvSettings.TrySave(projectRoot, values, out string response)) {
                 foreach (var pair in values) initialValues[pair.Key] = pair.Value;
                 foreach (var choice in choices) choice.Checked = false;
@@ -5914,6 +5948,8 @@ internal sealed partial class SettingsForm : Form
                 if (!SaveLaunchRows(new List<LaunchListEntry>()))
                     appStatus.Text="Izin global OFF, tetapi daftar belum dapat dihapus. Jangan aktifkan kembali sebelum reset.";
                 foreach (var choice in suiteChoices) choice.Checked = false;
+                for (int i = 0; i < commandGrantList.Items.Count; i++)
+                    commandGrantList.SetItemChecked(i, false);
                 accepted.Checked = false;
                 modeChoice.SelectedIndex = 0;
                 status.Text = "Semua izin tool lokal dicabut.";
