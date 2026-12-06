@@ -145,8 +145,10 @@ def resolve_text(text: object) -> IntentResolution:
         from satou.tools.agent_desktop_suite_catalog_h36 import (
             classify, classify_browser, classify_registered, classify_registered_window,
         )
-        intent = (classify(canonical) or classify_browser(canonical)
-                  or classify_registered(canonical) or classify_registered_window(canonical))
+        # Registered-window controls must win over legacy H36 aliases so
+        # they retain the dedicated registered-app approval boundary.
+        intent = (classify_registered_window(canonical) or classify(canonical)
+                  or classify_browser(canonical) or classify_registered(canonical))
     except (ValueError, TypeError, AttributeError):
         intent = None
     if intent is None:
