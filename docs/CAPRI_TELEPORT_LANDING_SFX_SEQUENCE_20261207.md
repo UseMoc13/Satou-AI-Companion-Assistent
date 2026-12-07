@@ -20,14 +20,15 @@ Reproduction:
 3. Switch back to Body mode.
 4. Previously, a delayed `random-blip` sit cue could play. Expected: no sit cue; the teleport's `teleport-appear` is the only arrival cue.
 
-Change:
-- `suppressNextTeleportSeatCue` is now consumed only when a `perch` or `laydown` pose is actually installed.
-- Intermediate non-seat poses no longer clear the pending suppression state. This allows the teleport's suppression to survive Face-mode transitions and any intermediate Body pose restoration.
-- The suppression still clears when the destination seat is installed, so it does not remain armed after the teleport landing pose is applied.
+Changes:
+- `suppressNextTeleportSeatCue` is consumed only when a `perch` or `laydown` pose is actually installed, so intermediate non-seat poses cannot clear the pending teleport suppression.
+- `FinishModePerch()` now explicitly calls `SetScenePose(..., suppressLandingSfx: true)`. The Face → Body Recall landing perch is part of the mode-reveal transition, not a new sit action, so it must not emit the ordinary random-blip cue.
+- Ordinary perch transitions outside Face → Body Recall are unchanged and continue to use the `sit` event.
 
 ## Validation
 
 - Source fix committed to the branch.
 - Build and Windows runtime validation have not yet been run for this latest fix.
-- Retest: Face mode → teleport to perch → Body mode; expect teleport-appear only, with no delayed sit random blip.
+- Retest: Face mode → teleport to perch → press Recall to return to Body; expect no delayed sit random blip.
+- Retest: Face mode → press Recall to return to Body when no teleport occurred; expect no sit random blip from the mode-reveal perch.
 - Also retest ordinary perch after an unrelated pose transition to ensure random blip remains enabled.
