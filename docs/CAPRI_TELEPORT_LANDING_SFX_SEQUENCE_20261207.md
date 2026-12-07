@@ -39,3 +39,11 @@ Queue logs now include:
 - Confirm audible order: teleport vanish → sit/lay at landing → teleport appear.
 - Check logs for queue release wait time and any `QUEUE_FULL`, `BUSY`, or `COOLDOWN` results.
 - Existing user SFX JSON and backup are not modified.
+
+
+## Follow-up refinement — random body blips and teleport priority
+
+- Default `sit` and `lay` event sounds now use `random-blip` so normal seating/lying selects a varied Capri blip.
+- Teleport landing applies `perch`/`laydown` with `suppressLandingSfx: true`; the normal `sit`/`lay` body cue is skipped for that transition.
+- `teleport-appear` remains the sole arrival SFX after the teleport animation completes, including when the destination pose is seated or lying.
+- Existing user `workspace/avatar/capri-sfx.json` is not rewritten; the defaults affect new/default configurations only.
