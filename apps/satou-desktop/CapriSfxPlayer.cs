@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Media;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using System.Threading;
 
@@ -27,6 +28,7 @@ internal sealed class CapriSfxPlayer : IDisposable
     private bool disposed;
     private readonly Queue<(string root, CapriSfxPreferences prefs, string id, long queuedAt)> pendingCues = new();
     private const int PendingCueLimit = 4;
+    private bool releasingPendingCue;
     private readonly Random rng = new();
 
     internal bool Active
@@ -81,14 +83,25 @@ internal sealed class CapriSfxPlayer : IDisposable
         (string root, CapriSfxPreferences prefs, string id, long queuedAt)? pending = null;
         lock (gate)
         {
-            if (player == null && preparing == 0 && pendingCues.Count > 0)
+            if (!releasingPendingCue && player == null && preparing == 0 &&
+                pendingCues.Count > 0)
+            {
                 pending = pendingCues.Dequeue();
+                releasingPendingCue = true;
+            }
         }
         if (pending is { } next)
         {
-            Program.LogDesktopLifecycle("sfx_queue_release_" + next.id +
-                "_wait_ms_" + Math.Max(0, now - next.queuedAt));
-            Status = Play(next.root, next.prefs, next.id, now);
+            try
+            {
+                Program.LogDesktopLifecycle("sfx_queue_release_" + next.id +
+                    "_wait_ms_" + Math.Max(0, now - next.queuedAt));
+                Status = Play(next.root, next.prefs, next.id, now);
+            }
+            finally
+            {
+                lock (gate) releasingPendingCue = false;
+            }
         }
     }
 
