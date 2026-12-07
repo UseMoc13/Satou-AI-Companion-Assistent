@@ -379,6 +379,9 @@ public sealed partial class AvatarForm : Form
     private Point sceneTeleportDestination;
     private bool sceneTeleportMoved;
     private string sceneAfterTeleport = "idle";
+    // A teleport that lands while Face mode is active must not emit a delayed
+    // sit/lay cue when Body mode restores the seated pose.
+    private bool suppressNextTeleportSeatCue;
     private IntPtr sceneAfterWindow = IntPtr.Zero;
     private bool sceneAfterTaskbar;
     private bool sceneAfterFloating;
@@ -2803,8 +2806,14 @@ public sealed partial class AvatarForm : Form
                 window != IntPtr.Zero ? behaviorPreferences.CapriPerchWindowEdgeMode : 0,
                 behaviorPreferences.CapriPerchFacingMode, lastFacingDirection);
         scenePose = pose;
-        if(!suppressLandingSfx && !sfxPreparingDockLanding && priorPose!=pose && sceneSeated && pose is ("perch" or "laydown"))
-            PlayCapriSfx(physicsLanding?"landing":pose=="perch"?"sit":"lay");
+        bool teleportSeatCueSuppressed = suppressLandingSfx ||
+            (suppressNextTeleportSeatCue && pose is ("perch" or "laydown"));
+        if (pose is not ("perch" or "laydown"))
+            suppressNextTeleportSeatCue = false;
+        else if (teleportSeatCueSuppressed)
+            suppressNextTeleportSeatCue = false;
+        if(!teleportSeatCueSuppressed && !sfxPreparingDockLanding && priorPose!=pose && sceneSeated && pose is ("perch" or "laydown"))
+            PlayCapriSfx(pose=="perch"?"sit":"lay");
         else if(!ambient && priorPose!=pose && pose is ("sleep" or "wake" or "dance" or "glitch"))
             PlayCapriSfx(pose);
         nextRestBlinkAt = long.MaxValue;
@@ -3932,6 +3941,7 @@ public sealed partial class AvatarForm : Form
                 if(aceBodyPlan!=null && aceStepState=="route" && aceRouteToken==sceneTeleportStartedAt) aceRouteCompleted=aceRouteToken;
                 string next = sceneAfterTeleport;
                 bool wasAmbient = sceneTeleportAmbient;
+                suppressNextTeleportSeatCue = next is "perch" or "laydown";
                 bool floatAfter = sceneAfterFloating;
                 // Recheck the attached window at landing; never sit on a
                 // vanished/minimized target. A valid taskbar uses legacy geometry.
