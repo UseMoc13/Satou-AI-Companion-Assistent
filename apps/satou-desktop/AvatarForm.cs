@@ -2806,11 +2806,13 @@ public sealed partial class AvatarForm : Form
                 window != IntPtr.Zero ? behaviorPreferences.CapriPerchWindowEdgeMode : 0,
                 behaviorPreferences.CapriPerchFacingMode, lastFacingDirection);
         scenePose = pose;
+        bool isSeatPose = pose is ("perch" or "laydown");
         bool teleportSeatCueSuppressed = suppressLandingSfx ||
-            (suppressNextTeleportSeatCue && pose is ("perch" or "laydown"));
-        if (pose is not ("perch" or "laydown"))
-            suppressNextTeleportSeatCue = false;
-        else if (teleportSeatCueSuppressed)
+            (suppressNextTeleportSeatCue && isSeatPose);
+        // Keep the pending teleport suppression through intermediate body
+        // poses (including Face -> Body restoration). Consume it only when
+        // the destination seat is actually installed.
+        if (isSeatPose && teleportSeatCueSuppressed)
             suppressNextTeleportSeatCue = false;
         if(!teleportSeatCueSuppressed && !sfxPreparingDockLanding && priorPose!=pose && sceneSeated && pose is ("perch" or "laydown"))
             PlayCapriSfx(pose=="perch"?"sit":"lay");
