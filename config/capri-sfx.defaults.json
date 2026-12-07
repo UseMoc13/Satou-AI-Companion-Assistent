@@ -62,13 +62,13 @@
     },
     "sit": {
       "enabled": true,
-      "sound": "capri_blip_1",
+      "sound": "random-blip",
       "volume": 50,
       "cooldown": 500
     },
     "lay": {
       "enabled": false,
-      "sound": "capri_blip_1",
+      "sound": "random-blip",
       "volume": 50,
       "cooldown": 500
     },
