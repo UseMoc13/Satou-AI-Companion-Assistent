@@ -2726,7 +2726,8 @@ public sealed partial class AvatarForm : Form
 
     private void SetScenePose(string pose, bool seated = false,
         IntPtr window = default, Point? target = null,
-        bool ambient = false, bool onTaskbar = false, bool onDock = false, bool physicsLanding = false)
+        bool ambient = false, bool onTaskbar = false, bool onDock = false, bool physicsLanding = false,
+        bool suppressLandingSfx = false)
     {
         if (exclusiveFace || closing || motionMode == "static" ||
             packId != "capri-desktop" || desktopAnimations == null)
@@ -2802,7 +2803,7 @@ public sealed partial class AvatarForm : Form
                 window != IntPtr.Zero ? behaviorPreferences.CapriPerchWindowEdgeMode : 0,
                 behaviorPreferences.CapriPerchFacingMode, lastFacingDirection);
         scenePose = pose;
-        if(!sfxPreparingDockLanding && priorPose!=pose && sceneSeated && pose is ("perch" or "laydown"))
+        if(!suppressLandingSfx && !sfxPreparingDockLanding && priorPose!=pose && sceneSeated && pose is ("perch" or "laydown"))
             PlayCapriSfx(physicsLanding?"landing":pose=="perch"?"sit":"lay");
         else if(!ambient && priorPose!=pose && pose is ("sleep" or "wake" or "dance" or "glitch"))
             PlayCapriSfx(pose);
@@ -3960,7 +3961,7 @@ public sealed partial class AvatarForm : Form
                 else if (next is "perch" or "laydown")
                     SetScenePose(next, seated: true,
                         window: sceneAfterWindow, ambient: wasAmbient,
-                        onTaskbar: sceneAfterTaskbar);
+                        onTaskbar: sceneAfterTaskbar, suppressLandingSfx: true);
                 else if (next is "sleep" or "dance" or "glitch")
                     SetScenePose(next, ambient: wasAmbient);
                 else
