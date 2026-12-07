@@ -379,6 +379,9 @@ public sealed partial class AvatarForm : Form
     private Point sceneTeleportDestination;
     private bool sceneTeleportMoved;
     private string sceneAfterTeleport = "idle";
+    // A teleport that lands while Face mode is active must not emit a delayed
+    // sit/lay cue when Body mode restores the seated pose.
+    private bool suppressNextTeleportSeatCue;
     private IntPtr sceneAfterWindow = IntPtr.Zero;
     private bool sceneAfterTaskbar;
     private bool sceneAfterFloating;
@@ -2726,7 +2729,8 @@ public sealed partial class AvatarForm : Form
 
     private void SetScenePose(string pose, bool seated = false,
         IntPtr window = default, Point? target = null,
-        bool ambient = false, bool onTaskbar = false, bool onDock = false, bool physicsLanding = false)
+        bool ambient = false, bool onTaskbar = false, bool onDock = false, bool physicsLanding = false,
+        bool suppressLandingSfx = false)
     {
         if (exclusiveFace || closing || motionMode == "static" ||
             packId != "capri-desktop" || desktopAnimations == null)
@@ -2802,8 +2806,16 @@ public sealed partial class AvatarForm : Form
                 window != IntPtr.Zero ? behaviorPreferences.CapriPerchWindowEdgeMode : 0,
                 behaviorPreferences.CapriPerchFacingMode, lastFacingDirection);
         scenePose = pose;
-        if(!sfxPreparingDockLanding && priorPose!=pose && sceneSeated && pose is ("perch" or "laydown"))
-            PlayCapriSfx(physicsLanding?"landing":pose=="perch"?"sit":"lay");
+        bool isSeatPose = pose is ("perch" or "laydown");
+        bool teleportSeatCueSuppressed = suppressLandingSfx ||
+            (suppressNextTeleportSeatCue && isSeatPose);
+        // Keep the pending teleport suppression through intermediate body
+        // poses (including Face -> Body restoration). Consume it only when
+        // the destination seat is actually installed.
+        if (isSeatPose && teleportSeatCueSuppressed)
+            suppressNextTeleportSeatCue = false;
+        if(!teleportSeatCueSuppressed && !sfxPreparingDockLanding && priorPose!=pose && sceneSeated && pose is ("perch" or "laydown"))
+            PlayCapriSfx(pose=="perch"?"sit":"lay");
         else if(!ambient && priorPose!=pose && pose is ("sleep" or "wake" or "dance" or "glitch"))
             PlayCapriSfx(pose);
         nextRestBlinkAt = long.MaxValue;
@@ -3931,6 +3943,7 @@ public sealed partial class AvatarForm : Form
                 if(aceBodyPlan!=null && aceStepState=="route" && aceRouteToken==sceneTeleportStartedAt) aceRouteCompleted=aceRouteToken;
                 string next = sceneAfterTeleport;
                 bool wasAmbient = sceneTeleportAmbient;
+                suppressNextTeleportSeatCue = next is "perch" or "laydown";
                 bool floatAfter = sceneAfterFloating;
                 // Recheck the attached window at landing; never sit on a
                 // vanished/minimized target. A valid taskbar uses legacy geometry.
@@ -3960,7 +3973,7 @@ public sealed partial class AvatarForm : Form
                 else if (next is "perch" or "laydown")
                     SetScenePose(next, seated: true,
                         window: sceneAfterWindow, ambient: wasAmbient,
-                        onTaskbar: sceneAfterTaskbar);
+                        onTaskbar: sceneAfterTaskbar, suppressLandingSfx: true);
                 else if (next is "sleep" or "dance" or "glitch")
                     SetScenePose(next, ambient: wasAmbient);
                 else

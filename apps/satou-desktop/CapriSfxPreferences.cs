@@ -128,11 +128,25 @@ internal sealed record CapriSfxPreferences(int Version,bool Enabled,int Volume,D
         if(stream.Length is <1 or >65536)throw new InvalidDataException("size");
         using var reader=new StreamReader(stream);return Parse(reader.ReadToEnd());
     }
+    private static CapriSfxPreferences ApplyLegacyBodyBlipDefaults(CapriSfxPreferences preferences)
+    {
+        // Existing user files take precedence over defaults. Migrate only the old
+        // shipped sit/lay cue (capri_blip_1) in memory so existing installations
+        // receive the new random behavior without rewriting or discarding settings.
+        var events=new Dictionary<string,CapriSfxEvent>(preferences.Events,StringComparer.Ordinal);
+        foreach(string id in new[]{"sit","lay"})
+        {
+            if(events.TryGetValue(id,out var current) && current.Sound=="capri_blip_1")
+                events[id]=current with { Sound="random-blip" };
+        }
+        return preferences with { Events=events };
+    }
     internal static CapriSfxPreferences Load(string root)
     {
         string path=UserPath(root);
         if(!CapriHeadPatPreferences.SafePath(path))throw new IOException("unsafe");
-        return Read(File.Exists(path)?path:DefaultPath(root));
+        var preferences=Read(File.Exists(path)?path:DefaultPath(root));
+        return ApplyLegacyBodyBlipDefaults(preferences);
     }
     internal static string Format(CapriSfxPreferences p)=>JsonSerializer.Serialize(p,Options);
     internal static bool Save(string root,CapriSfxPreferences p)=>Valid(p)&&CapriHeadPatPreferences.SaveText(UserPath(root),Format(p));

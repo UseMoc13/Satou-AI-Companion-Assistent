@@ -1,41 +1,34 @@
 # Capri Teleport Landing SFX Sequence — 2026-12-07
 
-Branch: `feature/capri-sfx-arrival-sequence`
-Base: `feature/capri-sfx-latency-checkpoint`
+Branch: `feature/capri-sfx-random-blip-landing`
+PR: #110
+Stack: #108 → #109 → #110
 
-## Intended behavior
+## Confirmed working behavior
 
-When Capri completes a teleport to a seated/lying destination:
+- Ordinary transitions into `perch` use the `sit` event and its random blip.
+- Default `sit` and `lay` SFX use `random-blip`.
+- Existing user preferences are loaded first; only legacy shipped `capri_blip_1` values for `sit` and `lay` are migrated in memory to `random-blip`. Other custom choices and preferences are preserved, and loading does not rewrite the user's JSON file.
+- Teleport arrival applies the destination pose with landing SFX suppressed, then plays `teleport-appear`.
+- User reports all tested SFX behavior is good except the Face → Body handoff case below.
 
-1. The teleport animation reaches its final frame.
-2. Capri's final `perch` or `laydown` pose is applied.
-3. The corresponding `sit` or `lay` SFX is requested at the landing moment.
-4. `teleport-appear` follows the body cue.
+## Face → Body handoff fix
 
-The body cue is intentionally a landing cue, not a teleport-start cue.
+Reproduction:
+1. Switch Capri to Face mode.
+2. Teleport to a destination that lands directly in `perch` (sitting).
+3. Switch back to Body mode.
+4. Previously, a delayed `random-blip` sit cue could play. Expected: no sit cue; the teleport's `teleport-appear` is the only arrival cue.
 
-## Implementation
-
-- Reordered the teleport completion path in `AvatarForm.cs`: apply the final pose before requesting `teleport-appear`.
-- Expanded the existing single-transition pending cue into a bounded queue (maximum four cues).
-- If `teleport-vanish` is still active/preparing at the landing frame, queue `sit`/`lay` first and `teleport-appear` second.
-- If the body cue has already started, queue `teleport-appear` behind it.
-- Preserve the existing paired vanish/appear behavior for other transition types.
-- Queue release is guarded against nested dequeue when `Play()` calls `Tick()`; each queued cue starts on a subsequent idle tick.
-- Block/Stop clears pending cues. Duplicate pending event IDs are not added.
-
-## Diagnostics
-
-Queue logs now include:
-- `sfx_queued_<event>_after_<active-event>`
-- `sfx_queue_release_<event>_wait_ms_<elapsed>`
-- `sfx_queue_full_drop_<event>`
+Changes:
+- `suppressNextTeleportSeatCue` is consumed only when a `perch` or `laydown` pose is actually installed, so intermediate non-seat poses cannot clear the pending teleport suppression.
+- `FinishModePerch()` now explicitly calls `SetScenePose(..., suppressLandingSfx: true)`. The Face → Body Recall landing perch is part of the mode-reveal transition, not a new sit action, so it must not emit the ordinary random-blip cue.
+- Ordinary perch transitions outside Face → Body Recall are unchanged and continue to use the `sit` event.
 
 ## Validation
 
-- Source changes committed to this branch.
-- Automated .NET build and runtime audio playback have not been run in this environment.
-- Validate on Windows with teleport destinations that settle into both `perch` and `laydown`.
-- Confirm audible order: teleport vanish → sit/lay at landing → teleport appear.
-- Check logs for queue release wait time and any `QUEUE_FULL`, `BUSY`, or `COOLDOWN` results.
-- Existing user SFX JSON and backup are not modified.
+- Source fix committed to the branch.
+- Build and Windows runtime validation have not yet been run for this latest fix.
+- Retest: Face mode → teleport to perch → press Recall to return to Body; expect no delayed sit random blip.
+- Retest: Face mode → press Recall to return to Body when no teleport occurred; expect no sit random blip from the mode-reveal perch.
+- Also retest ordinary perch after an unrelated pose transition to ensure random blip remains enabled.

@@ -821,7 +821,10 @@ public sealed partial class AvatarForm
     {
         // Install only after exclusiveFace is cleared, while the face is
         // already disposed and before normal body painting resumes.
-        SetScenePose("perch",seated:true,onDock:true);
+        // Face -> Body Recall is a presentation transition, not a fresh
+        // sit action. The landing perch is part of the mode reveal and must
+        // not emit the ordinary random-blip sit cue.
+        SetScenePose("perch",seated:true,onDock:true,suppressLandingSfx:true);
         if(sceneSeated && sceneOnDock && scenePose=="perch")
         {
             dockSeatLocalX=modeReturnLocalX;
