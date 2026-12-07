@@ -1,30 +1,35 @@
 # Capri Teleport Landing SFX Sequence — 2026-12-07
 
 Branch: `feature/capri-sfx-random-blip-landing`
-Base: `feature/capri-sfx-arrival-sequence` (stacked after #108 and #109)
+PR: #110
+Stack: #108 → #109 → #110
 
-## Intended behavior
+## Confirmed working behavior
 
 - Ordinary transitions into `perch` use the `sit` event and its random blip.
-- Ordinary transitions into `laydown` use the `lay` event and its configured cue.
-- A teleport landing on `perch` or `laydown` plays only `teleport-appear`; it does not play a sit/lay cue.
-- If the teleport landing occurs while Face mode prevents the body pose from being applied, returning to Body mode must not replay a delayed sit/lay cue.
+- Default `sit` and `lay` SFX use `random-blip`.
+- Existing user preferences are loaded first; only legacy shipped `capri_blip_1` values for `sit` and `lay` are migrated in memory to `random-blip`. Other custom choices and preferences are preserved, and loading does not rewrite the user's JSON file.
+- Teleport arrival applies the destination pose with landing SFX suppressed, then plays `teleport-appear`.
+- The user's Windows test reports that the other SFX behavior is now good.
 
-## Implementation
+## Remaining known issue — Face → Body handoff after teleport
 
-- `AvatarForm.cs` maps ordinary perch transitions to the `sit` event rather than the separate `landing` event.
-- Teleport completion applies the destination pose with landing SFX suppressed, then requests `teleport-appear`.
-- The suppression flag is retained across Face/Body mode handoff and consumed when the destination seated/lying pose is next applied.
-- `config/capri-sfx.defaults.json` uses `random-blip` for `sit` and `lay`.
-- `CapriSfxPreferences.Load()` applies a narrow in-memory migration for existing user configurations: only the legacy shipped `capri_blip_1` value on `sit`/`lay` is converted to `random-blip`. Other custom sound selections and all enable/volume/cooldown/group/master settings are preserved. The user's JSON file is not rewritten by loading.
+Reproduction:
+1. Switch Capri to Face mode.
+2. Teleport to a destination that lands directly in `perch` (sitting).
+3. Switch back to Body mode.
+4. A delayed `random-blip` sit cue still plays. Expected: no sit cue; the teleport's `teleport-appear` should be the only arrival cue.
 
-## Validation
+Current implementation sets `suppressNextTeleportSeatCue` at teleport completion and consumes it in `SetScenePose`. However, `SetScenePose` returns early while `exclusiveFace` is active. A later Face/Body transition may apply an intermediate non-seated pose and clear the one-shot flag before the seated pose is restored. This is the leading code-level hypothesis; the exact transition call sequence still needs tracing.
 
-- Source changes are committed to this branch.
-- Automated .NET build and Windows runtime audio playback have not been run in this environment.
-- On Windows, validate:
-  1. Ordinary perch entry plays a varied random blip.
-  2. Teleport directly to perch plays only teleport-appear.
-  3. Teleport directly to laydown plays only teleport-appear.
-  4. In Face mode, teleport to a seated destination, then return to Body mode; no delayed sit/lay blip should play.
-  5. Existing custom SFX choices other than the legacy shipped sit/lay cue remain unchanged.
+## Next fix
+
+- Trace every `SetScenePose` call during Face → Body restoration.
+- Replace the fragile one-shot clearing behavior with a teleport-arrival suppression state that survives Face-mode pose changes until the intended destination seat is restored, or is explicitly cancelled by a genuinely new user pose/action.
+- Ensure the state cannot suppress a later unrelated ordinary sit/lay action.
+- Add a focused regression test for teleport-to-perch while in Face mode, followed by return to Body mode.
+
+## Validation status
+
+- User reports the general SFX behavior is good except for the Face → Body delayed sit blip described above.
+- No new build/test result is claimed for this checkpoint.
