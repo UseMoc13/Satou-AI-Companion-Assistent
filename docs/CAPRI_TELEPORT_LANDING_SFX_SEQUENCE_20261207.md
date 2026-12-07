@@ -47,3 +47,10 @@ Queue logs now include:
 - Teleport landing applies `perch`/`laydown` with `suppressLandingSfx: true`; the normal `sit`/`lay` body cue is skipped for that transition.
 - `teleport-appear` remains the sole arrival SFX after the teleport animation completes, including when the destination pose is seated or lying.
 - Existing user `workspace/avatar/capri-sfx.json` is not rewritten; the defaults affect new/default configurations only.
+
+
+## Follow-up — perch blips and Face/Body mode handoff
+
+- A normal `perch` now uses the `sit` event (including physics landings), so it receives the configured random blip rather than the separate `landing` cue.
+- Teleport arrival suppresses the seated body cue. The suppression is retained if Face mode prevents the landing pose from being applied, so returning to Body mode does not replay a stale sit/lay blip after the teleport.
+- The teleport arrival remains the `teleport-appear` cue.
