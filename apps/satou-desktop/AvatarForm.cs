@@ -3948,7 +3948,9 @@ public sealed partial class AvatarForm : Form
                         Math.Clamp(Top, work.Top, Math.Max(work.Top, work.Bottom - Height)));
                 }
                 CancelSceneTeleport();
-                PlayCapriSfx("teleport-appear");
+                // Apply the final pose first so sit/lay feedback is requested
+                // at the actual landing frame. Teleport arrival is then queued
+                // behind the body cue instead of taking the single SFX channel.
                 if (floatAfter && CapriPhysicsActive)
                 {
                     capriGravity.LockFloating();
@@ -3966,6 +3968,7 @@ public sealed partial class AvatarForm : Form
                     UpdateAnimationCadence();
                     Invalidate();
                 }
+                PlayCapriSfx("teleport-appear");
             }
         }
 

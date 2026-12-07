@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Media;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using System.Threading;
 
@@ -25,7 +26,9 @@ internal sealed class CapriSfxPlayer : IDisposable
     private int preparing;
     private int generation;
     private bool disposed;
-    private (string root, CapriSfxPreferences prefs, string id, long queuedAt)? pendingArrival;
+    private readonly Queue<(string root, CapriSfxPreferences prefs, string id, long queuedAt)> pendingCues = new();
+    private const int PendingCueLimit = 4;
+    private bool releasingPendingCue;
     private readonly Random rng = new();
 
     internal bool Active
@@ -61,7 +64,7 @@ internal sealed class CapriSfxPlayer : IDisposable
             preparing = 0;
             activeEvent = activeId = "";
             activeSettings = null;
-            pendingArrival = null;
+            pendingCues.Clear();
             Status = "Stopped";
         }
         try { current?.Stop(); } catch (Exception) { }
@@ -73,23 +76,32 @@ internal sealed class CapriSfxPlayer : IDisposable
         if (blocked)
         {
             if (Active) { Stop(); Status = "Stopped · priority"; }
-            lock (gate) pendingArrival = null;
+            lock (gate) pendingCues.Clear();
             return;
         }
 
         (string root, CapriSfxPreferences prefs, string id, long queuedAt)? pending = null;
         lock (gate)
         {
-            if (player == null && preparing == 0 && pendingArrival is { } item)
+            if (!releasingPendingCue && player == null && preparing == 0 &&
+                pendingCues.Count > 0)
             {
-                pending = item;
-                pendingArrival = null;
+                pending = pendingCues.Dequeue();
+                releasingPendingCue = true;
             }
         }
         if (pending is { } next)
         {
-            Program.LogDesktopLifecycle("sfx_queue_release_" + next.id);
-            Status = Play(next.root, next.prefs, next.id, now);
+            try
+            {
+                Program.LogDesktopLifecycle("sfx_queue_release_" + next.id +
+                    "_wait_ms_" + Math.Max(0, now - next.queuedAt));
+                Status = Play(next.root, next.prefs, next.id, now);
+            }
+            finally
+            {
+                lock (gate) releasingPendingCue = false;
+            }
         }
     }
 
@@ -121,13 +133,24 @@ internal sealed class CapriSfxPlayer : IDisposable
 
             if (player != null || preparing != 0)
             {
-                if (!preview &&
+                bool pairedArrival = !preview &&
                     id is ("avatar-appear" or "teleport-appear" or "mode-appear" or "possession-appear") &&
-                    activeEvent == id.Replace("-appear", "-vanish", StringComparison.Ordinal))
+                    activeEvent == id.Replace("-appear", "-vanish", StringComparison.Ordinal);
+                bool seatedLandingCue = !preview && id is ("sit" or "lay") &&
+                    activeEvent == "teleport-vanish";
+                bool teleportArrivalAfterLanding = !preview && id == "teleport-appear" &&
+                    activeEvent is ("sit" or "lay");
+                if (pairedArrival || seatedLandingCue || teleportArrivalAfterLanding)
                 {
-                    pendingArrival = (root, p, id, now);
+                    if (pendingCues.Count >= PendingCueLimit)
+                    {
+                        Program.LogDesktopLifecycle("sfx_queue_full_drop_" + id);
+                        return "QUEUE_FULL";
+                    }
+                    if (!pendingCues.Any(item => item.id == id))
+                        pendingCues.Enqueue((root, p, id, now));
                     Program.LogDesktopLifecycle("sfx_queued_" + id + "_after_" + activeId);
-                    return "QUEUED · after departure";
+                    return "QUEUED · after " + activeId;
                 }
                 if (preview && activeEvent == "preview" && player != null)
                 {
