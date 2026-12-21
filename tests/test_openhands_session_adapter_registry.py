@@ -12,13 +12,12 @@ class SessionAdapterRegistryTests(unittest.TestCase):
         token_a = registry.register(first)
         token_b = registry.register(second)
         self.assertNotEqual(token_a, token_b)
-        with registry.acquire(token_a) as_unused if False else self.subTest("resolve"):
-            lease_a = registry.acquire(token_a)
-            lease_b = registry.acquire(token_b)
-            self.assertIs(lease_a.adapter, first)
-            self.assertIs(lease_b.adapter, second)
-            lease_a.close()
-            lease_b.close()
+        lease_a = registry.acquire(token_a)
+        lease_b = registry.acquire(token_b)
+        self.assertIs(lease_a.adapter, first)
+        self.assertIs(lease_b.adapter, second)
+        lease_a.close()
+        lease_b.close()
 
     def test_closed_session_rejects_new_and_existing_leases(self):
         registry = SessionAdapterRegistry()
