@@ -49,7 +49,7 @@ Never paste the key into chat or commit it. The smoke test sends one short messa
 - The SDK ToolDefinition factory resolves the token into a per-conversation executor lease. Unknown or closed tokens fail closed.
 - The caller that owns a conversation must close its SdkToolBinding when that conversation closes. The executor independently releases its lease when the SDK closes the executor.
 - The SDK tool invokes SatouToolAdapter only. Validation, availability checks, one-shot approval, and execution remain inside Satou's existing permission gateway.
-- The initial tool definition accepts one allowlisted read-only tool identifier and its arguments. It does not enable write, screen capture, browser, external, or PC-control capabilities.
+- The initial tool definition accepts one allowlisted read-only tool identifier and its arguments. It does not enable write, screen capture, browser, external, or PC-control capabilities.\n- An offline SDK smoke script resolves the registered Tool spec, executes only system_status through the gateway-backed adapter, and verifies that a closed token cannot be resolved again.
 
 ## Local offline tests
 
@@ -69,7 +69,7 @@ Never paste the key into chat or commit it. The smoke test sends one short messa
 
 ## Next stage
 
-1. Add SDK-level tests using the pinned .venv-openhands environment: resolve Tool specs, invoke executor, and verify cleanup.
+1. Run the pinned .venv-openhands smoke test to verify Tool resolution, gateway-backed execution, and closed-token rejection.
 2. Connect the binding lifecycle to OpenHandsRuntimeBridge so session close always invalidates the token.
 3. Connect preview confirmation to the actual Capri/Satou approval UI.
 4. Run approval, denial, cross-session isolation, and close-lifecycle tests against the installed SDK.
