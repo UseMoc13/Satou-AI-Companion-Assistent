@@ -1,9 +1,17 @@
 """One-request, no-tool Groq smoke test for the isolated OpenHands SDK."""
 from __future__ import annotations
-import os, tempfile, uuid
+import os, sys, tempfile, uuid
 from pathlib import Path
+
+# Running "python scripts/this_file.py" puts scripts/ (not the repository
+# root) at sys.path[0]. Add the project root so the local satou package imports.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 from satou.agent.openhands.groq_config import create_groq_openhands_llm
 from satou.agent.openhands.sdk_factory import create_sdk_runtime_factory
+
 
 def main() -> int:
     if not os.environ.get("GROQ_API_KEY", "").strip():
@@ -46,4 +54,6 @@ def main() -> int:
             if callable(close): close()
     return 0
 
-if __name__ == "__main__": raise SystemExit(main())
+
+if __name__ == "__main__":
+    raise SystemExit(main())
