@@ -45,14 +45,14 @@ Never paste the key into chat or commit it. The smoke test sends one short messa
 - No OpenHands SDK tools or skills are enabled by the current SDK factory.
 - File, webpage, tool, and third-party content remain untrusted data.
 - Groq is used only by the explicit isolated smoke test at this stage.
-- The SDK tool catalog is process-global in the pinned SDK; session-bound adapters must not be stored in a shared mutable global tool instance.
+- The SDK tool catalog is process-global in the pinned SDK; session-bound adapters must not be stored in a shared mutable global tool instance.\n- `SessionAdapterRegistry` now binds adapters behind cryptographically random opaque tokens. Only tokens are suitable for serialized SDK tool parameters; adapter objects and approval callbacks remain process-local.\n- Leases are reference-counted, idempotently releasable, and invalidated immediately when their session closes. Unknown or closed tokens fail closed. This registry is a security primitive; it is not yet wired into an SDK `ToolDefinition`.
 
 ## Local offline tests
 
     python -m unittest tests.test_openhands_tool_adapter -v
     python -m unittest tests.test_openhands_foundation -v
     python -m unittest tests.test_openhands_sdk_factory -v
-    python -m unittest tests.test_openhands_groq_config -v
+    python -m unittest tests.test_openhands_groq_config -v\n    python -m unittest tests.test_openhands_session_adapter_registry -v
 
 ## Satou tool adapter and permission gateway
 
@@ -65,7 +65,7 @@ Never paste the key into chat or commit it. The smoke test sends one short messa
 
 ## Next stage
 
-1. Add SDK-specific tool definitions without putting session-bound adapters into the global registry.
+1. Add SDK-specific tool definitions using the session token registry without putting session-bound adapters into the global registry.
 2. Verify per-conversation executor creation and cleanup against the pinned SDK.
 3. Connect preview confirmation to the actual Capri/Satou approval UI.
 4. Run local SDK tests for approval, denial, cross-session isolation, and close lifecycle.
