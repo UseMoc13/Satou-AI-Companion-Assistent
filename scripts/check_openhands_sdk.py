@@ -27,6 +27,7 @@ def main() -> int:
         print(f"FAIL: LLM fields missing: {sorted(missing)}"); return 7
     print(f"PASS: openhands-sdk {installed}")
     print("PASS: compact Agent prompt, restricted tools, bounded Conversation, Groq LLM fields")
+    print("NOTE: Groq LiteLLM model routing uses groq/openai/gpt-oss-120b.")
     print("NOTE: no model request was sent; no API key was read or printed.")
     return 0
 
