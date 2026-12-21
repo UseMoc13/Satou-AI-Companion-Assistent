@@ -48,7 +48,8 @@ Never paste the key into chat or commit it. The smoke test sends one short messa
 - The SDK tool catalog is process-global in the pinned SDK; it stores only the SDK tool class, never a session adapter or approval callback.
 - SessionAdapterRegistry binds each adapter behind a cryptographically random opaque token. Only the token is placed in serialized SDK Tool parameters.
 - The SDK ToolDefinition factory resolves the token into a per-conversation executor lease. Unknown or closed tokens fail closed.
-- The caller that owns a conversation must close its SdkToolBinding when that conversation closes. The executor independently releases its lease when the SDK closes the executor.
+- The bridge now accepts an `on_close` cleanup callback. Pass `binding.close` when constructing it; cleanup runs exactly once on normal close, even if SDK runtime close raises, and also runs if runtime construction fails.
+- The SDK executor independently releases its lease when the SDK closes the executor.
 - The SDK tool invokes SatouToolAdapter only. Validation, availability checks, one-shot approval, and execution remain inside Satou's existing permission gateway.
 - The initial tool definition accepts one allowlisted read-only tool identifier and its arguments. It does not enable write, screen capture, browser, external, or PC-control capabilities.
 - An offline SDK smoke script resolves the registered Tool spec, executes only system_status through the gateway-backed adapter, and verifies that a closed token cannot be resolved again.
@@ -60,6 +61,7 @@ Never paste the key into chat or commit it. The smoke test sends one short messa
     python -m unittest tests.test_openhands_sdk_factory -v
     python -m unittest tests.test_openhands_groq_config -v
     python -m unittest tests.test_openhands_session_adapter_registry -v
+    python -m unittest tests.test_openhands_runtime_bridge -v
 
 ## Satou tool adapter and permission gateway
 
@@ -71,8 +73,7 @@ Never paste the key into chat or commit it. The smoke test sends one short messa
 
 ## Next stage
 
-1. Run the pinned .venv-openhands smoke test to verify Tool resolution, gateway-backed execution, and closed-token rejection.
-2. Connect the binding lifecycle to OpenHandsRuntimeBridge so session close always invalidates the token.
-3. Connect preview confirmation to the actual Capri/Satou approval UI.
-4. Run approval, denial, cross-session isolation, and close-lifecycle tests against the installed SDK.
-5. Connect the agent to Capri UI only after these checks pass.
+1. Wire the binding cleanup callback into the concrete runtime construction path.
+2. Connect preview confirmation to the actual Capri/Satou approval UI.
+3. Run approval, denial, cross-session isolation, and close-lifecycle tests against the installed SDK.
+4. Connect the agent to Capri UI only after these checks pass.
