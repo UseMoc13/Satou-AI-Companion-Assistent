@@ -17,6 +17,7 @@ def create_sdk_runtime_factory(
     persistence_root: Path,
     agent_class: type | None = None,
     conversation_class: type | None = None,
+    context_class: type | None = None,
 ) -> Callable[..., Any]:
     """Create a lazy factory compatible with OpenHandsRuntimeBridge.
 
@@ -28,7 +29,7 @@ def create_sdk_runtime_factory(
     root = Path(persistence_root).resolve()
     root.mkdir(parents=True, exist_ok=True)
 
-    if agent_class is None or conversation_class is None:
+    if agent_class is None or conversation_class is None or context_class is None:
         try:
             from openhands.sdk import Agent, AgentContext, Conversation
         except ImportError as exc:
@@ -37,7 +38,7 @@ def create_sdk_runtime_factory(
             ) from exc
         agent_class = agent_class or Agent
         conversation_class = conversation_class or Conversation
-        context_class = AgentContext
+        context_class = context_class or AgentContext
 
     def factory(
         *,
