@@ -52,6 +52,7 @@ class OpenHandsRuntimeBridge:
         self._runtime: ConversationRuntime | None = None
         self._session: RuntimeSession | None = None
         self._lock = threading.RLock()
+        self._run_lock = threading.Lock()
 
     @property
     def session(self) -> RuntimeSession | None:
@@ -80,23 +81,29 @@ class OpenHandsRuntimeBridge:
     def run_turn(self, message: str) -> Any:
         if not isinstance(message, str) or not message.strip():
             raise ValueError("message must not be empty")
-        with self._lock:
-            runtime = self._runtime
-            if runtime is None:
-                raise RuntimeError("no active OpenHands session")
-            runtime.send_message(message.strip())
-        # Do not hold the bridge lock while the agent performs potentially long I/O.
-        return runtime.run()
+        with self._run_lock:
+            with self._lock:
+                runtime = self._runtime
+                if runtime is None:
+                    raise RuntimeError("no active OpenHands session")
+                runtime.send_message(message.strip())
+            return runtime.run()
 
     def close(self) -> None:
-        with self._lock:
-            runtime, self._runtime = self._runtime, None
-            self._session = None
-        if runtime is not None:
-            runtime.close()
+        # Wait for an active turn to finish before tearing down its runtime.
+        with self._run_lock:
+            with self._lock:
+                runtime, self._runtime = self._runtime, None
+                self._session = None
+            if runtime is not None:
+                runtime.close()
 
     def _handle_event(self, event: Any) -> None:
         update = normalize_event(event)
         callback = self._on_update
         if update is not None and callback is not None:
-            callback(update)
+            try:
+                callback(update)
+            except Exception:
+                # UI observers must not be able to crash the agent execution loop.
+                return
