@@ -3,11 +3,11 @@ from __future__ import annotations
 import os
 from typing import Any
 
-GROQ_OPENHANDS_MODEL = "openai/gpt-oss-120b"
+GROQ_OPENHANDS_MODEL = "groq/openai/gpt-oss-120b"
 GROQ_OPENHANDS_BASE_URL = "https://api.groq.com/openai/v1"
 
 def create_groq_openhands_llm(*, llm_class: type | None = None) -> Any:
-    """Build a bounded Groq LLM without logging or persisting credentials."""
+    """Build a bounded LiteLLM Groq-provider LLM without exposing credentials."""
     api_key = os.environ.get("GROQ_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("GROQ_API_KEY is not set. Set it in the current shell; never paste it into source code or commit it.")
