@@ -11,6 +11,11 @@ class FakeAgent:
         self.kwargs = kwargs
 
 
+class FakeAgentContext:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+
 class FakeConversation:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
@@ -24,6 +29,8 @@ class OpenHandsSdkFactoryTests(unittest.TestCase):
                 persistence_root=Path(tmp),
                 agent_class=FakeAgent,
                 conversation_class=FakeConversation,
+                context_class=FakeAgentContext,
+
             )
             sid = uuid.uuid4().hex
             callback = lambda event: None
@@ -38,7 +45,8 @@ class OpenHandsSdkFactoryTests(unittest.TestCase):
                 runtime.kwargs["agent"].kwargs["include_default_tools"], ["FinishTool"]
             )
             self.assertEqual(
-                runtime.kwargs["agent"].kwargs["system_prompt"], "Capri identity"
+                runtime.kwargs["agent"].kwargs["agent_context"].kwargs["system_message_suffix"],
+                "Capri identity",
             )
             self.assertEqual(runtime.kwargs["conversation_id"], uuid.UUID(hex=sid))
             self.assertEqual(runtime.kwargs["callbacks"], [callback])
