@@ -23,7 +23,7 @@ def main() -> int:
     if missing := required_conversation - conversation_fields:
         print(f"FAIL: Conversation signature missing: {sorted(missing)}"); return 6
     llm_fields = set(getattr(LLM, "model_fields", {}))
-    if missing := {"model", "api_key", "base_url", "api_mode", "max_output_tokens"} - llm_fields:
+    if missing := {"model", "api_key", "base_url", "api_mode", "max_output_tokens", "capability_overrides"} - llm_fields:
         print(f"FAIL: LLM fields missing: {sorted(missing)}"); return 7
     print(f"PASS: openhands-sdk {installed}")
     print("PASS: compact Agent prompt, restricted tools, bounded Conversation, Groq LLM fields")
