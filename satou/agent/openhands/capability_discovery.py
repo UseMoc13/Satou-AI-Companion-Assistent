@@ -38,7 +38,7 @@ class CapabilityDiscovery:
 
     def __init__(self, registry: SafeToolRegistry, skill_roots: tuple[Path, ...] = ()):
         self._registry = registry
-        self._skill_roots = tuple(Path(root).resolve() for root in skill_roots)
+        self._skill_roots = tuple(Path(root).absolute() for root in skill_roots)
 
     def list_tools(self) -> tuple[ToolDescriptor, ...]:
         result = []
