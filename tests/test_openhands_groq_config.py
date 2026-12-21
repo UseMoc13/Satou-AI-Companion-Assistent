@@ -17,6 +17,7 @@ class GroqConfigTests(unittest.TestCase):
         self.assertEqual(cfg["model"], GROQ_OPENHANDS_MODEL)
         self.assertEqual(cfg["base_url"], GROQ_OPENHANDS_BASE_URL)
         self.assertEqual(cfg["api_mode"], "chat")
+        self.assertEqual(cfg["capability_overrides"], {"supports_prompt_cache_key": False})
         self.assertEqual(cfg["max_output_tokens"], 512)
         self.assertEqual(cfg["num_retries"], 0)
         self.assertNotEqual(str(cfg["api_key"]), "test-secret")
