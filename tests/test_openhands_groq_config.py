@@ -14,6 +14,7 @@ class GroqConfigTests(unittest.TestCase):
     def test_bounded_groq_config(self):
         with patch.dict(os.environ, {"GROQ_API_KEY": "test-secret"}):
             cfg = create_groq_openhands_llm(llm_class=FakeLLM).kwargs
+        self.assertEqual(cfg["model"], "groq/openai/gpt-oss-120b")
         self.assertEqual(cfg["model"], GROQ_OPENHANDS_MODEL)
         self.assertEqual(cfg["base_url"], GROQ_OPENHANDS_BASE_URL)
         self.assertEqual(cfg["api_mode"], "chat")
