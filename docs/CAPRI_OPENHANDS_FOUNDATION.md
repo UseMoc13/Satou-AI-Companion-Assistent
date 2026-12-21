@@ -23,7 +23,7 @@ This branch adds the first integration foundation only:
 Run from the repository root on Python 3.12:
 
 ```powershell
-python -m unittest tests.test_openhands_foundation -v
+python -m unittest discover -s tests -p "test_openhands_foundation.py" -v
 ```
 
 The tests have been added but have not yet been run on the owner's Windows environment. Continue with full regression and native desktop checks before treating this foundation as accepted.
