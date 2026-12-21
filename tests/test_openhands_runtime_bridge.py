@@ -11,6 +11,7 @@ class FakeRuntime:
         self.kwargs = kwargs
         self.messages = []
         self.closed = False
+        self.raise_on_close = False
 
     def send_message(self, message):
         self.messages.append(message)
@@ -20,6 +21,8 @@ class FakeRuntime:
 
     def close(self):
         self.closed = True
+        if self.raise_on_close:
+            raise RuntimeError("runtime close failed")
 
 
 class OpenHandsRuntimeBridgeTests(unittest.TestCase):
@@ -45,6 +48,62 @@ class OpenHandsRuntimeBridgeTests(unittest.TestCase):
             bridge.close()
             self.assertTrue(created[0].closed)
             self.assertIsNone(bridge.session)
+
+    def test_close_callback_runs_exactly_once(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            workspace = root / "project"
+            workspace.mkdir()
+            calls = []
+            bridge = OpenHandsRuntimeBridge(
+                workspace_root=root, runtime_factory=FakeRuntime,
+                instructions="persona", on_close=lambda: calls.append("closed")
+            )
+            bridge.start(session_id="d" * 32, workspace=workspace)
+            bridge.close()
+            bridge.close()
+            self.assertEqual(calls, ["closed"])
+
+    def test_close_callback_runs_even_when_runtime_close_raises(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            workspace = root / "project"
+            workspace.mkdir()
+            calls = []
+            runtimes = []
+            def factory(**kwargs):
+                runtime = FakeRuntime(**kwargs)
+                runtime.raise_on_close = True
+                runtimes.append(runtime)
+                return runtime
+            bridge = OpenHandsRuntimeBridge(
+                workspace_root=root, runtime_factory=factory,
+                instructions="persona", on_close=lambda: calls.append("closed")
+            )
+            bridge.start(session_id="e" * 32, workspace=workspace)
+            with self.assertRaisesRegex(RuntimeError, "runtime close failed"):
+                bridge.close()
+            bridge.close()
+            self.assertEqual(calls, ["closed"])
+            self.assertIsNone(bridge.session)
+
+    def test_factory_failure_runs_close_callback(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            workspace = root / "project"
+            workspace.mkdir()
+            calls = []
+            def factory(**kwargs):
+                raise RuntimeError("factory failed")
+            bridge = OpenHandsRuntimeBridge(
+                workspace_root=root, runtime_factory=factory,
+                instructions="persona", on_close=lambda: calls.append("closed")
+            )
+            with self.assertRaisesRegex(RuntimeError, "factory failed"):
+                bridge.start(session_id="f" * 32, workspace=workspace)
+            self.assertEqual(calls, ["closed"])
+            with self.assertRaisesRegex(RuntimeError, "already been closed"):
+                bridge.start(session_id="1" * 32, workspace=workspace)
 
     def test_rejects_workspace_outside_approved_root(self):
         with TemporaryDirectory() as tmp, TemporaryDirectory() as outside:
