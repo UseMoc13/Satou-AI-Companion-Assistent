@@ -105,7 +105,7 @@ class SatouToolAdapterTests(unittest.TestCase):
             self.registry, confirm_preview=revoke, available=lambda: available
         )
         with patch.object(self.registry, "execute") as execute:
-            with self.assertRaises(ToolValidationError):
+            with self.assertRaises(ToolApprovalRequired):
                 adapter.execute("read_workspace_file", {"path": "notes.txt"})
             execute.assert_not_called()
 
