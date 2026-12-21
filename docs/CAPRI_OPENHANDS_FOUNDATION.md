@@ -9,11 +9,12 @@ This branch adds the first integration foundation only:
 - Skill discovery reads only bounded `*/SKILL.md` files from explicitly supplied local roots and returns frontmatter name/description only. Skill bodies are not returned or executed.
 - `OpenHandsRuntimeBridge` owns one injected conversation lifecycle, constrains workspaces to an approved root, serializes turns, and waits for active work before closing.
 - `normalize_event()` converts selected SDK events into safe, bounded companion updates; unknown event payloads are ignored and observer errors cannot crash the run loop.
+- `create_sdk_runtime_factory()` lazily constructs the real SDK `Agent` and `Conversation` from an explicitly supplied LLM. It persists sessions and enables only `FinishTool` by default (no terminal, file editor, MCP, or other execution tools). Capri instructions are appended through `AgentContext.system_message_suffix`, preserving the SDK base system prompt.
 - Focused offline tests cover persona, tool/skill discovery, runtime lifecycle, workspace containment, and event normalization.
 
 ## Security and authority boundaries
 
-- This is a runtime lifecycle adapter, not yet a live OpenHands SDK integration. No OpenHands SDK dependency was added; the runtime factory must be injected by a later, explicitly configured composition layer.
+- The SDK factory is implemented but not yet exercised against an installed SDK or live model. No OpenHands SDK dependency was added; the application must supply an explicitly configured SDK LLM instance and install the SDK in an isolated optional environment.
 - No tool is exposed to an agent runtime by this bridge and no skill is executed. The injected factory must only construct an agent with a Satou-approved tool allowlist; do not pass the SDK built-in terminal/file-editor tools by default.
 - Tool discovery is descriptive only. Existing callers remain responsible for approval and execution through Satou's permission gateway.
 - Tool descriptors expose permission tier and side effects so Capri can explain capability limits accurately.
@@ -26,6 +27,7 @@ Run from the repository root on Python 3.12:
 
 ```powershell
 python -m unittest discover -s tests -p "test_openhands_*bridge.py" -v
+python -m unittest discover -s tests -p "test_openhands_sdk_factory.py" -v
 python -m unittest discover -s tests -p "test_openhands_foundation.py" -v
 ```
 
@@ -33,7 +35,7 @@ The tests have been added but have not yet been run on the owner's Windows envir
 
 ## Next stage
 
-1. Pin and install the verified OpenHands SDK version in an isolated optional environment, then validate the factory against the exact SDK API.
+1. Pin and install the verified OpenHands SDK version in an isolated optional environment, then run a no-tool smoke test against the real SDK and a test model.
 2. Add a separately isolated runtime adapter with no implicit tool grants.
 3. Define explicit allowlisted Satou tool adapters and bind each invocation to the existing approval/revocation model.
 4. Add session/event translation so Capri can report progress and verified results.
