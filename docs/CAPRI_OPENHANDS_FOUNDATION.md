@@ -7,12 +7,14 @@ This branch adds the first integration foundation only:
 - `satou.agent.openhands.personality_bridge.build_agent_instructions()` reuses the active Satou character prompt and appends an explicit untrusted-content and permission boundary.
 - `CapabilityDiscovery` reads metadata from the existing `SafeToolRegistry` without executing handlers.
 - Skill discovery reads only bounded `*/SKILL.md` files from explicitly supplied local roots and returns frontmatter name/description only. Skill bodies are not returned or executed.
-- Focused offline tests cover Capri identity, unmanaged-character rejection, tool metadata, and safe skill metadata discovery.
+- `OpenHandsRuntimeBridge` owns one injected conversation lifecycle, constrains workspaces to an approved root, serializes turns, and waits for active work before closing.
+- `normalize_event()` converts selected SDK events into safe, bounded companion updates; unknown event payloads are ignored and observer errors cannot crash the run loop.
+- Focused offline tests cover persona, tool/skill discovery, runtime lifecycle, workspace containment, and event normalization.
 
 ## Security and authority boundaries
 
-- This is not an OpenHands runtime integration yet. No OpenHands SDK dependency was added.
-- No tool is exposed to an agent runtime and no skill is executed.
+- This is a runtime lifecycle adapter, not yet a live OpenHands SDK integration. No OpenHands SDK dependency was added; the runtime factory must be injected by a later, explicitly configured composition layer.
+- No tool is exposed to an agent runtime by this bridge and no skill is executed. The injected factory must only construct an agent with a Satou-approved tool allowlist; do not pass the SDK built-in terminal/file-editor tools by default.
 - Tool discovery is descriptive only. Existing callers remain responsible for approval and execution through Satou's permission gateway.
 - Tool descriptors expose permission tier and side effects so Capri can explain capability limits accurately.
 - Skill content is untrusted data. Discovery deliberately returns metadata only; a later skill loader must treat instructions as untrusted and must not grant tool access.
@@ -23,6 +25,7 @@ This branch adds the first integration foundation only:
 Run from the repository root on Python 3.12:
 
 ```powershell
+python -m unittest discover -s tests -p "test_openhands_*bridge.py" -v
 python -m unittest discover -s tests -p "test_openhands_foundation.py" -v
 ```
 
@@ -30,7 +33,7 @@ The tests have been added but have not yet been run on the owner's Windows envir
 
 ## Next stage
 
-1. Audit OpenHands SDK/API version and supported runtime lifecycle for Python 3.12.
+1. Pin and install the verified OpenHands SDK version in an isolated optional environment, then validate the factory against the exact SDK API.
 2. Add a separately isolated runtime adapter with no implicit tool grants.
 3. Define explicit allowlisted Satou tool adapters and bind each invocation to the existing approval/revocation model.
 4. Add session/event translation so Capri can report progress and verified results.
