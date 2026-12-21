@@ -26,6 +26,7 @@ class ConversationRuntime(Protocol):
 
 RuntimeFactory = Callable[..., ConversationRuntime]
 UpdateCallback = Callable[[AgentUpdate], None]
+CloseCallback = Callable[[], None]
 
 
 @dataclass(frozen=True)
@@ -35,7 +36,7 @@ class RuntimeSession:
 
 
 class OpenHandsRuntimeBridge:
-    """Own one explicitly configured SDK conversation at a time."""
+    """Own one explicitly configured SDK conversation and its cleanup callback."""
 
     def __init__(
         self,
@@ -44,11 +45,14 @@ class OpenHandsRuntimeBridge:
         runtime_factory: RuntimeFactory,
         instructions: str,
         on_update: UpdateCallback | None = None,
+        on_close: CloseCallback | None = None,
     ) -> None:
         self._workspace_root = Path(workspace_root).resolve()
         self._runtime_factory = runtime_factory
         self._instructions = instructions
         self._on_update = on_update
+        self._on_close = on_close
+        self._cleanup_done = False
         self._runtime: ConversationRuntime | None = None
         self._session: RuntimeSession | None = None
         self._lock = threading.RLock()
@@ -59,6 +63,15 @@ class OpenHandsRuntimeBridge:
         with self._lock:
             return self._session
 
+    def _run_cleanup_once(self) -> None:
+        callback: CloseCallback | None = None
+        with self._lock:
+            if not self._cleanup_done:
+                self._cleanup_done = True
+                callback = self._on_close
+        if callback is not None:
+            callback()
+
     def start(self, *, session_id: str, workspace: Path) -> RuntimeSession:
         if not isinstance(session_id, str) or not _SESSION_ID.fullmatch(session_id):
             raise ValueError("session_id must be a 32-character lowercase hex identifier")
@@ -66,14 +79,21 @@ class OpenHandsRuntimeBridge:
         if not resolved.is_dir() or not resolved.is_relative_to(self._workspace_root):
             raise ValueError("workspace must be an existing directory inside the approved root")
         with self._lock:
+            if self._cleanup_done:
+                raise RuntimeError("this OpenHands bridge has already been closed")
             if self._runtime is not None:
                 raise RuntimeError("an OpenHands session is already active")
-            runtime = self._runtime_factory(
-                workspace=str(resolved),
-                conversation_id=session_id,
-                instructions=self._instructions,
-                callbacks=[self._handle_event],
-            )
+            try:
+                runtime = self._runtime_factory(
+                    workspace=str(resolved),
+                    conversation_id=session_id,
+                    instructions=self._instructions,
+                    callbacks=[self._handle_event],
+                )
+            except Exception:
+                # A session binding may already exist before runtime construction.
+                self._run_cleanup_once()
+                raise
             self._runtime = runtime
             self._session = RuntimeSession(session_id=session_id, workspace=resolved)
             return self._session
@@ -95,8 +115,12 @@ class OpenHandsRuntimeBridge:
             with self._lock:
                 runtime, self._runtime = self._runtime, None
                 self._session = None
-            if runtime is not None:
-                runtime.close()
+            try:
+                if runtime is not None:
+                    runtime.close()
+            finally:
+                # The SDK binding/token must be invalidated even if SDK close fails.
+                self._run_cleanup_once()
 
     def _handle_event(self, event: Any) -> None:
         update = normalize_event(event)
