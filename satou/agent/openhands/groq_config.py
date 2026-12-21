@@ -21,6 +21,8 @@ def create_groq_openhands_llm(*, llm_class: type | None = None) -> Any:
     return llm_class(
         model=GROQ_OPENHANDS_MODEL, api_key=SecretStr(api_key),
         base_url=GROQ_OPENHANDS_BASE_URL, api_mode="chat",
+        # Groq rejects this OpenAI-only request hint; OpenHands otherwise adds it per conversation.
+        capability_overrides={"supports_prompt_cache_key": False},
         max_output_tokens=512, max_message_chars=12000,
         num_retries=0, timeout=60,
     )
