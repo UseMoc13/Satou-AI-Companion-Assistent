@@ -54,6 +54,13 @@ Never paste the key into chat or commit it. The smoke test sends one short messa
     python -m unittest discover -s tests -p "test_openhands_foundation.py" -v
     python -m unittest discover -s tests -p "test_openhands_groq_config.py" -v
 
+## Satou tool adapter foundation
+
+- `SatouToolAdapter` exposes metadata for only `system_status`, `workspace_files`, and `read_workspace_file`.
+- Every execution is schema-validated, then requires an injected approval callback that returns exactly `True`; missing or denied approval fails closed.
+- The adapter dispatches only through `SafeToolRegistry.validate()` and `SafeToolRegistry.execute()`; it does not expose handlers or grant permissions.
+- This is an application-side adapter foundation, not yet an OpenHands SDK `ToolDefinition` registration or Capri runtime integration. The approval callback must be connected to the real Satou approval UI/gateway before live use.
+
 ## Next stage
 
 1. Verify compact SDK compatibility.
