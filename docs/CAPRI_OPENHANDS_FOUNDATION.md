@@ -42,29 +42,31 @@ Never paste the key into chat or commit it. The smoke test sends one short messa
 ## Security boundaries
 
 - This integration is not yet wired into Capri's normal chat/task runtime.
-- No Satou tools or skills are passed to OpenHands.
-- Future tool adapters must route every invocation through Satou's permission gateway.
+- No OpenHands SDK tools or skills are enabled by the current SDK factory.
 - File, webpage, tool, and third-party content remain untrusted data.
 - Groq is used only by the explicit isolated smoke test at this stage.
+- The SDK tool catalog is process-global in the pinned SDK; session-bound adapters must not be stored in a shared mutable global tool instance.
 
 ## Local offline tests
 
-    .\.venv-openhands\Scripts\python.exe -m unittest tests.test_openhands_sdk_factory -v
-    python -m unittest discover -s tests -p "test_openhands_*bridge.py" -v
-    python -m unittest discover -s tests -p "test_openhands_foundation.py" -v
-    python -m unittest discover -s tests -p "test_openhands_groq_config.py" -v
+    python -m unittest tests.test_openhands_tool_adapter -v
+    python -m unittest tests.test_openhands_foundation -v
+    python -m unittest tests.test_openhands_sdk_factory -v
+    python -m unittest tests.test_openhands_groq_config -v
 
-## Satou tool adapter foundation
+## Satou tool adapter and permission gateway
 
 - `SatouToolAdapter` exposes metadata for only `system_status`, `workspace_files`, and `read_workspace_file`.
-- Every execution is schema-validated, then requires an injected approval callback that returns exactly `True`; missing or denied approval fails closed.
-- The adapter dispatches only through `SafeToolRegistry.validate()` and `SafeToolRegistry.execute()`; it does not expose handlers or grant permissions.
-- This is an application-side adapter foundation, not yet an OpenHands SDK `ToolDefinition` registration or Capri runtime integration. The approval callback must be connected to the real Satou approval UI/gateway before live use.
+- The adapter now supports Satou's existing one-shot `ToolPermissionGateway`: the host supplies an availability check and a preview-confirmation callback.
+- The exact validated preview is passed to the host for display. Only an exact `True` confirmation approves it; the gateway rechecks availability and consumes approval once.
+- Execution then goes through the gateway exactly once. A denied, stale, unavailable, or unapproved preview cannot fall back to direct registry execution.
+- The legacy callback path remains for isolated unit tests; production integration should use the gateway-backed preview path.
+- This is still an application-side adapter foundation, not yet an OpenHands SDK `ToolDefinition` registration or Capri runtime integration. No live tool is exposed to the Groq smoke test.
 
 ## Next stage
 
-1. Verify compact SDK compatibility.
-2. Run one Groq smoke request and inspect latency.
-3. Verify SDK close and persistence lifecycle.
-4. Design explicit Satou-approved tool adapters and approval-gateway integration.
+1. Add SDK-specific tool definitions without putting session-bound adapters into the global registry.
+2. Verify per-conversation executor creation and cleanup against the pinned SDK.
+3. Connect preview confirmation to the actual Capri/Satou approval UI.
+4. Run local SDK tests for approval, denial, cross-session isolation, and close lifecycle.
 5. Connect the agent to Capri UI only after these checks pass.
