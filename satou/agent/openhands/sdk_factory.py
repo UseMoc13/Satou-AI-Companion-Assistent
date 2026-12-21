@@ -30,13 +30,14 @@ def create_sdk_runtime_factory(
 
     if agent_class is None or conversation_class is None:
         try:
-            from openhands.sdk import Agent, Conversation
+            from openhands.sdk import Agent, AgentContext, Conversation
         except ImportError as exc:
             raise RuntimeError(
                 "OpenHands SDK is not installed in this Python environment"
             ) from exc
         agent_class = agent_class or Agent
         conversation_class = conversation_class or Conversation
+        context_class = AgentContext
 
     def factory(
         *,
@@ -51,11 +52,12 @@ def create_sdk_runtime_factory(
             raise ValueError("invalid OpenHands persistence path")
         session_dir.mkdir(parents=True, exist_ok=True)
 
+        context = context_class(system_message_suffix=instructions)
         agent = agent_class(
             llm=llm,
             tools=[],
             include_default_tools=["FinishTool"],
-            system_prompt=instructions,
+            agent_context=context,
         )
         return conversation_class(
             agent=agent,
