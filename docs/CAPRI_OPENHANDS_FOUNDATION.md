@@ -31,6 +31,7 @@ Keep OpenHands isolated from Satou's main virtual environment. Run from the repo
     .\.venv-openhands\Scripts\python.exe -m pip install --upgrade pip
     .\.venv-openhands\Scripts\python.exe -m pip install -r requirements-openhands.txt
     .\.venv-openhands\Scripts\python.exe scripts/check_openhands_sdk.py
+    .\.venv-openhands\Scripts\python.exe scripts/smoke_openhands_satou_tool.py
 
 Set the key only in the current PowerShell process, then run the no-tool smoke test:
 
@@ -49,7 +50,8 @@ Never paste the key into chat or commit it. The smoke test sends one short messa
 - The SDK ToolDefinition factory resolves the token into a per-conversation executor lease. Unknown or closed tokens fail closed.
 - The caller that owns a conversation must close its SdkToolBinding when that conversation closes. The executor independently releases its lease when the SDK closes the executor.
 - The SDK tool invokes SatouToolAdapter only. Validation, availability checks, one-shot approval, and execution remain inside Satou's existing permission gateway.
-- The initial tool definition accepts one allowlisted read-only tool identifier and its arguments. It does not enable write, screen capture, browser, external, or PC-control capabilities.\n- An offline SDK smoke script resolves the registered Tool spec, executes only system_status through the gateway-backed adapter, and verifies that a closed token cannot be resolved again.
+- The initial tool definition accepts one allowlisted read-only tool identifier and its arguments. It does not enable write, screen capture, browser, external, or PC-control capabilities.
+- An offline SDK smoke script resolves the registered Tool spec, executes only system_status through the gateway-backed adapter, and verifies that a closed token cannot be resolved again.
 
 ## Local offline tests
 
