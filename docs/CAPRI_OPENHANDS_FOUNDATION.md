@@ -1,56 +1,63 @@
 # Capri + OpenHands Foundation
 
-## Scope in this commit
+## Current scope
 
-This branch adds the first integration foundation only:
+This branch provides an isolated OpenHands SDK foundation for a future Capri task-agent integration.
 
-- `satou.agent.openhands.personality_bridge.build_agent_instructions()` reuses the active Satou character prompt and appends an explicit untrusted-content and permission boundary.
-- `CapabilityDiscovery` reads metadata from the existing `SafeToolRegistry` without executing handlers.
-- Skill discovery reads only bounded `*/SKILL.md` files from explicitly supplied local roots and returns frontmatter name/description only. Skill bodies are not returned or executed.
-- `OpenHandsRuntimeBridge` owns one injected conversation lifecycle, constrains workspaces to an approved root, serializes turns, and waits for active work before closing.
-- `normalize_event()` converts selected SDK events into safe, bounded companion updates; unknown event payloads are ignored and observer errors cannot crash the run loop.
-- `create_sdk_runtime_factory()` lazily constructs the real SDK `Agent` and `Conversation` from an explicitly supplied LLM. It persists sessions and enables only `FinishTool` by default (no terminal, file editor, MCP, or other execution tools). Capri instructions are appended through `AgentContext.system_message_suffix`, preserving the SDK base system prompt.
-- Focused offline tests cover persona, tool/skill discovery, runtime lifecycle, workspace containment, and event normalization.
+- The Satou/Capri personality bridge appends an explicit untrusted-content and permission boundary.
+- Capability discovery reads metadata from the existing SafeToolRegistry without executing handlers.
+- Skill discovery returns frontmatter metadata only; skill bodies are not executed.
+- OpenHandsRuntimeBridge constrains workspaces to an approved root and serializes turns.
+- The SDK factory uses the supplied Satou instructions as the complete system prompt instead of appending them to OpenHands' large default coding-agent prompt. This reduces prompt overhead for Groq's on-demand TPM ceiling.
+- The agent receives no user tools; only FinishTool is enabled. Security-risk and action-summary additions are disabled because this smoke-test stage has no executable tools.
+- Each run is limited to 3 agent iterations and a $0.02 SDK budget ceiling. Provider-side limits remain authoritative.
 
-## Security and authority boundaries
+## Groq configuration
 
-- The SDK factory is implemented but not yet exercised against an installed SDK or live model. No OpenHands SDK dependency was added; the application must supply an explicitly configured SDK LLM instance and install the SDK in an isolated optional environment.
-- No tool is exposed to an agent runtime by this bridge and no skill is executed. The injected factory must only construct an agent with a Satou-approved tool allowlist; do not pass the SDK built-in terminal/file-editor tools by default.
-- Tool discovery is descriptive only. Existing callers remain responsible for approval and execution through Satou's permission gateway.
-- Tool descriptors expose permission tier and side effects so Capri can explain capability limits accurately.
-- Skill content is untrusted data. Discovery deliberately returns metadata only; a later skill loader must treat instructions as untrusted and must not grant tool access.
-- No new cloud routing, network access, workspace write, screen capture, or PC action is enabled.
+- Model: openai/gpt-oss-120b
+- Base URL: https://api.groq.com/openai/v1
+- API key: GROQ_API_KEY environment variable
+- API mode: Chat Completions
+- Maximum output: 512 tokens
+- SDK retries: disabled for the initial smoke test
 
-## Optional SDK environment verification
+The user's current Groq error states an 8,000 TPM ceiling and a rejected request of 13,485 tokens. Retrying the unchanged request cannot solve a single-request oversize error. The compact system prompt removes OpenHands' large default coding-agent instructions, and output is capped at 512 tokens. The SDK's max_input_tokens field is documented as currently unused, so this implementation does not rely on it.
 
-Keep OpenHands isolated from Satou's main virtual environment. From the repository root on Windows PowerShell:
+## Isolated installation
 
-```powershell
-py -3.12 -m venv .venv-openhands
-.\.venv-openhands\Scripts\python.exe -m pip install --upgrade pip
-.\.venv-openhands\Scripts\python.exe -m pip install -r requirements-openhands.txt
-.\.venv-openhands\Scripts\python.exe scripts/check_openhands_sdk.py
-```
+Keep OpenHands isolated from Satou's main virtual environment. Run from the repository root in PowerShell:
 
-The check imports the SDK and verifies the public constructor signatures only. It does not call an LLM, read API keys, or enable execution tools. Do not activate this environment as Satou's default runtime.
+    py -3.12 -m venv .venv-openhands
+    .\.venv-openhands\Scripts\python.exe -m pip install --upgrade pip
+    .\.venv-openhands\Scripts\python.exe -m pip install -r requirements-openhands.txt
+    .\.venv-openhands\Scripts\python.exe scripts/check_openhands_sdk.py
 
-## Local verification
+Set the key only in the current PowerShell process, then run one no-tool request:
 
-Run from the repository root on Python 3.12:
+    $env:GROQ_API_KEY = "YOUR_GROQ_API_KEY"
+    .\.venv-openhands\Scripts\python.exe scripts/smoke_openhands_groq.py
 
-```powershell
-python -m unittest discover -s tests -p "test_openhands_*bridge.py" -v
-python -m unittest discover -s tests -p "test_openhands_sdk_factory.py" -v
-python -m unittest discover -s tests -p "test_openhands_foundation.py" -v
-```
+Never paste the key into chat or commit it. The smoke test sends one short message, "halo", and enables no terminal, editor, MCP, browser, screen capture, or PC-control tools.
 
-The tests have been added but have not yet been run on the owner's Windows environment. Continue with full regression and native desktop checks before treating this foundation as accepted.
+## Security boundaries
+
+- This integration is not yet wired into Capri's normal chat/task runtime.
+- No Satou tools or skills are passed to OpenHands.
+- Future tool adapters must route every invocation through Satou's permission gateway.
+- File, webpage, tool, and third-party content remain untrusted data.
+- Groq is used only by the explicit isolated smoke test at this stage.
+
+## Local offline tests
+
+    .\.venv-openhands\Scripts\python.exe -m unittest tests.test_openhands_sdk_factory -v
+    python -m unittest discover -s tests -p "test_openhands_*bridge.py" -v
+    python -m unittest discover -s tests -p "test_openhands_foundation.py" -v
+    python -m unittest discover -s tests -p "test_openhands_groq_config.py" -v
 
 ## Next stage
 
-1. Run the isolated SDK compatibility check above.
-2. Add a separately configured, no-tool LLM smoke test with an explicit cost cap; do not put credentials in source control or the main environment.
-2. Add a separately isolated runtime adapter with no implicit tool grants.
-3. Define explicit allowlisted Satou tool adapters and bind each invocation to the existing approval/revocation model.
-4. Add session/event translation so Capri can report progress and verified results.
-5. Add curated skill manifests and a review/approval path before skill content is passed to an agent.
+1. Verify compact SDK compatibility.
+2. Run one Groq smoke request and inspect latency.
+3. Verify SDK close and persistence lifecycle.
+4. Design explicit Satou-approved tool adapters and approval-gateway integration.
+5. Connect the agent to Capri UI only after these checks pass.
