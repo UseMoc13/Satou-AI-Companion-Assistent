@@ -21,6 +21,19 @@ This branch adds the first integration foundation only:
 - Skill content is untrusted data. Discovery deliberately returns metadata only; a later skill loader must treat instructions as untrusted and must not grant tool access.
 - No new cloud routing, network access, workspace write, screen capture, or PC action is enabled.
 
+## Optional SDK environment verification
+
+Keep OpenHands isolated from Satou's main virtual environment. From the repository root on Windows PowerShell:
+
+```powershell
+py -3.12 -m venv .venv-openhands
+.\.venv-openhands\Scripts\python.exe -m pip install --upgrade pip
+.\.venv-openhands\Scripts\python.exe -m pip install -r requirements-openhands.txt
+.\.venv-openhands\Scripts\python.exe scripts/check_openhands_sdk.py
+```
+
+The check imports the SDK and verifies the public constructor signatures only. It does not call an LLM, read API keys, or enable execution tools. Do not activate this environment as Satou's default runtime.
+
 ## Local verification
 
 Run from the repository root on Python 3.12:
@@ -35,7 +48,8 @@ The tests have been added but have not yet been run on the owner's Windows envir
 
 ## Next stage
 
-1. Pin and install the verified OpenHands SDK version in an isolated optional environment, then run a no-tool smoke test against the real SDK and a test model.
+1. Run the isolated SDK compatibility check above.
+2. Add a separately configured, no-tool LLM smoke test with an explicit cost cap; do not put credentials in source control or the main environment.
 2. Add a separately isolated runtime adapter with no implicit tool grants.
 3. Define explicit allowlisted Satou tool adapters and bind each invocation to the existing approval/revocation model.
 4. Add session/event translation so Capri can report progress and verified results.
