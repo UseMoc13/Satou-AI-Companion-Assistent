@@ -97,6 +97,14 @@ class PermissionCatalogTests(unittest.TestCase):
         })
         self.assertFalse(catalog.snapshot()[0].effective_enabled)
 
+    def test_invalid_metadata_enum_types_are_rejected(self):
+        with self.assertRaisesRegex(TypeError, "category"):
+            PermissionCatalog(records=(PermissionRecord(
+                "test.invalid", "Test", "Test permission",
+                "local_information", PermissionRisk.LOW,
+                PermissionKind.CAPABILITY_GATE, "test.owner", "test scope",
+            ),))
+
     def test_state_reader_cannot_be_registered_for_unknown_id(self):
         with self.assertRaises(ValueError):
             PermissionCatalog(state_readers={"unknown.permission": lambda: None})
