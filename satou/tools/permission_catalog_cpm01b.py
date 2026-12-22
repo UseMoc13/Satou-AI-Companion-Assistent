@@ -176,6 +176,14 @@ def _validate_records(records: tuple[PermissionRecord, ...]) -> None:
             value = getattr(record, field_name)
             if type(value) is not str or not value.strip():
                 raise ValueError(f"{field_name} must be non-empty text")
+        if not isinstance(record.category, PermissionCategory):
+            raise TypeError("category must be PermissionCategory")
+        if not isinstance(record.risk, PermissionRisk):
+            raise TypeError("risk must be PermissionRisk")
+        if not isinstance(record.permission_kind, PermissionKind):
+            raise TypeError("permission_kind must be PermissionKind")
+        if not isinstance(record.availability, PermissionAvailability):
+            raise TypeError("availability must be PermissionAvailability")
         if type(record.default_enabled) is not bool or type(record.configurable) is not bool:
             raise TypeError("permission flags must be bool")
         if type(record.restart_required_for_grant) is not bool or type(record.bulk_eligible) is not bool:
